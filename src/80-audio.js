@@ -195,6 +195,15 @@ const AU = (function () {
     const r = gn(d), rf = flt(r, 'lowpass', 170); noi(t, 1.0, rf, bufBrown); ad(r.gain, t + 0.01, 0.55 + 0.25 * p, 0.03, 0.8);
     const th = gn(d), to = osc('sine', 70, t, 0.3, th); sw(to.frequency, t, 80, 38, 0.2); ad(th.gain, t, 0.45, 0.003, 0.22);
   };
+  // Đòn chí mạng / hạ gục (tuần 6, GDD 1.1): tiếng chém + va kim loại + cú nện trầm có đuôi vang; p = 0..1 độ nặng (hạ gục nặng hơn).
+  S.heavyHit = (d, t, p) => {
+    const k = rr(0.9, 1.08), L = 1 + p * 0.5;
+    S.slash(d, t);
+    S.clash(gn(d, 0.55), t + 0.035);
+    const g = gn(d), o = osc('sine', 120 * k, t + 0.03, 0.6 * L, g); sw(o.frequency, t + 0.03, 135 * k, 42 * k, 0.32 * L); ad(g.gain, t + 0.03, 1.1, 0.003, 0.4 * L);
+    const n = gn(d), nf = flt(n, 'lowpass', 900, 0.9); noi(t + 0.03, 0.35 * L, nf); sw(nf.frequency, t + 0.03, 1400, 160, 0.25 * L); ad(n.gain, t + 0.03, 0.8, 0.002, 0.22 * L);
+    whoomp(d, t + 0.05, 0.25 + 0.2 * p, 0.35 * L);
+  };
   S.clash = (d, t) => {
     const f0 = rr(1500, 2300), lp = flt(d, 'lowpass', 7000);
     const R = [1, 1.48, 2.08, 2.57, 3.31, 4.13], A = [0.3, 0.22, 0.2, 0.13, 0.09, 0.06];
@@ -402,6 +411,7 @@ const AU = (function () {
     zap: [S.zap, 0.09, 0.45, 1, 1.1, 0.7],
     clash: [S.clash, 0.06, 0.25, 1, 0.4, 0.55],
     slash: [S.slash, 0.06, 0.15, 1, 0.2, 0.55],
+    heavyHit: [S.heavyHit, 0.06, 0.4, 2, 0.9, 0.9],
     ratSqueal: [S.ratSqueal, 0.09, 0.2, 0, 0.3, 0.5],
     boneRattle: [S.boneRattle, 0.07, 0.2, 1, 0.45, 0.6],
     squelch: [S.squelch, 0.08, 0.2, 1, 0.45, 0.6],

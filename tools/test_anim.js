@@ -82,7 +82,8 @@ t('Timeline trận: paused, dài đúng P.battle.dur; đòn đang chạy, HP, s�
     st.forEach(s => { seen[s.hit ? 'hit' : 'miss']++; if (s.who === 'D') seen.counter++; }); if (st.length >= 3) seen.double++; if (b.res.outcome) seen.ko++;
     const dt = 1 / 60; let tt = 0;
     // Mốc chuyển (đầu đòn, lúc trúng, hết số bay, rút lui): sát mốc ±1e-6 thì bỏ qua vì GSAP làm tròn thời gian.
-    const marks = []; st.forEach((s, j) => marks.push(j * ST, j * ST + IMPACT, j * ST + IMPACT + POPUP)); marks.push(st.length * ST);
+    const BT = Play.beats(b.res).strikes, marks = [];   // mốc từng đòn có tính dừng hình (hit-stop)
+    BT.forEach(q => marks.push(q.t0, q.ti, q.ti + q.stop, q.ti + q.stop + POPUP)); marks.push(Play.beats(b.res).tKO);
     while (P.battle) {
       tt = P.battle.t; if (marks.some(m => Math.abs(m - tt) < 1e-6)) { Play.update(P, dt); Anim.sync(P, place); continue; }
       const v = Anim.battle(P), o = Play.battleView(P);
@@ -91,8 +92,9 @@ t('Timeline trận: paused, dài đúng P.battle.dur; đòn đang chạy, HP, s�
       eq(v.pops.map(p => [p.uid, p.hit, p.damage]), o.pops.map(p => [p.uid, p.hit, p.damage]), 'số bay lên @' + tt.toFixed(3));
       v.pops.forEach((p, i) => near(p.age, o.pops[i].age, 1e-6, 'tuổi số bay'));
       assert.strictEqual(!!v.ko, !!o.ko, 'rút lui'); assert.strictEqual(!!v.exp, !!o.exp, 'EXP');
-      const j = Math.floor(tt / ST), k = tt - j * ST;   // HP chỉ so lúc chưa tụt hoặc đã tụt xong (giữa chừng ease khác tuyến tính)
-      if (j >= st.length || k < IMPACT - 1e-6 || k > IMPACT + DRAIN + 1e-6) eq(v.hp, o.hp, 'HP @' + tt.toFixed(3));
+      let j = BT.findIndex(q => tt >= q.t0 && tt < q.t0 + q.len); if (j < 0) j = st.length;   // HP chỉ so lúc chưa tụt hoặc đã tụt xong (giữa chừng ease khác tuyến tính)
+      const q = BT[j], k = q ? tt - q.t0 : 0;
+      if (j >= st.length || k < IMPACT - 1e-6 || k > IMPACT + q.stop + DRAIN + 1e-6) eq(v.hp, o.hp, 'HP @' + tt.toFixed(3));
       Play.update(P, dt); Anim.sync(P, place);
     }
     assert.strictEqual(Anim.battle(P), null);
@@ -103,10 +105,10 @@ t('trận: lao tới rồi lùi về; trúng thì giật lùi + chớp, trượt
   let miss = false, hit = false;
   for (let seed = 1; seed <= 40 && !(miss && hit); seed++) {
     Anim.reset(); const P = fightP(seed), s0 = P.battle.res.strikes[0], A = s0.from, D = s0.to;
-    const at = x => { P.battle.t = x; Anim.sync(P, place); return Anim.battle(P).U; };
-    assert.strictEqual(at(0)[A].lunge, 0); assert.ok(at(IMPACT - .005)[A].lunge > .85); assert.ok(at(ST - .1)[A].lunge < .02, 'lùi về trước đòn sau');
+    const at = x => { P.battle.t = x; Anim.sync(P, place); return Anim.battle(P).U; }, L0 = Play.beats(P.battle.res).strikes[0].len;
+    assert.strictEqual(at(0)[A].lunge, 0); assert.ok(at(IMPACT - .005)[A].lunge > .85); assert.ok(at(L0 - .1)[A].lunge < .02, 'lùi về trước đòn sau');
     assert.ok(at(IMPACT * .5)[A].atk > 0 && at(IMPACT * .5)[D].atk === -1);
-    const U = at(IMPACT + .05);
+    const U = at(IMPACT + Play.beats(P.battle.res).strikes[0].stop + .05);
     if (s0.hit) { hit = true; assert.ok(U[D].flinch > .7 && U[D].flash > 0 && U[D].dodge === 0); if (s0.crit) assert.ok(U[D].flash > .7); }
     else { miss = true; assert.ok(U[D].dodge > .5 && U[D].flinch === 0); }
   }
@@ -132,12 +134,14 @@ t('Timeline không chạy theo đồng hồ thật: ticker GSAP tick thêm cũng
 function sim(chId, seed, ff, turns) {
   const { S } = chapter(chId, seed), P = Play.create(S, DATA, seed); Play.setSpeed(P, ff); Anim.reset();
   // Ghi mọi hành động của quân máy ngay tại Core.aiAct (khi bỏ qua, một trận có thể bắt đầu và xong trong cùng một khung).
-  const log = [], aiAct = Core.aiAct; let frames = 0, enemyFrames = 0;
+  const log = [], aiAct = Core.aiAct, hits = []; let frames = 0, enemyFrames = 0, stopFrames = 0, shook = 0;
   Core.aiAct = function (S2, u, a, d, o) { const r = aiAct.apply(this, arguments); if (S2.phase !== 'ta') log.push(['may', u.uid, u.x, u.y, a.type, r.ok, r.combat && r.combat.strikes, r.combat && r.combat.outcome]); return r; };
   const pump = () => { for (let g = 0; g < 2e5 && Play.busy(P) && !P.over; g++) {
     if (P.levelUp) Play.dismissLevel(P);
     if (P.S.phase !== 'ta') enemyFrames++;
     Play.advance(P, 1 / 60); Anim.sync(P, place); frames++;
+    for (const h of Anim.impacts(P)) hits.push([h.s.from, h.s.to, h.heavy, h.stop]);
+    if (P.battle && P.S.phase !== 'ta') { const v = Anim.battle(P); if (v && v.cur && v.cur.stop) stopFrames++; if (Anim.shake(P, frames / 60, true)[0] !== 0) shook++; }
     if (P.S.phase === 'ta' && P.mode === 'cho' && !P.banner && !P.battle && !P.levelUp && !P.anim) break; } };
   try {
   pump();
@@ -151,7 +155,7 @@ function sim(chId, seed, ff, turns) {
     pump(); log.push(['luot', S.turn, S.units.map(u => [u.uid, u.x, u.y, u.hp, u.lv, u.exp, u.done])]);
   }
   } finally { Core.aiAct = aiAct; }
-  return { log, rng: P.rng(), over: P.over && [P.over.win, P.over.type], frames, enemyFrames };
+  return { log, rng: P.rng(), over: P.over && [P.over.win, P.over.type], frames, enemyFrames, hits, stopFrames, shook };
 }
 t('tua x1 / x2 / x4 / bỏ qua: cùng seed → cùng nhật ký trận, vị trí, HP, EXP, kết quả và trạng thái RNG (Ch.1–3)', () => {
   let fights = 0;   // Ch.1: địch AI rất thận trọng (GDD 12), thường không đánh → vẫn kiểm đi/băng chữ; Ch.2–3 có trận của quân máy
@@ -174,6 +178,84 @@ t('tua chỉ áp cho lượt Địch/NPC: trận của quân ta vẫn x1; nút x
 t('bỏ qua: bảng Lên cấp giữa lượt địch vẫn hiện và vẫn tự đóng theo giờ thật', () => {
   const P = fightP(4); P.levelUp = { list: [{ kind: 'rank', name: 'x' }], t: 0, dur: 1 }; P.battle = null; P.S.phase = 'dich'; P.mode = 'may'; Play.setSpeed(P, 0);
   Play.advance(P, .5); assert.ok(P.levelUp, 'chưa đóng sau .5s'); Play.advance(P, .6); assert.ok(!P.levelUp, 'đóng sau 1s');
+});
+
+// ---------- Chốt hạ: hit-stop + rung camera (tuần 6 mục 2, GDD 1.1) ----------
+const TM = Play.TIMING;
+const strike = (o) => Object.assign({ who: 'A', from: 1, to: 2, hit: true, crit: false, damage: 3, targetHp: 10 }, o);
+t('độ dài trận: đòn thường không đổi; chí mạng +HITSTOP_CRIT, hạ gục +HITSTOP_KO, cả hai lấy mức lớn hơn; trượt không có dừng hình', () => {
+  const base = (n, ko) => n * TM.STRIKE_TIME + (ko ? TM.KO_TIME : 0) + TM.END_TIME;
+  const d = (st, ko) => Play.beats({ strikes: st, outcome: ko ? { uid: 2 } : null }).dur;
+  near(d([strike(), strike({ from: 2, to: 1 })]), base(2), 1e-12, 'không chí mạng/hạ gục');
+  near(d([strike({ hit: false, crit: false, targetHp: 0 })]), base(1), 1e-12, 'trượt không dừng');
+  near(d([strike({ crit: true })]), base(1) + TM.HITSTOP_CRIT, 1e-12, 'chí mạng');
+  near(d([strike({ targetHp: 0 })], true), base(1, true) + TM.HITSTOP_KO, 1e-12, 'hạ gục');
+  near(d([strike({ crit: true, targetHp: 0 })], true), base(1, true) + Math.max(TM.HITSTOP_CRIT, TM.HITSTOP_KO), 1e-12, 'chí mạng + hạ gục');
+  near(d([strike(), strike({ from: 2, to: 1, crit: true }), strike({ targetHp: 0 })], true), base(3, true) + TM.HITSTOP_CRIT + TM.HITSTOP_KO, 1e-12, 'cộng dồn từng đòn');
+  for (const v of [TM.HITSTOP_CRIT, TM.HITSTOP_KO]) assert.ok(v >= .06 && v <= .1, 'hit-stop 60–100 ms (GDD 1.1)');
+  // Trận thật: P.battle.dur = công thức trên; Timeline cùng độ dài; logic kết thúc đúng lúc đó.
+  let kinds = { plain: 0, crit: 0, ko: 0 };
+  for (let seed = 1; seed <= 60; seed++) {
+    Anim.reset(); const P = fightP(seed), b = P.battle, st = b.res.strikes;
+    const extra = st.reduce((a, s) => a + (s.hit ? Math.max(s.crit ? TM.HITSTOP_CRIT : 0, s.targetHp <= 0 ? TM.HITSTOP_KO : 0) : 0), 0);
+    near(b.dur, base(st.length, b.res.outcome) + extra, 1e-9, 'P.battle.dur seed ' + seed);
+    Anim.sync(P, place); near(Anim.timelines().battle.duration(), b.dur, 1e-9, 'Timeline seed ' + seed);
+    if (!extra) kinds.plain++; if (st.some(s => s.hit && s.crit)) kinds.crit++; if (b.res.outcome) kinds.ko++;
+    let f = 0; while (P.battle) { Play.update(P, 1 / 60); Anim.sync(P, place); f++; }
+    assert.ok(Math.abs(f - b.dur * 60) <= 1, `seed ${seed}: ${f} khung ~ ${b.dur * 60}`);
+  }
+  assert.ok(kinds.plain && kinds.ko, 'có trận thường và trận hạ gục: ' + JSON.stringify(kinds));
+});
+t('dừng hình: trong HITSTOP mọi tư thế, HP, số bay đứng yên; hết dừng hình mới tụt HP và bay số; đòn thường không có cờ stop', () => {
+  let seen = 0;
+  for (let seed = 1; seed <= 80; seed++) {
+    Anim.reset(); const P = fightP(seed), BT = Play.beats(P.battle.res).strikes;
+    BT.forEach((q, j) => {
+      const at = x => { P.battle.t = x; Anim.sync(P, place); return JSON.parse(JSON.stringify(Anim.battle(P))); };
+      if (!q.stop) { const v = at(q.ti + .02); assert.ok(!v.cur.stop, 'đòn thường không dừng'); return; }
+      seen++;
+      const a = at(q.ti + .005), b = at(q.ti + q.stop - .005), s = P.battle.res.strikes[j];
+      assert.ok(a.cur.stop && b.cur.stop, 'cờ dừng hình');
+      eq(a.U, b.U, 'tư thế đứng yên'); eq(a.hp, b.hp, 'HP chưa tụt'); eq(a.pops.map(p => p.age), b.pops.map(p => p.age), 'số chưa bay');
+      assert.ok(a.U[s.to].flinch === 1 && a.U[s.from].lunge === 1, 'đứng ở tư thế lúc trúng');
+      assert.ok(a.shake > 0 && b.shake === a.shake, 'rung bật suốt dừng hình');
+      const c = at(q.ti + q.stop + TM.DRAIN + .01);
+      assert.ok(!c.cur || !c.cur.stop); assert.strictEqual(c.hp[s.to], s.targetHp, 'tụt xong sau dừng hình');
+      const e = at(q.ti + q.stop + TM.SHAKE_TIME + .01); assert.ok(!(e.shake > 1e-6), 'rung tắt sau SHAKE_TIME');
+      // Play.battleView (không GSAP) cũng biết dừng hình
+      P.battle.t = q.ti + q.stop / 2; const o = Play.battleView(P); assert.ok(o.cur.stop); assert.strictEqual(o.hp[s.to], a.hp[s.to]);
+    });
+  }
+  assert.ok(seen >= 3, 'có đòn nặng: ' + seen);
+});
+t('rung camera: chỉ ở đòn nặng; tắt rung (on = false) thì luôn [0, 0]; mốc trúng báo đúng một lần mỗi đòn', () => {
+  let shookHeavy = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    Anim.reset(); const P = fightP(seed), st = P.battle.res.strikes, heavy = Play.beats(P.battle.res).strikes.some(q => q.stop > 0), got = [];
+    let maxOn = 0, f = 0;
+    while (P.battle) {
+      Play.update(P, 1 / 60); Anim.sync(P, place); f++;
+      got.push(...Anim.impacts(P).map(h => h.i));
+      const on = Anim.shake(P, f / 60, true), off = Anim.shake(P, f / 60, false);
+      eq(off, [0, 0], 'tắt rung'); maxOn = Math.max(maxOn, Math.abs(on[0]), Math.abs(on[1]));
+    }
+    eq(got, st.map((s, i) => i), 'mỗi đòn báo trúng một lần, đúng thứ tự');
+    if (heavy) { assert.ok(maxOn > .02 && maxOn <= Anim.SHAKE_AMP * 1.01, 'đòn nặng có rung nhẹ: ' + maxOn); shookHeavy++; }
+    else assert.strictEqual(maxOn, 0, 'trận thường không rung');
+  }
+  assert.ok(shookHeavy > 0);
+});
+t('tua lượt địch: x1/x2/x4 cùng các đòn nặng (cùng hit-stop), dừng hình ngắn lại theo tốc độ; bỏ qua thì không có hit-stop, rung, hiệu ứng', () => {
+  let tot = 0;
+  for (const [ch, seed] of [['ch2', 10], ['ch3', 14], ['ch2', 27], ['ch3', 7]]) {   // seed có quân máy đánh chí mạng / hạ gục (dò sẵn) + 1 seed thường
+    const r1 = sim(ch, seed, 1, 8), r2 = sim(ch, seed, 2, 8), r4 = sim(ch, seed, 4, 8), r0 = sim(ch, seed, 0, 8);
+    for (const r of [r2, r4, r0]) { eq(r.log, r1.log, ch + ' nhật ký'); assert.strictEqual(r.rng, r1.rng, ch + ' RNG'); }
+    eq(r2.hits, r1.hits, ch + ' x2'); eq(r4.hits, r1.hits, ch + ' x4');
+    assert.strictEqual(r0.hits.length, 0, 'bỏ qua: không mốc trúng nào hiện ra'); assert.strictEqual(r0.stopFrames + r0.shook, 0, 'bỏ qua: không dừng hình, không rung');
+    const heavy = r1.hits.filter(h => h[2]).length; tot += heavy;
+    if (heavy) { assert.ok(r1.stopFrames > 0 && r2.stopFrames < r1.stopFrames && r4.stopFrames <= r2.stopFrames, ch + ` dừng hình ngắn lại: ${r1.stopFrames} ${r2.stopFrames} ${r4.stopFrames}`); assert.ok(r4.stopFrames > 0 || r4.shook > 0, 'x4 vẫn còn chốt hạ'); }
+  }
+  assert.ok(tot > 0, 'có đòn nặng trong lượt địch');
 });
 
 console.log(n + ' test qua');

@@ -29,8 +29,22 @@ const Play = (() => {
   const ORDER = ['ta', 'dich', 'npc'], NAME = { ta: 'Phe ta', dich: 'Phe địch', npc: 'NPC' };
   // Nhịp phát lại trận (giây). Mỗi đòn: vung → trúng ở IMPACT → HP tụt trong DRAIN → nghỉ tới hết STRIKE.
   const STRIKE_TIME = .9, IMPACT = .28, DRAIN = .35, POPUP = .85, KO_TIME = .8, END_TIME = .45;
+  // Khoảnh khắc chốt hạ (GDD 1.1, tuần 6): đòn trúng chí mạng / hạ gục dừng hình HITSTOP giây ngay lúc trúng, rồi mới tụt HP, bay số,
+  // lùi về. Thời lượng này nằm TRONG đồng hồ trận (P.battle.dur) nên logic và Timeline cùng độ dài; không đổi kết quả hay số lần gọi RNG.
+  // SHAKE: biên độ rung camera (0–1, phần vẽ nhân ra toạ độ thế giới), tắt dần trong SHAKE_TIME tính từ lúc hết dừng hình.
+  const HITSTOP_CRIT = .08, HITSTOP_KO = .1, SHAKE_CRIT = .6, SHAKE_KO = .8, SHAKE_TIME = .32;
   const FOES = { ta: ['dich'], dich: ['ta', 'npc'], npc: ['dich'] };   // ai đánh được ai
-  const TIMING = { STEP_TIME, STRIKE_TIME, IMPACT, DRAIN, POPUP, KO_TIME, END_TIME };   // dùng chung với Timeline (54-anim)
+  const TIMING = { STEP_TIME, STRIKE_TIME, IMPACT, DRAIN, POPUP, KO_TIME, END_TIME, HITSTOP_CRIT, HITSTOP_KO, SHAKE_CRIT, SHAKE_KO, SHAKE_TIME };   // dùng chung với Timeline (54-anim)
+  // Đòn nặng = trúng và (chí mạng hoặc đưa mục tiêu về 0 HP). Trả về số giây dừng hình (0 nếu đòn thường / trượt).
+  const hitStop = s => !s.hit ? 0 : Math.max(s.crit ? HITSTOP_CRIT : 0, s.targetHp <= 0 ? HITSTOP_KO : 0);
+  const shakeOf = s => !s.hit ? 0 : Math.max(s.crit ? SHAKE_CRIT : 0, s.targetHp <= 0 ? SHAKE_KO : 0) + (s.crit && s.targetHp <= 0 ? .2 : 0);
+  // Nhịp của một trận từ nhật ký Core.fight: mỗi đòn { t0: bắt đầu, ti: lúc trúng, stop: dừng hình, len: STRIKE_TIME + stop, shake };
+  // tKO: hết đòn (bắt đầu rút lui); dur: độ dài cả trận. Play (P.battle.dur, battleView) và Timeline (54-anim) cùng đọc hàm này.
+  function beats(res) {
+    let t = 0;
+    const strikes = res.strikes.map(s => { const stop = hitStop(s), b = { t0: t, ti: t + IMPACT, stop, len: STRIKE_TIME + stop, shake: shakeOf(s) }; t += b.len; return b; });
+    return { strikes, tKO: t, dur: t + (res.outcome ? KO_TIME : 0) + END_TIME };
+  }
   const SPEEDS = [1, 2, 4, 0];   // nút tua lượt địch: x1 → x2 → x4 → bỏ qua → x1
   const SKIP_STEPS = 600;        // bỏ qua: tối đa số bước update trong một khung hình
 
@@ -161,7 +175,7 @@ const Play = (() => {
     const res = Core.fight(a, d, ctxOf(P, a, d));
     const growth = Core.awardCombat(a, d, res, P.data, P.rng);   // EXP / lên cấp / hạng vũ khí (39-level), hiện sau khi phát lại
     a.done = true; P.undo = null;
-    P.battle = { a, d, res, hp0, growth, t: 0, dur: res.strikes.length * STRIKE_TIME + (res.outcome ? KO_TIME : 0) + END_TIME };
+    P.battle = { a, d, res, hp0, growth, t: 0, dur: beats(res).dur };
     P.mode = 'danh'; P.targets = []; P.ver++;
     return true;
   }
@@ -177,18 +191,19 @@ const Play = (() => {
   // Ảnh chụp phát lại tại thời điểm hiện tại, cho phần vẽ: HP đang hiện, đòn đang chạy, số bay lên, quân đang rút lui.
   function battleView(P) {
     const b = P.battle; if (!b) return null;
-    const hp = Object.assign({}, b.hp0), pops = [], st = b.res.strikes;
+    const hp = Object.assign({}, b.hp0), pops = [], st = b.res.strikes, B = beats(b.res);
     let cur = null;
     st.forEach((s, j) => {
-      const t0 = j * STRIKE_TIME, k = b.t - t0;
-      if (k >= 0 && k < STRIKE_TIME) cur = { i: j, s, k, atk: Math.min(1, k / (IMPACT / .45)), impact: k >= IMPACT };
+      const { t0, stop, len } = B.strikes[j], k = b.t - t0, h = Math.max(0, k - IMPACT - stop);   // h: thời gian sau khi hết dừng hình
+      // atk: nhịp vung tuyến tính, đứng yên trong lúc dừng hình
+      if (k >= 0 && k < len) cur = { i: j, s, k, atk: Math.min(1, (Math.min(k, IMPACT) + h) / (IMPACT / .45)), impact: k >= IMPACT, stop: k >= IMPACT && k < IMPACT + stop };
       if (k >= IMPACT) {
         const prev = j ? hpAfter(st, j - 1, s.to, b.hp0) : b.hp0[s.to];
-        hp[s.to] = Math.round(prev + (s.targetHp - prev) * Math.min(1, (k - IMPACT) / DRAIN));
-        if (k < IMPACT + POPUP) pops.push({ uid: s.to, hit: s.hit, crit: s.crit, damage: s.damage, broke: s.broke, from: s.from, age: (k - IMPACT) / POPUP });
+        hp[s.to] = Math.round(prev + (s.targetHp - prev) * Math.min(1, h / DRAIN));
+        if (h < POPUP) pops.push({ uid: s.to, hit: s.hit, crit: s.crit, damage: s.damage, broke: s.broke, from: s.from, age: h / POPUP });
       }
     });
-    const tKO = st.length * STRIKE_TIME, o = b.res.outcome;
+    const tKO = B.tKO, o = b.res.outcome;
     const ko = o && b.t >= tKO ? { uid: o.uid, result: o.result, k: Math.min(1, (b.t - tKO) / KO_TIME) } : null;
     return { a: b.a, d: b.d, fc: b.res.forecast, hp, cur, pops, ko, t: b.t, dur: b.dur, exp: !cur && b.t >= tKO && b.growth ? b.growth.exp : null };
   }
@@ -221,7 +236,7 @@ const Play = (() => {
     P.lastAct = r; P.ver++;
     if (!r.ok || !r.combat || !r.combat.strikes.length) { if (r.ok) showGrowth(P, r.growth); return false; }
     const res = r.combat;
-    P.battle = { a: u, d: tg, res, hp0, growth: r.growth, t: 0, dur: res.strikes.length * STRIKE_TIME + (res.outcome ? KO_TIME : 0) + END_TIME };
+    P.battle = { a: u, d: tg, res, hp0, growth: r.growth, t: 0, dur: beats(res).dur };
     return true;
   }
 
@@ -297,5 +312,5 @@ const Play = (() => {
 
   const left = P => P.S.units.filter(u => ready(P, u)).length;
 
-  return { create, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
+  return { create, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, beats, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
 })();

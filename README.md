@@ -6,7 +6,7 @@ Nền kỹ thuật fork từ [Cinderwatch](https://github.com/kevintngo/cinderwa
 
 ![Map thử trên điện thoại](media/tuan1-dien-thoai.jpg)
 
-## Trạng thái: Tuần 6 (GSAP Timeline cho di chuyển + trận đánh, tua lượt địch); tuần 5 xong
+## Trạng thái: Tuần 6 (GSAP Timeline cho di chuyển + trận đánh, tua lượt địch, hit-stop + rung camera khi chí mạng/hạ gục); tuần 5 xong
 
 - Đã gỡ logic tower defense (`60-towers`, `61-monsters`, `62-game`).
 - Dữ liệu dạng JSON trong `data/`, được nhúng vào bản build.
@@ -27,6 +27,10 @@ Nền kỹ thuật fork từ [Cinderwatch](https://github.com/kevintngo/cinderwa
 
 ![Trận đánh bằng GSAP Timeline](media/tuan6-tran-gsap.png)
 
+- Tuần 6 mục 2 (GDD 1.1): **khoảnh khắc chốt hạ**. Đòn trúng **chí mạng** hoặc **hạ gục** dừng hình ngay lúc trúng (hit-stop: chí mạng 80 ms, hạ gục 100 ms, cả hai lấy mức lớn hơn) rồi mới tụt HP / bay số; camera rung nhẹ rồi tắt dần; chớp sáng + vệt chém (đánh gần) hoặc chớp hình sao (đánh xa) + tia lửa ở chỗ trúng (`40-fx`); tiếng trúng nặng `heavyHit` (`80-audio`). Đòn thường: vài tia lửa + tiếng chém nhẹ. Thời lượng hit-stop nằm trong đồng hồ trận: `Play.beats(res)` (36-play) tính mốc từng đòn từ nhật ký `Core.fight`, dùng chung cho `P.battle.dur`, `battleView` và Timeline (54-anim) → logic và Timeline cùng độ dài, không đổi kết quả hay số lần gọi RNG. Tua lượt địch x2/x4 vẫn có hit-stop (ngắn lại theo tốc độ), **Bỏ qua** thì không. Nút **Rung: Bật/Tắt** (dưới nút tua, ở lượt ta; phím R) nhớ qua các lần chơi (`localStorage`, trừ `#manual` luôn bật). Âm thanh hiệu ứng bật sau lần chạm/phím đầu tiên (chưa có nhạc/nền).
+
+![Chí mạng: dừng hình đúng lúc trúng](media/tuan6-chi-mang.png)
+
 ## Chạy, build, test
 
 ```bash
@@ -38,7 +42,7 @@ node tools/test_ai.js       # test AI chấm điểm + AI vs AI
 node tools/test_level.js    # test bảng class, EXP, lên cấp, hạng vũ khí
 node tools/test_save.js     # test lưu game (chiến dịch, lưu chương, lưu tạm + RNG, bản lưu hỏng)
 node tools/test_data.js     # test dữ liệu class/nhân vật/quái Ch.1–3, cơ chế quái (tuần 8), cung/nỏ đứng cao +1 tầm
-node tools/test_anim.js     # test hoạt ảnh GSAP (Timeline đi/trận khớp nhật ký, tất định theo đồng hồ game) + tua lượt địch x1/x2/x4/bỏ qua ra cùng kết quả
+node tools/test_anim.js     # test hoạt ảnh GSAP (Timeline đi/trận khớp nhật ký, tất định theo đồng hồ game) + tua lượt địch x1/x2/x4/bỏ qua ra cùng kết quả + hit-stop/rung (độ dài trận, dừng hình, tắt rung, tua)
 node tools/test_chapter.js  # test chapters.json, điều kiện thắng/thua, luật chương, luồng chương, Ch.1–3; AI vs AI 100 trận mỗi chương
 ```
 

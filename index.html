@@ -1879,8 +1879,22 @@ const Play = (() => {
   const ORDER = ['ta', 'dich', 'npc'], NAME = { ta: 'Phe ta', dich: 'Phe địch', npc: 'NPC' };
   // Nhịp phát lại trận (giây). Mỗi đòn: vung → trúng ở IMPACT → HP tụt trong DRAIN → nghỉ tới hết STRIKE.
   const STRIKE_TIME = .9, IMPACT = .28, DRAIN = .35, POPUP = .85, KO_TIME = .8, END_TIME = .45;
+  // Khoảnh khắc chốt hạ (GDD 1.1, tuần 6): đòn trúng chí mạng / hạ gục dừng hình HITSTOP giây ngay lúc trúng, rồi mới tụt HP, bay số,
+  // lùi về. Thời lượng này nằm TRONG đồng hồ trận (P.battle.dur) nên logic và Timeline cùng độ dài; không đổi kết quả hay số lần gọi RNG.
+  // SHAKE: biên độ rung camera (0–1, phần vẽ nhân ra toạ độ thế giới), tắt dần trong SHAKE_TIME tính từ lúc hết dừng hình.
+  const HITSTOP_CRIT = .08, HITSTOP_KO = .1, SHAKE_CRIT = .6, SHAKE_KO = .8, SHAKE_TIME = .32;
   const FOES = { ta: ['dich'], dich: ['ta', 'npc'], npc: ['dich'] };   // ai đánh được ai
-  const TIMING = { STEP_TIME, STRIKE_TIME, IMPACT, DRAIN, POPUP, KO_TIME, END_TIME };   // dùng chung với Timeline (54-anim)
+  const TIMING = { STEP_TIME, STRIKE_TIME, IMPACT, DRAIN, POPUP, KO_TIME, END_TIME, HITSTOP_CRIT, HITSTOP_KO, SHAKE_CRIT, SHAKE_KO, SHAKE_TIME };   // dùng chung với Timeline (54-anim)
+  // Đòn nặng = trúng và (chí mạng hoặc đưa mục tiêu về 0 HP). Trả về số giây dừng hình (0 nếu đòn thường / trượt).
+  const hitStop = s => !s.hit ? 0 : Math.max(s.crit ? HITSTOP_CRIT : 0, s.targetHp <= 0 ? HITSTOP_KO : 0);
+  const shakeOf = s => !s.hit ? 0 : Math.max(s.crit ? SHAKE_CRIT : 0, s.targetHp <= 0 ? SHAKE_KO : 0) + (s.crit && s.targetHp <= 0 ? .2 : 0);
+  // Nhịp của một trận từ nhật ký Core.fight: mỗi đòn { t0: bắt đầu, ti: lúc trúng, stop: dừng hình, len: STRIKE_TIME + stop, shake };
+  // tKO: hết đòn (bắt đầu rút lui); dur: độ dài cả trận. Play (P.battle.dur, battleView) và Timeline (54-anim) cùng đọc hàm này.
+  function beats(res) {
+    let t = 0;
+    const strikes = res.strikes.map(s => { const stop = hitStop(s), b = { t0: t, ti: t + IMPACT, stop, len: STRIKE_TIME + stop, shake: shakeOf(s) }; t += b.len; return b; });
+    return { strikes, tKO: t, dur: t + (res.outcome ? KO_TIME : 0) + END_TIME };
+  }
   const SPEEDS = [1, 2, 4, 0];   // nút tua lượt địch: x1 → x2 → x4 → bỏ qua → x1
   const SKIP_STEPS = 600;        // bỏ qua: tối đa số bước update trong một khung hình
 
@@ -2011,7 +2025,7 @@ const Play = (() => {
     const res = Core.fight(a, d, ctxOf(P, a, d));
     const growth = Core.awardCombat(a, d, res, P.data, P.rng);   // EXP / lên cấp / hạng vũ khí (39-level), hiện sau khi phát lại
     a.done = true; P.undo = null;
-    P.battle = { a, d, res, hp0, growth, t: 0, dur: res.strikes.length * STRIKE_TIME + (res.outcome ? KO_TIME : 0) + END_TIME };
+    P.battle = { a, d, res, hp0, growth, t: 0, dur: beats(res).dur };
     P.mode = 'danh'; P.targets = []; P.ver++;
     return true;
   }
@@ -2027,18 +2041,19 @@ const Play = (() => {
   // Ảnh chụp phát lại tại thời điểm hiện tại, cho phần vẽ: HP đang hiện, đòn đang chạy, số bay lên, quân đang rút lui.
   function battleView(P) {
     const b = P.battle; if (!b) return null;
-    const hp = Object.assign({}, b.hp0), pops = [], st = b.res.strikes;
+    const hp = Object.assign({}, b.hp0), pops = [], st = b.res.strikes, B = beats(b.res);
     let cur = null;
     st.forEach((s, j) => {
-      const t0 = j * STRIKE_TIME, k = b.t - t0;
-      if (k >= 0 && k < STRIKE_TIME) cur = { i: j, s, k, atk: Math.min(1, k / (IMPACT / .45)), impact: k >= IMPACT };
+      const { t0, stop, len } = B.strikes[j], k = b.t - t0, h = Math.max(0, k - IMPACT - stop);   // h: thời gian sau khi hết dừng hình
+      // atk: nhịp vung tuyến tính, đứng yên trong lúc dừng hình
+      if (k >= 0 && k < len) cur = { i: j, s, k, atk: Math.min(1, (Math.min(k, IMPACT) + h) / (IMPACT / .45)), impact: k >= IMPACT, stop: k >= IMPACT && k < IMPACT + stop };
       if (k >= IMPACT) {
         const prev = j ? hpAfter(st, j - 1, s.to, b.hp0) : b.hp0[s.to];
-        hp[s.to] = Math.round(prev + (s.targetHp - prev) * Math.min(1, (k - IMPACT) / DRAIN));
-        if (k < IMPACT + POPUP) pops.push({ uid: s.to, hit: s.hit, crit: s.crit, damage: s.damage, broke: s.broke, from: s.from, age: (k - IMPACT) / POPUP });
+        hp[s.to] = Math.round(prev + (s.targetHp - prev) * Math.min(1, h / DRAIN));
+        if (h < POPUP) pops.push({ uid: s.to, hit: s.hit, crit: s.crit, damage: s.damage, broke: s.broke, from: s.from, age: h / POPUP });
       }
     });
-    const tKO = st.length * STRIKE_TIME, o = b.res.outcome;
+    const tKO = B.tKO, o = b.res.outcome;
     const ko = o && b.t >= tKO ? { uid: o.uid, result: o.result, k: Math.min(1, (b.t - tKO) / KO_TIME) } : null;
     return { a: b.a, d: b.d, fc: b.res.forecast, hp, cur, pops, ko, t: b.t, dur: b.dur, exp: !cur && b.t >= tKO && b.growth ? b.growth.exp : null };
   }
@@ -2071,7 +2086,7 @@ const Play = (() => {
     P.lastAct = r; P.ver++;
     if (!r.ok || !r.combat || !r.combat.strikes.length) { if (r.ok) showGrowth(P, r.growth); return false; }
     const res = r.combat;
-    P.battle = { a: u, d: tg, res, hp0, growth: r.growth, t: 0, dur: res.strikes.length * STRIKE_TIME + (res.outcome ? KO_TIME : 0) + END_TIME };
+    P.battle = { a: u, d: tg, res, hp0, growth: r.growth, t: 0, dur: beats(res).dur };
     return true;
   }
 
@@ -2147,7 +2162,7 @@ const Play = (() => {
 
   const left = P => P.S.units.filter(u => ready(P, u)).length;
 
-  return { create, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
+  return { create, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, beats, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
 })();
 
 // ===== Vân Đăng · Khung kỹ năng =====
@@ -3282,7 +3297,7 @@ void main(){ float r = length(vUv); float sd = floor(vCol.a) ; float al = fract(
 
 const FX = {
   add: null, alpha: null, segs: null, decals: null,
-  parts: [], smokes: [], flames: [], timed: [], bolts: [], shake: 0, shakeK: 1, shakeX: 0, shakeY: 0, groundAt: () => 0,
+  parts: [], smokes: [], flames: [], timed: [], bolts: [], slashes: [], shake: 0, shakeK: 1, shakeX: 0, shakeY: 0, groundAt: () => 0,
 };
 function initFX() {
   FX.add = new SpriteBatch(2600, false); FX.alpha = new SpriteBatch(700, true); FX.segs = new SegBatch(600); FX.decals = new DecalBatch(40);
@@ -3324,6 +3339,12 @@ function fxExplosion(x, y, z, sc = 1) {
 }
 function fxBolt(a, b, life = .22, col = [.55, .8, 1.6], width = .09) {
   FX.bolts.push({ a: a.slice(), b: b.slice(), life, max: life, col, width, seed: Math.floor(rnd() * 1000), re: 0, pts: null });
+}
+// Vệt chém (tuần 6, GDD 1.1): một cung sáng quét ngang qua chỗ trúng, nằm trong mặt phẳng vuông góc với hướng đánh (dx, dz).
+// Đầu vệt chạy hết cung trong 40% đầu đời, đuôi đuổi theo; nét thon dần hai đầu. col: màu lõi (HDR, >1 là sáng chói).
+function fxSlash(x, y, z, dx, dz, col, life = .22, size = 1) {
+  const len = Math.hypot(dx, dz) || 1;
+  FX.slashes.push({ x, y, z, sx: -dz / len, sz: dx / len, tilt: rr(-.5, .5), life, max: life, col, size });
 }
 function addFlame(o) {
   const f = Object.assign({ size: 1, r: 1, g: 1, b: 1, embers: 1, glow: 1, on: 1, seed: rnd() * 10, acc: rnd(), layers: 1, alive: true, smoke: 0 }, o);
@@ -3390,12 +3411,24 @@ function updateFX(dt, t) {
     for (let j = 0; j < b.pts.length - 1; j++) { const p = b.pts[j], q = b.pts[j + 1]; SG.push(p[0], p[1], p[2], w, q[0], q[1], q[2], w, c[0] * 4, c[1] * 4, c[2] * 4, k); SG.push(p[0], p[1], p[2], w * 3.5, q[0], q[1], q[2], w * 3.5, c[0], c[1], c[2], k * .35); }
     if (b.fork > 0) { const p = b.pts[b.fork]; SG.push(p[0], p[1], p[2], w * .7, p[0] + b.fd[0] * .7, p[1] + b.fd[1] * .7, p[2] + b.fd[2] * .7, w * .2, c[0] * 3, c[1] * 3, c[2] * 3, k); }
   }
+  const Sl = FX.slashes;
+  for (let i = Sl.length - 1; i >= 0; i--) {
+    const q = Sl[i]; q.life -= dt; if (q.life <= 0) { swapRemove(Sl, i); continue; }
+    const k = 1 - q.life / q.max, head = Math.min(1, k / .3), tail = Math.max(0, (k - .35) / .65), N = 12, R = .95 * q.size, c = q.col, fade = 1 - k * k;
+    const pt = u => { const a = (u - .5) * 2.4 + q.tilt, cs = Math.cos(a), sn = Math.sin(a); return [q.x + q.sx * cs * R, q.y + sn * R * .8, q.z + q.sz * cs * R]; };
+    for (let j = 0; j < N; j++) {
+      const u0 = tail + (head - tail) * j / N, u1 = tail + (head - tail) * (j + 1) / N; if (u1 <= u0) continue;
+      const w0 = Math.sin(Math.PI * j / N) * .2 * q.size + .02, w1 = Math.sin(Math.PI * (j + 1) / N) * .2 * q.size + .02, p0 = pt(u0), p1 = pt(u1);
+      SG.push(p0[0], p0[1], p0[2], w0, p1[0], p1[1], p1[2], w1, 5, 5, 4.6, fade);   // lõi trắng
+      SG.push(p0[0], p0[1], p0[2], w0 * 2.6, p1[0], p1[1], p1[2], w1 * 2.6, c[0] * 1.6, c[1] * 1.6, c[2] * 1.6, fade * .6);   // quầng màu
+    }
+  }
   FX.decals.update(dt);
   FX.shake = Math.max(0, FX.shake - dt * 2.6);
   const sh = FX.shake * FX.shake * FX.shakeK; FX.shakeX = n1(t * 31, 7) * sh * .22; FX.shakeY = n1(t * 37, 9) * sh * .22;
 }
 function endFX() { FX.add.end(); FX.alpha.end(); FX.segs.end(); }
-function clearFX() { FX.parts.length = 0; FX.smokes.length = 0; FX.timed.length = 0; FX.bolts.length = 0; FX.decals.clear(); }
+function clearFX() { FX.parts.length = 0; FX.smokes.length = 0; FX.timed.length = 0; FX.bolts.length = 0; FX.slashes.length = 0; FX.decals.clear(); }
 
 
 const WX = { mesh: null, u: null, fade: 1 };
@@ -3914,6 +3947,8 @@ function rigToad(e) {
 // Trận: mỗi đòn một đoạn STRIKE_TIME: lao tới (lunge) + vung (atk) → ở IMPACT: trúng (giật lùi + chớp, HP tụt trong DRAIN)
 //       hoặc trượt (né sang bên) → số sát thương / "Trượt" bay lên trong POPUP → lùi về. Phản đòn và đánh đôi là các đòn
 //       tiếp theo trong nhật ký Core.fight. Hết đòn: bên ngã rút lui (chìm + mờ) trong KO_TIME, rồi +EXP tới hết trận.
+// Chốt hạ (GDD 1.1): đòn chí mạng / hạ gục dừng hình HITSTOP ngay lúc trúng (mọi tư thế đứng yên, số hiện nhưng chưa bay) rồi chạy
+//       tiếp; V.shake bật lúc trúng, tắt dần sau dừng hình. Mốc từng đòn lấy từ Play.beats (cùng độ dài với P.battle.dur).
 // Chạy được trong Node (tools/test_anim.js): chỉ cần biến toàn cục gsap; vị trí ô do hàm place(x, y) → {x, y, z} truyền vào.
 const Anim = (() => {
   const GS = typeof gsap !== 'undefined' ? gsap : null;
@@ -3946,42 +3981,49 @@ const Anim = (() => {
   // ----- Trận -----
   // b = P.battle { a, d, res: Core.fight, hp0, growth, dur }. Trả về { tl, V }; V là trạng thái hiển thị mà Timeline ghi vào.
   function buildBattle(b) {
-    const { STRIKE_TIME: ST, IMPACT, DRAIN, POPUP, KO_TIME } = T(), st = b.res.strikes, n = st.length, o = b.res.outcome;
+    const { STRIKE_TIME: ST, IMPACT, DRAIN, POPUP, KO_TIME, SHAKE_TIME } = T(), st = b.res.strikes, o = b.res.outcome, B = Play.beats(b.res);
     const pose = () => ({ atk: -1, lunge: 0, flinch: 0, flash: 0, dodge: 0 });
-    const V = { cur: -1, imp: 0, ko: 0, koOn: 0, exp: 0, end: 0, hp: Object.assign({}, b.hp0), U: { [b.a.uid]: pose(), [b.d.uid]: pose() }, pops: [] };
+    const V = { cur: -1, imp: 0, stop: 0, shake: 0, ko: 0, koOn: 0, exp: 0, end: 0, hp: Object.assign({}, b.hp0), U: { [b.a.uid]: pose(), [b.d.uid]: pose() }, pops: [] };
     const tl = GS.timeline({ paused: true });
     st.forEach((s, j) => {
-      const t0 = j * ST, F = V.U[s.from], D = V.U[s.to], ti = t0 + IMPACT;
+      // Mốc của đòn j (Play.beats): t0 bắt đầu, ti lúc trúng, hs = dừng hình (0 với đòn thường), tr = lúc chạy lại sau dừng hình.
+      const { t0, ti, stop: hs, len, shake } = B.strikes[j], tr = ti + hs, F = V.U[s.from], D = V.U[s.to];
       tl.set(V, on({ cur: j, imp: 0 }), t0);
-      // Lao tới + vung (nhịp vung giữ như bản trước: atk 0 → 1 trong IMPACT/.45 giây), rồi lùi về chỗ.
-      tl.fromTo(F, { atk: 0 }, on({ atk: 1, duration: IMPACT / .45, ease: 'none' }), t0);
+      // Lao tới + vung (nhịp vung atk 0 → 1 trong IMPACT/.45 giây, tuyến tính), rồi lùi về chỗ. Dừng hình: mọi thứ đứng yên ở tư thế lúc trúng.
+      const aI = .45;   // atk tại lúc trúng
+      tl.fromTo(F, { atk: 0 }, on({ atk: aI, duration: IMPACT, ease: 'none' }), t0);
+      tl.fromTo(F, { atk: aI }, on({ atk: 1, duration: IMPACT / .45 - IMPACT, ease: 'none' }), tr);
       tl.fromTo(F, { lunge: 0 }, on({ lunge: 1, duration: IMPACT, ease: 'power2.in' }), t0);
-      tl.to(F, on({ lunge: 0, duration: ST - IMPACT - .12, ease: 'power2.out' }), ti);
-      tl.set(F, on({ atk: -1 }), t0 + ST - 1e-4);
+      tl.to(F, on({ lunge: 0, duration: ST - IMPACT - .12, ease: 'power2.out' }), tr);
+      tl.set(F, on({ atk: -1 }), t0 + len - 1e-4);
       tl.set(V, on({ imp: 1 }), ti);
+      if (hs > 0) { tl.set(V, on({ stop: 1 }), ti); tl.set(V, on({ stop: 0 }), tr); }
+      // Rung camera (đòn nặng): bật ở lúc trúng, giữ trong lúc dừng hình, tắt dần trong SHAKE_TIME. Phần vẽ đọc V.shake (rung tắt → bỏ qua).
+      if (shake > 0) { tl.set(V, on({ shake }), ti); tl.fromTo(V, { shake }, on({ shake: 0, duration: SHAKE_TIME, ease: 'power2.out' }), tr); }
       if (s.hit) {
         const fl = s.crit ? 1 : .5;
-        tl.fromTo(D, { flinch: 1, flash: fl }, on({ flinch: 0, flash: 0, duration: .3, ease: 'none' }), ti);
-        tl.to(V.hp, on({ [s.to]: s.targetHp, duration: DRAIN, ease: 'power1.out' }), ti);
-      } else {   // trượt: bên bị đánh né sang bên rồi về
+        tl.set(D, on({ flinch: 1, flash: fl }), ti);
+        tl.fromTo(D, { flinch: 1, flash: fl }, on({ flinch: 0, flash: 0, duration: .3, ease: 'none' }), tr);
+        tl.to(V.hp, on({ [s.to]: s.targetHp, duration: DRAIN, ease: 'power1.out' }), tr);
+      } else {   // trượt: bên bị đánh né sang bên rồi về (đòn trượt không có dừng hình)
         tl.fromTo(D, { dodge: 0 }, on({ dodge: 1, duration: .14, ease: 'power2.out' }), ti - .1);
         tl.to(D, on({ dodge: 0, duration: .3, ease: 'power1.inOut' }), ti + .12);
       }
       const p = { uid: s.to, hit: s.hit, crit: s.crit, damage: s.damage, broke: s.broke, from: s.from, age: 0, on: 0 };
       V.pops.push(p);
-      tl.set(p, on({ on: 1 }), ti);
-      tl.fromTo(p, { age: 0 }, on({ age: 1, duration: POPUP, ease: 'none' }), ti);
-      tl.set(p, on({ on: 0 }), ti + POPUP);
+      tl.set(p, on({ on: 1, age: 0 }), ti);   // số hiện ngay lúc trúng, đứng yên trong lúc dừng hình rồi mới bay lên
+      tl.fromTo(p, { age: 0 }, on({ age: 1, duration: POPUP, ease: 'none' }), tr);
+      tl.set(p, on({ on: 0 }), tr + POPUP);
     });
-    const tKO = n * ST;
+    const tKO = B.tKO;
     tl.set(V, on({ cur: -1, imp: 0, exp: 1 }), tKO);
     if (o) { tl.set(V, on({ koOn: 1 }), tKO); tl.fromTo(V, { ko: 0 }, on({ ko: 1, duration: KO_TIME, ease: 'power1.in' }), tKO); }
     tl.set(V, on({ end: 1 }), b.dur);   // ghim độ dài Timeline = b.dur (Play kết thúc trận đúng lúc này)
-    return { tl, V };
+    return { tl, V, B };
   }
 
   // ----- Đồng bộ với Play (gọi mỗi bước của vòng lặp game, sau Play.update) -----
-  const cur = { walk: null, wk: null, battle: null, bk: null };
+  const cur = { walk: null, wk: null, battle: null, bk: null, fired: 0 };
   const clampT = (t, d) => Math.max(0, Math.min(d, Number.isFinite(t) ? t : d));
   // Tua tới t. Lần đầu (Timeline vừa dựng) phải ép vẽ: Timeline mới ở giây 0 mà tua tới 0 thì GSAP coi như không đổi, không ghi giá trị đầu.
   function seek(tl, t) { if (tl.__fresh !== false) { tl.__fresh = false; tl.render(t, false, true); } else tl.totalTime(t); }
@@ -3994,7 +4036,7 @@ const Anim = (() => {
     if (cur.walk) seek(cur.walk.tl, clampT(P.anim.t, P.anim.dur));
     if (cur.bk !== P.battle) {
       if (cur.battle) cur.battle.tl.kill();
-      cur.bk = P.battle; cur.battle = P.battle ? buildBattle(P.battle) : null;
+      cur.bk = P.battle; cur.battle = P.battle ? buildBattle(P.battle) : null; cur.fired = 0;
     }
     if (cur.battle) seek(cur.battle.tl, clampT(P.battle.t, P.battle.dur));
   }
@@ -4014,16 +4056,34 @@ const Anim = (() => {
     }
     return {
       a: b.a, d: b.d, fc: b.res.forecast, hp, U, t: b.t, dur: b.dur,
-      cur: V.cur >= 0 ? { i: V.cur, s: st[V.cur], impact: V.imp === 1 } : null,
+      cur: V.cur >= 0 ? { i: V.cur, s: st[V.cur], impact: V.imp === 1, stop: V.stop === 1 } : null, shake: V.shake,
       pops: V.pops.filter(p => p.on === 1).map(p => ({ uid: p.uid, hit: p.hit, crit: p.crit, damage: p.damage, broke: p.broke, from: p.from, age: p.age })),
       ko: o && V.koOn === 1 ? { uid: o.uid, result: o.result, k: V.ko } : null,
       exp: V.cur < 0 && V.exp === 1 && b.growth ? b.growth.exp : null,
     };
   }
+  // Mốc trúng mới qua kể từ lần gọi trước (mỗi đòn đúng một lần) → phần vẽ phát hiệu ứng / âm thanh trúng.
+  // Trả về [{ i, s, heavy, stop, shake }]. Trận bị bỏ qua (tua "Bỏ qua") bắt đầu và xong trong cùng khung, không bao giờ tới đây → không có hiệu ứng.
+  function impacts(P) {
+    const B = cur.battle, b = P.battle, out = []; if (!B || !b || cur.bk !== b) return out;
+    const st = b.res.strikes;
+    while (cur.fired < st.length && b.t >= B.B.strikes[cur.fired].ti) {
+      const j = cur.fired++, q = B.B.strikes[j]; out.push({ i: j, s: st[j], heavy: q.stop > 0, stop: q.stop, shake: q.shake });
+    }
+    return out;
+  }
+  // Rung camera đang phát: độ lệch [x, y] (đơn vị: toạ độ thế giới) theo V.shake của Timeline trận. on = false (người chơi tắt rung) → [0, 0].
+  // Nhiễu tất định theo t (đồng hồ vòng lặp game) → record.js ra cùng khung hình.
+  const SHAKE_AMP = .3;
+  function shake(P, t, on) {
+    const B = cur.battle; if (!on || !B || !P.battle || cur.bk !== P.battle || !(B.V.shake > 0)) return [0, 0];
+    const k = B.V.shake * B.V.shake * SHAKE_AMP;
+    return [(Math.sin(t * 71.3) * .6 + Math.sin(t * 43.1 + 1.7) * .4) * k, (Math.sin(t * 59.7 + .5) * .6 + Math.sin(t * 37.9 + 2.3) * .4) * k];
+  }
   // Để test / soi: Timeline đang giữ.
   const timelines = () => ({ walk: cur.walk && cur.walk.tl, battle: cur.battle && cur.battle.tl });
-  function reset() { if (cur.walk) cur.walk.tl.kill(); if (cur.battle) cur.battle.tl.kill(); cur.walk = cur.wk = cur.battle = cur.bk = null; }
-  return { ok: !!GS, buildWalk, buildBattle, sync, walk, battle, timelines, reset };
+  function reset() { if (cur.walk) cur.walk.tl.kill(); if (cur.battle) cur.battle.tl.kill(); cur.walk = cur.wk = cur.battle = cur.bk = null; cur.fired = 0; }
+  return { ok: !!GS, buildWalk, buildBattle, sync, walk, battle, impacts, shake, SHAKE_AMP, timelines, reset };
 })();
 
 // ===== Vân Đăng · Vẽ đơn vị =====
@@ -4098,6 +4158,30 @@ function drawUnits(S, t, P) {
     }
   }
 }
+
+// Hiệu ứng lúc trúng (tuần 6, GDD 1.1), gọi mỗi bước sau drawUnits. Mốc trúng do Timeline trận báo (Anim.impacts: mỗi đòn đúng một lần).
+// Đòn thường: vài tia lửa + tiếng chém nhẹ. Đòn nặng (chí mạng / hạ gục): chớp sáng + vệt chém (đánh gần) hoặc chớp hình sao (đánh xa),
+// nhiều tia lửa, tiếng trúng nặng. Chỉ là phần vẽ/âm thanh; tua "Bỏ qua" không có trận nào hiện ra nên không có hiệu ứng.
+function battleFX(S, P) {
+  for (const h of Anim.impacts(P)) {
+    const s = h.s; if (!s.hit) continue;
+    const vt = UNITS.views.find(v => v.u.uid === s.to), vf = UNITS.views.find(v => v.u.uid === s.from); if (!vt || !vf) continue;
+    const sc = (vt.look.scale || 1), x = vt.x, y = vt.y + 1.05 * sc, z = vt.z, dx = vt.x - vf.x, dz = vt.z - vf.z;
+    const far = Math.abs(vt.u.x - vf.u.x) + Math.abs(vt.u.y - vf.u.y) > 1, len = Math.hypot(dx, dz) || 1, pan = clamp((x - CAM.x) / 14, -1, 1);
+    // điểm trúng lệch nhẹ về phía người đánh
+    const hx = x - dx / len * .25, hz = z - dz / len * .25;
+    if (!h.heavy) { fxSparks(hx, y, hz, 5, 3.2, 2.6, 1.6, .7, { size: .05, life: .7 }); AU.play(far ? 'arrowHit' : 'slash', pan, .55); continue; }
+    const ko = s.targetHp <= 0, col = s.crit ? [1.6, 1.25, .55] : [1.1, 1.3, 1.7];
+    lightFlash(hx, y + .6, hz, s.crit ? 0xffd890 : 0xbfe0ff, 70 + (ko ? 30 : 0), .16 + h.stop, 6);
+    fxTimed(5, hx, y, hz, 1.1 * sc, 1.1 * sc, col[0] * 1.6, col[1] * 1.6, col[2] * 1.6, 1, .08 + h.stop);
+    if (far) fxTimed(3, hx, y, hz, 1.1 * sc, 1.1 * sc, col[0] * 3, col[1] * 3, col[2] * 3, 1, .22 + h.stop, { grow: .8 });
+    else fxSlash(hx, y, hz, dx, dz, col, .2 + h.stop, sc * (ko ? 1.25 : 1.05));
+    fxSparks(hx, y, hz, ko ? 20 : 14, 5.5, col[0] * 2, col[1] * 1.6, col[2], { size: .065 });
+    if (ko) fxDust(vt.x, vt.y, vt.z, 4, .7, { speed: 1.6 });
+    AU.play('heavyHit', pan, 1, ko ? 1 : .4);
+  }
+}
+
 
 // ===== Vân Đăng · Lớp tô ô: vùng đi được + đường đi =====
 // Chỉ đọc trạng thái Play (36-play); dựng lại hình khi P.ver đổi.
@@ -4631,7 +4715,7 @@ const PX = (() => {
 // Chữ vẽ lên canvas #hud bằng font hệ thống (font pixel 70-pixelfont chưa có dấu tiếng Việt).
 // Tên map, gợi ý, thông tin ô, nút Hết lượt / menu hành động (tuần 2).
 // Tuần 3: nút Đánh, bảng dự báo dọc 2 cột (đọc P.fc = Core.forecast), bảng phát lại trận + số sát thương bay lên (tuần 6: đọc Anim.battle).
-// Tuần 6: nút tua lượt địch (x1 · x2 · x4 · Bỏ qua) ở góc trên phải, dưới Hết lượt / Lưu tạm.
+// Tuần 6: nút tua lượt địch (x1 · x2 · x4 · Bỏ qua) ở góc trên phải, dưới Hết lượt / Lưu tạm; dưới nữa là nút Rung: Bật/Tắt (rung camera chốt hạ).
 // Số sát thương dùng font pixel 70-pixelfont (chỉ chữ số); chữ có dấu dùng font hệ thống.
 const HUD = {
   ctx: null, btns: [],
@@ -4672,6 +4756,8 @@ const HUD = {
     }
     // Nút tua lượt địch (tuần 6): luôn ở cùng chỗ khi đang trong trận, chỉnh trước được từ lượt ta.
     if (!P.over) this.button(c, this.speedLabel(P), 'tua', W - sr - pad - 104 * d, st + pad + 100 * d, 104 * d, 40 * d, Play.ffActive(P));
+    // Nút tắt rung camera (GDD 1.1): ngay dưới nút tua; chỉ hiện ở lượt ta khi rảnh tay để không vướng lúc xem trận.
+    if (!P.over && S.phase === 'ta' && !Play.busy(P) && (P.mode === 'cho' || P.mode === 'chon')) this.button(c, G.shakeOn ? 'Rung: Bật' : 'Rung: Tắt', 'rung', W - sr - pad - 104 * d, st + pad + 148 * d, 104 * d, 40 * d, false);
     let top = H - sb - pad; // mép trên của khối dưới cùng
     const sel = G.sel, bv = Anim.battle(P);   // trận đang phát: giá trị do GSAP Timeline ghi (54-anim)
     if (sel && (P.mode === 'cho' || P.mode === 'chon' || P.mode === 'menu' || P.mode === 'may')) {
@@ -5208,6 +5294,15 @@ const AU = (function () {
     const r = gn(d), rf = flt(r, 'lowpass', 170); noi(t, 1.0, rf, bufBrown); ad(r.gain, t + 0.01, 0.55 + 0.25 * p, 0.03, 0.8);
     const th = gn(d), to = osc('sine', 70, t, 0.3, th); sw(to.frequency, t, 80, 38, 0.2); ad(th.gain, t, 0.45, 0.003, 0.22);
   };
+  // Đòn chí mạng / hạ gục (tuần 6, GDD 1.1): tiếng chém + va kim loại + cú nện trầm có đuôi vang; p = 0..1 độ nặng (hạ gục nặng hơn).
+  S.heavyHit = (d, t, p) => {
+    const k = rr(0.9, 1.08), L = 1 + p * 0.5;
+    S.slash(d, t);
+    S.clash(gn(d, 0.55), t + 0.035);
+    const g = gn(d), o = osc('sine', 120 * k, t + 0.03, 0.6 * L, g); sw(o.frequency, t + 0.03, 135 * k, 42 * k, 0.32 * L); ad(g.gain, t + 0.03, 1.1, 0.003, 0.4 * L);
+    const n = gn(d), nf = flt(n, 'lowpass', 900, 0.9); noi(t + 0.03, 0.35 * L, nf); sw(nf.frequency, t + 0.03, 1400, 160, 0.25 * L); ad(n.gain, t + 0.03, 0.8, 0.002, 0.22 * L);
+    whoomp(d, t + 0.05, 0.25 + 0.2 * p, 0.35 * L);
+  };
   S.clash = (d, t) => {
     const f0 = rr(1500, 2300), lp = flt(d, 'lowpass', 7000);
     const R = [1, 1.48, 2.08, 2.57, 3.31, 4.13], A = [0.3, 0.22, 0.2, 0.13, 0.09, 0.06];
@@ -5415,6 +5510,7 @@ const AU = (function () {
     zap: [S.zap, 0.09, 0.45, 1, 1.1, 0.7],
     clash: [S.clash, 0.06, 0.25, 1, 0.4, 0.55],
     slash: [S.slash, 0.06, 0.15, 1, 0.2, 0.55],
+    heavyHit: [S.heavyHit, 0.06, 0.4, 2, 0.9, 0.9],
     ratSqueal: [S.ratSqueal, 0.09, 0.2, 0, 0.3, 0.5],
     boneRattle: [S.boneRattle, 0.07, 0.2, 1, 0.45, 0.6],
     squelch: [S.squelch, 0.08, 0.2, 1, 0.45, 0.6],
@@ -5688,6 +5784,8 @@ function camZoomBy(f) { camZoomTo(camZoomNow() * f); }
 // ===== Vân Đăng · Vòng lặp chính =====
 // Trạng thái chạy của ứng dụng (không phải logic trận). 20-post đọc G.phase.
 const G = { t: 0, phase: 'play', paused: false, speed: 1, map: null, B: null, sel: null, cursor: null, play: null, last: '' };
+// G.shakeOn (tuần 6): rung camera khi chí mạng / hạ gục; người chơi tắt được (nhớ qua các lần chơi). #manual luôn bật (mặc định).
+G.shakeOn = true;
 // Lưu game (tuần 5, 39-save): G.store = nơi lưu; G.campaign = chiến dịch đang chơi (null khi chạy map thử #map=…).
 // G.title = màn chính (Tiếp tục / Chơi mới) đang mở; G.ended = đã xử lý kết thúc trận; G.toast = thông báo ngắn.
 Object.assign(G, { store: null, campaign: null, title: null, ended: false, toast: null });
@@ -5766,6 +5864,7 @@ function hudAction(act) {
   else if (act === 'xacnhan') { ok = Play.confirm(P); if (ok) G.sel = null; }
   else if (act === 'lencap') ok = Play.dismissLevel(P);
   else if (act === 'tua') { ok = Play.nextSpeed(P); if (ok) saveSpeed(P.ff); }
+  else if (act === 'rung') { setShake(!G.shakeOn); ok = true; }
   G.last = act; return ok;
 }
 
@@ -5773,6 +5872,13 @@ function hudAction(act) {
 const FF_KEY = 'vandang.ff';
 function loadSpeed() { if (HASH.manual) return 1; try { const v = +localStorage.getItem(FF_KEY); return Play.SPEEDS.includes(v) && localStorage.getItem(FF_KEY) !== null ? v : 1; } catch (e) { return 1; } }
 function saveSpeed(v) { if (HASH.manual) return; try { localStorage.setItem(FF_KEY, String(v)); } catch (e) {} }
+// Tắt/bật rung camera (GDD 1.1, cho người nhạy cảm): nhớ như tốc độ tua; #manual luôn mặc định (bật) và không ghi.
+const SHAKE_KEY = 'vandang.shake';
+function loadShake() { if (HASH.manual) return true; try { return localStorage.getItem(SHAKE_KEY) !== '0'; } catch (e) { return true; } }
+function setShake(on) {
+  G.shakeOn = !!on; FX.shakeK = G.shakeOn ? 1 : 0; FX.shake = G.shakeOn ? FX.shake : 0;
+  if (!HASH.manual) try { localStorage.setItem(SHAKE_KEY, G.shakeOn ? '1' : '0'); } catch (e) {}
+}
 const placeOf = (x, y) => { const w = tileWorld(G.map, x, y); return { x: w.x, y: standY(G.map, x, y), z: w.z }; };
 
 function initInput() {
@@ -5787,6 +5893,9 @@ function initInput() {
     }
     p.x = e.clientX; p.y = e.clientY;
   });
+  // Âm thanh (80-audio): trình duyệt chỉ cho bật sau một thao tác của người chơi. Chỉ dùng tiếng hiệu ứng; nền/nhạc chưa bật (AU.update không chạy).
+  const sound = () => { try { AU.unlock(); } catch (e) {} };
+  el.addEventListener('pointerdown', sound); window.addEventListener('keydown', sound);
   const up = e => { const p = pts.get(e.pointerId); if (!p) return; pts.delete(e.pointerId); if (!drag && !pinch && pts.size === 0) { const act = HUD.hit(e.clientX, e.clientY); if (act) hudAction(act); else if (G.intro) hudAction('tiep'); else if (G.outro && G.play.over) hudAction('tiep_ket'); else if (!G.title) tapTile(pickTile(e.clientX, e.clientY)); } if (pts.size === 0) pinch = 0; };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', e => { pts.delete(e.pointerId); drag = 1; });
   el.addEventListener('wheel', e => { e.preventDefault(); camZoomAt(Math.exp(-e.deltaY * .0015), e.clientX * R.dpr, e.clientY * R.dpr); }, { passive: false });
@@ -5802,6 +5911,7 @@ function initInput() {
     if (e.key === 'Escape') { Play.cancel(P); G.sel = null; }
     else if (e.key === 'e' || e.key === 'E') hudAction('hetluot');
     else if (e.key === 't' || e.key === 'T') hudAction('tua');
+    else if (e.key === 'r' || e.key === 'R') hudAction('rung');
     else if (e.key === 'Enter' || e.key === ' ') tapTile(s);
     else if (e.key === 'f' || e.key === 'F' || e.key === '0') camReset();
     else if (e.key === 'ArrowUp' || e.key === 'w') m = [0, -1]; else if (e.key === 'ArrowDown' || e.key === 's') m = [0, 1];
@@ -5819,6 +5929,8 @@ function step(dt) {
   if (G.play.over && !G.ended) { G.ended = true; onBattleEnd(G.play.over); }
   if (G.toast && (G.toast.t += dt) >= G.toast.dur) G.toast = null;
   drawUnits(G.map, G.t, G.play);
+  battleFX(G.map, G.play);       // vệt chém / chớp / tia lửa / tiếng trúng ở mốc trúng (55-units)
+  { const sk = Anim.shake(G.play, G.t, G.shakeOn); FX.shakeX += sk[0]; FX.shakeY += sk[1]; }   // rung camera chốt hạ (Timeline trận); tắt rung → 0
   updateOverlay(G.play, G.t);
   const c = G.cursor; if (G.sel) { const w = tileWorld(G.map, G.sel.x, G.sel.y); c.visible = true; c.position.set(w.x, standY(G.map, G.sel.x, G.sel.y) + .04, w.z); c.material.opacity = .6 + .3 * Math.sin(G.t * 5); } else c.visible = false;
   updateBiomeLook(dt);
@@ -5883,6 +5995,7 @@ function boot() {
   const B = G.B = buildGridBoard(S, +(HASH.seed || 1));
   R.scene.add(B.group); activateGridBoard(B);
   G.play = Play.create(S, DATA, seed); Play.setSpeed(G.play, loadSpeed());
+  G.shakeOn = loadShake(); FX.shakeK = G.shakeOn ? 1 : 0;
   if (S.chapterName) G.play.banner.text = S.chapterName + ' · Lượt ' + S.turn;
   if (S.goal) { G.play.banner.sub = 'Mục tiêu: ' + Core.goalText(S.goal, DATA).win; G.play.banner.dur = 2.6; }
   if (S.mode === 'deadzone') { G.play.banner.sub = 'Vùng Chết · quân ngã sẽ chết vĩnh viễn'; G.play.banner.dur = 2.6; }

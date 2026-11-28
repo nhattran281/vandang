@@ -2,7 +2,7 @@
 // Chữ vẽ lên canvas #hud bằng font hệ thống (font pixel 70-pixelfont chưa có dấu tiếng Việt).
 // Tên map, gợi ý, thông tin ô, nút Hết lượt / menu hành động (tuần 2).
 // Tuần 3: nút Đánh, bảng dự báo dọc 2 cột (đọc P.fc = Core.forecast), bảng phát lại trận + số sát thương bay lên (tuần 6: đọc Anim.battle).
-// Tuần 6: nút tua lượt địch (x1 · x2 · x4 · Bỏ qua) ở góc trên phải, dưới Hết lượt / Lưu tạm.
+// Tuần 6: nút tua lượt địch (x1 · x2 · x4 · Bỏ qua) ở góc trên phải, dưới Hết lượt / Lưu tạm; dưới nữa là nút Rung: Bật/Tắt (rung camera chốt hạ).
 // Số sát thương dùng font pixel 70-pixelfont (chỉ chữ số); chữ có dấu dùng font hệ thống.
 const HUD = {
   ctx: null, btns: [],
@@ -43,6 +43,8 @@ const HUD = {
     }
     // Nút tua lượt địch (tuần 6): luôn ở cùng chỗ khi đang trong trận, chỉnh trước được từ lượt ta.
     if (!P.over) this.button(c, this.speedLabel(P), 'tua', W - sr - pad - 104 * d, st + pad + 100 * d, 104 * d, 40 * d, Play.ffActive(P));
+    // Nút tắt rung camera (GDD 1.1): ngay dưới nút tua; chỉ hiện ở lượt ta khi rảnh tay để không vướng lúc xem trận.
+    if (!P.over && S.phase === 'ta' && !Play.busy(P) && (P.mode === 'cho' || P.mode === 'chon')) this.button(c, G.shakeOn ? 'Rung: Bật' : 'Rung: Tắt', 'rung', W - sr - pad - 104 * d, st + pad + 148 * d, 104 * d, 40 * d, false);
     let top = H - sb - pad; // mép trên của khối dưới cùng
     const sel = G.sel, bv = Anim.battle(P);   // trận đang phát: giá trị do GSAP Timeline ghi (54-anim)
     if (sel && (P.mode === 'cho' || P.mode === 'chon' || P.mode === 'menu' || P.mode === 'may')) {

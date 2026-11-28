@@ -70,3 +70,27 @@ function drawUnits(S, t, P) {
     }
   }
 }
+
+// Hiệu ứng lúc trúng (tuần 6, GDD 1.1), gọi mỗi bước sau drawUnits. Mốc trúng do Timeline trận báo (Anim.impacts: mỗi đòn đúng một lần).
+// Đòn thường: vài tia lửa + tiếng chém nhẹ. Đòn nặng (chí mạng / hạ gục): chớp sáng + vệt chém (đánh gần) hoặc chớp hình sao (đánh xa),
+// nhiều tia lửa, tiếng trúng nặng. Chỉ là phần vẽ/âm thanh; tua "Bỏ qua" không có trận nào hiện ra nên không có hiệu ứng.
+function battleFX(S, P) {
+  for (const h of Anim.impacts(P)) {
+    const s = h.s; if (!s.hit) continue;
+    const vt = UNITS.views.find(v => v.u.uid === s.to), vf = UNITS.views.find(v => v.u.uid === s.from); if (!vt || !vf) continue;
+    const sc = (vt.look.scale || 1), x = vt.x, y = vt.y + 1.05 * sc, z = vt.z, dx = vt.x - vf.x, dz = vt.z - vf.z;
+    const far = Math.abs(vt.u.x - vf.u.x) + Math.abs(vt.u.y - vf.u.y) > 1, len = Math.hypot(dx, dz) || 1, pan = clamp((x - CAM.x) / 14, -1, 1);
+    // điểm trúng lệch nhẹ về phía người đánh
+    const hx = x - dx / len * .25, hz = z - dz / len * .25;
+    if (!h.heavy) { fxSparks(hx, y, hz, 5, 3.2, 2.6, 1.6, .7, { size: .05, life: .7 }); AU.play(far ? 'arrowHit' : 'slash', pan, .55); continue; }
+    const ko = s.targetHp <= 0, col = s.crit ? [1.6, 1.25, .55] : [1.1, 1.3, 1.7];
+    lightFlash(hx, y + .6, hz, s.crit ? 0xffd890 : 0xbfe0ff, 70 + (ko ? 30 : 0), .16 + h.stop, 6);
+    fxTimed(5, hx, y, hz, 1.1 * sc, 1.1 * sc, col[0] * 1.6, col[1] * 1.6, col[2] * 1.6, 1, .08 + h.stop);
+    if (far) fxTimed(3, hx, y, hz, 1.1 * sc, 1.1 * sc, col[0] * 3, col[1] * 3, col[2] * 3, 1, .22 + h.stop, { grow: .8 });
+    else fxSlash(hx, y, hz, dx, dz, col, .2 + h.stop, sc * (ko ? 1.25 : 1.05));
+    fxSparks(hx, y, hz, ko ? 20 : 14, 5.5, col[0] * 2, col[1] * 1.6, col[2], { size: .065 });
+    if (ko) fxDust(vt.x, vt.y, vt.z, 4, .7, { speed: 1.6 });
+    AU.play('heavyHit', pan, 1, ko ? 1 : .4);
+  }
+}
+

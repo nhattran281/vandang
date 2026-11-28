@@ -198,7 +198,7 @@ t('hạ địch: về 0 HP thì rút lui (Casual), biến khỏi bàn cờ; cùn
   };
   let r; for (let s = 1; s < 50 && !(r && r.foe.hp === 0); s++) r = play(s);                // tìm seed trúng ngay đòn đầu
   assert.strictEqual(r.foe.hp, 0); assert.ok(r.foe.retreated); assert.strictEqual(Core.unitAt(r.M, 1, 0), null);
-  run(r.P, 1); assert.ok(Play.battleView(r.P).ko); run(r.P, 10); assert.strictEqual(r.P.mode, 'cho');
+  run(r.P, Play.beats(r.P.battle.res).tKO + .05); assert.ok(Play.battleView(r.P).ko);   // tKO có tính dừng hình của đòn hạ gục run(r.P, 10); assert.strictEqual(r.P.mode, 'cho');
   const a = play(7), b = play(7); eq(a.P.battle.res.strikes, b.P.battle.res.strikes);
 });
 t('Đăng ngã khi phản đòn → thua trận, khóa thao tác', () => {

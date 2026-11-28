@@ -282,7 +282,7 @@ void main(){ float r = length(vUv); float sd = floor(vCol.a) ; float al = fract(
 
 const FX = {
   add: null, alpha: null, segs: null, decals: null,
-  parts: [], smokes: [], flames: [], timed: [], bolts: [], shake: 0, shakeK: 1, shakeX: 0, shakeY: 0, groundAt: () => 0,
+  parts: [], smokes: [], flames: [], timed: [], bolts: [], slashes: [], shake: 0, shakeK: 1, shakeX: 0, shakeY: 0, groundAt: () => 0,
 };
 function initFX() {
   FX.add = new SpriteBatch(2600, false); FX.alpha = new SpriteBatch(700, true); FX.segs = new SegBatch(600); FX.decals = new DecalBatch(40);
@@ -324,6 +324,12 @@ function fxExplosion(x, y, z, sc = 1) {
 }
 function fxBolt(a, b, life = .22, col = [.55, .8, 1.6], width = .09) {
   FX.bolts.push({ a: a.slice(), b: b.slice(), life, max: life, col, width, seed: Math.floor(rnd() * 1000), re: 0, pts: null });
+}
+// Vệt chém (tuần 6, GDD 1.1): một cung sáng quét ngang qua chỗ trúng, nằm trong mặt phẳng vuông góc với hướng đánh (dx, dz).
+// Đầu vệt chạy hết cung trong 40% đầu đời, đuôi đuổi theo; nét thon dần hai đầu. col: màu lõi (HDR, >1 là sáng chói).
+function fxSlash(x, y, z, dx, dz, col, life = .22, size = 1) {
+  const len = Math.hypot(dx, dz) || 1;
+  FX.slashes.push({ x, y, z, sx: -dz / len, sz: dx / len, tilt: rr(-.5, .5), life, max: life, col, size });
 }
 function addFlame(o) {
   const f = Object.assign({ size: 1, r: 1, g: 1, b: 1, embers: 1, glow: 1, on: 1, seed: rnd() * 10, acc: rnd(), layers: 1, alive: true, smoke: 0 }, o);
@@ -390,9 +396,21 @@ function updateFX(dt, t) {
     for (let j = 0; j < b.pts.length - 1; j++) { const p = b.pts[j], q = b.pts[j + 1]; SG.push(p[0], p[1], p[2], w, q[0], q[1], q[2], w, c[0] * 4, c[1] * 4, c[2] * 4, k); SG.push(p[0], p[1], p[2], w * 3.5, q[0], q[1], q[2], w * 3.5, c[0], c[1], c[2], k * .35); }
     if (b.fork > 0) { const p = b.pts[b.fork]; SG.push(p[0], p[1], p[2], w * .7, p[0] + b.fd[0] * .7, p[1] + b.fd[1] * .7, p[2] + b.fd[2] * .7, w * .2, c[0] * 3, c[1] * 3, c[2] * 3, k); }
   }
+  const Sl = FX.slashes;
+  for (let i = Sl.length - 1; i >= 0; i--) {
+    const q = Sl[i]; q.life -= dt; if (q.life <= 0) { swapRemove(Sl, i); continue; }
+    const k = 1 - q.life / q.max, head = Math.min(1, k / .3), tail = Math.max(0, (k - .35) / .65), N = 12, R = .95 * q.size, c = q.col, fade = 1 - k * k;
+    const pt = u => { const a = (u - .5) * 2.4 + q.tilt, cs = Math.cos(a), sn = Math.sin(a); return [q.x + q.sx * cs * R, q.y + sn * R * .8, q.z + q.sz * cs * R]; };
+    for (let j = 0; j < N; j++) {
+      const u0 = tail + (head - tail) * j / N, u1 = tail + (head - tail) * (j + 1) / N; if (u1 <= u0) continue;
+      const w0 = Math.sin(Math.PI * j / N) * .2 * q.size + .02, w1 = Math.sin(Math.PI * (j + 1) / N) * .2 * q.size + .02, p0 = pt(u0), p1 = pt(u1);
+      SG.push(p0[0], p0[1], p0[2], w0, p1[0], p1[1], p1[2], w1, 5, 5, 4.6, fade);   // lõi trắng
+      SG.push(p0[0], p0[1], p0[2], w0 * 2.6, p1[0], p1[1], p1[2], w1 * 2.6, c[0] * 1.6, c[1] * 1.6, c[2] * 1.6, fade * .6);   // quầng màu
+    }
+  }
   FX.decals.update(dt);
   FX.shake = Math.max(0, FX.shake - dt * 2.6);
   const sh = FX.shake * FX.shake * FX.shakeK; FX.shakeX = n1(t * 31, 7) * sh * .22; FX.shakeY = n1(t * 37, 9) * sh * .22;
 }
 function endFX() { FX.add.end(); FX.alpha.end(); FX.segs.end(); }
-function clearFX() { FX.parts.length = 0; FX.smokes.length = 0; FX.timed.length = 0; FX.bolts.length = 0; FX.decals.clear(); }
+function clearFX() { FX.parts.length = 0; FX.smokes.length = 0; FX.timed.length = 0; FX.bolts.length = 0; FX.slashes.length = 0; FX.decals.clear(); }

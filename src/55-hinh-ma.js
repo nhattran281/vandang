@@ -1,0 +1,77 @@
+// ===== Vân Đăng · Tạo hình nhóm MA (tuần 7 mục 1, GDD 7 + 8) =====
+// Chỉ là phần vẽ. Ma: bán trong suốt (vật liệu riêng MAT.ma), ánh lạnh, LƯỚT NỔI trên mặt đất / mặt nước — không có chân,
+// không dáng đi bộ; thân dưới tan thành dải khói. U ám chứ không ghê rợn: không máu me, mặt bị tóc/bóng che.
+// Dạng theo look.form (data/units.json): da (Ma da) · tranh (Ma trành) · de (Ma đè). Mỗi dạng = thân + tay + đuôi khói.
+const HM = {};
+
+function initHinhMa() {
+  const m = MAT.ma = litMaterial('inst'); m.transparent = true; m.opacity = .74; m.depthWrite = false;
+  const G = { mat: m, shadow: false }, B = (f, cap, rad) => new PartBatch(f, cap, Object.assign({ rad }, G));
+  // Thân dưới tan khói: ống thuôn mở đáy, mép dưới gợn theo nhiễu
+  const tail = (S, r, h, y, c, sd) => S.add(gCyl(8, 1.6, true), { s: [r * .45, h, r * .4], p: [0, y, 0], c, l: L_CLOTH, dbl: true, emis: .14, jit: 0,
+    deform: v => { if (v.y < 0) { const j = .6 + .7 * vnoise(Math.atan2(v.z, v.x) * 2.5 + sd, 1, 9); v.x *= j; v.z *= j; v.y *= .8 + .5 * j; } }, cf: v => .45 + .55 * sat(v.y * 1.6 + .6) });
+
+  // Ma da: bóng người tóc rũ ướt che kín mặt, da xanh tái, rong rêu quấn tay, nửa người chìm như dưới nước
+  {
+    const sk = C(0x8fc4c0), skD = C(0x5a8c8c), hair = C(0x0b1412), rong = C(0x3c7a40);
+    HM.da = {
+      body: B(S => {
+        S.add(gCyl(8, .8, false), { s: [.2, .5, .16], p: [0, .62, .02], c: sk, l: L_PLAIN, emis: .14, r: [.25, 0, 0] });
+        S.sph(.13, 0, .95, .12, sk, { emis: .14, w: 7, h: 5 });
+        // tóc dài rũ xuống trước mặt và sau lưng
+        S.add(gDome(8, 4), { s: [.15, .12, .15], p: [0, 1.0, .11], c: hair, emis: .1 });
+        for (let i = -3; i <= 3; i++) { S.box(.045, .42 + (i & 1) * .08, .03, i * .04, .78, .25 - Math.abs(i) * .02, hair, { jit: .1, sway: .4 }); S.box(.05, .5, .03, i * .042, .74, -.02, hair, { jit: .1, sway: .4 }); }
+        for (const s of [-1, 1]) S.box(.02, .02, .02, s * .035, .92, .265, C(0x9ff0ff), { emis: .9, jit: 0 });
+      }, 8, .3),
+      tail: B(S => tail(S, .5, .55, 0, skD, 2), 8, .3),
+      arm: B(S => { S.seg([0, 0, 0], [0, -.14, .32], .05, .035, sk, { n: 5, emis: .14 }); for (let k = -1; k <= 1; k++) S.seg([k * .02, -.14, .32], [k * .045, -.22, .42], .01, .005, skD, { n: 3 });
+        for (const [a, b] of [[.05, .15], [.18, .28]]) S.seg([.04, -.02 - a * .4, a], [.05, -.16 - b * .5, b], .012, .006, rong, { n: 3, sway: .5 }); }, 16, .1),
+      o: { hover: .14, shX: .17, shY: .82, shZ: .1, tailY: .48, arm: -.35 },
+    };
+  }
+  // Ma trành: hồn người xám mờ, áo nâu sờn rách gấu, đầu gục, đôi đốm mắt vàng như mắt hổ, dây trói cổ thả dài
+  {
+    const sk = C(0xb4b8b0), robe = C(0x8a6a48), robeD = C(0x5e4834), eye = C(0xffc030), rope = C(0xa8946a);
+    HM.tranh = {
+      body: B(S => {
+        S.box(.3, .42, .2, 0, .66, 0, robe, { l: L_CLOTH, emis: .1, r: [.15, 0, 0] });
+        S.box(.36, .08, .22, 0, .86, -.01, robeD, { l: L_CLOTH, emis: .1 });
+        S.box(.2, .21, .2, 0, 1.0, .07, sk, { emis: .14, r: [.45, 0, 0] });
+        for (const s of [-1, 1]) S.box(.035, .028, .02, s * .05, .99, .18, eye, { emis: 1.2, jit: 0 });
+        S.cyl(.12, .03, 0, .9, .03, rope, { n: 6 }); S.seg([0, .89, .13], [.02, .55, .3], .01, .01, rope, { n: 3, sway: .3 }); S.seg([.02, .55, .3], [.05, .3, .26], .01, .01, rope, { n: 3, sway: .4 });
+      }, 12, .3),
+      tail: B(S => { tail(S, .48, .62, 0, robeD, 7); for (const a of [.4, 1.9, 3.1, 4.6]) S.box(.06, .16, .02, Math.sin(a) * .15, -.18, Math.cos(a) * .13, robe, { l: L_CLOTH, r: [0, a, 0], sway: .5 }); }, 12, .3),
+      arm: B(S => { S.seg([0, 0, 0], [0, -.34, .06], .05, .04, robe, { n: 5, l: L_CLOTH }); S.box(.06, .08, .06, 0, -.38, .07, sk, { emis: .14 }); }, 24, .1),
+      o: { hover: .18, shX: .18, shY: .84, shZ: 0, tailY: .48, arm: .15 },
+    };
+  }
+  // Ma đè: khối bóng tối lùn bè, không mặt, hai tay dài buông chạm đất, hơi lạnh tỏa quanh
+  {
+    const dk = C(0x4a3e6a), dkL = C(0x6a5a90), cold = C(0x8fb0ff);
+    HM.de = {
+      body: B(S => {
+        S.ico(.36, 0, .48, 0, dk, { sc: [1.2, .95, 1], d: 1, emis: .12 }); S.ico(.22, 0, .82, .06, dkL, { sc: [1.1, .8, 1], d: 1, emis: .12 });
+        S.ico(.1, 0, .92, .2, C(0x0a0810), { sc: [1.4, .5, .4], d: 0, jit: 0 });   // khoảng trống thay mặt
+        for (const [x, y, z] of [[.3, .75, .1], [-.28, .7, .15], [.1, 1.0, -.1], [-.2, .95, -.05]]) S.ico(.025, x, y, z, cold, { d: 0, emis: .7, jit: 0 });
+      }, 8, .4),
+      tail: B(S => tail(S, .9, .45, .02, dk, 4), 8, .4),
+      arm: B(S => { S.seg([0, 0, 0], [0, -.35, .12], .07, .05, dk, { n: 5, emis: .12 }); S.seg([0, -.35, .12], [0, -.62, .2], .05, .03, dkL, { n: 5, emis: .12 });
+        for (let k = -1; k <= 1; k++) S.seg([0, -.62, .2], [k * .06, -.72, .27], .016, .006, dkL, { n: 3 }); }, 16, .15),
+      o: { hover: .12, shX: .38, shY: .66, shZ: .05, tailY: .3, arm: -.1 },
+    };
+  }
+}
+
+// Lướt nổi: bập bềnh, thân ngả theo hướng lướt; đánh = lao người tới + vươn hai tay; trúng đòn = giật ngửa ra sau.
+function veMa(e, look) {
+  const K = HM[look.form] || HM.tranh, o = K.o, s = e.scale || 1, fl = e.flash || 0, d = e.dim || null, t = SH.uTime.value + (e.lseed || 0);
+  const at = e.atk >= 0 ? Math.sin(e.atk * PI) : 0, fz = e.flinch || 0, fw = at * .32 * s;
+  const x = e.x + Math.sin(e.yaw) * fw, z = e.z + Math.cos(e.yaw) * fw;
+  const M0 = xf(_M[0], null, x, e.y + (o.hover + Math.sin(t * 2.1) * .06 + at * .08) * s, z, .18 * e.mv + at * .35 - fz * .45, e.yaw, Math.sin(t * 1.3) * .06, s, s, s);
+  K.body.put(M0, fl, d);
+  K.tail.put(xf(_M[1], M0, 0, o.tailY, -.04 * e.mv, -.25 * e.mv - .1 * at, Math.sin(t * 1.7) * .25, Math.sin(t * 2.3) * .08), fl, d);
+  for (const sd of [-1, 1]) K.arm.put(xf(_M[sd > 0 ? 2 : 3], M0, sd * o.shX, o.shY, o.shZ, o.arm + Math.sin(t * 1.6 + sd) * .18 - at * 1.1 + fz * .6, sd * -.15, sd * .08), fl, d);
+  // đốm ma trơi bay quanh (ánh lạnh): vị trí cho lửa / đèn của quân (55-units)
+  RIGOUT.torch.set(Math.cos(t * .9) * .45, .9 + Math.sin(t * 1.7) * .12, Math.sin(t * .9) * .45).applyMatrix4(M0);
+  return M0;
+}

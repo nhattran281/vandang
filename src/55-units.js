@@ -1,10 +1,22 @@
 // ===== Vân Đăng · Vẽ đơn vị =====
-// Dựng nhân vật bằng bộ phận có sẵn của Cinderwatch (50-rig người, 51-bestiary quái). Rig, màu, vũ khí, phụ kiện
-// đọc từ "look" trong data/units.json (xem units.json → _look). Hình dáng hiện là tạm; dựng nhân vật riêng ở tuần 7.
+// Tạo hình theo NHÓM (tuần 7, GDD 7): look.rig trong data/units.json → nhóm người / ma / yêu thú; look.form chọn dạng
+// trong nhóm (55-hinh-nguoi.js, 55-hinh-ma.js, 55-hinh-yeu.js). Rig / dạng chưa dựng riêng thì dùng bộ phận Cinderwatch cũ.
+// Tên rig giữ khớp với Core.LOOK_RIGS (34-core.js, logic không đổi).
 const UNITS = { views: [], torch: [] };
-// look.rig → hàm vẽ. Rig người dùng chung rigHuman với bộ phận theo kiểu (giữ khớp với Core.LOOK_RIGS ở 34-core.js).
-const HUMAN_RIGS = ['foot', 'ogre', 'skel', 'golem'];
+const RIG_GROUP = { foot: 'nguoi', ogre: 'nguoi', skel: 'nguoi', golem: 'nguoi', wraith: 'ma', wisp: 'ma', wolf: 'yeu', toad: 'yeu', spider: 'yeu', bat: 'yeu', rat: 'yeu', slime: 'yeu' };
 const BEAST_RIGS = { wraith: e => rigWraith(e), wolf: e => rigWolf(e), toad: e => rigToad(e), wisp: e => rigWisp(e), spider: e => rigSpider(e), bat: e => rigBat(e), rat: e => rigRat(e), slime: e => rigSlime(e) };
+// Nhóm của một look (dùng cho vẽ + công cụ chụp ảnh).
+function lookGroup(look) { return RIG_GROUP[look.rig || 'foot'] || 'nguoi'; }
+// Hàm vẽ của một look: dạng riêng nếu có, không thì rig cũ.
+function lookDraw(look) {
+  const g = lookGroup(look), rig = look.rig || 'foot';
+  if (g === 'ma' && HM[look.form]) return e => veMa(e, look);
+  if (g === 'yeu' && HY[look.form]) return e => veYeu(e, look);
+  if (g === 'nguoi') return e => veNguoi(e, look);
+  return BEAST_RIGS[rig] ? e => { if (e.atk >= 0) e.flinch = -Math.sin(e.atk * PI) * .6; BEAST_RIGS[rig](e); } : e => veNguoi(e, look);   // quái cũ: chồm tới thay cho đòn
+}
+// Gọi một lần từ initKits (50-rig). soupRng riêng để thêm bộ phận không đổi hình map (cây, đá dùng chung soupRng).
+function initHinh() { const sv = soupRng; soupRng = makeRng(4207); try { initHinhNguoi(); initHinhMa(); initHinhYeu(); } finally { soupRng = sv; } }
 // Cờ bộ phận/dáng của rig người lấy thẳng từ look.
 const LOOK_FLAGS = ['helm', 'plate', 'robe', 'hood', 'bow', 'drum', 'wraps', 'crown', 'keg', 'standard', 'shamble', 'claw', 'heavy'];
 
@@ -12,8 +24,11 @@ function initUnitViews(S) {
   UNITS.views.length = 0;
   for (const u of S.units) {
     const look = (DATA.units.templates[u.tpl] || {}).look || {};
-    const v = { u, look, seed: u.uid * 1.7, yaw: u.side === 'dich' ? 0 : PI, x: 0, y: 0, z: 0, flame: null, light: null };
-    if (look.lantern) {
+    const v = { u, look, draw: lookDraw(look), group: lookGroup(look), seed: u.uid * 1.7, yaw: u.side === 'dich' ? 0 : PI, x: 0, y: 0, z: 0, flame: null, light: null };
+    if (v.group === 'ma' && HM[look.form]) {   // ma trơi: đốm lửa lạnh nhỏ bay quanh ma
+      v.flame = addFlame({ x: 0, y: 0, z: 0, size: .07, r: .45, g: 1.5, b: 1.2, embers: .15, glow: .45 });
+      v.light = { lI: 3, lx: 0, ly: 0, lz: 0, lCol: 0x7fffd0, lseed: u.uid, alive: true };
+    } else if (look.lantern) {
       v.flame = addFlame({ x: 0, y: 0, z: 0, size: .16, r: .35, g: .75, b: 1.8, embers: .4, glow: .7 });
       v.light = { lI: 9, lx: 0, ly: 0, lz: 0, lCol: 0x5aa8ff, lseed: u.uid, alive: true };
     } else if (look.torch) {
@@ -47,24 +62,24 @@ function drawUnits(S, t, P) {
       atk = q.atk; flinch = q.flinch; flash = q.flash;
       v.y -= ko * 1.6;
     }
-    // Đã đi: tối và lạnh màu đi (kiểu FE: quân xám = hết lượt).
-    let tint = look.tint || null;
-    if (u.done && !a && !inFight) tint = tint ? [tint[0] * .45, tint[1] * .45, tint[2] * .5] : [.45, .45, .5];
-    if (ko) { const f = 1 - ko * .8; tint = tint ? tint.map(c => c * f) : [f, f, f]; }
+    // Đã đi: tối và lạnh màu đi (kiểu FE: quân xám = hết lượt). dim nhân vào mọi bộ phận (cả phụ kiện), tint là màu áo.
+    let dim = null;
+    if (u.done && !a && !inFight) dim = [.45, .45, .5];
+    if (ko) { const f = 1 - ko * .8; dim = dim ? dim.map(c => c * f) : [f, f, f]; }
+    const t0 = look.tint || null, tint = t0 && dim ? t0.map((c, i) => c * dim[i]) : (t0 || dim);
     const breath = Math.sin(t * 1.8 + v.seed) * .04;
     const e = {
       x: v.x, y: v.y, z: v.z, yaw: v.yaw + Math.sin(t * .4 + v.seed) * .08, mv: a ? 1 : picked ? .25 : 0, ph: t * (a ? 9 : 4) + v.seed, atk, flinch, flash,
-      scale: (look.scale || 1) * 1.8, tint, lseed: v.seed,
+      scale: (look.scale || 1) * 1.8, tint, dim, lseed: v.seed,
       weapon: look.weapon ? I[look.weapon] : null, wScale: look.weapon === 'greatsword' ? .8 : 1,
       shield: look.shield ? I[look.shield] : null,
-      torch: !!(look.torch || look.lantern), stoop: breath,
+      torch: !!(look.torch || (look.lantern && !look.back)), stoop: breath,
     };
     for (const f of LOOK_FLAGS) e[f] = !!look[f];
     if (look.staff) e.staff = true;
-    const rig = look.rig || 'foot';
-    if (BEAST_RIGS[rig]) { if (atk >= 0) e.flinch = -Math.sin(atk * PI) * .6; BEAST_RIGS[rig](e); }   // quái không có dáng vung: chồm tới thay cho đòn
-    else { const k = HUMAN_RIGS.includes(rig) ? rig : 'foot'; rigHuman(KIT[k], SPEC[k], e); }
-    if (v.flame && !BEAST_RIGS[rig]) {
+    RIGOUT.torch.set(v.x, v.y + 1.6, v.z);
+    v.draw(e);   // nhóm người / ma / yêu thú (55-hinh-*.js); mỗi hàm đặt RIGOUT.torch = chỗ lửa của quân (đuốc, đèn lồng, ma trơi)
+    if (v.flame) {
       const q = RIGOUT.torch; v.flame.x = q.x; v.flame.y = q.y; v.flame.z = q.z; v.flame.on = 1;
       v.light.lx = q.x; v.light.ly = q.y + .3; v.light.lz = q.z; v.light.alive = true; UNITS.torch.push(v.light);
     }

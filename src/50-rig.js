@@ -4,7 +4,7 @@ class PartBatch {
   constructor(build, cap, o = {}) {
     const S = new Soup(); build(S); const geo = S.build();
     this.cap = cap; this.n = 0;
-    const m = this.mesh = new THREE.InstancedMesh(geo, MAT.inst, cap);
+    const m = this.mesh = new THREE.InstancedMesh(geo, o.mat || MAT.inst, cap);   // o.mat: vật liệu riêng (vd ma bán trong suốt, 55-hinh-ma)
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); m.instanceColor.setUsage(THREE.DynamicDrawUsage);
     this.flash = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1); this.flash.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('aFlash', this.flash);
@@ -153,6 +153,7 @@ function initKits() {
   KIT.rubble = new PartBatch(S => { S.rock(.14, 0, 0, 0, COL.stone, {}); }, 160, { rad: .1 });
   KIT.plank = new PartBatch(S => { S.box(.12, .6, .05, 0, 0, 0, COL.wood, { l: L_WOOD }); }, 100, { rad: .08 });
   initBestiary();
+  initHinh();   // tạo hình theo nhóm người / ma / yêu thú (55-hinh-*.js, tuần 7)
 }
 
 const SPEC = {
@@ -163,6 +164,8 @@ const SPEC = {
 const RIGOUT = { headM: _M[3], handR: new THREE.Vector3(), handL: new THREE.Vector3(), tip: new THREE.Vector3(), torch: new THREE.Vector3() };
 function rigHuman(kit, sp, e) {
   const s = e.scale || 1, mv = e.mv, ph = e.ph, fl = e.flash || 0, tint = e.tint || null, fz = e.flinch || 0;
+  // Màu theo bộ phận (tuần 7): áo = tint, da (đầu, cẳng tay) = tintSkin, quần (chân) = tintLeg; thiếu thì dùng tint như cũ.
+  const tS = e.tintSkin === undefined ? tint : e.tintSkin, tL = e.tintLeg === undefined ? tint : e.tintLeg;
   const sw = Math.sin(ph) * sp.stride * mv, cw = Math.cos(ph);
   let twist = Math.sin(ph) * .12 * mv, lean = sp.lean * mv + sp.stoop, lunge = 0, dip = 0;
   let shR = .25 * sw - .15, elR = -.35, bladeA = .55, shL = -.7 * sw - .1, elL = -.3, rzR = -.1, rzL = .1;
@@ -174,8 +177,10 @@ function rigHuman(kit, sp, e) {
   if (e.staff) { shR = -.75; elR = -.95; bladeA = .12; }
   if (e.cast > 0) { const u = easeInOut(Math.min(1, e.cast * 1.6)); shR = lerp(shR, -2.7, u); elR = lerp(elR, -.25, u); shL = lerp(shL, -2.3, u); elL = lerp(elL, -.4, u); }
   if (e.drum) { const b = Math.sin(e.beat || 0); shR = -.95 - .5 * Math.max(0, b); elR = -1.15; shL = -.95 - .5 * Math.max(0, -b); elL = -1.15; bladeA = .9; }
+  if (e.flute) { const b = .06 * Math.sin(ph * 1.3); shR = -1.75 + b; elR = -1.55; shL = -1.45 - b; elL = -1.75; rzR = -.35; rzL = .45; bladeA = .2; }   // thổi sáo ngang miệng
+  if (e.pole) { shR = -.55 + .15 * sw; elR = -.9; bladeA = .95; }   // vũ khí cán dài: dựng chéo trước người
   let atk = e.atk;
-  if (e.bow) {
+  if (e.bow || e.xbow) {
     const d = e.draw || 0; shL = -HPI + (e.pitch || 0); elL = -.05; rzL = .05; shR = -HPI + (e.pitch || 0) + .1; elR = -.2 - d * 1.9; twist = .2 + d * .25; atk = -1;
   }
   if (atk >= 0) {
@@ -191,25 +196,25 @@ function rigHuman(kit, sp, e) {
   const M2 = xf(_M[2], M1, 0, sp.pelvisH, 0, lean * .6 - fz * .4, twist, 0);
   kit.torso.put(M2, fl, tint);
   const M3 = xf(_M[3], M2, 0, sp.torsoH, 0, -lean * .6 - fz * .35 + (e.shamble ? Math.sin(ph * 2) * .05 : 0), -twist * .8, e.shamble ? Math.sin(ph) * .1 * mv : 0);
-  kit.head.put(M3, fl, tint);
+  kit.head.put(M3, fl, tS);
   const M4 = xf(_M[4], M2, sp.shX, sp.shY, 0, shL + fz * .5, 0, rzL + fz * .3), M5 = xf(_M[5], M4, 0, -sp.uArm, 0, elL, 0, 0);
-  kit.uArm.put(M4, fl, tint); kit.lArm.put(M5, fl, tint);
+  kit.uArm.put(M4, fl, tint); kit.lArm.put(M5, fl, tS);
   const M6 = xf(_M[6], M2, -sp.shX, sp.shY, 0, shR + fz * .4, 0, rzR - fz * .3), M7 = xf(_M[7], M6, 0, -sp.uArm, 0, elR, 0, 0);
-  kit.uArm.put(M6, fl, tint); kit.lArm.put(M7, fl, tint);
+  kit.uArm.put(M6, fl, tint); kit.lArm.put(M7, fl, tS);
   RIGOUT.handR.set(0, -sp.lArm, 0).applyMatrix4(M7); RIGOUT.handL.set(0, -sp.lArm, 0).applyMatrix4(M5);
   const I = KIT.item, psiR = shR + elR + fz * .4, psiL = shL + elL + fz * .5;
-  if (e.weapon) { const M8 = xf(_M[8], M7, 0, -sp.lArm, 0, bladeA - psiR, 0, 0, e.wScale || 1, e.wScale || 1, e.wScale || 1); e.weapon.put(M8, fl, null); RIGOUT.tip.set(0, .6, 0).applyMatrix4(M8); }
-  if (e.shield) { const M9 = xf(_M[9], M5, .04, -sp.lArm * .6, .06, -psiL + .05, .25, 0); e.shield.put(M9, fl, e.shieldTint || null); }
-  if (e.torch) { const M9 = xf(_M[9], M5, 0, -sp.lArm, 0, .25 - psiL, 0, 0); I.torch.put(M9, 0, null); RIGOUT.torch.set(0, .46, 0).applyMatrix4(M9); }
-  if (e.bow) { const M9 = xf(_M[9], M5, 0, -sp.lArm, 0, HPI + .0, 0, 0); I.bow.put(M9, fl, null); }
-  if (e.helm) I.helm.put(M3, fl, null);
-  if (e.plate) I.plate.put(M2, fl, null);
-  if (e.hood) I.hood.put(M3, fl, null); if (e.robe) I.robe.put(M2, fl, null); if (e.drum) I.drum.put(M2, fl, null); if (e.standard) I.standard.put(M2, 0, null);
-  if (e.keg) I.keg.put(M2, fl, null); if (e.wraps) { I.wraps.put(M2, fl, null); I.wrapHead.put(M3, fl, null); } if (e.crown) I.crown.put(M3, fl, null);
+  if (e.weapon) { const M8 = xf(_M[8], M7, 0, -sp.lArm, 0, bladeA - psiR, 0, 0, e.wScale || 1, e.wScale || 1, e.wScale || 1); e.weapon.put(M8, fl, e.dim || null); RIGOUT.tip.set(0, .6, 0).applyMatrix4(M8); }
+  if (e.shield) { const M9 = xf(_M[9], M5, .04, -sp.lArm * .6, .06, -psiL + .05, .25, 0); e.shield.put(M9, fl, e.shieldTint || e.dim || null); }
+  if (e.torch) { const M9 = xf(_M[9], M5, 0, -sp.lArm, 0, .25 - psiL, 0, 0); I.torch.put(M9, 0, e.dim || null); RIGOUT.torch.set(0, .46, 0).applyMatrix4(M9); }
+  if (e.bow) { const M9 = xf(_M[9], M5, 0, -sp.lArm, 0, HPI + .0, 0, 0); I.bow.put(M9, fl, e.dim || null); }
+  if (e.helm) I.helm.put(M3, fl, e.dim || null);
+  if (e.plate) I.plate.put(M2, fl, e.dim || null);
+  if (e.hood) I.hood.put(M3, fl, e.dim || null); if (e.robe) I.robe.put(M2, fl, e.dim || null); if (e.drum) I.drum.put(M2, fl, e.dim || null); if (e.standard) I.standard.put(M2, 0, e.dim || null);
+  if (e.keg) I.keg.put(M2, fl, e.dim || null); if (e.wraps) { I.wraps.put(M2, fl, e.dim || null); I.wrapHead.put(M3, fl, e.dim || null); } if (e.crown) I.crown.put(M3, fl, e.dim || null);
   const kL = Math.max(0, cw) * 1.0 * mv, kR = Math.max(0, -cw) * 1.0 * mv;
   const M10 = xf(_M[10], M1, sp.hipX, 0, 0, -sw - kL * .25, 0, 0), M11 = xf(_M[11], M10, 0, -sp.uLeg, 0, kL, 0, 0);
   const M12 = xf(_M[12], M1, -sp.hipX, 0, 0, sw - kR * .25, 0, 0), M13 = xf(_M[13], M12, 0, -sp.uLeg, 0, kR, 0, 0);
-  kit.uLeg.put(M10, fl, tint); kit.lLeg.put(M11, fl, tint); kit.uLeg.put(M12, fl, tint); kit.lLeg.put(M13, fl, tint);
+  kit.uLeg.put(M10, fl, tL); kit.lLeg.put(M11, fl, tL); kit.uLeg.put(M12, fl, tL); kit.lLeg.put(M13, fl, tL);
   return M3;
 }
 function rigRat(e) {

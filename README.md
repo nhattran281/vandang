@@ -8,7 +8,7 @@ Nền kỹ thuật fork từ [Cinderwatch](https://github.com/kevintngo/cinderwa
 
 **Chơi ngay:** https://nhattran281.github.io/vandang/ (GitHub Pages, nhánh `main`).
 
-## Trạng thái: Bản 0.1 (hết tuần 6: GSAP Timeline cho di chuyển + trận đánh, tua lượt địch, hit-stop + rung camera; đa ngôn ngữ Việt/Anh, Nhạc khí của Cuội, menu Kỹ năng; UX mobile + checklist phát hành)
+## Trạng thái: Bản 0.1 + tuần 7 (tạo hình nhân vật theo nhóm người / ma / yêu thú) — hết tuần 6: GSAP Timeline cho di chuyển + trận đánh, tua lượt địch, hit-stop + rung camera; đa ngôn ngữ Việt/Anh, Nhạc khí của Cuội, menu Kỹ năng; UX mobile + checklist phát hành)
 
 - Đã gỡ logic tower defense (`60-towers`, `61-monsters`, `62-game`).
 - Dữ liệu dạng JSON trong `data/`, được nhúng vào bản build.
@@ -39,6 +39,11 @@ Nền kỹ thuật fork từ [Cinderwatch](https://github.com/kevintngo/cinderwa
 
 - Tuần 6 mục 3 (GDD 1.1, 10): **UX mobile + phát hành Bản 0.1.** Checklist rút từ 3 skill của `threejs-game-skills` (không cài) ở `tools/CHECKLIST-0.1.md`. HUD: mọi nút cao ≥ 44 CSS px, cột nút góc trên phải cố định (Hết lượt · Lưu tạm · Tua · Cài đặt, cách 8 px); chữ nhỏ nhất 12 px, gợi ý/mục tiêu dài **xuống dòng** thay vì ép co chữ; **nút hành động luôn sát đáy** (vùng ngón cái), thanh ◀ ▶ ngay trên, bảng dự báo / thông tin / danh sách kỹ năng ở trên cùng và **tự dời** (trên-trái → phải; màn ngang có bản hẹp 320 px cạnh cột nút) khi che quân/ô đang chọn hay đang giao tranh (`HUD.place`, giữ chỗ suốt một trận); số sát thương bắt đầu cao hơn đầu quân; màn chính màn ngang thấp xếp nút 2 cột. `index.html` kèm nguyên văn thông báo MIT của Cinderwatch. Bot chơi thử Ch.1 → Ch.3 chỉ bằng chạm cảm ứng (`tools/bot_play.js`).
 
+- Tuần 7 mục 1 (GDD 7 "Nguyên tắc tạo hình"): **tạo hình nhân vật theo nhóm**. `look.rig` trong `data/units.json` chọn nhóm (`RIG_GROUP`, `src/55-units.js`): **người** (`src/55-hinh-nguoi.js`: kit đầu trần tóc búi; áo = `tint`, quần = `tint2`; khe phụ kiện `hat` · `coat` · `back` · `wrist` · `beard` · `flute` · `xbow`), **ma** (`src/55-hinh-ma.js`: vật liệu bán trong suốt `MAT.ma`, ánh lạnh, lướt nổi không chân, đốm ma trơi bay quanh) và **yêu thú** (`src/55-hinh-yeu.js`: dáng bốn chân, to hẳn quân thường); `look.form` chọn dạng trong nhóm (`da` · `tranh` · `de` · `hum`). Đăng: đèn lồng lửa xanh trên cần sau lưng + đại đao, giáp vảy đồng đan bùa · Linh: áo tứ thân chàm, khăn mỏ quạ, chỉ đỏ có chuông · Trấn: giáp nặng vai to, mũ trụ tua đỏ, râu bạc, khiên · Cuội: nón mê rách, áo the, sáo thổi ngang, đàn nguyệt sau lưng · Hùng Nỏ: khăn xanh, áo chàm lá, nỏ tay · lính Đăng Viện: áo đỏ gạch huy hiệu đèn vàng, nón chóp đen (kiếm / giáo / cung + ống tên) · Ma da tóc rũ che mặt, rong quấn tay · Ma trành áo nâu sờn, mắt vàng, dây trói cổ · Ma đè khối bóng tím không mặt, tay dài chạm đất · Hùm tinh vằn than, mắt lân tinh, khói đen bốc từ vằn. Hoạt ảnh GSAP (đi, đánh, né, hit-stop) áp nguyên lên rig mới; logic `34`–`39` không đổi. Ảnh: `tools/shot_units.js` (từng quân ở 390×844 và màn ngang, cỡ thường + cận cảnh, 4 trận) + `tools/sheet_units.py` (ghép trước/sau).
+
+![Trước / sau: từng quân ở cỡ ~1 ô (phóng ×3) và cận cảnh](media/tuan7-tao-hinh-so-sanh.jpg)
+![Trận đánh với rig mới](media/tuan7-tao-hinh-tran.jpg)
+
 ## Chạy, build, test
 
 ```bash
@@ -54,6 +59,8 @@ node tools/test_anim.js     # test hoạt ảnh GSAP (Timeline đi/trận khớp
 node tools/test_i18n.js     # test đa ngôn ngữ: vi/en đủ khóa, mọi id dữ liệu có chữ, không còn chữ cứng trong mã/dữ liệu, tên tiếng Anh theo GDD 12.1
 node tools/test_nhac_khi.js # test Nhạc khí của Cuội (công thức, tầm, dự báo, AI, bản lưu cũ) + menu Kỹ năng của người chơi
 node tools/test_chapter.js  # test chapters.json, điều kiện thắng/thua, luật chương, luồng chương, Ch.1–3; AI vs AI 100 trận mỗi chương
+node tools/test_hinh.js     # test tạo hình theo nhóm: look khớp module vẽ, quân Ch.1–3 không trùng hình, ma trong suốt + lướt, yêu thú to hẳn, logic không đụng tạo hình
+CHROME=/usr/bin/google-chrome node tools/shot_units.js [index.html] [nhãn]   # ảnh từng quân + trận → tools/shots/ ; python3 tools/sheet_units.py truoc sau ghép so sánh
 ```
 
 Mở `index.html` (chạy được từ `file://`). Cờ URL: `#map=thu`, `#ch=ch1` (chạy thẳng một chương từ màn chương, bản lưu tạm trong bộ nhớ, không đụng bản lưu thật; thêm `&skip=1` để bỏ màn chương), `#biome=fen`, `#sel=4,5` (chọn sẵn ô), `#seed=N`, `#fps=1`, `#manual=1`, `#lang=en` (ngôn ngữ).

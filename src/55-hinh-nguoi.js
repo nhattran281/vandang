@@ -1,0 +1,197 @@
+// ===== Vân Đăng · Tạo hình nhóm NGƯỜI (tuần 7 mục 1, GDD 7 "Nguyên tắc tạo hình") =====
+// Chỉ là phần vẽ. Quân người nhận ra qua dáng + màu chủ đạo + 1–2 phụ kiện, không qua mặt.
+// Thân dùng kit "nguoi" (đầu trần, tóc búi; áo = look.tint, quần = look.tint2, da giữ màu da) dựng bằng rigHuman (50-rig);
+// phụ kiện gắn theo khe trong look (data/units.json → _look): hat · coat · back · wrist · beard · weapon · xbow · flute.
+// Mọi hình dáng là thiết kế gốc theo trang phục dân gian Việt (nón mê, áo the, áo tứ thân, nón chóp, mũ trụ).
+const HN = { hat: {}, coat: {}, back: {}, wrist: {}, mouth: {} };
+// Vị trí tâm đèn lồng sau lưng Đăng, trong hệ tọa độ thân (M2) — lửa xanh + ánh sáng đặt ở đây.
+const DEN_LONG_POS = [.12, .86, -.33];
+
+function nguoiKit(cap) {
+  const k = {}, limb = cap * 2, W = [.9, .9, .9], Wd = [.62, .62, .62], skin = COL.skin, hair = [.05, .045, .045], N = () => ({ l: L_CLOTH, jit: .03 });
+  // Thân (tint = màu áo): thân hơi thuôn, cổ áo giao lĩnh sẫm hơn
+  k.pelvis = new PartBatch(S => { S.box(.28, .14, .19, 0, 0, 0, Wd, N()); S.box(.3, .05, .2, 0, .06, 0, [.35, .35, .35], N()); }, cap, { rad: .12 });
+  k.torso = new PartBatch(S => {
+    S.box(.31, .42, .2, 0, .21, 0, W, N()); S.box(.33, .12, .21, 0, .38, 0, W, N());
+    S.box(.05, .3, .012, .03, .3, .103, Wd, { jit: 0, r: [0, 0, -.5] }); S.box(.05, .3, .012, -.03, .3, .104, Wd, { jit: 0, r: [0, 0, .5] });
+  }, cap, { rad: .17 });
+  // Đầu (tint = da): mặt, tóc đen búi sau gáy, mắt
+  k.head = new PartBatch(S => {
+    S.box(.1, .08, .1, 0, .02, 0, skin, { jit: 0 });
+    S.box(.21, .22, .2, 0, .15, .005, skin, { jit: .02 });
+    S.box(.225, .09, .22, 0, .265, -.005, hair, { jit: 0 }); S.box(.225, .2, .07, 0, .17, -.085, hair, { jit: 0 });
+    for (const s of [-1, 1]) S.box(.03, .12, .06, s * .11, .2, -.03, hair, { jit: 0 });
+    S.ico(.06, 0, .3, -.08, hair, { d: 0, jit: 0 });
+    for (const s of [-1, 1]) S.box(.032, .03, .02, s * .05, .15, .105, COL.black, { jit: 0 });
+  }, cap, { rad: .14 });
+  k.uArm = new PartBatch(S => { S.box(.1, .27, .1, 0, -.13, 0, W, N()); S.box(.12, .08, .12, 0, -.03, 0, W, N()); }, limb, { rad: .07, shadow: false });
+  k.lArm = new PartBatch(S => { S.box(.085, .23, .085, 0, -.12, 0, skin, { jit: 0 }); S.box(.095, .08, .095, 0, -.27, 0, mulC(skin, .92), { jit: 0 }); }, limb, { rad: .07, shadow: false });
+  k.uLeg = new PartBatch(S => { S.box(.115, .28, .115, 0, -.14, 0, W, N()); }, limb, { rad: .08, shadow: false });
+  k.lLeg = new PartBatch(S => { S.box(.1, .26, .1, 0, -.13, 0, W, N()); S.box(.11, .06, .2, 0, -.29, .045, [.3, .3, .3], { jit: 0 }); }, limb, { rad: .08, shadow: false });
+  return k;
+}
+
+function initHinhNguoi() {
+  KIT.nguoi = nguoiKit(24);
+  SPEC.nguoi = Object.assign({}, SPEC.foot, { top: 1.45 });
+  const I = KIT.item, B = (f, cap = 12, rad = .15) => new PartBatch(f, cap, { rad, shadow: false });
+  const bronze = mulC(COL.bronze, 1.25), bronzeD = mulC(COL.bronze, .8), red = C(0xa8281e), redD = C(0x6a1812), gold = mulC(COL.gold, .9);
+  const straw = C(0xb59a5c), strawD = C(0x7d6638), lacq = C(0x16120f), cham = C(0x26306e), chamD = C(0x1a2050), vien = C(0x8a2a1c), vienD = C(0x5a1a12), leaf = C(0x3c5a30);
+
+  // ---------- Mũ / nón (gắn vào đầu, M3) ----------
+  // Nón mê rách (Cuội): vành rộng, thấp, một mẻ rách và vài sợi cói rủ — dáng tròn bẹt rất to so với đầu
+  HN.hat.non_me = B(S => {
+    const n = 12, r = .37, y0 = .27, h = .15;
+    for (let i = 0; i < n; i++) {
+      if (i === 3) continue;   // mẻ rách
+      const a0 = i / n * TAU, a1 = (i + 1) / n * TAU, rr = r * (i === 4 || i === 2 ? .85 : 1);
+      const p0 = [Math.sin(a0) * rr, y0, Math.cos(a0) * rr], p1 = [Math.sin(a1) * rr, y0, Math.cos(a1) * rr], tp = [0, y0 + h, 0], c = mulC(i & 1 ? straw : strawD, i & 1 ? 1 : 1.15);
+      S.tri(p0, p1, tp, c, L_THATCH, .95); S.tri(p0, tp, p1, mulC(c, .7), L_THATCH, .95);
+    }
+    for (const [a, l] of [[.9, .12], [1.5, .08], [4.2, .1]]) S.seg([Math.sin(a) * r * .95, y0, Math.cos(a) * r * .95], [Math.sin(a) * r * 1.02, y0 - l, Math.cos(a) * r * 1.02], .006, .004, strawD, { n: 3, jit: 0 });
+    S.cyl(.12, .03, 0, .26, 0, strawD, { n: 8 });
+  });
+  // Nón chóp sơn đen (lính Đăng Viện): cao, nhọn, vành hẹp, ngù đỏ trên đỉnh
+  HN.hat.non_chop = B(S => {
+    S.cone(.2, .2, 0, .36, 0, lacq, { n: 8, rough: .45 }); S.cyl(.205, .025, 0, .265, 0, red, { n: 8 });
+    S.cone(.035, .09, 0, .5, 0, red, { n: 5, r: [PI, 0, 0] }); S.ico(.03, 0, .47, 0, gold, { d: 0, l: L_METAL, jit: 0 });
+  });
+  // Mũ trụ đồng + chùm tua đỏ (Lão tướng Trấn)
+  HN.hat.mu_tru = B(S => {
+    S.add(gDome(8, 4), { s: [.155, .14, .16], p: [0, .21, 0], c: bronze, l: L_METAL, rough: .45 }); S.cyl(.17, .035, 0, .21, 0, bronzeD, { n: 8, l: L_METAL });
+    S.box(.24, .12, .05, 0, .17, -.12, bronzeD, { l: L_METAL }); for (const s of [-1, 1]) S.box(.04, .12, .1, s * .13, .15, .02, bronzeD, { l: L_METAL });
+    S.seg([0, .33, 0], [0, .42, -.02], .02, .015, gold, { n: 4, l: L_METAL });
+    for (let i = 0; i < 6; i++) S.seg([0, .42, -.02], [(i - 2.5) * .04, .56 + (i & 1) * .04, -.16 - Math.abs(i - 2.5) * .02], .04, .012, C(0xd03020), { n: 4, jit: .05, emis: .06 });
+  });
+  // Khăn mỏ quạ (Linh): khăn đen ôm đầu, mỏ nhọn trên trán, đuôi buộc sau gáy
+  HN.hat.khan_mo_qua = B(S => {
+    S.add(gDome(8, 4), { s: [.14, .1, .14], p: [0, .29, -.005], c: lacq, l: L_CLOTH });
+    S.box(.25, .08, .24, 0, .27, -.005, lacq, { l: L_CLOTH }); S.cone(.07, .12, 0, .37, .1, lacq, { n: 4, r: [.55, 0, 0], l: L_CLOTH });
+    for (const s of [-1, 1]) S.box(.035, .14, .025, s * .035, .17, -.135, lacq, { l: L_CLOTH, r: [.35, 0, s * .2] });
+  });
+  // Khăn xếp xanh lá (Hùng Nỏ): dải khăn quấn trán, hai đuôi bay sau
+  HN.hat.khan = B(S => {
+    S.cyl(.12, .06, 0, .23, 0, leaf, { n: 8, l: L_CLOTH }); S.box(.07, .05, .05, 0, .24, .11, mulC(leaf, .8), { l: L_CLOTH });
+    for (const s of [-1, 1]) S.box(.03, .17, .02, s * .035, .13, -.13, leaf, { l: L_CLOTH, r: [.5, 0, s * .25] });
+  });
+  // Râu bạc (Trấn)
+  HN.hat.rau = B(S => { const w = C(0xe6e2d6); S.box(.15, .09, .05, 0, .06, .09, w, { jit: 0 }); S.cone(.05, .09, 0, -.01, .09, w, { n: 5, r: [PI, 0, 0] }); S.box(.12, .025, .03, 0, .115, .108, w, { jit: 0 }); });
+
+  // ---------- Áo / giáp (gắn vào thân, M2) ----------
+  // Giáp đan bùa giấy, vảy đồng (Đăng): áo giáp vảy, bùa giấy vàng treo trước bụng, vạt áo xanh sẫm tới gối
+  HN.coat.giap_bua = B(S => {
+    S.box(.36, .36, .245, 0, .23, 0, bronzeD, { l: L_METAL, rough: .55 });
+    for (const y of [.09, .17, .25, .33]) S.box(.37, .022, .25, 0, y, .002, bronze, { l: L_METAL, rough: .45, jit: .04 });
+    for (const s of [-1, 1]) S.box(.16, .07, .26, s * .22, .42, 0, bronze, { l: L_METAL, rough: .45, r: [0, 0, s * -.35] });
+    for (const x of [-.08, 0, .08]) { S.box(.05, .11, .01, x, .03, .128, C(0xd8c890), { l: L_PLAIN, jit: .05 }); S.box(.014, .07, .012, x, .03, .13, red, { jit: 0 }); }
+    for (const s of [-1, 1]) S.box(.15, .4, .03, s * .08, -.2, .1, C(0x2a3044), { l: L_CLOTH, sway: .3 });
+    S.box(.3, .4, .03, 0, -.2, -.1, C(0x232838), { l: L_CLOTH, sway: .3 });
+  });
+  // Giáp nặng (Lão tướng Trấn): ngực dày, vai rất to, bốn vạt giáp quanh hông → dáng vuông, to bè
+  HN.coat.giap_nang = B(S => {
+    const ir = mulC(COL.iron, 1.25), irL = mulC(COL.ironL, 1.1);
+    S.box(.44, .4, .31, 0, .23, 0, ir, { l: L_METAL, rough: .5 }); S.box(.26, .24, .32, 0, .26, .004, irL, { l: L_METAL, rough: .45 });
+    S.box(.46, .05, .33, 0, .05, 0, gold, { l: L_METAL, rough: .4 }); S.ico(.04, 0, .28, .17, gold, { d: 0, l: L_METAL, jit: 0 });
+    for (const s of [-1, 1]) { S.box(.24, .15, .3, s * .3, .42, 0, irL, { l: L_METAL, rough: .45, r: [0, 0, s * -.3] }); S.box(.24, .04, .31, s * .31, .35, 0, gold, { l: L_METAL, r: [0, 0, s * -.3] }); }
+    for (const [x, z, ry] of [[0, .16, 0], [0, -.16, 0], [.2, 0, HPI], [-.2, 0, HPI]]) S.box(.22, .32, .04, x, -.16, z, ir, { l: L_METAL, rough: .5, r: [z > 0 ? .1 : z < 0 ? -.1 : 0, ry, 0] });
+  });
+  // Áo tứ thân chàm (Linh): áo chàm dài, yếm đỏ lộ ở cổ, hai vạt trước buông tới bắp chân, dải lưng đỏ
+  HN.coat.tu_than = B(S => {
+    S.box(.33, .4, .22, 0, .22, 0, cham, { l: L_CLOTH }); S.box(.12, .12, .012, 0, .34, .113, red, { jit: 0 });
+    S.box(.35, .05, .23, 0, .03, 0, red, { l: L_CLOTH, jit: 0 }); S.box(.04, .2, .02, .03, -.08, .12, red, { l: L_CLOTH, sway: .4 }); S.box(.04, .16, .02, -.02, -.06, .12, redD, { l: L_CLOTH, sway: .4 });
+    for (const s of [-1, 1]) S.box(.14, .48, .03, s * .085, -.24, .1, s > 0 ? cham : chamD, { l: L_CLOTH, sway: .4 });
+    for (const s of [-1, 1]) S.box(.15, .46, .03, s * .08, -.23, -.1, chamD, { l: L_CLOTH, sway: .4 });
+  });
+  // Áo the bạc màu (Cuội): áo dài the đen đã bạc, xẻ tà, dài tới bắp chân — dáng thuôn dài dưới nón rộng
+  HN.coat.ao_the = B(S => {
+    const the = C(0x3a3a40), theL = C(0x5a5a60);
+    S.add(gCyl(8, .62, true), { s: [.27, 1.0, .22], p: [0, -.05, 0], c: the, l: L_CLOTH, dbl: true, deform: v => { if (v.y < -.3) { v.x *= 1.08; v.z *= 1.06; } }, cf: v => .75 + .3 * sat(v.y + .5) });
+    S.box(.31, .4, .2, 0, .25, 0, the, { l: L_CLOTH }); S.box(.06, .4, .012, .07, .25, .102, theL, { jit: 0 });
+    S.cyl(.2, .03, 0, .42, 0, theL, { n: 8 }); S.box(.32, .04, .21, 0, .05, 0, C(0x6a5a40), { jit: 0 });
+  });
+  // Áo chàm lá rừng (Hùng Nỏ): áo ngắn xanh lá, đai da, bao tay da, vạt ngắn
+  HN.coat.ao_cham = B(S => {
+    S.box(.33, .38, .22, 0, .22, 0, mulC(leaf, 1.1), { l: L_CLOTH }); S.box(.34, .05, .23, 0, .04, 0, COL.leather, { jit: 0 });
+    S.box(.3, .2, .03, 0, -.1, .1, mulC(leaf, .85), { l: L_CLOTH, sway: .3 }); S.box(.3, .2, .03, 0, -.1, -.1, mulC(leaf, .75), { l: L_CLOTH, sway: .3 });
+    S.box(.36, .07, .24, 0, .41, -.01, C(0x6a5a3a), { l: L_CLOTH });
+  });
+  // Áo nẹp lính Đăng Viện: áo đỏ gạch, đai đen, huy hiệu đèn lồng vàng trước ngực, vạt trước/sau tới gối
+  HN.coat.ao_vien = B(S => {
+    S.box(.34, .4, .22, 0, .22, 0, vien, { l: L_CLOTH }); S.box(.35, .05, .23, 0, .04, 0, lacq, { jit: 0 });
+    S.box(.07, .09, .012, 0, .27, .114, C(0xf0c040), { jit: 0, emis: .05 }); S.box(.09, .02, .012, 0, .325, .114, C(0xf0c040), { jit: 0 });
+    S.box(.24, .34, .03, 0, -.17, .1, vienD, { l: L_CLOTH, sway: .3 }); S.box(.26, .34, .03, 0, -.17, -.1, vienD, { l: L_CLOTH, sway: .3 });
+  });
+
+  // ---------- Đồ sau lưng (M2) ----------
+  // Đèn lồng đồng lửa xanh trên cần tre sau lưng (Đăng): cao hơn đầu → nhận ra ngay từ xa
+  HN.back.den_long = B(S => {
+    const [x, y, z] = DEN_LONG_POS, wood = COL.woodD;
+    S.seg([.06, .05, -.14], [.1, 1.06, -.22], .018, .015, wood, { n: 4, l: L_WOOD }); S.seg([.1, 1.04, -.22], [x, 1.04, z], .014, .014, wood, { n: 4, l: L_WOOD });
+    S.seg([x, 1.04, z], [x, y + .11, z], .005, .005, COL.rope, { n: 3, jit: 0 });
+    S.cone(.085, .06, x, y + .1, z, bronze, { n: 6, l: L_METAL }); S.cyl(.075, .025, x, y - .1, z, bronze, { n: 6, l: L_METAL });
+    for (let a = 0; a < 4; a++) S.box(.014, .19, .014, x + Math.cos(a * HPI + .78) * .07, y, z + Math.sin(a * HPI + .78) * .07, bronzeD, { l: L_METAL, jit: 0 });
+    S.box(.1, .16, .1, x, y, z, C(0x6fc4ff), { emis: .5, jit: 0, l: L_PLAIN });
+  }, 4, .2);
+  // Đàn nguyệt đeo chéo sau lưng (Cuội): bầu tròn + cần dài
+  HN.back.dan_nguyet = B(S => {
+    S.cyl(.13, .04, 0, 0, 0, C(0x8a4a24), { n: 10, r: [HPI, 0, 0], l: L_WOOD });
+    S.cyl(.05, .045, 0, 0, .002, C(0x2a1a10), { n: 6, r: [HPI, 0, 0] });
+    S.seg([0, .1, 0], [0, .52, 0], .02, .016, C(0x5a3018), { n: 4, l: L_WOOD }); S.box(.05, .08, .03, 0, .55, 0, C(0x5a3018), { l: L_WOOD });
+  }, 4, .2);
+  // Ống tên (lính cung, Hùng Nỏ)
+  HN.back.ong_ten = B(S => {
+    S.cyl(.055, .34, 0, 0, 0, COL.leather, { n: 6 }); S.cyl(.06, .03, 0, .16, 0, mulC(COL.leather, .7), { n: 6 });
+    for (const [x, z] of [[.02, .01], [-.02, .02], [0, -.02]]) S.box(.012, .09, .03, x, .22, z, COL.bone, { jit: 0 });
+  }, 12, .1);
+
+  // ---------- Cổ tay (M5, cẳng tay trái) ----------
+  HN.wrist.chi_do = B(S => { S.cyl(.052, .025, 0, -.2, 0, red, { n: 6, jit: 0, emis: .08 }); S.ico(.022, 0, -.225, .05, gold, { d: 0, l: L_METAL, jit: 0, emis: .1 }); }, 4, .05);
+  // ---------- Miệng (M3): sáo trúc thổi ngang ----------
+  HN.mouth.sao = B(S => {
+    const bam = C(0xc8b070); S.seg([-.06, .1, .13], [.3, .07, .2], .016, .016, bam, { n: 5, l: L_WOOD });
+    for (let i = 1; i <= 4; i++) S.box(.012, .008, .012, -.06 + .072 * i, .088 - .006 * i, .13 + .014 * i + .015, C(0x2a1a10), { jit: 0 });
+  }, 4, .1);
+
+  // ---------- Vũ khí (cầm tay phải, trục +y) ----------
+  // Đại đao cán dài (Đăng): cán đỏ sẫm, lưỡi rộng cong, tua đỏ ở chân lưỡi
+  I.dai_dao = new PartBatch(S => {
+    const steel = mulC(COL.steel, 1.15), wood = C(0x4a1c14);
+    S.seg([0, -.62, 0], [0, .92, 0], .024, .022, wood, { n: 5, l: L_WOOD }); S.cone(.03, .07, 0, -.66, 0, bronze, { n: 5, r: [PI, 0, 0], l: L_METAL });
+    S.box(.07, .06, .07, 0, .93, 0, bronze, { l: L_METAL });
+    let p = [.96, .0]; for (const [y, z] of [[1.08, .05], [1.2, .08], [1.3, .07], [1.38, .02]]) { const dy = y - p[0], dz = z - p[1], l = Math.hypot(dy, dz); S.box(.02, l + .02, .12, 0, (y + p[0]) / 2, (z + p[1]) / 2 + .03, steel, { l: L_METAL, rough: .35, r: [Math.atan2(dz, dy), 0, 0] }); p = [y, z]; }
+    S.box(.024, .36, .02, 0, 1.15, -.025, mulC(steel, .7), { l: L_METAL });
+    S.cone(.05, .14, 0, .84, 0, red, { n: 5, r: [PI, 0, 0], l: L_CLOTH, sway: .4 });
+  }, 4, { rad: .1, shadow: false });
+  // Giáo (lính Viện): cán dài, mũi lá, tua đỏ
+  I.giao = new PartBatch(S => {
+    S.seg([0, -.6, 0], [0, 1.12, 0], .02, .018, COL.wood, { n: 5, l: L_WOOD });
+    S.add(gOct(), { s: [.045, .17, .016], p: [0, 1.25, 0], c: mulC(COL.steel, 1.1), l: L_METAL, rough: .35 });
+    S.cone(.04, .1, 0, 1.06, 0, red, { n: 5, r: [PI, 0, 0], l: L_CLOTH });
+  }, 16, { rad: .08, shadow: false });
+  // Nỏ tay (Hùng Nỏ): báng gỗ dọc theo tay trái (trục −y = hướng tay), cánh nỏ ngang ở đầu, dây
+  HN.no = B(S => {
+    const w = C(0x7a5430), wd = C(0x4a3220);
+    S.box(.05, .5, .05, 0, -.1, .02, w, { l: L_WOOD });
+    for (const s of [-1, 1]) { S.seg([0, -.33, .04], [s * .16, -.29, .05], .018, .014, wd, { n: 4, l: L_WOOD }); S.seg([s * .16, -.29, .05], [s * .25, -.2, .05], .014, .008, wd, { n: 4, l: L_WOOD }); S.seg([s * .25, -.2, .05], [0, -.12, .05], .003, .003, COL.bone, { n: 3, jit: 0 }); }
+    S.box(.035, .02, .035, 0, .1, .055, bronze, { l: L_METAL }); S.box(.012, .3, .012, 0, -.22, .07, COL.bone, { jit: 0 });
+  }, 4, .15);
+}
+
+// Vẽ một quân người. e: tư thế từ drawUnits (55-units); look: data/units.json → look.
+function veNguoi(e, look) {
+  const k = !look.rig || look.rig === 'foot' ? 'nguoi' : look.rig;   // ogre / skel / golem giữ kit cũ
+  e.flute = !!look.flute; e.xbow = !!look.xbow; e.pole = look.weapon === 'dai_dao' || look.weapon === 'giao';
+  if (k === 'nguoi') { const lg = look.tint2 || [.3, .28, .27]; e.tintLeg = e.dim ? lg.map((c, i) => c * e.dim[i]) : lg; e.tintSkin = e.dim; }
+  rigHuman(KIT[k], SPEC[k], e);
+  const fl = e.flash || 0, d = e.dim || null, M2 = _M[2], M3 = _M[3];
+  const put = (tab, id, M) => { if (id && tab[id]) tab[id].put(M, fl, d); };
+  put(HN.hat, look.hat, M3); if (look.beard) HN.hat.rau.put(M3, fl, d);
+  put(HN.coat, look.coat, M2);
+  if (look.back === 'dan_nguyet') HN.back.dan_nguyet.put(xf(_M[14], M2, 0, .22, -.15, 0, 0, .55), fl, d);
+  else if (look.back === 'ong_ten') HN.back.ong_ten.put(xf(_M[14], M2, .1, .26, -.15, -.15, 0, -.35), fl, d);
+  else put(HN.back, look.back, M2);
+  put(HN.wrist, look.wrist, _M[5]);
+  if (look.flute) HN.mouth.sao.put(M3, fl, d);
+  if (look.xbow) HN.no.put(xf(_M[9], _M[5], 0, -SPEC[k].lArm, 0, 0, 0, 0), fl, d);
+  if (look.back === 'den_long') RIGOUT.torch.set(DEN_LONG_POS[0], DEN_LONG_POS[1], DEN_LONG_POS[2]).applyMatrix4(M2);
+}

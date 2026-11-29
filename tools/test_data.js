@@ -115,13 +115,12 @@ t('kỹ năng Cuội: dữ liệu đủ, hiệu ứng ghi nhận (applied: false
 });
 
 // ---------- look cho phần vẽ ----------
-t('look: rig nằm trong danh sách 55-units vẽ được; quái dùng bộ phận có sẵn', () => {
+t('look: rig nằm trong bảng nhóm 55-units (người / ma / yêu thú); quái Ch.1–3 có dạng riêng (tuần 7)', () => {
   const code = src('55-units.js');
-  const human = JSON.parse(code.match(/HUMAN_RIGS = (\[[^\]]*\])/)[1].replace(/'/g, '"'));
-  const beast = [...code.match(/BEAST_RIGS = \{([^}]*)\}/)[1].matchAll(/(\w+): e =>/g)].map(m => m[1]);
-  eq([...human, ...beast].sort(), Core.LOOK_RIGS.slice().sort());
+  const group = JSON.parse(code.match(/RIG_GROUP = (\{[^}]*\})/)[1].replace(/(\w+):/g, '"$1":').replace(/'/g, '"'));
+  eq(Object.keys(group).sort(), Core.LOOK_RIGS.slice().sort());
   for (const id of ['ma_da', 'hum_tinh', 'ma_de', 'ma_tranh', 'cuoi', 'hung_no', 'vien_cung']) assert.ok(T[id].look && T[id].look.rig, id);
-  eq(['ma_da', 'hum_tinh', 'ma_de'].map(id => T[id].look.rig), ['wraith', 'wolf', 'ogre']);
+  eq(['ma_da', 'ma_tranh', 'ma_de', 'hum_tinh'].map(id => group[T[id].look.rig] + '/' + T[id].look.form), ['ma/da', 'ma/tranh', 'ma/de', 'yeu/hum']);
 });
 
 // ---------- validateUnits bắt lỗi ----------

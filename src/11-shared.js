@@ -25,6 +25,7 @@ const MAT = {};
 function initMaterials() {
   const tex = makeDetailTextures(); SH.uTexA.value = tex.albedo; SH.uTexH.value = tex.height;
   MAT.world = litMaterial('world');
+  MAT.deco = litMaterial('deco');   // cây cối instancing (30-cay)
   MAT.inst = litMaterial('inst');
   MAT.water = litMaterial('water', { color: new THREE.Color(0.012, 0.02, 0.03), roughness: 0.1 });
   MAT.dark = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false });

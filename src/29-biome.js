@@ -65,6 +65,47 @@ const BIOMES = [
     mobs: { mummy: 3, scarab: 2.4, spider: .6, bomber: 1.3, ghoul: 1.3, toad: 0, slime: .4 }, early: { mummy: 4, scarab: 2 }, boss: ['king'], tints: { golem: [1.5, 1.1, .72], wolf: [1.5, 1.2, .8], wisp: [1.4, 1.0, .4], gargoyle: [1.5, 1.2, .9], toad: [1.3, 1.1, .7] }, wispHex: 0xffc060,
     trees: [['palm', 9, 3.0, 4.6], ['tree', 2, 2.4, 3.4]], stumps: 2, rocks: 44, tufts: 150, webs: 0,
   },
+  // ===== Bảng màu riêng của Vân Đăng (tuần 7 mục 3, GDD 6, 9.1): ban ngày, "u ám nhưng ấm" — nắng dịu, không chói, bóng ấm.
+  // moon = mặt trời (đèn hướng có bóng), beacon 0 = không có quầng lửa cam giữa map. mobs/early/boss/tints giữ cho đủ khóa Cinderwatch.
+  {
+    key: 'lang_chai', name: 'Fishing Village (day)',   // Ch.1: nắng ấm, biển xanh, đất cát pha cỏ (không còn tông sa mạc)
+    col: { stone: 0x9a968a, stoneD: 0x6a675e, stoneL: 0xbcb6a6, earth: 0x8c7654, earthD: 0x64543c, grass: 0x74844a, grassD: 0x56683a, moss: 0x5e743a, road: 0xa8987a, roadD: 0x88785c, mud: 0x5c4c38, bark: 0x5e4c38, tuftA: 0x7a9040, tuftB: 0xb4a464, leaf: 0x3f7434, leafL: 0x6a9a40, thatch: 0xa48a52 },
+    strata: [0x8c7654, 0x6c5a42, 0xa48c66, 0x5e4e3a, 0x947c58, 0x74624a, 0xb09a74, 0x605040],
+    hemi: [0x8aa8cc, 0x5a4a36, 1.15], moon: [0xffd6a0, 2.5], fill: [0x5f90b8, .3], moonPos: [24, 40, 20],
+    clear: [.05, .045, .042], mistAmb: [.42, .42, .42], mist: [-.3, .35, .22, .9], sky: [.05, .13, .2], lift: [.026, .018, .01], sat: .93, expo: .92, sprAmb: [.42, .4, .36],
+    cover: [0, .55, .3, .5], coverCol: [1, 1, 1], coverP: [.7, .6, 0, 0],
+    wat: [0, .7, 1.1, 0], watA: [.012, .06, .1], watB: [.3, .45, .5], fall: [0, 1, 1, 0], fallA: [.02, .06, .08], fallB: [.24, .36, .4], spray: 'water',
+    relief: [1.4, .25, .8, .4], puddles: 0, ponds: 1, sway: 1.1, wind: 1.1, beacon: 0,
+    wx: { n: [.03, 0], velA: [.35, -.04, .2], swayA: [.6, .5], sizeA: [.02, .035], colA: [1, .95, .85, 1], alA: [.35, 0, 0], yA: [-1, 7], velB: [0, 0, 0], swayB: [0, 0], sizeB: [.03, .03], colB: [1, 1, 1, 1], alB: [0, 0, 0], yB: [0, 1], amb: [.5, .48, .44] },
+    mobs: {}, early: {}, boss: [], tints: {}, wispHex: 0xffd080,
+    trees: [], stumps: 0, rocks: 0, tufts: 0, webs: 0,
+  },
+  {
+    key: 'ben_do', name: 'Ferry Landing (misty dawn)',   // Ch.2: bình minh, nắng xiên hồng, sương trắng là là mặt sông
+    col: { stone: 0x7c8078, stoneD: 0x585c54, stoneL: 0xa0a298, earth: 0x6c5c46, earthD: 0x4a3e30, grass: 0x667f48, grassD: 0x4c6438, moss: 0x55703a, road: 0x9a8c70, roadD: 0x6e624e, mud: 0x463a2c, bark: 0x4a3e30, tuftA: 0x6a8442, tuftB: 0x9a9a62, leaf: 0x3a6232, leafL: 0x5e8a3e, thatch: 0x8c7a52 },
+    strata: [0x6c5c46, 0x52463a, 0x84745a, 0x4a3e32, 0x7a6a50, 0x5e5040, 0x948468, 0x4e4236],
+    hemi: [0xb0bcd4, 0x4c5040, 1.15], moon: [0xffc49a, 2.0], fill: [0x8898bc, .32], moonPos: [34, 20, -6],
+    clear: [.07, .07, .078], mistAmb: [.58, .58, .6], mist: [-.25, .55, .5, .7], sky: [.14, .17, .2], lift: [.024, .024, .03], sat: .86, expo: .96, sprAmb: [.38, .38, .4],
+    cover: [0, .55, .3, .5], coverCol: [1, 1, 1], coverP: [.7, .6, 0, 0],
+    wat: [0, .5, .9, 0], watA: [.02, .045, .045], watB: [.16, .22, .2], fall: [0, .8, .9, 0], fallA: [.03, .05, .05], fallB: [.2, .26, .24], spray: 'water',
+    relief: [1.0, .3, .7, 0], puddles: 6, ponds: 2, sway: .7, wind: .6, beacon: 0,
+    wx: { n: [.04, 0], velA: [.12, .02, .08], swayA: [1.1, .4], sizeA: [.03, .05], colA: [1, 1, 1, 1], alA: [.3, 0, 0], yA: [-.5, 3], velB: [0, 0, 0], swayB: [0, 0], sizeB: [.03, .03], colB: [1, 1, 1, 1], alB: [0, 0, 0], yB: [0, 1], amb: [.5, .5, .52] },
+    mobs: {}, early: {}, boss: [], tints: {}, wispHex: 0x80ffc0,
+    trees: [], stumps: 0, rocks: 0, tufts: 0, webs: 0,
+  },
+  {
+    key: 'rung_co_thu', name: 'Old-growth Forest (shade)',   // Ch.3: bóng râm xanh mát, nắng lọt tán vàng nhạt, rêu trên đá
+    col: { stone: 0x767c6c, stoneD: 0x50564a, stoneL: 0x989e8a, earth: 0x5a4a34, earthD: 0x3e3426, grass: 0x4e6c36, grassD: 0x3c5a2c, moss: 0x4a6a30, road: 0x8a7a58, roadD: 0x645844, mud: 0x3a3226, bark: 0x4a3c2e, tuftA: 0x547838, tuftB: 0x7a8a48, leaf: 0x2f5a2a, leafL: 0x4f7e34 },
+    strata: [0x5a4a34, 0x44392a, 0x6e5e44, 0x3a3226, 0x625238, 0x4c4030, 0x7a6a4e, 0x40362a],
+    hemi: [0x86a894, 0x26321f, .9], moon: [0xffeab8, 1.7], fill: [0x5c8c74, .3], moonPos: [-14, 44, 22],
+    clear: [.025, .034, .028], mistAmb: [.22, .3, .24], mist: [-.2, .5, .5, .6], sky: [.05, .09, .07], lift: [.01, .02, .014], sat: .86, expo: .92, sprAmb: [.24, .3, .24],
+    cover: [.55, .62, .8, .5], coverCol: [.12, .2, .07], coverP: [.92, .3, .4, 0],
+    wat: [0, .5, .9, 0], watA: [.012, .03, .02], watB: [.12, .2, .14], fall: [0, .8, .9, 0], fallA: [.016, .034, .018], fallB: [.17, .27, .18], spray: 'water',
+    relief: [1.5, .45, 1, 0], puddles: 4, ponds: 1, sway: .5, wind: .5, beacon: 0,
+    wx: { n: [.035, 0], velA: [.06, .03, .04], swayA: [1.2, .5], sizeA: [.02, .035], colA: [1.2, 1.1, .7, 1], alA: [.6, .6, 0], yA: [0, 5], velB: [0, 0, 0], swayB: [0, 0], sizeB: [.03, .03], colB: [1, 1, 1, 1], alB: [0, 0, 0], yB: [0, 1], amb: [.3, .36, .28] },
+    mobs: {}, early: {}, boss: [], tints: {}, wispHex: 0x90ffb0,
+    trees: [], stumps: 0, rocks: 0, tufts: 0, webs: 0,
+  },
 ];
 const BIOME = { start: 0 };
 function biomeFor(index) { return BIOMES[((BIOME.start + index) % BIOMES.length + BIOMES.length) % BIOMES.length]; }

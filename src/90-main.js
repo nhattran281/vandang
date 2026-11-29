@@ -232,6 +232,9 @@ function step(dt) {
   updateOverlay(G.play, G.t);
   const c = G.cursor; if (G.sel) { const w = tileWorld(G.map, G.sel.x, G.sel.y); c.visible = true; c.position.set(w.x, standY(G.map, G.sel.x, G.sel.y) + .04, w.z); c.material.opacity = .6 + .3 * Math.sin(G.t * 5); } else c.visible = false;
   updateBiomeLook(dt);
+  { const pts = []; for (const v of UNITS.views) if (v.u.hp > 0) pts.push([v.x, v.y + .15, v.z], [v.x, v.y + 1.0, v.z]);   // cây không che quân / ô đang chọn (30-cay)
+    if (G.sel) { const w = tileWorld(G.map, G.sel.x, G.sel.y); pts.push([w.x, standY(G.map, G.sel.x, G.sel.y), w.z]); }
+    updateDeco(G.B.deco, dt, pts); }
   updateCamera(dt);
   updateLights(dt, G.t, CAM.x, CAM.z);
   updateTorchLights(dt, UNITS.torch, CAM.x, CAM.z);
@@ -307,7 +310,7 @@ function boot() {
   R.canvas.addEventListener('webglcontextrestored', () => location.reload());
   document.addEventListener('visibilitychange', () => { if (!document.hidden) _last = performance.now(); });
   // Móc cho công cụ (tools/cdp.js, tools/record.js): __vd, giữ tên cũ __cw để công cụ Cinderwatch vẫn chạy.
-  window.__vd = window.__cw = { G, R, CAM, LT, FX, AU, Core, Play, Save, OVL, DATA, Anim, step, pickTile, screenOfTile, selectTile, tapTile, hudAction, HUD, tick(dt, render) { R.frameDt = dt; step(dt); R.fade = 1; applyCamera(); if (render) renderFrame(); HUD.draw(); } };
+  window.__vd = window.__cw = { G, R, CAM, UNITS, decoHides, LT, FX, AU, Core, Play, Save, OVL, DATA, Anim, step, pickTile, screenOfTile, selectTile, tapTile, hudAction, HUD, tick(dt, render) { R.frameDt = dt; step(dt); R.fade = 1; applyCamera(); if (render) renderFrame(); HUD.draw(); } };
   if (HASH.sel) { const [x, y] = HASH.sel.split(',').map(Number); selectTile({ x, y }); }
   if (HASH.ff) { const n = Math.round(+HASH.ff * 30); for (let i = 0; i < n; i++) step(1 / 30); R.fade = 1; }
   if (HASH.cam) window.__vd.lock = HASH.cam.split(',').map(Number);

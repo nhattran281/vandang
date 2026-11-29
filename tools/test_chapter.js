@@ -42,7 +42,8 @@ t('Ch.1: 3 quân ta, 5–6 lính Viện kiếm/giáo, không kỹ năng, không 
   eq(S.rules, { noSkills: true, noStatus: true, fog: false, deadZone: false });
   eq(S.goal.win.map(c => c.type), ['rout', 'reach']); eq(S.goal.win[1].units, ['dang', 'linh']);
   eq(Core.goalTiles(S, S.goal.win[1]), [[5, 1], [6, 1]]);
-  assert.strictEqual(S.biome, 'dunes'); assert.ok(!S.tiles.some(t => t.h > 1), 'gần như phẳng');
+  assert.strictEqual(S.biome, 'lang_chai'); // bảng màu làng chài ban ngày (tuần 7 mục 3)
+  assert.ok(!S.tiles.some(t => t.h > 1), 'gần như phẳng');
   const txt = Txt.goal(S.goal); eq(txt, { win: 'Hạ hết quân địch hoặc đưa Đăng và Linh lên thuyền', lose: 'Đăng hoặc Linh ngã' });
 });
 t('Ch.1: thuyền tới được bằng đường bộ; quân ta ở mép Nam, địch giữ bến', () => {

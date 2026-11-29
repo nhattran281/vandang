@@ -126,7 +126,7 @@ const SH = {
 
 function litMaterial(kind, params = {}) {
   const mat = new THREE.MeshStandardMaterial(Object.assign({ vertexColors: kind !== 'water', roughness: 1, metalness: 0 }, params));
-  const inst = kind === 'inst', water = kind === 'water', world = !inst && !water;
+  const inst = kind === 'inst', water = kind === 'water', world = !inst && !water, deco = kind === 'deco';   // deco: như world nhưng vẽ bằng InstancedMesh (30-cay)
   mat.customProgramCacheKey = () => 'cw-' + kind;
   mat.onBeforeCompile = sh => {
     sh.uniforms.uTime = SH.uTime; sh.uniforms.uTexA = SH.uTexA; sh.uniforms.uTexH = SH.uTexH; sh.uniforms.uBump = SH.uBump; sh.uniforms.uSky = SH.uSky; sh.uniforms.uWind = SH.uWind;
@@ -137,12 +137,13 @@ attribute vec4 aSurf; varying vec4 vSurf; varying vec2 vTuv; uniform float uTime
 ${world ? 'varying vec3 vWpos;' : ''}
 ${inst ? 'attribute float aFlash; varying float vFlash;' : ''}`)
       .replace('#include <project_vertex>', `#include <project_vertex>
-${world ? 'vWpos = (modelMatrix * vec4(transformed, 1.0)).xyz;' : ''}`)
+${world ? `vWpos = (modelMatrix * ${deco ? 'instanceMatrix * ' : ''}vec4(transformed, 1.0)).xyz;` : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 vSurf = aSurf; vTuv = uv;
 ${inst ? 'vFlash = aFlash;' : ''}
 ${world ? `if (aSurf.z > 0.0) {
-  float ph = uTime * 1.6 + position.x * 0.9 + position.z * 0.7;
+  vec3 swp = position${deco ? ' + vec3(instanceMatrix[3].x, 0.0, instanceMatrix[3].z)' : ''};
+  float ph = uTime * 1.6 + swp.x * 0.9 + swp.z * 0.7;
   float g = sin(ph) * 0.6 + sin(ph * 2.3 + 1.7) * 0.4;
   transformed.x += g * 0.07 * aSurf.z * uWind; transformed.z += cos(ph * 0.8) * 0.05 * aSurf.z * uWind; transformed.y += sin(ph * 1.9) * 0.02 * aSurf.z * uWind;
 }` : ''}`);

@@ -1,7 +1,7 @@
 {
  "_doc": "Map B — Bến đò sương (GDD 9.1, Ch.2). Sông nước sâu chia đôi map ở dòng 6–8. Lối qua: 1 cầu hẹp ở cột 4 (dòng 5–8, Né/Thủ 0, điểm nghẽn) và 1 bãi nước nông quanh co ở cột 8–9 (chi phí 2, Né −10, Ma da đứng kề). Bờ bắc (dòng 0–4) có hai gò cao 1 bậc hai bên đường (cung đứng cao +1 tầm). Quân ta ở mép Nam; thắng = cả đội vào vùng bờ bắc (dòng 0–4). '#' vẽ thành lều bến đò (decor.wall = 'nha'), thuyền neo ở bờ nam.",
  "id": "ben_do",
- "biome": "fen",
+ "biome": "ben_do",
  "terrain": [
   "FF..==....FF",
   "F...=..#...F",
@@ -58,6 +58,8 @@
  ],
  "decor": {
   "wall": "nha",
+  "forest": { "tre": 4, "chuoi": 3, "mia": 3 },
+  "water": { "beo": 0.3 },
   "boats": [
    [
     1,

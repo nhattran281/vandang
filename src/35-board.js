@@ -47,6 +47,7 @@ function buildGridBoard(S, seed) {
         for (let k = 0; k < 3; k++) land.box(.06, .12, .06, cx + rr(-.8, .8), g + .06, cz + rr(-.8, .8), COL.tuftA, { l: L_PLAIN }); break;
       case '=': block(cx, cz, g - .04, jc(COL.road, .08), L_COBBLE); break;
       case 'F': block(cx, cz, g, jc(COL.grassD), L_DIRT);
+        if (S.decor && S.decor.forest) { for (let k = 0; k < 4; k++) land.box(.05, .16, .05, cx + rr(-.85, .85), g + .08, cz + rr(-.85, .85), COL.tuftA, { l: L_PLAIN }); break; }   // cây Việt: 30-cay (instancing)
         for (const [ox, oz] of [[-.45, -.4], [.5, -.15], [-.1, .5]]) tree(cx + ox + rr(-.12, .12), g, cz + oz + rr(-.12, .12), rr(.85, 1.1)); break;
       case 'M': block(cx, cz, g, jc(COL.stoneD), L_ROCK);
         land.rock(.75, cx - .2, g + .2, cz - .1, jc(COL.stone), { sq: .9 }); land.rock(.5, cx + .5, g + .1, cz + .45, jc(COL.stoneD), {}); land.rock(.35, cx - .55, g + .05, cz + .55, jc(COL.stone), {}); break;
@@ -114,9 +115,12 @@ function buildGridBoard(S, seed) {
   const mesh = new THREE.Mesh(land.build(), MAT.world); mesh.castShadow = true; mesh.receiveShadow = true; group.add(mesh);
   if (water.verts) { const wm = new THREE.Mesh(water.build(), MAT.water); wm.receiveShadow = true; group.add(wm); }
   group.add(buildGridLines(S));
+  // Cây cối / đồ vật Việt khai báo ở decor (30-cay): InstancedMesh, rng riêng để không đổi phần còn lại của bàn cờ.
+  const deco = buildDeco(S, makeRng(seed * 7703 + 29), t => { const w = tileWorld(S, t.x, t.y); return { x: w.x, z: w.z, y: '~W'.includes(t.c) ? WATER_Y : t.h * HS }; });
+  group.add(deco.group);
 
   const B = {
-    S, bio, group, fires, env, beacon: beacon || { x: 0, y: 6, z: 0 }, mirrored: false,
+    S, bio, group, fires, env, deco, beacon: beacon || { x: 0, y: 6, z: 0 }, mirrored: false,
     heightAt(wx, wz) { const p = worldTile(S, wx, wz), t = Core.tile(S, p.x, p.y); if (!t) return -2.6; return '~WB'.includes(t.c) ? WATER_Y : standY(S, p.x, p.y); },
   };
   return B;
@@ -139,7 +143,7 @@ function buildGridLines(S) {
 function activateGridBoard(B) {
   B.flames = [];
   for (const f of B.fires) B.flames.push(addFlame({ x: f.x, y: f.y, z: f.z, size: f.size, embers: .6, glow: .9, smoke: f.size > .3 ? 2 : 0, on: 1 }));
-  LT.beaconPos = B.beacon; LT.beaconOn = 1; LT.beaconLevel = 1; LT.beaconMul = (B.bio.beacon || 1) * .08;
+  LT.beaconPos = B.beacon; LT.beaconOn = 1; LT.beaconLevel = 1; LT.beaconMul = (B.bio.beacon ?? 1) * .08;   // ban ngày: beacon 0 → tắt quầng cam giữa map (và bóng đổ của nó)
   LT.envSrc = B.env.slice(0, LT.env.length); LT.envK = 1;
   setBiomeLook(B, true);
   FX.groundAt = B.heightAt;

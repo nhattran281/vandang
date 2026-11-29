@@ -1,7 +1,7 @@
 {
  "_doc": "Map C — Rừng cổ thụ (GDD 9.1; Ch.3 ngày, Ch.6 dùng lại với rễ Mộc tinh). Hang Hùm tinh trên cao nguyên phía Bắc (độ cao 2, vách quanh). Hai lối lên: lối mòn hẹp phía Tây (đường 1 ô quanh co giữa rừng, lên hang qua dốc (3,3)) và sườn núi phía Đông (dải cao 2 ở cột 9–10, vào bằng dốc (9,12), cung/nỏ đứng đây cao hơn rừng). Giữa là rừng dày (chi phí 2, Né +20, Thủ +1), không leo lên hang được. Quân ta ở khoảng trống phía Nam.",
  "id": "rung_co_thu",
- "biome": "ashen",
+ "biome": "rung_co_thu",
  "terrain": [
   "MMF......FMM",
   "MF........FM",
@@ -56,6 +56,9 @@
   ".....AA.....",
   "............"
  ],
+ "decor": {
+  "forest": { "co_thu": 5, "tre": 2, "chuoi": 2 }
+ },
  "roster": {
   "A": [
    "dang",

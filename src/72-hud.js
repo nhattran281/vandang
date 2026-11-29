@@ -109,11 +109,12 @@ const HUD = {
       this.place(c, (cc, b, xx = sl + pad, ww = pw) => this.forecast(cc, bv.a, bv.d, bv.fc, xx, b, ww, d, bv), bottom, sl + pad, pw, [bv.a, bv.d], P.battle);   // nhớ chỗ suốt một trận
       this.popups(c, bv, d);
     }
+    this.skillText(c, P, d);   // chữ / nốt nhạc của hiệu ứng kỹ năng (tuần 7 mục 2; hình 3D ở 57-skillfx)
     if (P.levelUp) this.levelUp(c, P.levelUp, W, H, d);
     else if (P.banner) this.banner(c, P.banner, W, H, d);
     if (P.over) this.result(c, P.over, W, H, d, sl, sr, sb, pad);
     if (G.toast) this.banner(c, { text: G.toast.text, side: 'ta', t: G.toast.t, dur: G.toast.dur }, W, H, d);
-    else if (P.note && !P.battle && !P.levelUp && !P.over) this.banner(c, { text: this.noteText(P, P.note), side: 'ta', t: P.note.t, dur: this.NOTE_TIME }, W, H, d);
+    else if (P.note && !P.battle && !P.cast && !P.levelUp && !P.over) this.banner(c, { text: this.noteText(P, P.note), side: 'ta', t: P.note.t, dur: this.NOTE_TIME }, W, H, d);
   },
   // Bảng thông tin ô / quân (canh đáy tại `bottom`); trả về chiều cao.
   info(c, lines, bx, bottom, bw, fs, pad, d) {
@@ -418,6 +419,43 @@ const HUD = {
         c.globalAlpha = a; c.font = `800 ${15 * d}px system-ui, sans-serif`; c.textAlign = 'center'; c.lineWidth = 4 * d; c.strokeStyle = 'rgba(0,0,0,.85)';
         c.strokeText(extra, sx, sy - rise - 14 * d); c.fillStyle = p.crit ? '#ff7a3a' : '#e0e0e0'; c.fillText(extra, sx, sy - rise - 14 * d); c.globalAlpha = 1; c.textAlign = 'left';
       }
+    }
+  },
+  // Chữ đi kèm hiệu ứng kỹ năng (tuần 7 mục 2). Số liệu từ Timeline (Anim.cast / Anim.battleSkill); chữ lấy từ i18n, chỉ là dấu hiệu
+  // (trạng thái / buff / debuff chạy thật ở tuần 8). Nốt nhạc vẽ bằng đường (không phụ thuộc phông có ký tự ♪).
+  skillText(c, P, d) {
+    const cv = Anim.cast(P), bs = Anim.battleSkill(P);
+    const tag = (u, text, col, k, dy = 0) => {
+      if (!(k > .02)) return; const [sx, hy] = this.headOf(u), y = hy - (16 + dy) * d - (1 - Math.min(1, k * 1.4)) * 10 * d;
+      c.globalAlpha = Math.min(1, k); c.font = `800 ${14 * d}px system-ui, sans-serif`; c.textAlign = 'center'; c.lineWidth = 4 * d; c.strokeStyle = 'rgba(0,0,0,.85)';
+      c.strokeText(text, sx, y); c.fillStyle = col; c.fillText(text, sx, y); c.globalAlpha = 1; c.textAlign = 'left';
+    };
+    if (bs && bs.burn > 0) tag(bs.d, T('status.bong'), '#8fc8ff', bs.burn, 30);
+    if (!cv) return;
+    const eff = type => ((P.cast && P.cast.effects) || []).find(e => e.type === type && !e.skipped), f = cv.fade;
+    const arc = (p, a, b, lift) => { const A = this.headOf(a), B = this.headOf(b); return [A[0] + (B[0] - A[0]) * p, A[1] + (B[1] - A[1]) * p - Math.sin(p * Math.PI) * lift * d]; };
+    if (cv.skill === 'tran' && cv.tg) tag(cv.tg, T('status.choang'), '#ffe07a', cv.stun * f);
+    else if (cv.skill === 'ho' && cv.tg) { const e = eff('shield'); if (e) tag(cv.tg, '+' + e.amount, '#bfe0ff', cv.shield * f); }
+    else if (cv.skill === 'hat_xam' && cv.u && cv.tg) {
+      for (let i = 0; i < 4; i++) {
+        const p = Math.max(0, Math.min(1, cv.notes * 1.5 - i * .17)); if (p <= 0 || p >= 1) continue;
+        const [x, y] = arc(p, cv.u, cv.tg, 46), s = (9 + 2 * (i % 2)) * d, wob = Math.sin(cv.t * 9 + i) * 3 * d;
+        c.globalAlpha = Math.min(1, (1 - p) * 4) * f; c.fillStyle = '#ffd86a'; c.strokeStyle = '#ffd86a'; c.lineWidth = 2 * d;
+        c.beginPath(); c.ellipse(x + wob, y, s * .42, s * .3, -.4, 0, Math.PI * 2); c.fill();
+        c.beginPath(); c.moveTo(x + wob + s * .38, y); c.lineTo(x + wob + s * .38, y - s * 1.3); c.lineTo(x + wob + s * .9, y - s * .95); c.stroke();
+        c.globalAlpha = 1;
+      }
+    } else if (cv.skill === 'noi_phet' && cv.u && cv.tg) {
+      const W = ['?!', '…', '?'];
+      for (let i = 0; i < 3; i++) {
+        const p = Math.max(0, Math.min(1, cv.words * 1.25 - i * .12)); if (p <= 0 || p >= 1) continue;
+        const [x, y] = arc(p, cv.u, cv.tg, 30 + i * 8);
+        c.globalAlpha = Math.min(1, (1 - p) * 5); c.font = `900 ${(15 + i * 2) * d}px system-ui, sans-serif`; c.textAlign = 'center'; c.lineWidth = 4 * d; c.strokeStyle = 'rgba(20,0,30,.85)';
+        c.strokeText(W[i], x, y - i * 6 * d); c.fillStyle = '#e2b4ff'; c.fillText(W[i], x, y - i * 6 * d); c.globalAlpha = 1; c.textAlign = 'left';
+      }
+      const e = eff('debuff'); if (e) tag(cv.tg, `${e.amount} ${T('stat.' + e.stat)}`, '#e2b4ff', cv.daze * f);
+    } else if (cv.skill === 've_khich') {
+      const e = eff('buff'); if (e) for (const o of skillAllies(P.S, cv)) tag(o, `+${e.amount} ${T('stat.' + e.stat)}`, '#ffb070', cv.up * f, cv.up * 10);
     }
   },
   _v: null,

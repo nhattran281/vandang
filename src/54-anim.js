@@ -81,12 +81,78 @@ const Anim = (() => {
     const tKO = B.tKO;
     tl.set(V, on({ cur: -1, imp: 0, exp: 1 }), tKO);
     if (o) { tl.set(V, on({ koOn: 1 }), tKO); tl.fromTo(V, { ko: 0 }, on({ ko: 1, duration: KO_TIME, ease: 'power1.in' }), tKO); }
+    if (b.skill) skillOnBattle(tl, V, b, B);
     tl.set(V, on({ end: 1 }), b.dur);   // ghim độ dài Timeline = b.dur (Play kết thúc trận đúng lúc này)
     return { tl, V, B };
   }
 
+  // ----- Kỹ năng (tuần 7 mục 2, GDD 1.1 luật "sống" + 2.6) -----
+  // Hiệu ứng đã ghi nhận (Core.useSkill → effects) mà không bị bỏ qua (điều kiện không khớp).
+  const fxOn = (effects, type, id) => (effects || []).some(e => e.type === type && !e.skipped && (id === undefined || e.id === id));
+  // Kỹ năng có sát thương (Hỏa) phát như trận: thêm các rãnh vào cùng Timeline trận, không kéo dài trận (mọi tween kết thúc trước b.dur).
+  //   SK.stream: luồng lửa xanh bay từ người dùng tới mục tiêu (0 → 1 trong lúc lao tới + vung của đòn đầu), SK.tail: đuôi luồng tắt dần.
+  //   SK.burn: dấu hiệu Bỏng trên mục tiêu (trúng + hiệu ứng không bị bỏ qua) · SK.fire: dấu hiệu ô rừng cháy (ignite).
+  //   Logic thật của Bỏng / ô cháy ở tuần 8; ở đây chỉ là dấu hiệu trong lúc phát.
+  function skillOnBattle(tl, V, b, B) {
+    const SK = V.SK = { stream: 0, tail: 0, burn: 0, fire: 0 }, s0 = B.strikes[0];
+    if (!s0) return;
+    const { t0, ti, stop } = s0, tr = ti + stop, end = Math.max(tr + .05, b.dur - .3);
+    tl.fromTo(SK, { stream: 0 }, on({ stream: 1, duration: ti - t0, ease: 'power1.in' }), t0);
+    tl.fromTo(SK, { tail: 0 }, on({ tail: 1, duration: .3, ease: 'power1.out' }), tr);
+    const hit = b.res.strikes[0].hit;
+    if (hit && fxOn(b.effects, 'status', 'bong')) { tl.fromTo(SK, { burn: 0 }, on({ burn: 1, duration: .25, ease: 'power2.out' }), tr); tl.to(SK, on({ burn: 0, duration: .3 }), end); }
+    if (fxOn(b.effects, 'ignite')) { tl.fromTo(SK, { fire: 0 }, on({ fire: 1, duration: .35, ease: 'power2.out' }), tr); tl.to(SK, on({ fire: 0, duration: .3 }), end); }
+  }
+
+  // Kỹ năng không có trận: c = P.cast { u, tg, skill, x, y, ux, uy, effects, dur, ti }. Trả về { tl, V }.
+  // Rãnh chung: V.k (0 → 1 cả lần dùng), V.imp (0/1 từ mốc tác động), V.cast (tư thế người dùng: vung như đánh, rig.atk),
+  //   V.flare (đèn lồng / nhạc cụ bùng sáng), V.fade (1 → 0 ở cuối, mọi dấu hiệu tắt dần).
+  // Rãnh riêng (0 → 1 trừ khi ghi khác):
+  //   soi: glow (quầng sáng bán kính 2 trên ô), ring (vòng sáng loang ra, tuổi 0 → 1)
+  //   tran: wave (sóng đẩy đi từ người dùng qua mục tiêu), push (mục tiêu bị đẩy lùi rồi về ô — đẩy thật ở tuần 8), stun (dấu hiệu Choáng, chỉ Ma)
+  //   hoa: (có trận, xem skillOnBattle) · ho: shield (khiên quanh quân), pulse (vòng sáng lúc dựng khiên)
+  //   hat_xam: notes (nốt nhạc bay tới mục tiêu), lift (mục tiêu sáng lên: được hành động thêm — chạy thật ở tuần 8)
+  //   noi_phet: words (chữ bay tới mục tiêu), daze (dấu hiệu −Trúng quay trên đầu) · ve_khich: ring (vòng hô hào bán kính 2), up (mũi tên +Sức trên đồng minh)
+  //   khác (vd chua — hồi máu): heal (đốm sáng xanh bay lên)
+  function buildCast(c) {
+    const ti = c.ti, dur = c.dur, fe = Math.max(ti + .1, dur - .28), tl = GS.timeline({ paused: true });
+    const V = { k: 0, imp: 0, cast: -1, flare: 0, fade: 1, glow: 0, ring: 0, wave: 0, push: 0, stun: 0, shield: 0, pulse: 0, notes: 0, lift: 0, words: 0, daze: 0, up: 0, heal: 0, end: 0 };
+    tl.fromTo(V, { k: 0 }, on({ k: 1, duration: dur, ease: 'none' }), 0);
+    tl.fromTo(V, { cast: 0 }, on({ cast: .45, duration: ti, ease: 'none' }), 0);
+    tl.fromTo(V, { cast: .45 }, on({ cast: 1, duration: Math.min(.4, fe - ti), ease: 'none' }), ti);
+    tl.set(V, on({ cast: -1 }), Math.min(fe, ti + .4));
+    tl.fromTo(V, { flare: 0 }, on({ flare: 1, duration: ti, ease: 'power2.in' }), 0);
+    tl.to(V, on({ flare: 0, duration: fe - ti, ease: 'power1.out' }), ti);
+    tl.set(V, on({ imp: 1 }), ti);
+    tl.fromTo(V, { fade: 1 }, on({ fade: 0, duration: dur - fe, ease: 'power1.in' }), fe);
+    const sk = c.skill;
+    if (sk === 'soi') {
+      tl.fromTo(V, { glow: 0 }, on({ glow: 1, duration: ti + .15, ease: 'power2.out' }), 0);
+      tl.fromTo(V, { ring: 0 }, on({ ring: 1, duration: .6, ease: 'power1.out' }), ti);
+    } else if (sk === 'tran') {
+      tl.fromTo(V, { wave: 0 }, on({ wave: 1, duration: ti + .3 - .12, ease: 'power1.out' }), .12);
+      tl.fromTo(V, { push: 0 }, on({ push: 1, duration: .14, ease: 'power2.out' }), ti);
+      tl.to(V, on({ push: 0, duration: Math.max(.1, fe - ti - .3), ease: 'power1.inOut' }), ti + .3);
+      if (fxOn(c.effects, 'status', 'choang')) tl.fromTo(V, { stun: 0 }, on({ stun: 1, duration: .2, ease: 'back.out' }), ti + .08);
+    } else if (sk === 'ho') {
+      tl.fromTo(V, { shield: 0 }, on({ shield: 1, duration: .22, ease: 'back.out' }), ti);
+      tl.fromTo(V, { pulse: 0 }, on({ pulse: 1, duration: .45, ease: 'power1.out' }), ti);
+    } else if (sk === 'hat_xam') {
+      tl.fromTo(V, { notes: 0 }, on({ notes: 1, duration: fe - .05, ease: 'none' }), .05);
+      tl.fromTo(V, { lift: 0 }, on({ lift: 1, duration: .25, ease: 'power2.out' }), ti + .15);
+    } else if (sk === 'noi_phet') {
+      tl.fromTo(V, { words: 0 }, on({ words: 1, duration: ti + .1, ease: 'power1.in' }), 0);
+      tl.fromTo(V, { daze: 0 }, on({ daze: 1, duration: .2, ease: 'back.out' }), ti + .1);
+    } else if (sk === 've_khich') {
+      tl.fromTo(V, { ring: 0 }, on({ ring: 1, duration: .55, ease: 'power1.out' }), ti - .05);
+      tl.fromTo(V, { up: 0 }, on({ up: 1, duration: .5, ease: 'power2.out' }), ti + .1);
+    } else tl.fromTo(V, { heal: 0 }, on({ heal: 1, duration: fe - ti, ease: 'none' }), ti);
+    tl.set(V, on({ end: 1 }), dur);   // ghim độ dài Timeline = P.cast.dur
+    return { tl, V };
+  }
+
   // ----- Đồng bộ với Play (gọi mỗi bước của vòng lặp game, sau Play.update) -----
-  const cur = { walk: null, wk: null, battle: null, bk: null, fired: 0 };
+  const cur = { walk: null, wk: null, battle: null, bk: null, fired: 0, cast: null, ck: null, ev: 0, bev: 0 };
   const clampT = (t, d) => Math.max(0, Math.min(d, Number.isFinite(t) ? t : d));
   // Tua tới t. Lần đầu (Timeline vừa dựng) phải ép vẽ: Timeline mới ở giây 0 mà tua tới 0 thì GSAP coi như không đổi, không ghi giá trị đầu.
   function seek(tl, t) { if (tl.__fresh !== false) { tl.__fresh = false; tl.render(t, false, true); } else tl.totalTime(t); }
@@ -102,6 +168,35 @@ const Anim = (() => {
       cur.bk = P.battle; cur.battle = P.battle ? buildBattle(P.battle) : null; cur.fired = 0;
     }
     if (cur.battle) seek(cur.battle.tl, clampT(P.battle.t, P.battle.dur));
+    if (cur.ck !== P.cast) {
+      if (cur.cast) cur.cast.tl.kill();
+      cur.ck = P.cast; cur.cast = P.cast ? buildCast(P.cast) : null; cur.ev = 0;
+    }
+    if (cur.cast) seek(cur.cast.tl, clampT(P.cast.t, P.cast.dur));
+  }
+  const SK_KEYS = ['k', 'imp', 'cast', 'flare', 'fade', 'glow', 'ring', 'wave', 'push', 'stun', 'shield', 'pulse', 'notes', 'lift', 'words', 'daze', 'up', 'heal'];
+  // Ảnh chụp kỹ năng đang phát (không trận) cho phần vẽ: chép số, không trả đối tượng GSAP. null nếu không có.
+  function cast(P) {
+    const C = cur.cast, c = P.cast; if (!C || !c || cur.ck !== c) return null;
+    const o = { skill: c.skill, u: c.u, tg: c.tg, x: c.x, y: c.y, ux: c.ux, uy: c.uy, t: c.t, dur: c.dur };
+    for (const k of SK_KEYS) o[k] = C.V[k];
+    return o;
+  }
+  // Rãnh kỹ năng chồng lên trận đang phát (Hỏa): { skill, stream, tail, burn, fire } hoặc null.
+  function battleSkill(P) {
+    const B = cur.battle, b = P.battle; if (!B || !b || cur.bk !== b || !B.V.SK) return null;
+    const q = B.V.SK; return { skill: b.skill, stream: q.stream, tail: q.tail, burn: q.burn, fire: q.fire, a: b.a, d: b.d };
+  }
+  // Mốc một lần (âm thanh, hạt bắn ra): [{ kind: 'start' | 'impact', skill }] mới qua kể từ lần gọi trước.
+  // Như impacts: kỹ năng bị "Bỏ qua" bắt đầu và xong trong cùng khung, không bao giờ tới đây → không có hiệu ứng.
+  function skillEvents(P) {
+    const out = [], c = P.cast, b = P.battle;
+    if (cur.cast && c && cur.ck === c) {
+      if (cur.ev === 0) { cur.ev = 1; out.push({ kind: 'start', skill: c.skill }); }
+      if (cur.ev === 1 && c.t >= c.ti) { cur.ev = 2; out.push({ kind: 'impact', skill: c.skill }); }
+    }
+    if (cur.battle && b && cur.bk === b && b.skill && cur.bev !== b) { cur.bev = b; out.push({ kind: 'start', skill: b.skill, battle: true }); }
+    return out;
   }
   // Tư thế đang đi của u: { x, y, z, yaw, k } (toạ độ thế giới) hoặc null nếu u không đang đi.
   function walk(P, u) {
@@ -144,7 +239,7 @@ const Anim = (() => {
     return [(Math.sin(t * 71.3) * .6 + Math.sin(t * 43.1 + 1.7) * .4) * k, (Math.sin(t * 59.7 + .5) * .6 + Math.sin(t * 37.9 + 2.3) * .4) * k];
   }
   // Để test / soi: Timeline đang giữ.
-  const timelines = () => ({ walk: cur.walk && cur.walk.tl, battle: cur.battle && cur.battle.tl });
-  function reset() { if (cur.walk) cur.walk.tl.kill(); if (cur.battle) cur.battle.tl.kill(); cur.walk = cur.wk = cur.battle = cur.bk = null; cur.fired = 0; }
-  return { ok: !!GS, buildWalk, buildBattle, sync, walk, battle, impacts, shake, SHAKE_AMP, timelines, reset };
+  const timelines = () => ({ walk: cur.walk && cur.walk.tl, battle: cur.battle && cur.battle.tl, cast: cur.cast && cur.cast.tl });
+  function reset() { if (cur.walk) cur.walk.tl.kill(); if (cur.battle) cur.battle.tl.kill(); if (cur.cast) cur.cast.tl.kill(); cur.walk = cur.wk = cur.battle = cur.bk = cur.cast = cur.ck = null; cur.fired = 0; cur.ev = 0; cur.bev = 0; }
+  return { ok: !!GS, buildWalk, buildBattle, buildCast, sync, walk, battle, cast, battleSkill, skillEvents, impacts, shake, SHAKE_AMP, timelines, reset };
 })();

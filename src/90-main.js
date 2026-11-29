@@ -224,9 +224,10 @@ function step(dt) {
   Anim.sync(G.play, placeOf);   // tua Timeline GSAP tới đồng hồ của Play (54-anim)
   if (G.play.over && !G.ended) { G.ended = true; onBattleEnd(G.play.over); }
   if (G.toast && (G.toast.t += dt) >= G.toast.dur) G.toast = null;
-  if (G.play.note && !G.play.battle && !G.play.levelUp && (G.play.note.t += dt) >= HUD.NOTE_TIME) G.play.note = null;   // thông báo sau khi dùng kỹ năng
+  if (G.play.note && !G.play.battle && !G.play.cast && !G.play.levelUp && (G.play.note.t += dt) >= HUD.NOTE_TIME) G.play.note = null;   // thông báo sau khi dùng kỹ năng
   drawUnits(G.map, G.t, G.play);
   battleFX(G.map, G.play);       // vệt chém / chớp / tia lửa / tiếng trúng ở mốc trúng (55-units)
+  skillFX(G.map, G.play, G.t);   // hiệu ứng kỹ năng, đèn lồng của Đăng, đom đóm quanh Linh (57-skillfx)
   { const sk = Anim.shake(G.play, G.t, G.shakeOn); FX.shakeX += sk[0]; FX.shakeY += sk[1]; }   // rung camera chốt hạ (Timeline trận); tắt rung → 0
   updateOverlay(G.play, G.t);
   const c = G.cursor; if (G.sel) { const w = tileWorld(G.map, G.sel.x, G.sel.y); c.visible = true; c.position.set(w.x, standY(G.map, G.sel.x, G.sel.y) + .04, w.z); c.material.opacity = .6 + .3 * Math.sin(G.t * 5); } else c.visible = false;

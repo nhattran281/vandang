@@ -41,7 +41,7 @@ function initUnitViews(S) {
 
 function drawUnits(S, t, P) {
   UNITS.torch.length = 0;
-  const I = KIT.item, bv = Anim.battle(P);   // I: vũ khí / khiên theo tên trong look; bv: trận đang phát (GSAP Timeline, 54-anim)
+  const I = KIT.item, bv = Anim.battle(P), cv = Anim.cast(P);   // I: vũ khí / khiên theo tên trong look; bv: trận đang phát, cv: kỹ năng không trận đang phát (GSAP Timeline, 54-anim)
   for (const v of UNITS.views) {
     const u = v.u, look = v.look;
     // Trong lúc phát lại trận, quân đã về 0 HP vẫn đứng cho tới khi tới đoạn rút lui.
@@ -61,6 +61,15 @@ function drawUnits(S, t, P) {
       v.x += dx / len * (reach - side * .4) + dz / len * side; v.z += dz / len * (reach - side * .4) - dx / len * side;
       atk = q.atk; flinch = q.flinch; flash = q.flash;
       v.y -= ko * 1.6;
+    }
+    // Kỹ năng không trận (tuần 7 mục 2, 57-skillfx): người dùng quay về ô mục tiêu + vung (V.cast như rig.atk); mục tiêu chớp sáng lúc tác động,
+    // Trấn: bị đẩy lùi tới ~0,45 ô rồi về ô (logic đẩy thật ở tuần 8 — khi đó đơn vị sẽ đứng ở ô mới).
+    if (cv && !inFight) {
+      if (cv.u === u && cv.cast >= 0) { atk = cv.cast; if (cv.x !== u.x || cv.y !== u.y) v.yaw = Math.atan2(cv.x - u.x, cv.y - u.y); }
+      if (cv.tg === u && cv.u !== u) {
+        if (cv.push > 0) { const pu = tileWorld(S, cv.ux, cv.uy), dx = v.x - pu.x, dz = v.z - pu.z, L = Math.hypot(dx, dz) || 1; v.x += dx / L * cv.push * .45 * TS; v.z += dz / L * cv.push * .45 * TS; flinch = cv.push; }
+        if (cv.imp) flash = Math.max(flash, (1 - cv.k) * .5);
+      }
     }
     // Đã đi: tối và lạnh màu đi (kiểu FE: quân xám = hết lượt). dim nhân vào mọi bộ phận (cả phụ kiện), tint là màu áo.
     let dim = null;

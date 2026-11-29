@@ -138,7 +138,11 @@ t('thiếu tài nguyên: kỹ năng xám, không chọn được; hết quân ta
   const { S, d, l } = board(); l.done = true; d.res.dau_den = 1; const P = mkP(S); toMenu(P, 0, 1); Play.skillMenu(P);
   eq(P.skills.map(k => [k.id, k.afford]), [['soi', true], ['tran', false], ['hoa', false], ['ho', true]]);
   assert.ok(!Play.pickSkill(P, 'hoa')); assert.ok(Play.pickSkill(P, 'soi'));
-  Play.tap(P, 1, 1); Play.tap(P, 1, 1); assert.strictEqual(d.res.dau_den, 0); assert.strictEqual(S.phase, 'dich');
+  Play.tap(P, 1, 1); Play.tap(P, 1, 1); assert.strictEqual(d.res.dau_den, 0);
+  // tuần 7 mục 2: hiệu ứng kỹ năng phát trong P.cast (bận), xong mới tự sang lượt địch
+  assert.ok(P.cast && Play.busy(P)); assert.strictEqual(S.phase, 'ta');
+  for (let i = 0; i < 200 && P.cast; i++) Play.update(P, 1 / 60);
+  assert.ok(!P.cast); assert.strictEqual(S.phase, 'dich');
 });
 t('Cuội: Nói Phét (địch tầm 1–3) qua menu → ghi nhận −20 Trúng; Hát Xẩm cần đồng đội kề bên', () => {
   const S = mk(['......', '......']), c = put(S, 'cuoi', 'ta', 0, 0), e = put(S, 'vien_kiem', 'dich', 3, 0); c.stats.mov = 0; put(S, 'dang', 'ta', 5, 1);

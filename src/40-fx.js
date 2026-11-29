@@ -79,7 +79,7 @@ function updateLights(dt, t, focusX, focusZ) {
   }
 }
 function updateTorchLights(dt, cands, focusX, focusZ) {
-  for (const c of cands) c._ls = c.lI / (1 + dist2(c.lx, c.lz, focusX, focusZ) * .03);
+  for (const c of cands) c._ls = c.lI * (c.prio || 1) / (1 + dist2(c.lx, c.lz, focusX, focusZ) * .03);   // prio: đèn lồng của Đăng, đèn kỹ năng (57-skillfx) giữ chỗ trước đuốc
   cands.sort((a, b) => b._ls - a._ls);
   const top = cands.slice(0, 9);
   for (const s of LT.torches) if (s.owner && (!s.owner.alive || !top.includes(s.owner))) s.releasing = true;

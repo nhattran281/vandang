@@ -14,7 +14,8 @@
 //   'kynang' (tuần 6 mục 2) menu Kỹ năng: P.skills = skillList (mỗi kỹ năng: giá, còn đủ tài nguyên không, có mục tiêu không)
 //   'muctieu_kn' chọn ô mục tiêu của kỹ năng P.skill: P.sTargets = Core.skillTargets; P.sAim + P.sfc = ô đang xem + Core.skillForecast.
 //            Chạm lại ô đang xem / Dùng = xác nhận (Core.useSkill). Kỹ năng có sát thương phát lại như trận (P.battle.skill);
-//            còn lại chạy xong ngay, P.note = kết quả để phần vẽ báo. Đã dùng kỹ năng thì không Hoàn tác.
+//            còn lại: logic chạy xong ngay, rồi P.cast phát hiệu ứng (tuần 7 mục 2; P.cast.t tăng bằng dt như trận, bận trong lúc phát);
+//            P.note = kết quả để phần vẽ báo. Đã dùng kỹ năng thì không Hoàn tác. Quân máy dùng kỹ năng không trận cũng qua P.cast.
 // P.mode = 'may': lượt Địch / NPC đang tự chạy (Core.planTurn, 38-ai.js). Trận của quân máy phát lại qua P.battle như quân ta;
 //   P.act = hành động chờ chạy sau khi đi xong; P.lastPlan = kế hoạch gần nhất, P.lastAct = kết quả Core.aiAct gần nhất (để soi).
 //   Hành vi (38-ai.js): quân 'cho_tam' được đánh thức thì đặt u.awake; đạo tặc thoát thì u.escaped (hp = 0, biến khỏi bàn cờ).
@@ -39,7 +40,12 @@ const Play = (() => {
   // SHAKE: biên độ rung camera (0–1, phần vẽ nhân ra toạ độ thế giới), tắt dần trong SHAKE_TIME tính từ lúc hết dừng hình.
   const HITSTOP_CRIT = .08, HITSTOP_KO = .1, SHAKE_CRIT = .6, SHAKE_KO = .8, SHAKE_TIME = .32;
   const FOES = { ta: ['dich'], dich: ['ta', 'npc'], npc: ['dich'] };   // ai đánh được ai
-  const TIMING = { STEP_TIME, STRIKE_TIME, IMPACT, DRAIN, POPUP, KO_TIME, END_TIME, HITSTOP_CRIT, HITSTOP_KO, SHAKE_CRIT, SHAKE_KO, SHAKE_TIME };   // dùng chung với Timeline (54-anim)
+  // Hiệu ứng kỹ năng không có trận (tuần 7 mục 2, GDD 1.1 luật "sống"): P.cast phát trong CAST[id] giây (thiếu → CAST._), mốc tác động
+  // ở CAST_IMPACT. Kỹ năng có sát thương (Hỏa) vẫn phát như trận (P.battle.skill), hiệu ứng vẽ chồng lên Timeline trận, độ dài trận không đổi.
+  const CAST = { soi: 1.1, tran: .95, ho: .9, hat_xam: 1.1, noi_phet: 1.1, ve_khich: 1.1, _: .8 }, CAST_IMPACT = .32;
+  const TIMING = { STEP_TIME, STRIKE_TIME, IMPACT, DRAIN, POPUP, KO_TIME, END_TIME, HITSTOP_CRIT, HITSTOP_KO, SHAKE_CRIT, SHAKE_KO, SHAKE_TIME, CAST, CAST_IMPACT };
+  // Nhịp của một lần dùng kỹ năng không có trận: { ti: lúc tác động, dur }. Play (P.cast.dur) và Timeline (54-anim) cùng đọc hàm này.
+  const castBeats = id => ({ ti: CAST_IMPACT, dur: CAST[id] || CAST._ });   // dùng chung với Timeline (54-anim)
   // Đòn nặng = trúng và (chí mạng hoặc đưa mục tiêu về 0 HP). Trả về số giây dừng hình (0 nếu đòn thường / trượt).
   const hitStop = s => !s.hit ? 0 : Math.max(s.crit ? HITSTOP_CRIT : 0, s.targetHp <= 0 ? HITSTOP_KO : 0);
   const shakeOf = s => !s.hit ? 0 : Math.max(s.crit ? SHAKE_CRIT : 0, s.targetHp <= 0 ? SHAKE_KO : 0) + (s.crit && s.targetHp <= 0 ? .2 : 0);
@@ -55,14 +61,14 @@ const Play = (() => {
 
   function create(S, data, seed) {
     const P = { S, data, mode: 'cho', unit: null, R: null, target: null, path: null, anim: null, undo: null, banner: null, queue: [], gap: 0, ver: 0,
-      rng: Core.rng(seed != null ? seed : 1), targets: [], foe: null, skills: [], skill: null, sTargets: [], sAim: null, sfc: null, note: null, fc: null, wpns: [], wpn: null, battle: null, lastFight: null, over: null, act: null, lastPlan: null, lastAct: null, levelUp: null, lastGrowth: null, ff: 1 };
+      rng: Core.rng(seed != null ? seed : 1), targets: [], foe: null, skills: [], skill: null, sTargets: [], sAim: null, sfc: null, note: null, fc: null, wpns: [], wpn: null, battle: null, cast: null, lastFight: null, over: null, act: null, lastPlan: null, lastAct: null, levelUp: null, lastGrowth: null, ff: 1 };
     P.banner = { side: 'ta', turn: S.turn, t: 0, dur: BANNER_TIME };
     return P;
   }
 
   // Quân có nhận lệnh được không: quân ta, còn sống, chưa đi, đang lượt ta.
   const ready = (P, u) => !!(u && u.side === 'ta' && u.hp > 0 && !u.done && P.S.phase === 'ta');
-  const busy = P => !!(P.over || P.levelUp || P.banner || P.anim || P.battle || P.mode === 'may');
+  const busy = P => !!(P.over || P.levelUp || P.banner || P.anim || P.battle || P.cast || P.mode === 'may');
 
   function clearSel(P) { P.mode = 'cho'; P.unit = null; P.R = null; P.target = null; P.path = null; P.undo = null; P.targets = []; P.foe = null; P.fc = null; P.wpns = []; P.wpn = null; clearSkill(P); P.ver++; }
   function clearSkill(P) { P.skills = []; P.skill = null; P.sTargets = []; P.sAim = null; P.sfc = null; }
@@ -268,14 +274,26 @@ const Play = (() => {
     u.done = true; P.undo = null; P.lastSkill = r;
     P.note = { uid: u.uid, skill: r.skill, target: r.target, effects: r.effects, t: 0 };
     if (r.combat && r.combat.strikes.length && tg) {
-      P.battle = { a: u, d: tg, res: r.combat, hp0, growth, skill: r.skill, t: 0, dur: beats(r.combat).dur };
+      P.battle = { a: u, d: tg, res: r.combat, hp0, growth, skill: r.skill, effects: r.effects, t: 0, dur: beats(r.combat).dur };
       P.mode = 'danh'; clearSkill(P); P.targets = []; P.ver++;
       return true;
     }
-    clearSel(P); showGrowth(P, growth);
-    if (checkWin(P)) return true;
-    if (!left(P)) endTurn(P);
+    // Không có trận: phát hiệu ứng kỹ năng trong P.cast (đồng hồ của Play), xong mới tới Lên cấp / thắng thua / hết lượt (endCast).
+    // Logic đã chốt ở Core.useSkill phía trên; P.cast chỉ là thời gian hiển thị, không gọi RNG.
+    clearSel(P); startCast(P, u, r, growth);
     return true;
+  }
+  // P.cast = { u, tg, skill, x, y, effects, growth, t, dur, ti }: phần vẽ đọc qua Anim.cast (54-anim); không chứa đối tượng THREE/GSAP.
+  function startCast(P, u, r, growth) {
+    const B = castBeats(r.skill), tg = r.target != null ? P.S.units.find(o => o.uid === r.target) || null : null;
+    P.cast = { u, tg, skill: r.skill, x: r.x, y: r.y, ux: u.x, uy: u.y, effects: r.effects, growth, t: 0, dur: B.dur, ti: B.ti }; P.ver++;
+  }
+  function endCast(P) {
+    const c = P.cast; P.cast = null; P.ver++;
+    showGrowth(P, c.growth);
+    if (checkWin(P)) return;
+    if (P.S.phase !== 'ta') { P.mode = 'may'; P.gap = GAP_TIME; return; }   // kỹ năng của quân máy: đi tiếp quân sau
+    if (!left(P)) endTurn(P);
   }
 
   // ----- Vòng lượt -----
@@ -305,9 +323,12 @@ const Play = (() => {
     const hp0 = tg ? { [u.uid]: u.hp, [tg.uid]: tg.hp } : null;
     const r = Core.aiAct(S, u, a, P.data, { rng: P.rng, mode: S.mode || 'casual' });
     P.lastAct = r; P.ver++;
+    const sk = a.type === 'skill' ? a.skill : null;
+    if (r.ok && sk && (!r.combat || !r.combat.strikes.length)) { startCast(P, u, { skill: sk, x: a.tx, y: a.ty, target: a.target, effects: r.effects }, r.growth); return true; }   // kỹ năng không trận (hồi máu…): có hiệu ứng như quân ta
     if (!r.ok || !r.combat || !r.combat.strikes.length) { if (r.ok) showGrowth(P, r.growth); return false; }
     const res = r.combat;
     P.battle = { a: u, d: tg, res, hp0, growth: r.growth, t: 0, dur: beats(res).dur };
+    if (sk) { P.battle.skill = sk; P.battle.effects = r.effects; }   // Hỏa của quân máy: vẽ hiệu ứng kỹ năng chồng lên trận như quân ta
     return true;
   }
 
@@ -351,6 +372,7 @@ const Play = (() => {
     if (P.levelUp) { P.levelUp.t += dt0; if (P.levelUp.t >= P.levelUp.dur) dismissLevel(P); return; }
     const dt = dt0 * scaleOf(P);
     if (P.battle) { P.battle.t += dt; if (P.battle.t >= P.battle.dur) endBattle(P); return; }
+    if (P.cast) { P.cast.t += dt; if (P.cast.t >= P.cast.dur) endCast(P); return; }
     if (!P.anim && checkWin(P)) return;
     if (P.banner) { P.banner.t += dt; if (P.banner.t >= P.banner.dur) { P.banner = null; P.ver++; } return; }
     const a = P.anim;
@@ -383,5 +405,5 @@ const Play = (() => {
 
   const left = P => P.S.units.filter(u => ready(P, u)).length;
 
-  return { create, canSkill, skillList, skillMenu, pickSkill, aimSkill, confirmSkill, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, beats, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
+  return { create, canSkill, skillList, skillMenu, pickSkill, aimSkill, confirmSkill, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, beats, castBeats, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
 })();

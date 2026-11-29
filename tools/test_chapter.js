@@ -308,6 +308,20 @@ t('Ch.3 map C: hang trên cao (2 bậc) chỉ lên qua 2 dốc; lối mòn Tây 
   assert.ok(Core.forecast(n, tg, { distance: 3, atkH: 2, defH: 0 }).attacker.canAttack, 'nỏ trên sườn cao bắn xuống rừng cách 3');
   assert.ok(!Core.forecast(n, tg, { distance: 3, atkH: 0, defH: 0 }).attacker.canAttack);
 });
+t('Play: Ch.2 địch đã hết, cả đội trong vùng đích → Chờ quân cuối là Thắng (area); không kẹt lượt vì phe trống bị bỏ qua (tuần 6 mục 3, bot)', () => {
+  const { S, seed } = chN(1); const P = Play.create(S, DATA, seed); Play.update(P, 5);
+  for (const u of foes(S)) u.hp = 0;
+  const ta = S.units.filter(u => u.side === 'ta' && u.hp > 0), spots = [[1, 3], [5, 3], [6, 3], [8, 2], [3, 1], [9, 1]];
+  ta.forEach((u, i) => Object.assign(u, { x: spots[i][0], y: spots[i][1], done: i > 0 }));
+  const last = ta[0]; Play.select(P, last); P.target = { x: last.x, y: last.y }; P.path = Core.pathTo(P.R, last.x, last.y);
+  Play.tap(P, last.x, last.y); Play.update(P, 1); assert.strictEqual(P.mode, 'menu');
+  const turn = S.turn; Play.wait(P); Play.update(P, .1);
+  assert.ok(P.over, 'phải kết thúc trận'); eq([P.over.win, P.over.type, S.turn], [true, 'area', turn]);
+  // Hết lượt bằng nút khi còn quân chưa Chờ: sang phe địch = cả đội đã xong lượt → thắng như khi địch còn sống (xét ở lượt địch).
+  const B = chN(1), Q = Play.create(B.S, DATA, B.seed); Play.update(Q, 5); for (const u of foes(B.S)) u.hp = 0;
+  B.S.units.filter(u => u.side === 'ta').forEach((u, i) => Object.assign(u, { x: spots[i][0], y: spots[i][1] }));
+  Play.endTurn(Q); Play.update(Q, .1); assert.ok(Q.over && Q.over.win, 'sang phe khác thì mọi quân ta đã xong lượt → thắng');
+});
 t('chiến dịch đủ 3 chương: đội giữ qua chương (Cuội từ Ch.2, Hùng Nỏ từ Ch.3), hết Ch.3 thì done', () => {
   let C = Save.newCampaign(DATA, { seed: 3 });
   for (let i = 0; i < 3; i++) {

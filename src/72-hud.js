@@ -48,63 +48,63 @@ const HUD = {
       c.fillStyle = 'rgba(60,40,8,.78)'; c.fillRect(sl + pad * .5, hy - 4 * d, hw + pad * .5, L.length * lh + 8 * d);
       c.fillStyle = '#ffd27a'; c.fillRect(sl + pad * .5, hy - 4 * d, 3 * d, L.length * lh + 8 * d);
       L.forEach((l, i) => c.fillText(l, sl + pad, hy + i * lh)); hy += L.length * lh + 8 * d;
-    } else { c.fillText(this.hint(), sl + pad, hy, hw); hy += fs * 1.2; }
+    } else { for (const l of this.wrap(c, this.hint(), hw)) { c.fillText(l, sl + pad, hy); hy += fs * 1.0; } hy += fs * .2; }   // xuống dòng thay vì ép chữ (tuần 6 mục 3)
     const S0 = G.map;
-    if (S0.goal && !G.title && !G.intro) {   // mục tiêu chương, luôn hiện dưới gợi ý
-      c.font = `400 ${fs * .78}px system-ui, sans-serif`; c.fillStyle = 'rgba(255,210,122,.85)';
-      c.fillText(T('hud.goal', { goal: Txt.goal(S0.goal).win }), sl + pad, hy, hw); hy += fs * 1.2;
+    if (S0.goal && !G.title && !G.intro) {   // mục tiêu chương, luôn hiện dưới gợi ý; xuống dòng khi hẹp để chữ không bị co dưới 12 px
+      c.font = `400 ${fs * .8}px system-ui, sans-serif`; c.fillStyle = 'rgba(255,210,122,.85)';
+      for (const l of this.wrap(c, T('hud.goal', { goal: Txt.goal(S0.goal).win }), hw)) { c.fillText(l, sl + pad, hy); hy += fs * 1.0; } hy += fs * .2;
     }
     if (HASH.fps && R.fpsText) { c.fillStyle = 'rgba(200,190,170,.8)'; c.fillText(R.fpsText, sl + pad, hy); }
     const P = G.play;
     if (G.title) { this.title(c, G.title, W, H, d); return; }
     if (G.intro) { this.intro(c, G.intro, W, H, d, sl, sr, sb, pad); return; }
-    // Nút Hết lượt (góc trên phải): khi đang lượt ta và không ở giữa một nước đi. Lưu tạm (chiến dịch) nằm ngay dưới.
-    if (S.phase === 'ta' && !Play.busy(P) && (P.mode === 'cho' || P.mode === 'chon')) {
-      this.button(c, T('btn.endTurn'), 'hetluot', W - sr - pad - 104 * d, st + pad, 104 * d, 44 * d, false);
-      if (G.campaign && Play.canSuspend(P)) this.button(c, T('btn.suspend'), 'luutam', W - sr - pad - 104 * d, st + pad + 52 * d, 104 * d, 40 * d, false);
+    this.textTop = hy + 4 * d;   // mép dưới chữ gợi ý / mục tiêu: bảng dời lên trên đặt dưới mép này
+    // Cột nút góc trên phải (tuần 6 mục 3: mọi nút cao ≥ 44 CSS px, cách nhau 8 px — checklist M1). Ô cố định để nút không nhảy chỗ.
+    const colX = W - sr - pad - 104 * d, slot = i => st + pad + i * 52 * d, idle = S.phase === 'ta' && !Play.busy(P) && (P.mode === 'cho' || P.mode === 'chon');
+    if (idle) {   // Hết lượt + Lưu tạm (chiến dịch): khi đang lượt ta và không ở giữa một nước đi
+      this.button(c, T('btn.endTurn'), 'hetluot', colX, slot(0), 104 * d, 44 * d, false);
+      if (G.campaign && Play.canSuspend(P)) this.button(c, T('btn.suspend'), 'luutam', colX, slot(1), 104 * d, 44 * d, false);
     }
     // Nút tua lượt địch (tuần 6): luôn ở cùng chỗ khi đang trong trận, chỉnh trước được từ lượt ta.
-    if (!P.over) this.button(c, this.speedLabel(P), 'tua', W - sr - pad - 104 * d, st + pad + 100 * d, 104 * d, 40 * d, Play.ffActive(P));
+    if (!P.over) this.button(c, this.speedLabel(P), 'tua', colX, slot(2), 104 * d, 44 * d, Play.ffActive(P));
     // Nút Cài đặt (rung camera, âm thanh): ngay dưới nút tua; chỉ hiện ở lượt ta khi rảnh tay để không vướng lúc xem trận.
-    if (!P.over && S.phase === 'ta' && !Play.busy(P) && (P.mode === 'cho' || P.mode === 'chon')) this.button(c, T('btn.settings'), 'caidat', W - sr - pad - 104 * d, st + pad + 148 * d, 104 * d, 40 * d, false);
-    let top = H - sb - pad; // mép trên của khối dưới cùng
+    if (!P.over && idle) this.button(c, T('btn.settings'), 'caidat', colX, slot(3), 104 * d, 44 * d, false);
+    // Khối dưới (tuần 6 mục 3, GDD 1.1): nút hành động luôn sát đáy (vùng ngón cái); bảng thông tin / dự báo nằm ngay trên nút,
+    // và tự dời lên trên (dưới chữ gợi ý) nếu che quân/ô đang chọn hay đang giao tranh (HUD.place).
+    const bottom = H - sb - pad, rowTop = bottom - pad - 50 * d, pw = Math.min(W - sl - sr - pad * 2, 400 * d);
     const sel = G.sel, bv = Anim.battle(P);   // trận đang phát: giá trị do GSAP Timeline ghi (54-anim)
-    if (sel && (P.mode === 'cho' || P.mode === 'chon' || P.mode === 'menu' || P.mode === 'may') && !P.note) {
-      const lines = this.describe(S, sel.x, sel.y);
-      const lh = fs * 1.35, bw = Math.min(W - sl - sr - pad * 2, 420 * d), bh = lines.length * lh + pad * 1.2, bx = sl + pad, by = H - sb - pad - bh;
-      this.panel(c, bx, by, bw, bh); top = by;
-      lines.forEach((l, i) => {
-        const txt = typeof l === 'string' ? l : l.t, tx = bx + pad * .8, ty = by + pad * .6 + i * lh;
-        c.font = `${i === 0 ? 600 : 400} ${fs}px system-ui, sans-serif`; c.fillStyle = i === 0 ? '#ffd27a' : '#e6dccb'; c.fillText(txt, tx, ty, l.bar != null ? undefined : bw - pad * 1.6);   // ép vừa bảng (chữ tiếng Anh/Việt dài)
-        if (l.bar != null) { const x0 = tx + c.measureText(txt).width + pad * .6; const ww = Math.max(0, bx + bw - pad * .8 - x0); c.fillStyle = 'rgba(255,255,255,.14)'; c.fillRect(x0, ty + fs * .3, ww, 7 * d); c.fillStyle = '#8fc4ff'; c.fillRect(x0, ty + fs * .3, ww * Math.min(1, l.bar), 7 * d); }   // thanh EXP
-      });
-    }
+    let top = bottom; // mép trên của khối dưới cùng
     // Menu hành động sau khi đi: Kỹ năng (quân có kỹ năng, chương cho dùng) / Đánh (khi có địch trong tầm) / Chờ / Hoàn tác. Vật phẩm, Mở rương thêm sau.
     if (P.mode === 'menu' && !P.anim) {
       const acts = [[T('btn.undo'), 'hoantac'], [T('btn.wait'), 'cho']];
       if (Play.canSkill(P)) acts.push([T('btn.skills'), 'kynang']);
       if (Play.targets(P).length) acts.push([T('btn.attack'), 'danh']);
-      this.row(c, acts, top, sl, sr, W, pad, d);
+      this.row(c, acts, bottom, sl, sr, W, pad, d); top = rowTop;
+    }
+    if (sel && (P.mode === 'cho' || P.mode === 'chon' || P.mode === 'menu' || P.mode === 'may') && !P.note) {
+      const lines = this.describe(S, sel.x, sel.y), bw = Math.min(W - sl - sr - pad * 2, 420 * d), F = [sel];
+      if (P.unit) F.push(P.unit); if (P.target) F.push(P.target);
+      this.place(c, (cc, b, xx = sl + pad, ww = bw) => this.info(cc, lines, xx, b, ww, fs, pad, d), top, sl + pad, bw, F);
     }
     // Menu Kỹ năng (tuần 6 mục 2): danh sách kỹ năng + tài nguyên; chọn kỹ năng → ô mục tiêu → dự báo → Dùng.
-    if (P.mode === 'kynang') this.skillMenu(c, P, W, H, d, sl, sr, sb, pad);
-    if (P.mode === 'muctieu_kn') {
-      let y = H - sb - pad;
-      const pw = Math.min(W - sl - sr - pad * 2, 400 * d);
-      if (P.sfc) y -= this.skillForecast(c, P, sl + pad, y, pw, d);
-      this.row(c, P.sfc ? [[T('btn.back'), 'quaylai'], [T('btn.use'), 'dungkn']] : [[T('btn.back'), 'quaylai']], y, sl, sr, W, pad, d);
+    if (P.mode === 'kynang') {
+      this.row(c, [[T('btn.back'), 'quaylai']], bottom, sl, sr, W, pad, d);
+      this.place(c, (cc, b, xx = sl + pad) => this.skillMenu(cc, P, W, b, d, xx, pad), rowTop, sl + pad, Math.min(W - sl - sr - pad * 2, 420 * d), [P.unit]);
     }
-    // Chọn mục tiêu: bảng dự báo (nếu đã chạm một địch) + Quay lại / Đánh
+    if (P.mode === 'muctieu_kn') {
+      this.row(c, P.sfc ? [[T('btn.back'), 'quaylai'], [T('btn.use'), 'dungkn']] : [[T('btn.back'), 'quaylai']], bottom, sl, sr, W, pad, d);
+      if (P.sfc) this.place(c, (cc, b, xx = sl + pad, ww = pw) => this.skillForecast(cc, P, xx, b, ww, d), rowTop, sl + pad, pw, [P.unit, P.sAim]);
+    }
+    // Chọn mục tiêu: Quay lại / Đánh ở đáy, thanh đổi vũ khí ◀ ▶ ngay trên, bảng dự báo trên cùng (nếu đã chạm một địch).
     if (P.mode === 'muctieu') {
-      let y = H - sb - pad;
-      const pw = Math.min(W - sl - sr - pad * 2, 400 * d);
-      if (P.fc) { const fh = this.forecast(c, P.unit, P.foe, P.fc, sl + pad, y, pw, d, false, P.wpn); y -= fh; }
+      this.row(c, P.fc ? [[T('btn.back'), 'quaylai'], [T('btn.attack'), 'xacnhan']] : [[T('btn.back'), 'quaylai']], bottom, sl, sr, W, pad, d);
+      let y = rowTop;
       if (P.fc && P.wpns.length > 1) y = this.weaponBar(c, P, sl + pad, y, pw, d);
-      this.row(c, P.fc ? [[T('btn.back'), 'quaylai'], [T('btn.attack'), 'xacnhan']] : [[T('btn.back'), 'quaylai']], y, sl, sr, W, pad, d);
+      if (P.fc) this.place(c, (cc, b, xx = sl + pad, ww = pw) => this.forecast(cc, P.unit, P.foe, P.fc, xx, b, ww, d, false, P.wpn), y, sl + pad, pw, [P.unit, P.foe]);
     }
     // Phát lại trận
     if (bv) {
-      this.forecast(c, bv.a, bv.d, bv.fc, sl + pad, H - sb - pad, Math.min(W - sl - sr - pad * 2, 400 * d), d, bv);
+      this.place(c, (cc, b, xx = sl + pad, ww = pw) => this.forecast(cc, bv.a, bv.d, bv.fc, xx, b, ww, d, bv), bottom, sl + pad, pw, [bv.a, bv.d], P.battle);   // nhớ chỗ suốt một trận
       this.popups(c, bv, d);
     }
     if (P.levelUp) this.levelUp(c, P.levelUp, W, H, d);
@@ -112,6 +112,59 @@ const HUD = {
     if (P.over) this.result(c, P.over, W, H, d, sl, sr, sb, pad);
     if (G.toast) this.banner(c, { text: G.toast.text, side: 'ta', t: G.toast.t, dur: G.toast.dur }, W, H, d);
     else if (P.note && !P.battle && !P.levelUp && !P.over) this.banner(c, { text: this.noteText(P, P.note), side: 'ta', t: P.note.t, dur: this.NOTE_TIME }, W, H, d);
+  },
+  // Bảng thông tin ô / quân (canh đáy tại `bottom`); trả về chiều cao.
+  info(c, lines, bx, bottom, bw, fs, pad, d) {
+    const lh = fs * 1.35, bh = lines.length * lh + pad * 1.2, by = bottom - bh;
+    this.panel(c, bx, by, bw, bh);
+    lines.forEach((l, i) => {
+      const txt = typeof l === 'string' ? l : l.t, tx = bx + pad * .8, ty = by + pad * .6 + i * lh;
+      c.font = `${i === 0 ? 600 : 400} ${fs}px system-ui, sans-serif`; c.fillStyle = i === 0 ? '#ffd27a' : '#e6dccb'; c.fillText(txt, tx, ty, l.bar != null ? undefined : bw - pad * 1.6);   // ép vừa bảng (chữ tiếng Anh/Việt dài)
+      if (l.bar != null) { const x0 = tx + c.measureText(txt).width + pad * .6; const ww = Math.max(0, bx + bw - pad * .8 - x0); c.fillStyle = 'rgba(255,255,255,.14)'; c.fillRect(x0, ty + fs * .3, ww, 7 * d); c.fillStyle = '#8fc4ff'; c.fillRect(x0, ty + fs * .3, ww * Math.min(1, l.bar), 7 * d); }   // thanh EXP
+    });
+    return bh;
+  },
+  // ----- Bảng tự dời (GDD 1.1, tuần 6 mục 3) -----
+  // Ngữ cảnh vẽ rỗng: chạy hàm vẽ một lần để biết chiều cao bảng mà không vẽ gì.
+  dryCtx() {
+    if (!this._dry) {
+      const noop = () => {}, real = this.ctx, D = this._dry = { fillRect: noop, strokeRect: noop, fillText: noop, strokeText: noop, font: '',
+        measureText: t => { const f = real.font; real.font = D.font; const m = real.measureText(t); real.font = f; return m; } };
+    }
+    return this._dry;
+  },
+  // Dải dọc trên màn hình (px thiết bị) của mỗi ô/quân cần nhìn thấy: từ chân (mặt ô) tới trên đầu quân.
+  focusOf(list) {
+    const out = [];
+    for (const p of list) if (p && G.map && Core.inside(G.map, p.x, p.y)) { const [hx, hy] = this.headOf(p), [fx, fy] = this.footOf(p); out.push({ x: (hx + fx) / 2, y0: Math.min(hy, fy), y1: Math.max(hy, fy) }); }
+    return out;
+  },
+  covers(x, y, w, h, F) { const m = 14 * R.dpr; return F.some(f => f.x >= x - m && f.x <= x + w + m && f.y1 >= y - m && f.y0 <= y + h + m); },
+  // Vẽ bảng canh đáy tại `bottom`; nếu che dải F thì dời lên trên (dưới chữ gợi ý, tránh nút ở nửa trên), miễn chỗ mới không che.
+  // `key`: nhớ chỗ đã chọn (vd suốt một trận) để bảng không nhảy qua lại giữa chừng.
+  place(c, draw, bottom, x, w, list, key) {
+    const nb = this.btns.length, h = draw(this.dryCtx(), bottom), F = this.focusOf(list), d = R.dpr; this.btns.length = nb;   // lần vẽ thử không được để lại nút
+    // Chỗ thử theo thứ tự: dưới-trái (mặc định) → trên-trái → dưới/trên-phải → (màn ngang) bản hẹp 320 px nằm sát trái cột nút phải.
+    let pos = key && this._placed && this._placed.key === key && this._placed.ref === list[0] ? this._placed.pos : null;
+    if (!pos) {
+      const [, , sr] = R.safe || [0, 0, 0, 0], xr = R.dw - sr - 12 * d - w, cols = [{ x, w }];
+      if (xr > x + 24 * d) cols.push({ x: xr, w });
+      if (R.dw > R.dh) {   // màn ngang: bên trái cột nút góc trên phải
+        let edge = R.dw - sr; for (const b of this.btns) if (b.y < R.dh / 2) edge = Math.min(edge, b.x);
+        const w2 = Math.min(w, 320 * d); if (edge - 8 * d - w2 > x) cols.push({ x: edge - 8 * d - w2, w: w2 });
+      }
+      const cands = [];
+      for (const { x: xx, w: ww } of cols) {
+        let lim = this.textTop || 0, bot = bottom;
+        for (const b of this.btns) if (b.x < xx + ww && b.x + b.w > xx) { if (b.y < R.dh / 2) lim = Math.max(lim, b.y + b.h + 8 * d); else if (xx !== x) bot = Math.min(bot, b.y - 8 * d); }
+        if (bot - h >= lim) cands.push({ x: xx, w: ww, b: bot });
+        if (lim + h <= bot) cands.push({ x: xx, w: ww, b: lim + h });
+      }
+      pos = cands.find(p => !this.covers(p.x, p.b - h, p.w, h, F)) || { x, w, b: bottom };
+      if (key) this._placed = { key, ref: list[0], pos };
+    }
+    draw(c, pos.b, pos.x, pos.w);
+    return pos.b - h;
   },
   // ----- Chương (tuần 5 mục 4) -----
   // Cắt chữ thành dòng vừa bề rộng maxW (theo font đang đặt).
@@ -217,7 +270,12 @@ const HUD = {
     for (const [m, label] of [['casual', T('btn.newCasual')], ['classic', T('btn.newClassic')]]) btns.push([TI.confirm === m ? T('btn.confirmWipe') : label, 'moi_' + m, !TI.hasSave && m === 'casual']);
     btns.push([T('ui.lang', { v: T('lang.name') }), 'ngonngu', false]);   // chọn ngôn ngữ ở màn chính (GDD 12.1), nhớ qua các lần chơi
     btns.push([T('btn.settings'), 'caidat', false]);
-    for (const [label, act, main] of btns) { this.button(c, label, act, bx, y, bw, bh, main); y += bh + gap; }
+    const [, , , sb] = R.safe || [0, 0, 0, 0], room = H - sb - 40 * d - y;
+    if (btns.length * (bh + gap) > room && W > H) {   // màn ngang thấp: 2 cột (tuần 6 mục 3, nút không ra ngoài vùng an toàn)
+      const cw = Math.min((W - 72 * d) / 2, 300 * d), x0 = (W - cw * 2 - gap) / 2, rows = Math.ceil(btns.length / 2);
+      btns.forEach(([label, act, main], i) => this.button(c, label, act, x0 + (i % 2) * (cw + gap), y + ((i / 2) | 0) * (bh + gap), cw, bh, main));
+      y += rows * (bh + gap);
+    } else for (const [label, act, main] of btns) { this.button(c, label, act, bx, y, bw, bh, main); y += bh + gap; }
     c.font = `400 ${12 * d}px system-ui, sans-serif`; c.fillStyle = 'rgba(200,190,170,.7)'; c.textAlign = 'center';
     c.fillText(T('title.modeNote'), W / 2, y + 4 * d, W - 24 * d); c.textAlign = 'left';
   },
@@ -273,7 +331,7 @@ const HUD = {
     c.textAlign = 'right'; c.fillText(wB ? Txt.weapon(wB) : dash, x + w - pad, yy, w / 2 - pad);
     yy += fs * 1.15;
     if (effH) {
-      c.font = `600 ${fs * .78}px system-ui, sans-serif`; c.fillStyle = EFF;
+      c.font = `600 ${fs * .8}px system-ui, sans-serif`; c.fillStyle = EFF;
       c.textAlign = 'left'; c.fillText(effs[0], x + pad, yy); c.textAlign = 'right'; c.fillText(effs[1], x + w - pad, yy); yy += effH;
     }
     // Vạch ngăn
@@ -339,7 +397,7 @@ const HUD = {
   // Số sát thương / "Trượt" / "Chí mạng!" bay lên trên đầu quân bị đánh.
   popups(c, bv, d) {
     for (const p of bv.pops) {
-      const u = p.uid === bv.a.uid ? bv.a : bv.d, [sx, sy] = this.headOf(u), a = 1 - p.age * p.age, rise = p.age * 34 * d;
+      const u = p.uid === bv.a.uid ? bv.a : bv.d, [sx, hy] = this.headOf(u), sy = hy - 18 * d, a = 1 - p.age * p.age, rise = p.age * 34 * d;   // số bắt đầu cao hơn đầu quân để không che chỗ trúng (GDD 12, tuần 6 mục 3)
       if (!p.hit) {
         c.globalAlpha = a; c.font = `700 ${18 * d}px system-ui, sans-serif`; c.textAlign = 'center'; c.lineWidth = 4 * d; c.strokeStyle = 'rgba(0,0,0,.85)';
         const miss = T('battle.miss'); c.strokeText(miss, sx, sy - rise); c.fillStyle = '#cfd6e6'; c.fillText(miss, sx, sy - rise); c.globalAlpha = 1; c.textAlign = 'left'; continue;
@@ -358,6 +416,11 @@ const HUD = {
   headOf(u) {
     const v = this._v || (this._v = new THREE.Vector3()), w = tileWorld(G.map, u.x, u.y);
     v.set(w.x, standY(G.map, u.x, u.y) + 3.4, w.z).project(R.cam);
+    return [(v.x + 1) / 2 * R.dw, (1 - v.y) / 2 * R.dh];
+  },
+  footOf(u) {
+    const v = this._v || (this._v = new THREE.Vector3()), w = tileWorld(G.map, u.x, u.y);
+    v.set(w.x, standY(G.map, u.x, u.y), w.z).project(R.cam);
     return [(v.x + 1) / 2 * R.dw, (1 - v.y) / 2 * R.dh];
   },
   button(c, label, act, x, y, w, h, main) {
@@ -409,11 +472,11 @@ const HUD = {
   // ----- Kỹ năng (tuần 6 mục 2) -----
   NOTE_TIME: 1.8,
   // Bảng chọn kỹ năng ở vùng ngón cái: tiêu đề (tên quân · tài nguyên còn), mỗi kỹ năng một nút (tên · giá · mô tả ngắn); xám nếu thiếu tài nguyên / không có mục tiêu.
-  skillMenu(c, P, W, H, d, sl, sr, sb, pad) {
-    const u = P.unit, fs = 15 * d, w = Math.min(W - sl - sr - pad * 2, 420 * d), x = sl + pad, bh = 58 * d, gap = 8 * d;
+  // Canh đáy tại `bottom` (ngay trên nút Quay lại); trả về chiều cao.
+  skillMenu(c, P, W, bottom, d, x, pad) {
+    const [sl, , sr] = R.safe || [0, 0, 0, 0], u = P.unit, fs = 15 * d, w = Math.min(W - sl - sr - pad * 2, 420 * d), bh = 58 * d, gap = 8 * d;
     const res = Object.keys(u.resMax || {}).map(r => T('info.res', { name: Txt.res(r), a: (u.res || {})[r] | 0, b: u.resMax[r] })).join(' · ');
-    const bottom = H - sb - pad, rowH = 50 * d + pad, list = P.skills, h = pad * 2 + fs * 1.4 + list.length * (bh + gap);
-    const y = bottom - rowH - h;
+    const list = P.skills, h = pad * 2 + fs * 1.4 + list.length * (bh + gap), y = bottom - h;
     this.panel(c, x, y, w, h);
     c.textBaseline = 'top'; c.textAlign = 'left';
     c.font = `700 ${fs}px system-ui, sans-serif`; c.fillStyle = '#8fc4ff'; c.fillText(T('skill.menuTitle', { who: Txt.unit(u) }), x + pad, y + pad, w * .5);
@@ -426,12 +489,12 @@ const HUD = {
       c.font = `700 ${fs}px system-ui, sans-serif`; c.fillStyle = k.ok ? '#ffd27a' : 'rgba(200,190,170,.5)'; c.fillText(Txt.skill(k.id), bx + pad * .7, yy + 7 * d, bw * .6);
       c.font = `600 ${fs * .85}px system-ui, sans-serif`; c.textAlign = 'right'; c.fillStyle = k.ok ? '#f2e6cc' : 'rgba(200,190,170,.5)';
       c.fillText(T('skill.cost', { n: k.cost, res: Txt.res(k.resource) }), bx + bw - pad * .7, yy + 8 * d, bw * .38); c.textAlign = 'left';
-      c.font = `400 ${fs * .78}px system-ui, sans-serif`; c.fillStyle = why ? '#ff8f74' : 'rgba(220,210,190,.8)';
+      c.font = `400 ${fs * .8}px system-ui, sans-serif`; c.fillStyle = why ? '#ff8f74' : 'rgba(220,210,190,.8)';
       c.fillText(why || Txt.skillDesc(k.id), bx + pad * .7, yy + 7 * d + fs * 1.4, bw - pad * 1.4);
       if (k.ok) this.btns.push({ x: bx, y: yy, w: bw, h: bh, act: 'kn:' + k.id });
       yy += bh + gap;
     }
-    this.row(c, [[T('btn.back'), 'quaylai']], bottom, sl, sr, W, pad, d);
+    return h;
   },
   // Dự báo kỹ năng: có sát thương → bảng dọc như đánh thường (1 đòn, không phản đòn); còn lại → tên kỹ năng, mục tiêu, giá, các hiệu ứng.
   skillForecast(c, P, x, bottom, w, d) {

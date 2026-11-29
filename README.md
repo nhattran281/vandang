@@ -6,7 +6,9 @@ Nền kỹ thuật fork từ [Cinderwatch](https://github.com/kevintngo/cinderwa
 
 ![Map thử trên điện thoại](media/tuan1-dien-thoai.jpg)
 
-## Trạng thái: Tuần 6 (GSAP Timeline cho di chuyển + trận đánh, tua lượt địch, hit-stop + rung camera khi chí mạng/hạ gục; đa ngôn ngữ Việt/Anh, Nhạc khí của Cuội, menu Kỹ năng); tuần 5 xong
+**Chơi ngay:** https://nhattran281.github.io/vandang/ (GitHub Pages, nhánh `main`).
+
+## Trạng thái: Bản 0.1 (hết tuần 6: GSAP Timeline cho di chuyển + trận đánh, tua lượt địch, hit-stop + rung camera; đa ngôn ngữ Việt/Anh, Nhạc khí của Cuội, menu Kỹ năng; UX mobile + checklist phát hành)
 
 - Đã gỡ logic tower defense (`60-towers`, `61-monsters`, `62-game`).
 - Dữ liệu dạng JSON trong `data/`, được nhúng vào bản build.
@@ -35,6 +37,8 @@ Nền kỹ thuật fork từ [Cinderwatch](https://github.com/kevintngo/cinderwa
 
 ![Menu Kỹ năng (tiếng Anh)](media/tuan6-ky-nang-en.jpg)
 
+- Tuần 6 mục 3 (GDD 1.1, 10): **UX mobile + phát hành Bản 0.1.** Checklist rút từ 3 skill của `threejs-game-skills` (không cài) ở `tools/CHECKLIST-0.1.md`. HUD: mọi nút cao ≥ 44 CSS px, cột nút góc trên phải cố định (Hết lượt · Lưu tạm · Tua · Cài đặt, cách 8 px); chữ nhỏ nhất 12 px, gợi ý/mục tiêu dài **xuống dòng** thay vì ép co chữ; **nút hành động luôn sát đáy** (vùng ngón cái), thanh ◀ ▶ ngay trên, bảng dự báo / thông tin / danh sách kỹ năng ở trên cùng và **tự dời** (trên-trái → phải; màn ngang có bản hẹp 320 px cạnh cột nút) khi che quân/ô đang chọn hay đang giao tranh (`HUD.place`, giữ chỗ suốt một trận); số sát thương bắt đầu cao hơn đầu quân; màn chính màn ngang thấp xếp nút 2 cột. `index.html` kèm nguyên văn thông báo MIT của Cinderwatch. Bot chơi thử Ch.1 → Ch.3 chỉ bằng chạm cảm ứng (`tools/bot_play.js`).
+
 ## Chạy, build, test
 
 ```bash
@@ -53,6 +57,14 @@ node tools/test_chapter.js  # test chapters.json, điều kiện thắng/thua, l
 ```
 
 Mở `index.html` (chạy được từ `file://`). Cờ URL: `#map=thu`, `#ch=ch1` (chạy thẳng một chương từ màn chương, bản lưu tạm trong bộ nhớ, không đụng bản lưu thật; thêm `&skip=1` để bỏ màn chương), `#biome=fen`, `#sel=4,5` (chọn sẵn ô), `#seed=N`, `#fps=1`, `#manual=1`, `#lang=en` (ngôn ngữ).
+
+Kiểm tra phát hành (Chrome + Playwright, xem `tools/CHECKLIST-0.1.md`):
+
+```bash
+CHROME=/usr/bin/google-chrome node tools/qa_mobile.js en   # vùng chạm, vùng an toàn, xoay, cỡ chữ, bảng không che quân: 3 khung × 9 trạng thái
+CHROME=/usr/bin/google-chrome node tools/bot_play.js 42     # bot chạm thật: Chơi mới → Ch.1 → Ch.3, đo lỗi console / kẹt / chạm hụt
+CHROME=/usr/bin/google-chrome node tools/perf_probe.js      # JS mỗi khung khi đang đánh, CPU chậm ×4; draw call, tam giác
+```
 
 Chụp màn hình không giao diện (cần Chrome, Node ≥ 22):
 
@@ -118,4 +130,5 @@ Quy ước: các file `src/*.js` được nối theo thứ tự tên vào một 
 
 - Cinderwatch © Kevin Ngo, MIT ([LICENSE](LICENSE)).
 - three.js, MIT ([notice](vendor/LICENSE-three.txt)).
+- Checklist phát hành tham khảo [threejs-game-skills](https://github.com/majidmanzarpour/threejs-game-skills) © Majid Manzarpour, MIT (chỉ rút checklist, không chép mã).
 - GSAP 3.15.1 (lõi), © GreenSock, thuộc Webflow; **không phải MIT**: giấy phép "Standard No Charge" (miễn phí, kể cả thương mại; cấm dùng làm công cụ dựng hoạt ảnh trực quan cạnh tranh Webflow; giữ nguyên dòng bản quyền) ([ghi chú](vendor/LICENSE-gsap.txt), [giấy phép](https://gsap.com/standard-license)).

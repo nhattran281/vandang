@@ -1,0 +1,148 @@
+// ===== Vân Đăng · Bot chơi thử (tuần 6 mục 3, checklist Q1–Q3 trong tools/CHECKLIST-0.1.md) =====
+// Chơi chiến dịch từ màn chính: Chơi mới (Casual) → Ch.1 → Ch.2 → Ch.3, CHỈ bằng chạm cảm ứng thật (Input.dispatchTouchEvent)
+// vào toạ độ màn hình của nút HUD / ô bàn cờ. Bộ não là AI của game (Core.planTurn, phe ta dùng 'toi_dich') — chỉ để quyết định
+// nước đi; mọi thao tác đi qua đường của người chơi (pointer → HUD.hit / pickTile → Play), không gọi Play.* trực tiếp.
+// Đo: số chạm, số khung hình, lượt mỗi chương, thắng/thua, lần chơi lại, chạm hụt (giao diện không phản hồi), khoảng kẹt (softlock),
+// lỗi console (trừ cảnh báo hiệu năng của driver WebGL giả lập khi chụp ảnh: "GPU stall due to ReadPixels"). Ghi tools/shots/bot-report.json + ảnh kết quả từng chương. Thoát mã 1 nếu không qua hết Ch.3 hoặc có lỗi console.
+// Chạy: CHROME=/usr/bin/google-chrome node tools/bot_play.js [seed=42] [w,h=390,844]
+const path = require('path'), fs = require('fs');
+const { chromium } = require('playwright');
+const ROOT = path.dirname(__dirname), OUT = path.join(__dirname, 'shots'); fs.mkdirSync(OUT, { recursive: true });
+const SEED = +(process.argv[2] || 42), [VW, VH] = (process.argv[3] || '390,844').split(',').map(Number);
+const CHAPTERS = 3, MAX_RETRY = 3, SOFTLOCK_S = 45;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// Math.random / Date.now cố định → seed chiến dịch (Chơi mới) tất định, bot chạy lại ra cùng ván.
+const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  Date.now = () => 1764000000000; })()`;   // game chỉ dùng Date.now cho seed Chơi mới và mốc giờ lưu
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const ctx = await browser.newContext({ viewport: { width: VW, height: VH }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await ctx.addInitScript(INIT);
+  const page = await ctx.newPage(), cdp = await ctx.newCDPSession(page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 47, bottom: 34, left: 0, right: 0 } }).catch(() => {});
+  const log = m => { console.log('  · ' + m); };
+  const M = { seed: SEED, viewport: [VW, VH], taps: 0, missTaps: 0, drags: 0, reloads: 0, chapters: [], softlocks: [], errors: [], desync: [], perf: [] };
+  page.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && !/GL Driver Message .*GPU stall due to ReadPixels/.test(m.text())) M.errors.push(m.type() + ': ' + m.text()); });
+  page.on('pageerror', e => M.errors.push('pageerror: ' + e.message));
+  page.on('load', () => M.reloads++);
+  const D = m => { M.desync.push(m); log(m); };
+  const ev = (fn, arg) => page.evaluate(fn, arg).catch(e => { if (/context was destroyed|navigation/i.test(e.message)) return null; throw e; });   // tải lại trang giữa chừng (Chơi mới / Chương sau)
+  const state = () => ev(() => { const V = window.__vd; if (!V || !V.G.play) return null; const G = V.G, P = G.play, S = P.S;
+    return { title: !!G.title, intro: !!G.intro, settings: !!G.settings, outro: !!(G.outro && G.outro.i < G.outro.lines.length), over: P.over, levelUp: !!P.levelUp,
+      busy: V.Play.busy(P), mode: P.mode, phase: S.phase, turn: S.turn, ch: S.chapter || null, ff: P.ff, frame: Math.round(G.t * 30), done: !!(G.campaign && G.campaign.done) }; });
+  // Toạ độ CSS của nút HUD theo tên hành động (null nếu không có trên màn hình).
+  const btn = act => ev(a => { const V = window.__vd, k = V.R.cssW / V.R.dw; V.HUD.draw(); const b = V.HUD.btns.find(b => b.act === a); return b ? [(b.x + b.w / 2) * k, (b.y + b.h / 2) * k] : null; }, act);
+  const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((p, i) => ({ x: p[0], y: p[1], id: i })) });
+  const tapXY = async (x, y) => { M.taps++; await touch('touchStart', [[x, y]]); await sleep(50); await touch('touchEnd', []); await sleep(120); };
+  const drag = async (x1, y1, x2, y2) => { M.drags++; await touch('touchStart', [[x1, y1]]); for (let i = 1; i <= 8; i++) { await sleep(16); await touch('touchMove', [[x1 + (x2 - x1) * i / 8, y1 + (y2 - y1) * i / 8]]); } await touch('touchEnd', []); await sleep(200); };
+  async function tapBtn(act, need = true) {
+    const p = await btn(act); if (!p) { if (need) D('không thấy nút ' + act); return false; }
+    const before = await ev(() => window.__vd.G.last); await tapXY(p[0], p[1]);
+    if (/^(moi_|chuongsau|choilai|manchinh)/.test(act)) return true;   // các nút này tải lại trang
+    const after = await ev(() => window.__vd.G.last); if (after !== act) { M.missTaps++; D(`chạm nút ${act} nhưng nhận ${after} (trước: ${before})`); return false; }
+    return true;
+  }
+  // Chạm vào ô (x,y): ô phải nằm trên màn hình, không dưới nút HUD; nếu không thì kéo bàn cờ cho ô về giữa rồi thử lại.
+  async function tapTile(x, y) {
+    for (let k = 0; k < 4; k++) {
+      await sleep(250);   // camera trượt nhẹ khi đổi ô chọn
+      const r = await ev(([x, y]) => { const V = window.__vd, [sx, sy] = V.screenOfTile(x, y), k = V.R.dw / V.R.cssW, onBtn = !!V.HUD.hit(sx, sy), p = V.pickTile(sx, sy);
+        return { sx, sy, ok: sx > 8 && sy > 8 && sx < V.R.cssW - 8 && sy < V.R.cssH - 8 && !onBtn && p && p.x === x && p.y === y, W: V.R.cssW, H: V.R.cssH }; }, [x, y]);
+      if (r.ok) { await tapXY(r.sx, r.sy); return true; }
+      const cx = r.W / 2, cy = r.H * .45; await drag(cx, cy, cx + Math.max(-150, Math.min(150, cx - r.sx)), cy + Math.max(-150, Math.min(150, cy - r.sy)));
+    }
+    D(`không chạm được ô ${x},${y}`); return false;
+  }
+  // Chờ tới khi cond(state) đúng; đo khoảng kẹt (khung hình chạy mà trạng thái không đổi).
+  async function until(cond, label, limit = 120) {
+    const t0 = Date.now(); let last = '', since = Date.now();
+    while (Date.now() - t0 < limit * 1000) {
+      const s = await state(); if (s && cond(s)) return s;
+      const sig = s ? JSON.stringify([s.mode, s.phase, s.turn, s.busy, s.levelUp, !!s.over, s.title, s.intro, s.outro]) : 'null';
+      if (sig !== last) { last = sig; since = Date.now(); } else if (Date.now() - since > SOFTLOCK_S * 1000) { M.softlocks.push({ label, state: s }); log('kẹt: ' + label); return null; }
+      if (s && s.levelUp) await tapXY(VW / 2, VH / 2);   // bảng Lên cấp: chạm bất kỳ đâu
+      await sleep(250);
+    }
+    M.softlocks.push({ label, timeout: limit }); return null;
+  }
+  const perfSample = async tag => { const p = await ev(() => { const R = window.__vd.R, i = R.renderer.info; return { fps: R.fpsText || '', quality: R.quality, calls: i.render.calls, tris: i.render.triangles, geo: i.memory.geometries, tex: i.memory.textures, heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null }; }); M.perf.push(Object.assign({ tag }, p)); };
+
+  // Một quân ta: kế hoạch từ AI → chạm chọn quân → chạm ô đích 2 lần → (Đánh / Kỹ năng + chạm mục tiêu 2 lần) hoặc Chờ.
+  async function playUnit(uid) {
+    const plan = await ev(uid => { const V = window.__vd, P = V.G.play, S = P.S, u = S.units.find(o => o.uid === uid), area = S.goal && [].concat(S.goal.win || []).some(w => w && w.type === 'area')   // như AI vs AI của test_chapter: Tới đích chỉ cho chương 'area';
+      const old = u.ai; if (area) u.ai = { type: 'toi_dich' }; let p = V.Core.planTurn(S, u, V.DATA); u.ai = old;
+      // Chương 'area' kéo dài (AI phe ta quá thận trọng với Đăng/Linh, GDD 12): quá 10 lượt thì quân ngoài vùng đi thẳng về vùng đích.
+      const zone = area && [].concat(S.goal.win).find(w => w && w.type === 'area'), inZ = (x, y) => V.Core.inZone(S, zone, x, y);
+      if (zone && S.turn > 10 && !inZ(p.x, p.y)) { const R = V.Core.reachable(S, u, V.DATA), dz = (x, y) => zone.rect ? Math.max(0, zone.rect[1] - y, y - zone.rect[3]) + Math.max(0, zone.rect[0] - x, x - zone.rect[2]) : 0;
+        const best = R.stops.map(i => [i % R.w, (i / R.w) | 0]).sort((a, b) => dz(...a) - dz(...b) || R.cost.get(a[1] * R.w + a[0]) - R.cost.get(b[1] * R.w + b[0]))[0];
+        if (best && dz(...best) < dz(p.x, p.y)) p = { x: best[0], y: best[1], action: null }; }
+      const a = p.action, w = a && a.type === 'attack' ? (a.slot >= 0 && u.inventory ? u.inventory[a.slot] : u.weapon) : null;
+      window.__botW = w; return { x: u.x, y: u.y, tx: p.x, ty: p.y, a: a ? { type: a.type, target: a.target, skill: a.skill, sx: a.tx, sy: a.ty } : null, tg: a && a.target ? (o => o && [o.x, o.y])(S.units.find(o => o.uid === a.target)) : null }; }, uid);
+    if (!await tapTile(plan.x, plan.y)) return false;
+    let s = await state(); if (s.mode !== 'chon') { D(`chọn quân ${uid}: mode ${s.mode}`); return false; }
+    await tapTile(plan.tx, plan.ty); await tapTile(plan.tx, plan.ty);
+    s = await until(s => s.mode === 'menu' && !s.busy, 'đi tới ô đích', 30); if (!s) return false;
+    const a = plan.a;
+    if (a && a.type === 'attack' && await tapBtn('danh', false)) {
+      await tapTile(plan.tg[0], plan.tg[1]);
+      for (let i = 0; i < 4 && await ev(() => { const P = window.__vd.G.play; return P.mode === 'muctieu' && window.__botW && P.wpn && P.wpn !== window.__botW && P.wpns.includes(window.__botW); }); i++) await tapBtn('vukhisau');
+      await tapTile(plan.tg[0], plan.tg[1]);   // chạm lại mục tiêu = xác nhận
+      s = await state(); if (s.mode === 'muctieu') { D('xác nhận đánh bằng chạm lại mục tiêu không ăn; dùng nút'); await tapBtn('xacnhan'); }
+    } else if (a && a.type === 'skill' && await tapBtn('kynang', false)) {
+      if (await tapBtn('kn:' + a.skill, false)) { await tapTile(a.sx, a.sy); await tapTile(a.sx, a.sy); }
+      s = await state(); if (s.mode === 'kynang' || s.mode === 'muctieu_kn') { D('kỹ năng ' + a.skill + ' không dùng được'); for (let i = 0; i < 3 && (await state()).mode !== 'menu'; i++) await tapBtn('quaylai', false); await tapBtn('cho', false); }
+    } else await tapBtn('cho');
+    s = await until(s => s.over || (s.mode !== 'menu' && s.mode !== 'muctieu' && s.mode !== 'danh' && !s.busy) || s.phase !== 'ta', 'sau hành động', 60);
+    return !!s;
+  }
+
+  await page.goto('file://' + ROOT + '/index.html');
+  await page.waitForFunction(() => window.__vd && window.__vd.G.play, null, { timeout: 60000 });
+  await sleep(800); await page.screenshot({ path: path.join(OUT, 'bot-title.png') });
+  if (!await tapBtn('moi_casual')) throw new Error('không chạm được Chơi mới');
+  let retries = 0, guard = 0;
+  while (M.chapters.filter(c => c.win).length < CHAPTERS && guard++ < 40) {
+    await page.waitForFunction(() => window.__vd && window.__vd.G.play, null, { timeout: 60000 }).catch(() => {});
+    await sleep(800);
+    let s = await state(); if (!s) { M.softlocks.push({ label: 'không nạp được trang' }); break; }
+    const t0 = Date.now(), f0 = s.frame, ch = s.ch, taps0 = M.taps;
+    if (s.intro) { await tapBtn('tiep'); if ((await state()).intro) await tapBtn('vaotran'); }   // một câu hội thoại rồi Vào trận (thử cả hai nút)
+    await perfSample(ch + ' bắt đầu');
+    // Tua lượt địch tới Bỏ qua bằng nút (nhớ qua các lần chơi).
+    for (let i = 0; i < 4 && (await state()).ff !== 0; i++) { await until(s => !s.busy && s.phase === 'ta', 'chờ lượt ta để chỉnh tua', 30); await tapBtn('tua'); }
+    while (true) {
+      s = await until(s => s.over || (s.phase === 'ta' && !s.busy && s.mode === 'cho'), 'chờ lượt ta', 120); if (!s || s.over) break;
+      if (s.turn > 40) { M.softlocks.push({ label: 'quá 40 lượt', ch, units: await ev(() => window.__vd.G.play.S.units.filter(u => u.hp > 0).map(u => [u.tpl, u.side, u.x, u.y, u.hp])) }); break; }
+      const ready = await ev(() => { const S = window.__vd.G.play.S; return S.units.filter(u => u.side === 'ta' && u.hp > 0 && !u.done).sort((a, b) => (window.__vd.Core.isLord(a) - window.__vd.Core.isLord(b)) || a.uid - b.uid).map(u => u.uid); });
+      if (!ready.length) { await tapBtn('hetluot', false); continue; }
+      const ok = await playUnit(ready[0]);
+      if (!ok) {   // lệch nhịp: quay về trạng thái sạch bằng nút rồi cho quân Chờ (vẫn qua giao diện)
+        for (const b of ['quaylai', 'quaylai', 'hoantac']) await tapBtn(b, false);
+        const st = await state(); if (st.mode === 'chon') await tapTile(...(await ev(() => { const u = window.__vd.G.play.unit; return [u.x, u.y]; })));
+        if ((await state()).mode === 'chon') { const u = await ev(() => { const u = window.__vd.G.play.unit; return [u.x, u.y]; }); await tapTile(u[0], u[1]); }
+        await until(s => s.mode === 'menu' && !s.busy, 'phục hồi', 20); await tapBtn('cho', false);
+      }
+      if (M.perf.length < 12 && s.turn % 3 === 0) await perfSample(`${ch} lượt ${s.turn}`);
+    }
+    s = await state(); const over = s && s.over;
+    await sleep(600); await page.screenshot({ path: path.join(OUT, `bot-${ch}-${over && over.win ? 'thang' : 'thua'}.png`) });
+    M.chapters.push({ ch, win: !!(over && over.win), reason: over ? over.type : 'kẹt', turns: over ? over.turns || s.turn : s && s.turn, frames: s ? s.frame - f0 : 0, taps: M.taps - taps0, seconds: Math.round((Date.now() - t0) / 1000) });
+    console.log(JSON.stringify(M.chapters[M.chapters.length - 1]));
+    if (!over) break;
+    // Hội thoại kết: Tiếp một câu rồi Bỏ qua; sau đó Chương sau / Chơi lại (tải lại trang).
+    if (over.win) { if ((await state()).outro) { await tapBtn('tiep_ket'); if ((await state()).outro) await tapBtn('boqua_ket'); } if (M.chapters.filter(c => c.win).length >= CHAPTERS) break; await tapBtn('chuongsau'); }
+    else { if (++retries > MAX_RETRY) break; await tapBtn('choilai'); }
+    await sleep(1500);
+  }
+  // Kết thúc: về màn chính để chắc nút Màn chính chạy; ghi báo cáo.
+  await tapBtn('manchinh', false); await sleep(1500);
+  const fin = await state(); M.titleAfter = !!(fin && fin.title);
+  M.pass = M.chapters.filter(c => c.win).length >= CHAPTERS && !M.errors.length && !M.softlocks.length;
+  fs.writeFileSync(path.join(OUT, 'bot-report.json'), JSON.stringify(M, null, 1));
+  console.log(`thắng ${M.chapters.filter(c => c.win).length}/${CHAPTERS} chương · chạm ${M.taps} (hụt ${M.missTaps}, kéo ${M.drags}) · tải trang ${M.reloads} · kẹt ${M.softlocks.length} · lệch nhịp ${M.desync.length} · lỗi console ${M.errors.length}`);
+  if (M.desync.length) console.log('lệch nhịp:\n  ' + M.desync.slice(0, 15).join('\n  '));
+  if (M.errors.length) console.log('lỗi:\n  ' + M.errors.slice(0, 15).join('\n  '));
+  await browser.close(); process.exit(M.pass ? 0 : 1);
+})().catch(e => { console.error(e); process.exit(2); });

@@ -288,6 +288,9 @@ const Play = (() => {
     if (side === 'ta') { S.turn++; for (const u of S.units) u.done = false; }
     else for (const u of S.units) if (u.side === side) u.done = false;
     S.phase = side; P.ver++;
+    // Sang phe khác = mọi quân ta đã xong lượt: xét thắng/thua ngay (tuần 6 mục 3). Không có bước này thì khi địch + NPC đã hết,
+    // phe trống bị bỏ qua và lượt ta mới xoá cờ done trước khi kịp xét → 'area' / 'reach' không bao giờ thoả (bot kẹt Ch.2).
+    if (side !== 'ta' && checkWin(P)) return;
     const units = S.units.filter(u => u.side === side && u.hp > 0);
     if (side !== 'ta' && !units.length) return startPhase(P, ORDER[(ORDER.indexOf(side) + 1) % 3]); // phe trống: bỏ qua
     P.banner = { side, turn: S.turn, t: 0, dur: BANNER_TIME };

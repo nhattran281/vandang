@@ -1,0 +1,110 @@
+// ===== Vân Đăng · Đo UX mobile (tuần 6 mục 3, checklist M1–M7 trong tools/CHECKLIST-0.1.md) =====
+// Mở index.html trong Chrome không giao diện, dựng lần lượt các trạng thái giao diện qua móc __vd (chỉ để dựng cảnh —
+// thao tác thật của người chơi do tools/bot_play.js kiểm), rồi đo trên từng khung nhìn:
+//   · nút: cạnh ngắn ≥ 44 CSS px, cách nhau ≥ 6 px, nằm trong vùng an toàn (tai thỏ / thanh home)
+//   · chữ: cỡ nhỏ nhất vẽ lên #hud (CSS px) ≥ 12
+//   · nút hành động chính (menu sau khi đi, Đánh/Quay lại) ở 1/3 dưới màn hình (dọc)
+//   · bảng dự báo / bảng thông tin không che ô mục tiêu và ô quân đang giao tranh
+// Chụp ảnh vào tools/shots/qa-<khung>-<trạng thái>.png. Thoát mã 1 nếu có lỗi console hoặc vi phạm.
+// Chạy: CHROME=/usr/bin/google-chrome node tools/qa_mobile.js [lang]
+const path = require('path'), fs = require('fs');
+const { chromium } = require('playwright');
+const ROOT = path.dirname(__dirname), OUT = path.join(__dirname, 'shots'); fs.mkdirSync(OUT, { recursive: true });
+const LANG = process.argv[2] || 'en';   // tiếng Anh: chữ dài hơn → kiểm ép chữ khó hơn
+const VIEWS = [
+  { id: 'doc', w: 390, h: 844, dpr: 3, safe: { top: 47, bottom: 34, left: 0, right: 0 } },     // máy dọc có tai thỏ
+  { id: 'ngang', w: 844, h: 390, dpr: 3, safe: { top: 0, bottom: 21, left: 47, right: 47 } },  // xoay ngang
+  { id: 'nho', w: 360, h: 640, dpr: 2, safe: { top: 24, bottom: 0, left: 0, right: 0 } },      // Android nhỏ
+];
+const MIN_TAP = 44, MIN_GAP = 6, MIN_FONT = 12;
+
+// Dựng từng trạng thái trong trang (chạy trong trình duyệt). Trả về { ok, focus: [[x,y]...] } — ô cần không bị che.
+const SETUP = {
+  title: `(() => ({ ok: !!__vd.G.title }))()`,
+  intro: `(() => ({ ok: !!__vd.G.intro }))()`,
+  chon: `(() => { const V = __vd, P = V.G.play; V.hudAction('vaotran'); P.banner = null;
+    const u = P.S.units.find(o => o.tpl === 'dang'); V.tapTile(u); const t = P.R.stops.map(i => [i % P.R.w, (i / P.R.w) | 0]).filter(([x, y]) => x !== u.x || y !== u.y).sort((a, b) => a[1] - b[1])[0];
+    V.tapTile({ x: t[0], y: t[1] }); return { ok: P.mode === 'chon', focus: [[u.x, u.y], t] }; })()`,
+  menu: `(() => { const V = __vd, P = V.G.play; V.hudAction('vaotran'); P.banner = null; const u = P.S.units.find(o => o.tpl === 'dang');
+    V.tapTile(u); V.tapTile(u); V.tapTile(u); for (let i = 0; i < 60 && P.anim; i++) V.step(1 / 30); return { ok: P.mode === 'menu', focus: [[u.x, u.y]] }; })()`,
+  dubao: `(() => { const V = __vd, P = V.G.play, S = P.S; V.hudAction('vaotran'); P.banner = null;
+    const u = S.units.find(o => o.tpl === 'tran') || S.units.find(o => o.side === 'ta'), e = S.units.find(o => o.side === 'dich');
+    // dời một địch tới kề quân ta để có mục tiêu (chỉ dựng cảnh)
+    const free = [[0,-1],[1,0],[-1,0],[0,1]].map(([dx,dy]) => [u.x+dx, u.y+dy]).find(([x,y]) => V.Core.inside(S,x,y) && !V.Core.unitAt(S,x,y));
+    e.x = free[0]; e.y = free[1]; P.ver++;
+    V.tapTile(u); V.tapTile(u); V.tapTile(u); for (let i = 0; i < 60 && P.anim; i++) V.step(1 / 30);
+    V.hudAction('danh'); V.tapTile(e); return { ok: P.mode === 'muctieu' && !!P.fc, focus: [[u.x, u.y], [e.x, e.y]] }; })()`,
+  kynang: `(() => { const V = __vd, P = V.G.play; V.hudAction('vaotran'); P.banner = null; const u = P.S.units.find(o => o.tpl === 'cuoi');
+    V.tapTile(u); V.tapTile(u); V.tapTile(u); for (let i = 0; i < 60 && P.anim; i++) V.step(1 / 30); V.hudAction('kynang'); return { ok: P.mode === 'kynang', focus: [[u.x, u.y]] }; })()`,
+  tran: `(() => { const V = __vd, P = V.G.play, S = P.S; V.hudAction('vaotran'); P.banner = null;
+    const u = S.units.find(o => o.tpl === 'tran'), e = S.units.find(o => o.side === 'dich'); e.x = u.x; e.y = u.y - 1; P.ver++;
+    V.tapTile(u); V.tapTile(u); V.tapTile(u); for (let i = 0; i < 60 && P.anim; i++) V.step(1 / 30);
+    V.hudAction('danh'); V.tapTile(e); V.hudAction('xacnhan'); for (let i = 0; i < 12; i++) V.step(1 / 30);   // đang ở đòn đầu
+    return { ok: !!P.battle, focus: [[u.x, u.y], [e.x, e.y]] }; })()`,
+  caidat: `(() => { const V = __vd; V.hudAction('vaotran'); V.G.play.banner = null; V.hudAction('caidat'); return { ok: V.G.settings }; })()`,
+  ketqua: `(() => { const V = __vd, P = V.G.play; V.hudAction('vaotran'); P.banner = null; P.over = { win: true, type: 'rout', turns: 7 }; V.G.ended = true; return { ok: true }; })()`,
+};
+const PAGES = { title: '', intro: 'ch=ch1', chon: 'ch=ch1', menu: 'ch=ch1', dubao: 'ch=ch1', kynang: 'ch=ch2', tran: 'ch=ch1', caidat: 'ch=ch1', ketqua: 'ch=ch1' };
+
+// Ghi lại mọi cỡ chữ vẽ lên #hud trong một khung hình.
+const INIT = `(() => { const d = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'font');
+  window.__fonts = []; Object.defineProperty(CanvasRenderingContext2D.prototype, 'font', { get() { return d.get.call(this); },
+    set(v) { if (this.canvas && this.canvas.id === 'hud') { const m = /(\\d+(?:\\.\\d+)?)px/.exec(v); if (m) window.__fonts.push(+m[1] / (window.devicePixelRatio || 1)); } d.set.call(this, v); } }); })()`;
+
+const MEASURE = `(() => { const V = __vd, R = V.R, HUD = V.HUD, k = R.cssW / R.dw;
+  window.__fonts = []; window.__panels = []; const p0 = HUD.panel; HUD.panel = function (c, x, y, w, h) { if (c === HUD.ctx) window.__panels.push([x * k, y * k, w * k, h * k]); return p0.apply(this, arguments); };
+  V.applyCamera ? 0 : 0; HUD.draw(); HUD.panel = p0;
+  const safe = R.safe.map(v => v * k);   // [trái, trên, phải, dưới]
+  return { W: R.cssW, H: R.cssH, safe, btns: HUD.btns.filter(b => b.act !== 'lencap').map(b => ({ act: b.act, x: b.x * k, y: b.y * k, w: b.w * k, h: b.h * k })),
+    panels: window.__panels, fonts: window.__fonts.slice(), tile: (x, y) => 0 }; })()`;
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const report = [], errors = [];
+  for (const V of VIEWS) {
+    for (const st of Object.keys(SETUP)) {
+      const ctx = await browser.newContext({ viewport: { width: V.w, height: V.h }, deviceScaleFactor: V.dpr, isMobile: true, hasTouch: true });
+      const page = await ctx.newPage(); await ctx.addInitScript(INIT);
+      page.on('console', m => { if (m.type() === 'error') errors.push(`${V.id}/${st}: ${m.text()}`); });
+      page.on('pageerror', e => errors.push(`${V.id}/${st}: ${e.message}`));
+      const cdp = await ctx.newCDPSession(page);
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: V.safe }).catch(e => errors.push('safe-area: ' + e.message));
+      await page.goto('file://' + ROOT + '/index.html#' + [PAGES[st], 'lang=' + LANG, 'seed=3'].filter(Boolean).join('&'));
+      await page.waitForFunction(() => window.__vd && window.__vd.G.play, null, { timeout: 30000 });
+      await page.waitForTimeout(400);
+      const s = await page.evaluate(SETUP[st]);
+      await page.waitForTimeout(1800);   // chờ camera trượt xong rồi mới đo
+      const m = await page.evaluate(MEASURE);
+      m.focus = await page.evaluate(f => (f || []).map(([x, y]) => __vd.screenOfTile(x, y)), s.focus);
+      await page.screenshot({ path: path.join(OUT, `qa-${V.id}-${st}.png`) });
+      await ctx.close();
+      const bad = [];
+      if (!s.ok) bad.push('không dựng được trạng thái');
+      const [sl, stp, sr, sb] = m.safe;
+      for (const b of m.btns) {
+        if (Math.min(b.w, b.h) < MIN_TAP - .5) bad.push(`nút ${b.act} ${b.w.toFixed(0)}×${b.h.toFixed(0)} < ${MIN_TAP}`);
+        if (b.x < sl - .5 || b.y < stp - .5 || b.x + b.w > m.W - sr + .5 || b.y + b.h > m.H - sb + .5) bad.push(`nút ${b.act} ra ngoài vùng an toàn`);
+      }
+      for (let i = 0; i < m.btns.length; i++) for (let j = i + 1; j < m.btns.length; j++) {
+        const a = m.btns[i], b = m.btns[j], gx = Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w)), gy = Math.max(b.y - (a.y + a.h), a.y - (b.y + b.h));
+        if (Math.max(gx, gy) < MIN_GAP - .5) bad.push(`nút ${a.act} / ${b.act} sát nhau (${Math.max(gx, gy).toFixed(1)} px)`);
+      }
+      const fmin = Math.min(...m.fonts); if (m.fonts.length && fmin < MIN_FONT - .05) bad.push(`chữ nhỏ nhất ${fmin.toFixed(1)} px < ${MIN_FONT}`);
+      const portrait = m.H > m.W;
+      if (portrait && ['menu', 'dubao'].includes(st)) for (const b of m.btns.filter(b => !['hetluot', 'luutam', 'tua', 'caidat'].includes(b.act)))
+        if (b.y < m.H * 2 / 3) bad.push(`nút ${b.act} không ở 1/3 dưới (y=${b.y.toFixed(0)})`);
+      if (['dubao', 'tran', 'chon', 'menu'].includes(st)) for   // danh sách kỹ năng là bảng chọn tạm thời: chỉ ghi nhận, không tính lỗi
+         (const [fx, fy] of m.focus) for (const p of m.panels)
+        if (fx >= p[0] && fx <= p[0] + p[2] && fy >= p[1] - 8 && fy <= p[1] + p[3]) bad.push(`bảng che ô (${fx},${fy}) bảng [${p.map(v => v.toFixed(0))}]`);
+      if (st !== 'kynang') for (const [fx, fy] of m.focus) for (const b of m.btns) if (fx >= b.x && fx <= b.x + b.w && fy >= b.y - 8 && fy <= b.y + b.h) bad.push(`nút ${b.act} che ô (${fx},${fy})`);
+      report.push({ view: V.id, state: st, fontMin: +fmin.toFixed(1), btns: m.btns.length, bad });
+      console.log(`${bad.length ? 'FAIL' : 'ok  '} ${V.id}/${st}  chữ≥${fmin.toFixed(1)}px  nút ${m.btns.length}${bad.length ? '\n       - ' + [...new Set(bad)].join('\n       - ') : ''}`);
+    }
+  }
+  await browser.close();
+  fs.writeFileSync(path.join(OUT, 'qa-mobile.json'), JSON.stringify({ lang: LANG, report, errors }, null, 1));
+  if (errors.length) console.log('LỖI CONSOLE:\n  ' + errors.join('\n  '));
+  const nbad = report.filter(r => r.bad.length).length;
+  console.log(`${report.length - nbad}/${report.length} trạng thái đạt · lỗi console: ${errors.length}`);
+  process.exit(nbad || errors.length ? 1 : 0);
+})();

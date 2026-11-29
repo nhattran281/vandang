@@ -1,6 +1,7 @@
 {
  "_doc": "Chuỗi chữ cho người chơi (GDD 12.1). Khóa phẳng; {ten} = tham số. Mọi khóa phải có ở mọi ngôn ngữ (tools/test_i18n.js). Tên tiếng Anh theo bảng 12.1.",
  "game.title": "Vân Đăng",
+ "game.short": "Vân Đăng",
  "boot.loading": "Đang thắp đèn",
  "boot.description": "Vân Đăng: nhập vai chiến thuật theo lượt, 3D isometric, một file HTML.",
  "boot.fail": "Vân Đăng không khởi động được.",

@@ -135,13 +135,13 @@ t('I18N: tham số, thiếu khóa thì lấy tiếng Việt rồi tới khóa; c
   eq([I18N.pick('en', 'vi-VN'), I18N.pick(null, 'vi-VN'), I18N.pick(null, 'en-US'), I18N.pick('xx', 'fr'), I18N.pick(null, '')], ['en', 'vi', 'en', 'en', 'vi']);
 });
 t('tên tiếng Anh theo bảng GDD 12.1 (tên thuần, không phải tên Việt bỏ dấu)', () => {
-  I18N.setLang('en');
+  I18N.setLang('en'); eq([T('game.title'), T('game.short')], ['Mist & Lantern Chronicle', 'Mist & Lantern']);   // chốt tạm 29/11
   eq(['dang', 'linh', 'tran', 'cuoi', 'hung_no'].map(id => Txt.unit(id)), ['Lucian', 'Ember', 'Garrick', 'Jack', 'Tell']);
   eq([Txt.title('dang'), Txt.title('linh'), Txt.title('cuoi')], ['the Lamp Warden', 'the Living Lamp', 'the Teller of Tall Tales']);
   eq(['ma_da', 'ma_tranh', 'hum_tinh', 'ma_de'].map(id => Txt.unit(id)), ['Riverwraith', 'Tiger Thrall', 'Tiger Spirit', 'Mara']);
   // không có tên Việt bỏ dấu trong chữ tiếng Anh
   const viet = /\b(Dang|Linh|Tran|Cuoi|Hung No|Meo|Su Khong|Lam Thuy|Son Nhan|Vo Minh|Dang Vien|Ma da|Hum tinh)\b/;
-  for (const k of keysOf('en')) if (k !== 'game.title' && !/^boot\./.test(k)) assert.ok(!viet.test(DICT.en[k]), `en ${k}: ${DICT.en[k]}`);
+  for (const k of keysOf('en')) if (!/^game\./.test(k) && !/^boot\./.test(k)) assert.ok(!viet.test(DICT.en[k]), `en ${k}: ${DICT.en[k]}`);
   I18N.setLang('vi');
 });
 t('Txt: mục tiêu, lý do thắng/thua, tên vũ khí/kỹ năng đổi theo ngôn ngữ', () => {
@@ -160,7 +160,7 @@ t('dịch tiếng Anh Ch.1–3 đủ hội thoại mở/kết và gợi ý, khô
   let lines = 0;
   for (const ch of Save.chapters(DATA)) for (const kind of ['intro', 'outro']) (ch[kind] || []).forEach((l, i) => { const s = DICT.en[`ch.${ch.id}.${kind}.${i}`]; assert.ok(s && !isWord(s.replace(/[…—’]/g, '')), s); lines++; });
   assert.strictEqual(lines, 27);
-  for (const k of keysOf('en')) if (k !== 'game.title' && !/^boot\./.test(k)) assert.ok(!isWord(DICT.en[k].replace(/[…—’×→▶◀▲·⚠–−]/g, '')), `en ${k} còn chữ có dấu: ${DICT.en[k]}`);
+  for (const k of keysOf('en')) if (!/^game\./.test(k) && !/^boot\./.test(k)) assert.ok(!isWord(DICT.en[k].replace(/[…—’×→▶◀▲·⚠–−]/g, '')), `en ${k} còn chữ có dấu: ${DICT.en[k]}`);
 });
 t('logic không ghép chữ: đơn vị/vũ khí không có name; outcome không có reason', () => {
   const C = Save.newCampaign(DATA, { seed: 3 }), S = Save.startChapter(C, DATA).S;

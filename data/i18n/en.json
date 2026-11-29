@@ -1,6 +1,7 @@
 {
  "_doc": "Player-facing strings (GDD 12.1). Flat keys; {name} = parameter. Every key must exist in every language (tools/test_i18n.js). English names follow the table in GDD 12.1.",
- "game.title": "Vân Đăng",
+ "game.title": "Mist & Lantern Chronicle",
+ "game.short": "Mist & Lantern",
  "boot.loading": "Lighting the lamps",
  "boot.description": "Vân Đăng: a turn-based tactical RPG in isometric 3D, in a single HTML file.",
  "boot.fail": "Vân Đăng failed to start.",

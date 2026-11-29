@@ -2,13 +2,32 @@
 // Chữ vẽ lên canvas #hud bằng font hệ thống (font pixel 70-pixelfont chưa có dấu tiếng Việt).
 // Tên map, gợi ý, thông tin ô, nút Hết lượt / menu hành động (tuần 2).
 // Tuần 3: nút Đánh, bảng dự báo dọc 2 cột (đọc P.fc = Core.forecast), bảng phát lại trận + số sát thương bay lên (tuần 6: đọc Anim.battle).
-// Tuần 6: nút tua lượt địch (x1 · x2 · x4 · Bỏ qua) ở góc trên phải, dưới Hết lượt / Lưu tạm; dưới nữa là nút Rung: Bật/Tắt (rung camera chốt hạ).
+// Tuần 6: nút tua lượt địch (x1 · x2 · x4 · Bỏ qua) ở góc trên phải, dưới Hết lượt / Lưu tạm; dưới nữa là nút Cài đặt (rung camera, âm thanh).
 // Số sát thương dùng font pixel 70-pixelfont (chỉ chữ số); chữ có dấu dùng font hệ thống.
 const HUD = {
   ctx: null, btns: [],
   init() { this.ctx = document.getElementById('hud').getContext('2d'); },
   panel(c, x, y, w, h) { c.fillStyle = 'rgba(8,10,16,.72)'; c.fillRect(x, y, w, h); c.strokeStyle = 'rgba(232,176,74,.55)'; c.lineWidth = Math.max(1, R.dpr); c.strokeRect(x + .5, y + .5, w - 1, h - 1); },
   draw() {
+    this.drawMain();
+    if (G.settings && this.ctx) this.settings(this.ctx, R.dw, R.dh, R.dpr);
+  },
+  // Bảng Cài đặt (tuần 6): phủ lên mọi thứ (màn chính lẫn trong trận); khi mở chỉ các nút của bảng bấm được.
+  settings(c, W, H, d) {
+    this.btns = [];
+    c.fillStyle = 'rgba(2,3,8,.6)'; c.fillRect(0, 0, W, H);
+    const bw = Math.min(W - 48 * d, 300 * d), bh = 52 * d, gap = 12 * d, ph = 56 * d + 3 * (bh + gap) + 34 * d, x = (W - bw) / 2 - 16 * d, y = (H - ph) / 2;
+    c.fillStyle = '#0b0d14'; c.fillRect(x, y, bw + 32 * d, ph); this.panel(c, x, y, bw + 32 * d, ph);
+    c.textAlign = 'center'; c.textBaseline = 'top'; c.font = `700 ${22 * d}px system-ui, sans-serif`; c.fillStyle = '#e8b04a';
+    c.fillText('Cài đặt', W / 2, y + 16 * d); c.textAlign = 'left';
+    let yy = y + 56 * d;
+    this.button(c, 'Rung camera: ' + (G.shakeOn ? 'Bật' : 'Tắt'), 'rung', x + 16 * d, yy, bw, bh, false); yy += bh + gap;
+    this.button(c, 'Âm thanh: ' + (G.soundOn ? 'Bật' : 'Tắt'), 'tieng', x + 16 * d, yy, bw, bh, false); yy += bh + gap;
+    this.button(c, 'Đóng', 'dong_caidat', x + 16 * d, yy, bw, bh, true); yy += bh + 10 * d;
+    c.font = `400 ${12 * d}px system-ui, sans-serif`; c.fillStyle = 'rgba(200,190,170,.75)'; c.textAlign = 'center';
+    c.fillText('Phím tắt: R rung · M âm thanh', W / 2, yy, bw); c.textAlign = 'left';
+  },
+  drawMain() {
     const c = this.ctx; if (!c) return;
     const d = R.dpr, W = R.dw, H = R.dh, [sl, st, sr, sb] = R.safe || [0, 0, 0, 0], pad = 12 * d, fs = 15 * d;
     c.clearRect(0, 0, W, H);
@@ -43,8 +62,8 @@ const HUD = {
     }
     // Nút tua lượt địch (tuần 6): luôn ở cùng chỗ khi đang trong trận, chỉnh trước được từ lượt ta.
     if (!P.over) this.button(c, this.speedLabel(P), 'tua', W - sr - pad - 104 * d, st + pad + 100 * d, 104 * d, 40 * d, Play.ffActive(P));
-    // Nút tắt rung camera (GDD 1.1): ngay dưới nút tua; chỉ hiện ở lượt ta khi rảnh tay để không vướng lúc xem trận.
-    if (!P.over && S.phase === 'ta' && !Play.busy(P) && (P.mode === 'cho' || P.mode === 'chon')) this.button(c, G.shakeOn ? 'Rung: Bật' : 'Rung: Tắt', 'rung', W - sr - pad - 104 * d, st + pad + 148 * d, 104 * d, 40 * d, false);
+    // Nút Cài đặt (rung camera, âm thanh): ngay dưới nút tua; chỉ hiện ở lượt ta khi rảnh tay để không vướng lúc xem trận.
+    if (!P.over && S.phase === 'ta' && !Play.busy(P) && (P.mode === 'cho' || P.mode === 'chon')) this.button(c, 'Cài đặt', 'caidat', W - sr - pad - 104 * d, st + pad + 148 * d, 104 * d, 40 * d, false);
     let top = H - sb - pad; // mép trên của khối dưới cùng
     const sel = G.sel, bv = Anim.battle(P);   // trận đang phát: giá trị do GSAP Timeline ghi (54-anim)
     if (sel && (P.mode === 'cho' || P.mode === 'chon' || P.mode === 'menu' || P.mode === 'may')) {
@@ -182,6 +201,7 @@ const HUD = {
     const btns = [];
     if (T.hasSave) btns.push(['Tiếp tục', 'tieptuc', true]);
     for (const [m, label] of [['casual', 'Chơi mới · Casual'], ['classic', 'Chơi mới · Classic']]) btns.push([T.confirm === m ? 'Chạm lại để xoá bản lưu cũ' : label, 'moi_' + m, !T.hasSave && m === 'casual']);
+    btns.push(['Cài đặt', 'caidat', false]);
     for (const [label, act, main] of btns) { this.button(c, label, act, bx, y, bw, bh, main); y += bh + gap; }
     c.font = `400 ${12 * d}px system-ui, sans-serif`; c.fillStyle = 'rgba(200,190,170,.7)'; c.textAlign = 'center';
     c.fillText('Casual: quân ngã rút lui, chương sau quay lại · Classic: chết vĩnh viễn', W / 2, y + 4 * d, W - 24 * d); c.textAlign = 'left';

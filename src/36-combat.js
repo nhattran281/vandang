@@ -2,7 +2,9 @@
 // Logic thuần (GDD 2.1, 2.3, 2.9): không THREE, không DOM. Gắn thêm hàm vào Core của 34-core.js.
 // Đơn vị theo makeUnit: { uid, tpl, side, hp, stats:{hp,str,mag,skl,spd,lck,def,res,con}, weapon? }
 // weapon: tạo bằng Core.makeWeapon từ data/weapons.json:
-//   { id, name, type, rank, magic, mt, hit, crit, wt, minRange, maxRange, effective:[luật khắc chế], uses?, maxUses? }
+//   { id, type, rank, magic, mt, hit, crit, wt, minRange, maxRange, effective:[luật khắc chế], uses?, maxUses?, atkStat?, vs?, onHit? }
+//   atkStat / vs (Nhạc khí, GDD 2.5): chỉ số cộng vào Công (mặc định Phép nếu magic, không thì Sức) và chỉ số phòng thủ mục tiêu (mặc định Kháng nếu magic, không thì Thủ).
+//   onHit: hiệu ứng khi đòn trúng, ghi vào nhật ký đòn (applied: false — chạy thật ở tuần 8).
 // Khắc chế (GDD 2.4) so w.effective với tags của mục tiêu (Nguoi/Ma/Yeu/Bay/Thuy) và statuses (vd 'uot').
 // ctx: { distance, atkTerrain, defTerrain, atkH, defH, rng | seed, mode:'casual'|'classic'|'deadzone', noCounter, noDouble }
 //   atkH/defH: độ cao ô hai bên (Core.heightAt) — cung/nỏ đứng cao hơn được +1 tầm, cả khi phản đòn (GDD 3.2).
@@ -53,13 +55,14 @@ Object.assign(Core, (() => {
     const eff = effectiveOn(w, tg);
     let mtMult = 1, dmgMult = 1, effHit = 0;
     for (const r of eff) { mtMult *= r.mtMult || 1; dmgMult *= r.dmgMult || 1; effHit += r.hit || 0; }
-    const atk = w ? (magic ? s.mag : s.str) + Math.floor((w.mt || 0) * mtMult) : 0;
-    const dmg = Math.floor(Math.max(0, atk - ((magic ? ts.res : ts.def) + ((tT && tT.def) || 0))) * dmgMult);
+    const atkK = (w && w.atkStat) || (magic ? 'mag' : 'str'), defK = (w && w.vs) || (magic ? 'res' : 'def');
+    const atk = w ? (s[atkK] | 0) + Math.floor((w.mt || 0) * mtMult) : 0;
+    const dmg = Math.floor(Math.max(0, atk - (ts[defK] + ((tT && tT.def) || 0))) * dmgMult);
     const hitStat = w ? (w.hit || 0) + s.skl * 2 + half(s.lck) : 0;
     const hit = clamp(hitStat + effHit - (tAs * 2 + ts.lck + ((tT && tT.avo) || 0)), 0, 100);
     const critStat = w ? (w.crit || 0) + half(s.skl) : 0;
     return {
-      atk, dmg, as, hitStat, hit, trueHit: trueHit(hit),
+      atk, dmg, as, hitStat, vs: defK, hit, trueHit: trueHit(hit),
       avoid: as * 2 + s.lck + ((uT && uT.avo) || 0),
       critStat, crit: clamp(critStat - ts.lck, 0, 100),
       doubles: as - tAs >= DOUBLE_AS,
@@ -110,7 +113,9 @@ Object.assign(Core, (() => {
         tg.hp = Math.max(0, tg.hp - damage);
         if (w && w.maxUses) { w.uses--; broke = w.uses <= 0; }   // độ bền: trừ khi trúng
       }
-      log.push({ who, from: src.uid, to: tg.uid, hit: h.hit, crit, damage, rolls: h.rolls, targetHp: tg.hp, broke, wid: w ? w.id : null, wtype: w ? w.type : null });   // wid/wtype: cho EXP vũ khí (39-level)
+      const st = { who, from: src.uid, to: tg.uid, hit: h.hit, crit, damage, rolls: h.rolls, targetHp: tg.hp, broke, wid: w ? w.id : null, wtype: w ? w.type : null };
+      if (h.hit && w && w.onHit) st.effects = w.onHit.map(e => Object.assign({ target: tg.uid, applied: false }, e));   // vd Sáo trúc −2 Thủ (tuần 8)
+      log.push(st);   // wid/wtype: cho EXP vũ khí (39-level)
       if (tg.hp <= 0) { fallen = tg; break; }
     }
     // Vũ khí gãy → tự đổi sang cái tiếp theo trong túi (nếu có) cho lượt sau.

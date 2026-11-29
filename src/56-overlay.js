@@ -4,9 +4,10 @@
 //       đường đi = vàng đèn lồng, ô đích sáng hơn.
 //       chọn mục tiêu: tầm đánh = đỏ nhạt · địch trong tầm = đỏ · mục tiêu đang xem dự báo = đỏ sáng
 //       ô đích của chương (reach / area, tuần 5 mục 4) = vàng nhạt, luôn hiện
+//       mục tiêu kỹ năng (tuần 6 mục 2): địch = đỏ · đồng minh = xanh lam · ô = vàng nhạt · ô đang xem = sáng
 const OVL = {
   COL: { stop: [.24, .55, 1, .42], pass: [.66, .5, .9, .34], dest: [.45, .75, 1, .62], path: [1, .82, .45, .95],
-    reach: [1, .3, .2, .2], foe: [1, .28, .18, .55], aim: [1, .45, .3, .85], goal: [1, .78, .3, .38] },
+    reach: [1, .3, .2, .2], foe: [1, .28, .18, .55], aim: [1, .45, .3, .85], goal: [1, .78, .3, .38], ally: [.3, .7, 1, .5], skillAim: [.55, .9, 1, .85], skillTile: [1, .9, .55, .3] },
   mesh: null, ver: -1,
 };
 
@@ -32,6 +33,11 @@ function buildOverlay(P) {
       const o = Core.unitAt(S, x, y), foe = o && P.targets.includes(o);
       sq(x, y, foe ? (o === P.foe ? OVL.COL.aim : OVL.COL.foe) : OVL.COL.reach);
     }
+  }
+  // Kỹ năng (tuần 6 mục 2): ô mục tiêu hợp lệ — địch = đỏ, đồng minh = xanh lam, ô trống (kỹ năng nhắm ô) = vàng nhạt; ô đang xem = sáng.
+  if (P.mode === 'muctieu_kn') for (const t of P.sTargets) {
+    const aim = P.sAim && P.sAim.x === t.x && P.sAim.y === t.y, o = t.unit;
+    sq(t.x, t.y, aim ? (o && o.side !== P.unit.side ? OVL.COL.aim : OVL.COL.skillAim) : o ? (o.side !== P.unit.side ? OVL.COL.foe : OVL.COL.ally) : OVL.COL.skillTile);
   }
   // Ô đích của chương: reach (tiles hoặc exits) / area (rect hoặc tiles). Vẽ nhỏ hơn để vùng đi được vẫn đọc rõ khi chồng lên.
   if (S.goal && !P.over) for (const c of S.goal.win) {

@@ -1,9 +1,8 @@
 {
-  "_doc": "Chương của chiến dịch theo thứ tự (GDD 9, 9.2; tuần 5 mục 4). map = id trong data/maps; units/roster (tùy chọn) ghi đè lớp quân + roster của map để dùng lại map. join = quân ta gia nhập ở chương (phải có trong roster A). win = điều kiện thắng (một hoặc mảng, khớp cái nào cũng thắng): 'rout' hạ hết địch · { type:'reach', units:[id mẫu], tiles? } tới ô đích (mặc định exits của map) · { type:'boss', tpl? } hạ boss · { type:'area', rect:[x0,y0,x1,y1] | tiles } đưa cả đội tới vùng · { type:'survive', turns } giữ sống N lượt. lose = điều kiện thua thêm (Đăng/Linh ngã luôn thua, GDD 2.9): { type:'turns', turns } · { type:'protect', tpl }. rules: noSkills · noStatus · fog · deadZone (Vùng Chết); noStatus/fog mới ghi cờ, chạy thật ở tuần 8. intro/outro: hội thoại ngắn [{ who: id mẫu hoặc null = lời kể, text ≤ 140 ký tự }]. tutorial: { turns, hints } — câu gợi ý thay dòng gợi ý thường trong turns lượt đầu, theo trạng thái: cho · chon · dich · menu · menuDanh · muctieu · dubao.",
+  "_doc": "Chương của chiến dịch theo thứ tự (GDD 9, 9.2; tuần 5 mục 4). map = id trong data/maps; units/roster (tùy chọn) ghi đè lớp quân + roster của map để dùng lại map. join = quân ta gia nhập ở chương (phải có trong roster A). win = điều kiện thắng (một hoặc mảng, khớp cái nào cũng thắng): 'rout' hạ hết địch · { type:'reach', units:[id mẫu], tiles? } tới ô đích (mặc định exits của map) · { type:'boss', tpl? } hạ boss · { type:'area', rect:[x0,y0,x1,y1] | tiles } đưa cả đội tới vùng · { type:'survive', turns } giữ sống N lượt. lose = điều kiện thua thêm (Đăng/Linh ngã luôn thua, GDD 2.9): { type:'turns', turns } · { type:'protect', tpl }. rules: noSkills · noStatus · fog · deadZone (Vùng Chết); noStatus/fog mới ghi cờ, chạy thật ở tuần 8. intro/outro: hội thoại ngắn [{ who: id mẫu hoặc null = lời kể }]; câu ở data/i18n (ch.<id>.intro.<i> / ch.<id>.outro.<i>, mỗi câu ≤ 140 ký tự ở mọi ngôn ngữ). tutorial: { turns, hints: [trạng thái] } — câu gợi ý (ch.<id>.hint.<trạng thái>) thay dòng gợi ý thường trong turns lượt đầu; trạng thái: cho · chon · dich · menu · menuDanh · muctieu · dubao. Tên chương: ch.<id>.title. Điều kiện thắng/thua có câu riêng thì ghi textKey → goal.custom.<textKey>.",
   "chapters": [
     {
       "id": "ch1",
-      "name": "Ch.1 — Làng Chài Cháy",
       "map": "lang_chai",
       "join": [
         "dang",
@@ -18,7 +17,7 @@
             "dang",
             "linh"
           ],
-          "text": "đưa Đăng và Linh lên thuyền"
+          "textKey": "ch1_thuyen"
         }
       ],
       "rules": {
@@ -29,60 +28,50 @@
       },
       "intro": [
         {
-          "who": null,
-          "text": "Làng chài ven biển, giữa trưa. Khói bốc từ mái tranh, lính Đăng Viện lục từng nhà."
+          "who": null
         },
         {
-          "who": "tran",
-          "text": "Chúng tìm con bé. Thuyền còn neo ở bến, đi ngay thì kịp."
+          "who": "tran"
         },
         {
-          "who": "linh",
-          "text": "Cha ơi… họ đốt cả nhà bà Tư rồi."
+          "who": "linh"
         },
         {
-          "who": "dang",
-          "text": "Đứng sau cha. Đừng rời xa quá hai bước."
+          "who": "dang"
         },
         {
-          "who": "tran",
-          "text": "Lão già này còn cầm được kiếm. Để lão đi trước."
+          "who": "tran"
         }
       ],
       "outro": [
         {
-          "who": "dang",
-          "text": "Lên thuyền. Đi."
+          "who": "dang"
         },
         {
-          "who": "linh",
-          "text": "Còn dân làng… có ai cứu họ không cha?"
+          "who": "linh"
         },
         {
-          "who": "tran",
-          "text": "Viện sẽ quay lại, đông hơn. Qua được bến đò rồi hẵng tính."
+          "who": "tran"
         },
         {
-          "who": "dang",
-          "text": "Cha chỉ lo được cho con thôi."
+          "who": "dang"
         }
       ],
       "tutorial": {
         "turns": 2,
-        "hints": {
-          "cho": "Hướng dẫn · Chạm Trấn hoặc Đăng để xem các ô đi được (xanh).",
-          "chon": "Chạm một ô xanh để xem đường đi.",
-          "dich": "Chạm lại ô đó để đi tới.",
-          "menuDanh": "Có địch trong tầm: chọn Đánh.",
-          "muctieu": "Chạm quân địch trong ô đỏ để xem dự báo.",
-          "dubao": "Xem Trúng và ST, rồi chạm lại mục tiêu để đánh.",
-          "menu": "Chưa ai trong tầm: chọn Chờ để quân này nghỉ lượt."
-        }
+        "hints": [
+          "cho",
+          "chon",
+          "dich",
+          "menuDanh",
+          "muctieu",
+          "dubao",
+          "menu"
+        ]
       }
     },
     {
       "id": "ch2",
-      "name": "Ch.2 — Bến Đò Sương",
       "map": "ben_do",
       "join": [
         "cuoi"
@@ -95,7 +84,7 @@
           11,
           4
         ],
-        "text": "đưa cả đội sang bờ bắc"
+        "textKey": "ch2_bobac"
       },
       "rules": {
         "noSkills": false,
@@ -105,48 +94,38 @@
       },
       "intro": [
         {
-          "who": null,
-          "text": "Bến đò lúc rạng sáng, sương phủ mặt sông. Cầu gỗ hẹp, bên kia lính Viện đã giương cung chờ."
+          "who": null
         },
         {
-          "who": "cuoi",
-          "text": "Này ông đèn xanh! Tôi biết lối qua bãi nông, đổi lại cho tôi đi cùng. Tôi từng lội sông này cõng cả con trâu."
+          "who": "cuoi"
         },
         {
-          "who": "tran",
-          "text": "Bãi nông có ma da. Dưới cầu cũng vậy. Đứng mép nước là bị kéo đấy."
+          "who": "tran"
         },
         {
-          "who": "linh",
-          "text": "Chú ấy hát hay lắm cha. Cho chú đi với mình nhé?"
+          "who": "linh"
         },
         {
-          "who": "dang",
-          "text": "Đi thì đi. Không theo kịp thì cha không đợi."
+          "who": "dang"
         }
       ],
       "outro": [
         {
-          "who": "cuoi",
-          "text": "Thấy chưa! Tôi bảo rồi, ma da sợ tiếng đàn của tôi. Chúng bơi mất cả rồi."
+          "who": "cuoi"
         },
         {
-          "who": "tran",
-          "text": "Chúng bơi mất vì lưỡi kiếm của lão."
+          "who": "tran"
         },
         {
-          "who": "linh",
-          "text": "Rừng phía trước tối quá. Có tiếng gì như hổ gầm…"
+          "who": "linh"
         },
         {
-          "who": "dang",
-          "text": "Đi sát cha. Qua rừng là tới đất của người thợ săn."
+          "who": "dang"
         }
       ]
     },
     {
       "id": "ch3",
-      "name": "Ch.3 — Rừng Trành",
       "map": "rung_co_thu",
       "join": [
         "hung_no"
@@ -163,42 +142,33 @@
       },
       "intro": [
         {
-          "who": null,
-          "text": "Rừng cổ thụ, nắng chỉ lọt qua từng vệt. Những bóng người xám lê bước trên lối mòn, mắt vàng như mắt hổ."
+          "who": null
         },
         {
-          "who": "hung_no",
-          "text": "Đừng đi nữa. Đó là ma trành, hồn người bị hùm tinh ăn thịt. Còn trành dắt lối thì con hổ còn mạnh."
+          "who": "hung_no"
         },
         {
-          "who": "dang",
-          "text": "Ngươi là ai?"
+          "who": "dang"
         },
         {
-          "who": "hung_no",
-          "text": "Thợ săn rừng này. Hạ trành trước, rồi nỏ của tôi lo con hổ. Lối mòn bên trái, sườn núi bên phải."
+          "who": "hung_no"
         },
         {
-          "who": "cuoi",
-          "text": "Hổ à? Hồi trẻ tôi cưỡi hổ đi chợ suốt. Nó hiền như mèo, chỉ hơi kén ăn."
+          "who": "cuoi"
         }
       ],
       "outro": [
         {
-          "who": "hung_no",
-          "text": "Hồn trành được thả rồi. Bao năm nay tôi mới thấy rừng này yên."
+          "who": "hung_no"
         },
         {
-          "who": "linh",
-          "text": "Họ bay đi như đom đóm, cha có thấy không?"
+          "who": "linh"
         },
         {
-          "who": "dang",
-          "text": "Thấy. Đi thôi. Viện không dừng ở bến đò đâu."
+          "who": "dang"
         },
         {
-          "who": "hung_no",
-          "text": "Cho tôi đi theo. Nỏ này còn nợ Viện một mũi tên."
+          "who": "hung_no"
         }
       ]
     }

@@ -4,10 +4,11 @@
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const ROOT = path.dirname(__dirname);
 const src = f => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8');
-const { Core, Play, Save } = vm.runInNewContext(['34-core.js', '36-combat.js', '36-play.js', '37-skills.js', '38-ai.js', '39-level.js', '39-save.js'].map(src).join('\n') + '\n({ Core, Play, Save })', {});
+const { Core, Play, Save, I18N, Txt } = vm.runInNewContext(['05-i18n.js', '34-core.js', '36-combat.js', '36-play.js', '37-skills.js', '38-ai.js', '39-level.js', '39-save.js'].map(src).join('\n') + '\n({ Core, Play, Save, I18N, Txt })', {});
 const eq = (a, b, m) => assert.strictEqual(JSON.stringify(a), JSON.stringify(b), m);
 const rd = p => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
-const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), ai: rd('data/ai.json'), chapters: rd('data/chapters.json'), maps: {} };
+const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), ai: rd('data/ai.json'), chapters: rd('data/chapters.json'), maps: {}, i18n: { vi: rd('data/i18n/vi.json'), en: rd('data/i18n/en.json') } };
+I18N.load(DATA.i18n); I18N.setLang('vi');
 for (const f of fs.readdirSync(path.join(ROOT, 'data/maps'))) if (f.endsWith('.json')) { const m = rd('data/maps/' + f); DATA.maps[m.id] = m; }
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -27,8 +28,8 @@ t('kiểm tra chương bắt lỗi: điều kiện lạ, reach thiếu quân, lu
     c => { c.win = 'thang_ngay'; }, c => { c.win = { type: 'reach', units: ['cuoi'] }; }, c => { c.win = { type: 'reach', tiles: [[0, 0]] }; },
     c => { c.win = { type: 'survive', turns: 0 }; }, c => { c.win = { type: 'boss' }; }, c => { c.win = { type: 'area', rect: [3, 3, 99, 4] }; },
     c => { c.lose = { type: 'turns' }; }, c => { c.lose = { type: 'protect', tpl: 'cuoi' }; }, c => { c.rules = { sương: true }; }, c => { c.rules = { fog: 1 }; },
-    c => { c.join = ['hung_no']; }, c => { c.intro = [{ who: 'dang', text: 'x'.repeat(141) }]; }, c => { c.outro = [{ who: 'khong_co', text: 'a' }]; },
-    c => { c.tutorial = { turns: 2, hints: { lung_tung: 'a' } }; }, c => { c.deadzone = true; }, c => { c.map = 'khong_co'; },
+    c => { c.join = ['hung_no']; }, c => { c.intro = [{ who: 'dang', text: 'chữ cứng' }]; }, c => { c.outro = [{ who: 'khong_co' }]; }, c => { c.intro = c.intro.concat([{ who: 'dang' }]); }, c => { c.name = 'Ch.1'; },
+    c => { c.tutorial = { turns: 2, hints: ['lung_tung'] }; }, c => { c.tutorial = { turns: 2, hints: { cho: 'a' } }; }, c => { c.deadzone = true; }, c => { c.map = 'khong_co'; },
     c => { c.roster = { A: ['dang'], E: [] }; },   // ghi đè roster lệch số ký hiệu trên lớp quân
   ];
   for (const f of bad) { const D = clone(DATA); f(D.chapters.chapters[0]); assert.ok(Save.validateCampaign(D).length >= 1, f.toString()); }
@@ -42,7 +43,7 @@ t('Ch.1: 3 quân ta, 5–6 lính Viện kiếm/giáo, không kỹ năng, không 
   eq(S.goal.win.map(c => c.type), ['rout', 'reach']); eq(S.goal.win[1].units, ['dang', 'linh']);
   eq(Core.goalTiles(S, S.goal.win[1]), [[5, 1], [6, 1]]);
   assert.strictEqual(S.biome, 'dunes'); assert.ok(!S.tiles.some(t => t.h > 1), 'gần như phẳng');
-  const txt = Core.goalText(S.goal, DATA); eq(txt, { win: 'Hạ hết quân địch hoặc đưa Đăng và Linh lên thuyền', lose: 'Đăng hoặc Linh ngã' });
+  const txt = Txt.goal(S.goal); eq(txt, { win: 'Hạ hết quân địch hoặc đưa Đăng và Linh lên thuyền', lose: 'Đăng hoặc Linh ngã' });
 });
 t('Ch.1: thuyền tới được bằng đường bộ; quân ta ở mép Nam, địch giữ bến', () => {
   const { S } = ch1(); const d = byTpl(S, 'dang');
@@ -93,7 +94,7 @@ t('survive N lượt: thắng khi sang lượt N+1; lose turns: quá N lượt c
 });
 t('thua: Đăng/Linh ngã luôn thua (xét trước thắng); protect: quân được bảo vệ ngã', () => {
   const S = mini({ win: 'rout' }); foes(S)[0].hp = 0; byTpl(S, 'linh').hp = 0;
-  eq([Core.outcome(S).win, Core.outcome(S).type, Core.outcome(S).reason], [false, 'lord', 'Linh đã ngã']);
+  eq([Core.outcome(S).win, Core.outcome(S).type, Txt.outcome(Core.outcome(S), S)], [false, 'lord', 'Linh đã ngã']);
   const T = Core.loadMap({ id: 'm3', terrain: ['......'], height: ['000000'], units: ['A.N..E'], roster: { A: ['dang'], N: ['dan_lang'], E: ['vien_kiem'] } }, DATA);
   T.goal = Core.normalizeGoal('rout', { type: 'protect', tpl: 'dan_lang' }); byTpl(T, 'dan_lang').hp = 0; eq(Core.outcome(T).type, 'protect');
 });
@@ -131,7 +132,7 @@ t('Play: Đăng + Linh lên thuyền → chọn Chờ → Thắng (tới nơi); 
   for (const u of foes(S)) Object.assign(u, { x: u.x, y: Math.max(u.y, 6) });   // dọn bến cho test
   Play.select(P, d); P.target = { x: 5, y: 1 }; P.path = Core.pathTo(P.R, 5, 1); assert.ok(P.path, 'đi được lên thuyền');
   Play.tap(P, 5, 1); Play.update(P, 1); assert.strictEqual(P.mode, 'menu'); Play.update(P, .1); assert.ok(!P.over, 'chưa Chờ thì chưa thắng');
-  Play.wait(P); Play.update(P, .1); eq([P.over.win, P.over.type, P.over.reason], [true, 'reach', 'Đã tới nơi']); assert.ok(P.over.turns >= 1);
+  Play.wait(P); Play.update(P, .1); eq([P.over.win, P.over.type, Txt.outcome(P.over, P.S)], [true, 'reach', 'Đã tới nơi']); assert.ok(P.over.turns >= 1);
 });
 t('Play: Đăng ngã → Thua (type lord, có số lượt)', () => {
   const { S, seed } = ch1(); const P = Play.create(S, DATA, seed); Play.update(P, 5);
@@ -227,8 +228,8 @@ t('Ch.2: luật mở kỹ năng (Đăng, Cuội dùng được), trạng thái c
   const { S } = chN(1);
   eq(S.rules, { noSkills: false, noStatus: true, fog: false, deadZone: false });
   eq(S.units.filter(u => u.side === 'ta').map(u => u.tpl).sort(), ['cuoi', 'dang', 'linh', 'tran']);
-  eq(S.goal.win, [{ type: 'area', rect: [0, 0, 11, 4], text: 'đưa cả đội sang bờ bắc' }]);
-  eq(Core.goalText(S.goal, DATA).win, 'Đưa cả đội sang bờ bắc');
+  eq(S.goal.win, [{ type: 'area', rect: [0, 0, 11, 4], textKey: 'ch2_bobac' }]);
+  eq(Txt.goal(S.goal).win, 'Đưa cả đội sang bờ bắc');
   const d = byTpl(S, 'dang'), c = byTpl(S, 'cuoi'), e = foes(S).find(u => u.tpl === 'vien_kiem');
   Object.assign(d, { x: e.x, y: e.y + 2 }); const r = Core.useSkill(S, d, 'hoa', e.x, e.y, DATA, { seed: 1 }); assert.ok(r.ok, r.error);
   Object.assign(c, { x: d.x + 1, y: d.y }); d.done = true;
@@ -277,7 +278,7 @@ t('Ch.3: mở trạng thái (cờ noStatus = false, chạy thật tuần 8); th�
   const { S } = chN(2);
   eq(S.rules, { noSkills: false, noStatus: false, fog: false, deadZone: false });
   eq(S.units.filter(u => u.side === 'ta').map(u => u.tpl).sort(), ['cuoi', 'dang', 'hung_no', 'linh', 'tran']);
-  eq(Core.goalText(S.goal, DATA).win, 'Hạ Hùm tinh');
+  eq(Txt.goal(S.goal).win, 'Hạ Hùm tinh'); I18N.setLang('en'); eq(Txt.goal(S.goal).win, 'Defeat Tiger Spirit'); I18N.setLang('vi');
   assert.strictEqual(Core.outcome(S), null); byTpl(S, 'hum_tinh').hp = 0;
   eq(Core.outcome(S).type, 'boss'); assert.ok(foes(S).some(u => u.tpl === 'ma_tranh' && u.hp > 0));
 });

@@ -37,12 +37,12 @@ Object.assign(Core, (() => {
     const ML = Core.maxLv(data), per = PER_LV(data);
     if (!learner(u) || amount <= 0 || u.lv >= ML) return out;
     const from = u.exp | 0; u.exp = from + amount;
-    out.exp.push({ uid: u.uid, name: u.name, gained: amount, from, exp: u.exp, lv: u.lv });
+    out.exp.push({ uid: u.uid, tpl: u.tpl, gained: amount, from, exp: u.exp, lv: u.lv });
     while (u.exp >= per && u.lv < ML) {
       u.exp -= per; const gains = rollGains(u, rng), lv0 = u.lv; u.lv++;
       for (const k in gains) u.stats[k] += gains[k];
       if (gains.hp) u.hp += gains.hp;                    // HP hiện tại tăng theo HP tối đa
-      out.levels.push({ uid: u.uid, name: u.name, from: lv0, to: u.lv, gains, stats: Object.assign({}, u.stats) });
+      out.levels.push({ uid: u.uid, tpl: u.tpl, from: lv0, to: u.lv, gains, stats: Object.assign({}, u.stats) });
     }
     if (u.lv >= ML) u.exp = 0;
     const last = out.exp[out.exp.length - 1]; last.exp = u.exp; last.lv = u.lv;
@@ -59,7 +59,7 @@ Object.assign(Core, (() => {
     u.wexp[type] = pts;
     let best = cur;
     for (const r of Core.RANKS) if (pts >= RE[r] && Core.RANKS.indexOf(r) > Core.RANKS.indexOf(best)) best = r;
-    if (best !== cur) { u.ranks[type] = best; out.ranks.push({ uid: u.uid, name: u.name, type, from: cur, to: best, wexp: pts }); }
+    if (best !== cur) { u.ranks[type] = best; out.ranks.push({ uid: u.uid, tpl: u.tpl, type, from: cur, to: best, wexp: pts }); }
     return out;
   }
   // Điểm vũ khí một trận của món id (weapons.json → items[id].wexp, mặc định weaponExp.perBattle).

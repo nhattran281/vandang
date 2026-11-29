@@ -1,5 +1,5 @@
 {
-  "_doc": "Mẫu đơn vị. class: id trong data/classes.json. base: chỉ số gốc cá nhân, CỘNG vào base class (GDD 5.2); growth: growth % cá nhân, CỘNG vào growth class (có thể âm, kết quả kẹp ≥ 0). unique: true (nhân vật có tên): chỉ số = base class + base cá nhân (đã tính sẵn cấp gia nhập lv). Quân thường (lính, quái, NPC; không có unique): cộng thêm floor((lv − 1) × growth class / 100) — roster map ghi { tpl, lv } để đổi cấp. boss: true → hạ gục +40 EXP (GDD 5.1). weapons: id trong data/weapons.json, cái đầu tiên cầm được là vũ khí đang trang bị. ranks: hạng vũ khí theo loại (E/C/A/S), tăng bằng điểm kinh nghiệm vũ khí (weapons.json → weaponExp). skills: id trong data/skills.json; resources: mức tối đa tài nguyên mỗi trận (GDD 2.6). look: gợi ý cho phần vẽ (phần logic bỏ qua). ai: hành vi AI mặc định (data/ai.json → behaviors; thiếu = lao_vao), roster của map ghi đè được. moRuong: mở được rương. tags: Nguoi / Ma / Yeu / Bay / Thuy (GDD 2.4). Túi vũ khí và ranks phải thuộc weaponTypes của class (classes.json). traits: cơ chế riêng của quái, khai báo dạng dữ liệu (loại ở traitTypes); live: false = chưa chạy, làm thật ở tuần 8.",
+  "_doc": "Mẫu đơn vị. class: id trong data/classes.json. base: chỉ số gốc cá nhân, CỘNG vào base class (GDD 5.2); growth: growth % cá nhân, CỘNG vào growth class (có thể âm, kết quả kẹp ≥ 0). unique: true (nhân vật có tên): chỉ số = base class + base cá nhân (đã tính sẵn cấp gia nhập lv). Quân thường (lính, quái, NPC; không có unique): cộng thêm floor((lv − 1) × growth class / 100) — roster map ghi { tpl, lv } để đổi cấp. boss: true → hạ gục +40 EXP (GDD 5.1). weapons: id trong data/weapons.json, cái đầu tiên cầm được là vũ khí đang trang bị. ranks: hạng vũ khí theo loại (E/C/A/S), tăng bằng điểm kinh nghiệm vũ khí (weapons.json → weaponExp). skills: id trong data/skills.json; resources: mức tối đa tài nguyên mỗi trận (GDD 2.6). look: gợi ý cho phần vẽ (phần logic bỏ qua). ai: hành vi AI mặc định (data/ai.json → behaviors; thiếu = lao_vao), roster của map ghi đè được. moRuong: mở được rương. tags: Nguoi / Ma / Yeu / Bay / Thuy (GDD 2.4). Túi vũ khí và ranks phải thuộc weaponTypes của class (classes.json). traits: cơ chế riêng của quái, khai báo dạng dữ liệu (loại ở traitTypes); live: false = chưa chạy, làm thật ở tuần 8. Tên, danh hiệu: data/i18n (unit.<id>.name / .title), không ghi ở đây.",
   "_look": "look (phần vẽ, 55-units.js): rig = foot | ogre | skel | golem (người, 50-rig) · wraith | wolf | toad | wisp | spider | bat | rat | slime (51-bestiary / 50-rig). tint [r,g,b], scale. Rig người nhận thêm: weapon (sword | blade | greatsword | club | staff), shield (shieldR | shieldH), helm, plate, robe, hood, torch, lantern ('blue'), bow, drum, wraps, crown, shamble (dáng lê bước), claw (hai tay vươn trước), heavy. Mọi hình dáng là thiết kế gốc theo dân gian Việt, u ám không ghê rợn; bộ phận riêng (nón mê, đàn nguyệt, nỏ) dựng ở tuần 7 — ghi ở _tuan7.",
   "traitTypes": {
     "_doc": "Cơ chế riêng của quái (GDD 8). live: false = chỉ ghi nhận, làm thật ở tuần 8 (tuan). Tham số khai báo ở từng mẫu (units.json → traits).",
@@ -11,8 +11,6 @@
   "templates": {
     "dang": {
       "unique": true,
-      "name": "Đăng",
-      "title": "Người Giữ Đèn",
       "tags": ["Nguoi"],
       "moveType": "bo",
       "lv": 1,
@@ -27,8 +25,6 @@
     },
     "linh": {
       "unique": true,
-      "name": "Linh",
-      "title": "Đèn Sống",
       "tags": ["Nguoi"],
       "moveType": "bo",
       "lv": 1,
@@ -41,8 +37,6 @@
     },
     "tran": {
       "unique": true,
-      "name": "Trấn",
-      "title": "Lão tướng",
       "tags": ["Nguoi"],
       "moveType": "bo",
       "lv": 8,
@@ -55,24 +49,20 @@
     },
     "cuoi": {
       "unique": true,
-      "name": "Cuội",
-      "title": "Kẻ Nói Phét",
       "tags": ["Nguoi"],
       "moveType": "bo",
       "lv": 2,
-      "weapons": [],
-      "ranks": {},
+      "weapons": ["sao_truc", "ong_thoi"],
+      "ranks": { "nhac_khi": "E" },
       "skills": ["hat_xam", "noi_phet", "ve_khich"],
       "resources": { "nhip_dan": 4 },
       "class": "hat_rong",
       "base": { "hp": 1, "skl": 1, "spd": 1, "lck": 3, "res": 1 },
       "growth": { "spd": 10, "lck": 20 },
-      "look": { "rig": "foot", "tint": [0.66, 0.6, 0.47], "scale": 0.95, "drum": true, "_tuan7": "nón mê rách, áo the bạc màu, đàn nguyệt (drum là nhạc cụ tạm)" }
+      "look": { "rig": "foot", "tint": [0.66, 0.6, 0.47], "scale": 0.95, "drum": true, "_tuan7": "nón mê rách, áo the bạc màu, đàn nguyệt; cầm sáo trúc / ống thổi (drum là nhạc cụ tạm)" }
     },
     "hung_no": {
       "unique": true,
-      "name": "Hùng Nỏ",
-      "title": "Thợ săn rừng",
       "tags": ["Nguoi"],
       "moveType": "bo",
       "lv": 4,
@@ -84,8 +74,6 @@
       "look": { "rig": "foot", "tint": [0.42, 0.5, 0.32], "bow": true, "hood": true, "_tuan7": "nỏ gỗ khắc hoa văn trống đồng, áo chàm lá rừng (bow là nỏ tạm)" }
     },
     "vien_kiem": {
-      "name": "Lính Viện",
-      "title": "Kiếm",
       "tags": ["Nguoi"],
       "moveType": "bo",
       "lv": 1,
@@ -96,8 +84,6 @@
       "look": { "rig": "foot", "tint": [0.95, 0.45, 0.38], "weapon": "sword", "helm": true }
     },
     "vien_giao": {
-      "name": "Lính Viện",
-      "title": "Giáo",
       "tags": ["Nguoi"],
       "moveType": "bo",
       "lv": 2,
@@ -108,8 +94,6 @@
       "look": { "rig": "foot", "tint": [0.95, 0.45, 0.38], "weapon": "club", "shield": "shieldH", "helm": true }
     },
     "vien_cung": {
-      "name": "Lính Viện",
-      "title": "Cung",
       "tags": ["Nguoi"],
       "moveType": "bo",
       "lv": 2,
@@ -121,8 +105,6 @@
       "look": { "rig": "foot", "tint": [0.95, 0.45, 0.38], "bow": true, "helm": true }
     },
     "vien_tac": {
-      "name": "Đạo tặc",
-      "title": "Viện",
       "tags": ["Nguoi"],
       "moveType": "nhe",
       "lv": 1,
@@ -135,8 +117,6 @@
       "look": { "rig": "foot", "tint": [0.6, 0.35, 0.3], "weapon": "sword", "hood": true }
     },
     "vien_y": {
-      "name": "Y sư Viện",
-      "title": "Chữa trị",
       "tags": ["Nguoi"],
       "moveType": "bo",
       "lv": 1,
@@ -150,8 +130,6 @@
       "look": { "rig": "foot", "tint": [0.95, 0.8, 0.7], "robe": true, "hood": true }
     },
     "ma_da": {
-      "name": "Ma da",
-      "title": "Ma, Thủy",
       "tags": ["Ma", "Thuy"],
       "moveType": "thuy",
       "lv": 2,
@@ -164,8 +142,6 @@
       "look": { "rig": "wraith", "tint": [0.32, 0.46, 0.48], "scale": 0.9, "_tuan7": "bóng người tóc rũ ướt, nửa chìm dưới nước, rong rêu quấn tay" }
     },
     "ma_tranh": {
-      "name": "Ma trành",
-      "title": "Ma",
       "tags": ["Ma"],
       "moveType": "bo",
       "lv": 1,
@@ -180,8 +156,6 @@
     "hum_tinh": {
       "unique": true,
       "boss": true,
-      "name": "Hùm tinh",
-      "title": "Yêu",
       "tags": ["Yeu"],
       "moveType": "bo",
       "lv": 6,
@@ -193,8 +167,6 @@
       "look": { "rig": "wolf", "tint": [0.86, 0.55, 0.24], "scale": 1.7, "_tuan7": "hổ già lông vằn sẫm như than, mắt lân tinh, khói đen bốc từ vằn; dáng thú, không máu me" }
     },
     "ma_de": {
-      "name": "Ma đè",
-      "title": "Ma",
       "tags": ["Ma"],
       "moveType": "bo",
       "lv": 2,
@@ -207,8 +179,6 @@
       "look": { "rig": "ogre", "tint": [0.22, 0.2, 0.3], "scale": 0.85, "hood": true, "robe": true, "claw": true, "_tuan7": "khối bóng tối lùn đè nặng, không mặt, hai tay dài buông, hơi lạnh" }
     },
     "dan_lang": {
-      "name": "Dân làng",
-      "title": "NPC",
       "tags": ["Nguoi"],
       "moveType": "bo",
       "lv": 1,

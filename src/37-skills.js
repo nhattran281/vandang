@@ -52,10 +52,10 @@ Object.assign(Core, (() => {
   }
 
   // Vũ khí tạm dựng từ hiệu ứng damage: loại = dmgType trong weapons.json (lấy magic + khắc chế), tầm = tầm kỹ năng.
-  function skillWeapon(k, e, data) {
+  function skillWeapon(k, e, data, id) {
     const W = data.weapons, ty = W.types[e.dmgType];
-    if (!ty) throw new Error(`kỹ năng ${k.name}: dmgType lạ '${e.dmgType}'`);
-    return { id: 'skill', name: k.name, type: e.dmgType, rank: 'E', magic: !!ty.magic, mt: e.mt | 0, hit: e.hit | 0, crit: e.crit | 0, wt: 0,
+    if (!ty) throw new Error(`kỹ năng: dmgType lạ '${e.dmgType}'`);
+    return { id: 'skill', skill: id, type: e.dmgType, rank: 'E', magic: !!ty.magic, mt: e.mt | 0, hit: e.hit | 0, crit: e.crit | 0, wt: 0,
       minRange: k.range[0], maxRange: k.range[1], effective: (ty.effective || []).map(x => Object.assign({ id: x }, W.effectiveness[x])) };
   }
   function withWeapon(u, w, fn) { const o = u.weapon; u.weapon = w; try { return fn(); } finally { u.weapon = o; } }
@@ -74,7 +74,7 @@ Object.assign(Core, (() => {
   // heal: số HP hồi thực nếu kỹ năng có hồi máu, ngược lại null.
   function skillForecast(S, u, id, x, y, data, ctx) {
     const k = getSkill(id, data), e = k.effects.find(f => f.type === 'damage'), tg = Core.unitAt(S, x, y);
-    return { skill: id, cost: k.cost, resource: k.resource, damage: e && tg ? withWeapon(u, skillWeapon(k, e, data), () => Core.forecast(u, tg, ctxOf(S, u, tg, data, ctx))) : null,
+    return { skill: id, cost: k.cost, resource: k.resource, damage: e && tg ? withWeapon(u, skillWeapon(k, e, data, id), () => Core.forecast(u, tg, ctxOf(S, u, tg, data, ctx))) : null,
       heal: k.effects.some(f => f.type === 'heal') ? healAmount(u, id, tg, data) : null };
   }
 
@@ -85,10 +85,10 @@ Object.assign(Core, (() => {
   //   effects: mỗi hiệu ứng { type, ...tham số, target uid, x, y, applied, skipped? } — skipped = điều kiện không khớp.
   function useSkill(S, u, id, x, y, data, ctx) {
     const k = getSkill(id, data);
-    if (S.rules && S.rules.noSkills) return { ok: false, error: 'chương này không dùng kỹ năng' };   // luật chương (data/chapters.json)
-    if (!(u.skills || []).includes(id)) return { ok: false, error: `${u.name} không có kỹ năng ${k.name}` };
-    if (!canAfford(u, id, data)) return { ok: false, error: `không đủ ${data.skills.resources[k.resource].name}` };
-    if (!skillTargets(S, u, id, data).some(t => t.x === x && t.y === y)) return { ok: false, error: `ô (${x},${y}) không phải mục tiêu hợp lệ của ${k.name}` };
+    if (S.rules && S.rules.noSkills) return { ok: false, code: 'noSkills', error: 'chương này không dùng kỹ năng' };   // luật chương (data/chapters.json)
+    if (!(u.skills || []).includes(id)) return { ok: false, code: 'notOwned', error: `${u.tpl} không có kỹ năng ${id}` };
+    if (!canAfford(u, id, data)) return { ok: false, code: 'noRes', error: `không đủ tài nguyên ${k.resource}` };
+    if (!skillTargets(S, u, id, data).some(t => t.x === x && t.y === y)) return { ok: false, code: 'badTarget', error: `ô (${x},${y}) không phải mục tiêu hợp lệ của ${id}` };
     u.res[k.resource] -= k.cost;
     const tg = Core.unitAt(S, x, y), tileT = Core.terrainOf(S, x, y, data);
     let combat = null, hit = true;
@@ -97,7 +97,7 @@ Object.assign(Core, (() => {
       const live = !!(data.skills.effects[e.type] || {}).live;
       if (e.type === 'damage') {
         if (!tg) continue;
-        combat = withWeapon(u, skillWeapon(k, e, data), () => Core.fight(u, tg, ctxOf(S, u, tg, data, ctx)));
+        combat = withWeapon(u, skillWeapon(k, e, data, id), () => Core.fight(u, tg, ctxOf(S, u, tg, data, ctx)));
         hit = combat.strikes.some(s => s.hit);
         effects.push({ type: 'damage', target: tg.uid, x, y, applied: true, hit, damage: combat.strikes.reduce((a, s) => a + s.damage, 0) });
         continue;
@@ -118,10 +118,10 @@ Object.assign(Core, (() => {
   // Kiểm tra skills.json + kỹ năng/tài nguyên của các mẫu đơn vị. Trả về mảng lỗi.
   function validateSkills(data) {
     const errs = [], K = data.skills;
-    if (!K) return ['thiếu data/skills.json'];
+    if (!K) return ['thiếu data/skills.json'];   // [dev] lỗi dữ liệu cho người làm game, không hiện cho người chơi
     const cap = K.rangeCap || 4;
     for (const id in K.skills) {
-      const k = K.skills[id], p = `kỹ năng ${id}`;
+      const k = K.skills[id], p = `kỹ năng ${id}`;   // [dev] lỗi dữ liệu cho người làm game, không hiện cho người chơi
       if (!K.resources[k.resource]) errs.push(`${p}: tài nguyên lạ '${k.resource}'`);
       if (!(Number.isInteger(k.cost) && k.cost > 0)) errs.push(`${p}: cost phải là số nguyên > 0`);
       if (!TARGETS.includes(k.target)) errs.push(`${p}: target phải là ${TARGETS.join('/')}`);

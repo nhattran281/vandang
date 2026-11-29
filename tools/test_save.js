@@ -8,7 +8,7 @@ const eq = (a, b, m) => assert.strictEqual(JSON.stringify(a), JSON.stringify(b),
 const rd = p => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
 const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), ai: rd('data/ai.json'), maps: {} };
 // Chiến dịch thử 2 chương trên map thử (chapters.json thật bắt đầu từ Ch.1, kiểm ở test_chapter.js).
-DATA.chapters = { chapters: [{ id: 'thu', name: 'Map thử', map: 'thu', win: 'rout' }, { id: 'hanhvi', name: 'Map thử hành vi', map: 'hanhvi', win: 'rout' }] };
+DATA.chapters = { chapters: [{ id: 'thu', map: 'thu', win: 'rout' }, { id: 'hanhvi', map: 'hanhvi', win: 'rout' }] };
 for (const f of fs.readdirSync(path.join(ROOT, 'data/maps'))) if (f.endsWith('.json')) { const m = rd('data/maps/' + f); DATA.maps[m.id] = m; }
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
 const clone = o => JSON.parse(JSON.stringify(o));

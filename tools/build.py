@@ -44,9 +44,25 @@ def data():
     for path in sorted(glob.glob(os.path.join(ROOT, 'data', 'maps', '*.json'))):
         m = json.load(open(path, encoding='utf-8'))
         d['maps'][m['id']] = m
+    # Chuỗi chữ đa ngôn ngữ (GDD 12.1): data/i18n/<lang>.json -> DATA.i18n[lang]; bỏ khóa ghi chú '_...'.
+    d['i18n'] = {}
+    for path in sorted(glob.glob(os.path.join(ROOT, 'data', 'i18n', '*.json'))):
+        dic = json.load(open(path, encoding='utf-8'))
+        d['i18n'][os.path.splitext(os.path.basename(path))[0]] = {k: v for k, v in dic.items() if not k.startswith('_')}
     out = json.dumps(d, ensure_ascii=False, separators=(',', ':'))
     assert '</script' not in out
     return 'const DATA = ' + out + ';'
+
+
+def boot_text():
+    """Chữ màn tải (trước khi mã game chạy) và thẻ meta lấy từ data/i18n; chọn theo ngôn ngữ đã lưu bằng một đoạn script nhỏ."""
+    out = {}
+    for path in sorted(glob.glob(os.path.join(ROOT, 'data', 'i18n', '*.json'))):
+        dic = json.load(open(path, encoding='utf-8'))
+        out[os.path.splitext(os.path.basename(path))[0]] = {k: dic[k] for k in ('game.title', 'boot.loading', 'boot.description', 'boot.fail') if k in dic}
+    s = json.dumps(out, ensure_ascii=False, separators=(',', ':'))
+    assert '</script' not in s
+    return s
 
 
 def game():
@@ -60,6 +76,8 @@ def game():
 
 def main():
     shell = open(os.path.join(ROOT, 'src', 'shell.html'), encoding='utf-8').read()
+    vi = json.load(open(os.path.join(ROOT, 'data', 'i18n', 'vi.json'), encoding='utf-8'))
+    shell = shell.replace('__TITLE__', vi['game.title']).replace('__DESC__', vi['boot.description']).replace('/*__BOOT__*/', boot_text())
     html = shell.replace('/*__THREE__*/', three_classic()).replace('/*__GSAP__*/', gsap()).replace('/*__GAME__*/', game())
     outs = [os.path.join(ROOT, 'index.html')] + sys.argv[1:]
     for out in outs:

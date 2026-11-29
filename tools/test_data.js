@@ -38,7 +38,7 @@ t('phe ta Ch.1–3: Đăng, Linh, Trấn, Cuội (Ch.2), Hùng Nỏ (Ch.3) là n
   const h = Core.makeUnit('hung_no', DATA, 'ta', 0, 0, 1);
   assert.strictEqual(h.weapon.type, 'no'); eq(h.weapon.effective.map(r => r.id), ['ha_bay']); assert.strictEqual(h.weapon.highGround, 1);
   const wt = id => DATA.classes.classes[T[id].class].weaponTypes;
-  eq([wt('dang'), wt('linh'), wt('tran'), wt('cuoi'), wt('hung_no')], [['kiem', 'dao', 'lua_den'], ['lua_den'], ['kiem', 'giao'], [], ['cung', 'no']]);
+  eq([wt('dang'), wt('linh'), wt('tran'), wt('cuoi'), wt('hung_no')], [['kiem', 'dao', 'lua_den'], ['lua_den'], ['kiem', 'giao'], ['nhac_khi'], ['cung', 'no']]);
 });
 t('Hùng Nỏ khắc Bay: Uy lực ×2 (8 → 16)', () => {
   const S = mk(['....']), h = put(S, 'hung_no', 'ta', 0, 0), f = put(S, 'ma_da', 'dich', 2, 0);

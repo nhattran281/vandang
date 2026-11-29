@@ -141,7 +141,7 @@ t('Soi lên ô trống, Hộ lên đồng đội: ghi nhận, trừ 1 Dầu', ()
 t('từ chối: thiếu tài nguyên / ô ngoài tầm / sai loại mục tiêu / không có kỹ năng — không trừ Dầu', () => {
   const { S, dang, tran } = battle();
   dang.res.dau_den = 1;
-  assert.match(Core.useSkill(S, dang, 'hoa', 3, 1, DATA).error, /không đủ Dầu đèn/);
+  assert.strictEqual(Core.useSkill(S, dang, 'hoa', 3, 1, DATA).code, 'noRes');
   dang.res.dau_den = 6;
   assert.match(Core.useSkill(S, dang, 'hoa', 6, 3, DATA).error, /không phải mục tiêu/);   // cách 3
   assert.match(Core.useSkill(S, dang, 'hoa', 2, 3, DATA).error, /không phải mục tiêu/);   // đồng đội

@@ -6,7 +6,7 @@ Nền kỹ thuật fork từ [Cinderwatch](https://github.com/kevintngo/cinderwa
 
 ![Map thử trên điện thoại](media/tuan1-dien-thoai.jpg)
 
-## Trạng thái: Tuần 6 (GSAP Timeline cho di chuyển + trận đánh, tua lượt địch, hit-stop + rung camera khi chí mạng/hạ gục); tuần 5 xong
+## Trạng thái: Tuần 6 (GSAP Timeline cho di chuyển + trận đánh, tua lượt địch, hit-stop + rung camera khi chí mạng/hạ gục; đa ngôn ngữ Việt/Anh, Nhạc khí của Cuội, menu Kỹ năng); tuần 5 xong
 
 - Đã gỡ logic tower defense (`60-towers`, `61-monsters`, `62-game`).
 - Dữ liệu dạng JSON trong `data/`, được nhúng vào bản build.
@@ -31,6 +31,10 @@ Nền kỹ thuật fork từ [Cinderwatch](https://github.com/kevintngo/cinderwa
 
 ![Chí mạng: dừng hình đúng lúc trúng](media/tuan6-chi-mang.png)
 
+- Tuần 6 mục 2b (GDD 12.1, 2.5, 2.6): **đa ngôn ngữ** tiếng Việt + tiếng Anh. Mọi chữ cho người chơi ở `data/i18n/vi.json`, `en.json` (khóa phẳng, tham số `{…}`; `build.py` nhúng vào `DATA.i18n`, chữ màn tải lấy từ đây). Dữ liệu trò chơi không còn trường chữ (tên quân/class/vũ khí/kỹ năng/địa hình/map, tên chương, hội thoại, gợi ý → tra theo id: `unit.<id>.name`, `ch.<id>.intro.<i>`…); logic không ghép chữ (`Core.outcome` trả loại + uid, `P.banner` / `P.over` không chứa chữ), phần vẽ ghép câu bằng `Txt.*` (`src/05-i18n.js`). Chọn ngôn ngữ ở màn chính (và bảng Cài đặt, phím L), nhớ qua các lần chơi (`localStorage`); lần đầu theo ngôn ngữ trình duyệt (vi* → Việt, còn lại Anh); `#lang=en` ghi đè. Tên tiếng Anh theo bảng GDD 12.1; hội thoại Ch.1–3 đã dịch. **Nhạc khí** (loại vũ khí của Cuội): Công = Kỹ + Uy lực, đánh vào Kháng, không ăn Trừ Ma, tầm tối thiểu 2 (không cận chiến, không phản đòn khi bị áp sát). Sáo trúc (tầm 2–3; trúng: −2 Thủ 1 lượt, ghi nhận vào nhật ký đòn, chạy thật ở tuần 8) · Ống thổi (tầm 2, đánh vào Thủ, trúng 100). Class Hát Rong cầm Nhạc khí; bản lưu cũ của Cuội (túi trống) tự nhận vũ khí khi sang chương. **Menu Kỹ năng** cho người chơi: menu hành động → Kỹ năng (danh sách: giá, tài nguyên còn, xám khi thiếu tài nguyên / không có mục tiêu) → ô mục tiêu (địch đỏ, đồng minh xanh, ô vàng) → dự báo (kỹ năng sát thương: bảng dọc như đánh thường; còn lại: giá + hiệu ứng) → chạm lại / Dùng. Kỹ năng sát thương phát lại như trận; Quay lại không tốn gì; đã dùng thì không Hoàn tác. Tài nguyên kỹ năng hiện ở bảng thông tin quân. Bàn phím: K = Kỹ năng, 1–9 chọn kỹ năng, Tab đổi mục tiêu, Enter xác nhận, Esc quay lại.
+
+![Menu Kỹ năng (tiếng Anh)](media/tuan6-ky-nang-en.jpg)
+
 ## Chạy, build, test
 
 ```bash
@@ -43,10 +47,12 @@ node tools/test_level.js    # test bảng class, EXP, lên cấp, hạng vũ kh�
 node tools/test_save.js     # test lưu game (chiến dịch, lưu chương, lưu tạm + RNG, bản lưu hỏng)
 node tools/test_data.js     # test dữ liệu class/nhân vật/quái Ch.1–3, cơ chế quái (tuần 8), cung/nỏ đứng cao +1 tầm
 node tools/test_anim.js     # test hoạt ảnh GSAP (Timeline đi/trận khớp nhật ký, tất định theo đồng hồ game) + tua lượt địch x1/x2/x4/bỏ qua ra cùng kết quả + hit-stop/rung (độ dài trận, dừng hình, tắt rung, tua)
+node tools/test_i18n.js     # test đa ngôn ngữ: vi/en đủ khóa, mọi id dữ liệu có chữ, không còn chữ cứng trong mã/dữ liệu, tên tiếng Anh theo GDD 12.1
+node tools/test_nhac_khi.js # test Nhạc khí của Cuội (công thức, tầm, dự báo, AI, bản lưu cũ) + menu Kỹ năng của người chơi
 node tools/test_chapter.js  # test chapters.json, điều kiện thắng/thua, luật chương, luồng chương, Ch.1–3; AI vs AI 100 trận mỗi chương
 ```
 
-Mở `index.html` (chạy được từ `file://`). Cờ URL: `#map=thu`, `#ch=ch1` (chạy thẳng một chương từ màn chương, bản lưu tạm trong bộ nhớ, không đụng bản lưu thật; thêm `&skip=1` để bỏ màn chương), `#biome=fen`, `#sel=4,5` (chọn sẵn ô), `#seed=N`, `#fps=1`, `#manual=1`.
+Mở `index.html` (chạy được từ `file://`). Cờ URL: `#map=thu`, `#ch=ch1` (chạy thẳng một chương từ màn chương, bản lưu tạm trong bộ nhớ, không đụng bản lưu thật; thêm `&skip=1` để bỏ màn chương), `#biome=fen`, `#sel=4,5` (chọn sẵn ô), `#seed=N`, `#fps=1`, `#manual=1`, `#lang=en` (ngôn ngữ).
 
 Chụp màn hình không giao diện (cần Chrome, Node ≥ 22):
 
@@ -68,6 +74,8 @@ CHROME=/usr/bin/google-chrome node tools/cdp.js "" 390,844 "tapat:__vd.screenOfT
 | `data/maps/*.json` | Map: 3 lớp ASCII + roster (+ `exits`, `decor`) |
 | `src/00-util` … `29-biome`, `40-fx`, `41-weather`, `50-rig`, `51-bestiary`, `70-pixelfont`, `80-audio` | Module nền giữ từ Cinderwatch |
 | `src/11-shared.js` | Phần dùng chung tách từ Cinderwatch: vật liệu, `Soup.seg`, `clothPanel`, thư viện đồ vật `PROP` |
+| `data/i18n/*.json` | Chuỗi chữ cho người chơi theo ngôn ngữ (vi, en; GDD 12.1) |
+| `src/05-i18n.js` | Đa ngôn ngữ: `I18N` (tra khóa, chọn ngôn ngữ), `T(khóa, tham số)`, `Txt.*` ghép chữ từ id dữ liệu (tên, mục tiêu, lý do thắng/thua) |
 | `src/34-core.js` | **Logic lõi** (thuần dữ liệu): đọc/kiểm tra map, tạo đơn vị, tra ô, chi phí di chuyển, RNG có seed |
 | `src/35-board.js` | Vẽ bàn cờ ô vuông từ trạng thái map |
 | `src/36-combat.js` | **Công thức chiến đấu** (thuần dữ liệu): `Core.forecast` (không đổi trạng thái), `Core.fight` (ghi HP, trả nhật ký đòn) |

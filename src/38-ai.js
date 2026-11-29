@@ -32,7 +32,7 @@ Object.assign(Core, (() => {
   };
   function behaviorOf(u, C) {
     const type = (u.ai && u.ai.type) || 'lao_vao';
-    if (!C.beh[type]) throw new Error(`${u.name}: hành vi AI lạ '${type}'`);
+    if (!C.beh[type]) throw new Error(`${u.tpl}: hành vi AI lạ '${type}'`);
     return Object.assign({}, C.beh[type], u.ai, { type });
   }
 
@@ -107,7 +107,7 @@ Object.assign(Core, (() => {
     if (B.type === 'dao_tac') {
       const p = thief(S, u, data, R, stops, plan);
       if (p) return p;
-      B = behaviorOf({ name: u.name, ai: { type: B.then || 'lao_vao' } }, C);
+      B = behaviorOf({ tpl: u.tpl, ai: { type: B.then || 'lao_vao' } }, C);
       if (B.type === 'dao_tac') B = behaviorOf({ ai: {} }, C);
     }
 
@@ -337,7 +337,7 @@ Object.assign(Core, (() => {
       if (ai.type === 'dao_tac' && ai.then && (!C.beh[ai.then] || ai.then === 'dao_tac')) errs.push(`${where}: then phải là hành vi khác dao_tac`);
       if (ai.type === 'ho_ve' && ai.follow == null && C.beh.ho_ve.follow == null) errs.push(`${where}: ho_ve cần follow`);
     };
-    for (const t in data.units.templates) check(data.units.templates[t].ai, `mẫu ${t}`);
+    for (const t in data.units.templates) check(data.units.templates[t].ai, `mẫu ${t}`);   // [dev] lỗi dữ liệu cho người làm game, không hiện cho người chơi
     for (const id in data.maps || {}) for (const c in data.maps[id].roster || {}) data.maps[id].roster[c].forEach((e, i) => { if (e && typeof e === 'object') check(e.ai, `map ${id} roster.${c}[${i}]`); });
     return errs;
   }

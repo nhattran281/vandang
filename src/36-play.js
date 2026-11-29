@@ -11,10 +11,15 @@
 //            P.foe + P.fc = mục tiêu đang xem và bảng dự báo (Core.forecast); P.wpns = vũ khí với tới P.foe, P.wpn = món đang xem
 //            Đổi vũ khí tự do (GDD 2.5): xác nhận đánh thì món đã chọn thành món đang cầm (lên đầu túi) và quyết định phản đòn lượt địch.
 //   'danh'  đang phát lại trận (P.battle: nhật ký Core.fight + đồng hồ phát lại; phần vẽ đọc qua battleView)
+//   'kynang' (tuần 6 mục 2) menu Kỹ năng: P.skills = skillList (mỗi kỹ năng: giá, còn đủ tài nguyên không, có mục tiêu không)
+//   'muctieu_kn' chọn ô mục tiêu của kỹ năng P.skill: P.sTargets = Core.skillTargets; P.sAim + P.sfc = ô đang xem + Core.skillForecast.
+//            Chạm lại ô đang xem / Dùng = xác nhận (Core.useSkill). Kỹ năng có sát thương phát lại như trận (P.battle.skill);
+//            còn lại chạy xong ngay, P.note = kết quả để phần vẽ báo. Đã dùng kỹ năng thì không Hoàn tác.
 // P.mode = 'may': lượt Địch / NPC đang tự chạy (Core.planTurn, 38-ai.js). Trận của quân máy phát lại qua P.battle như quân ta;
 //   P.act = hành động chờ chạy sau khi đi xong; P.lastPlan = kế hoạch gần nhất, P.lastAct = kết quả Core.aiAct gần nhất (để soi).
 //   Hành vi (38-ai.js): quân 'cho_tam' được đánh thức thì đặt u.awake; đạo tặc thoát thì u.escaped (hp = 0, biến khỏi bàn cờ).
-// P.over: trận đã kết thúc — mọi thao tác bị khóa. { win, type, text, reason, turns }: Đăng/Linh ngã → thua; điều kiện thắng/thua của chương (S.goal, Core.outcome).
+// P.over: trận đã kết thúc — mọi thao tác bị khóa. { win, type, uid?, limit?, side, turns }: Đăng/Linh ngã → thua; điều kiện thắng/thua của chương (S.goal, Core.outcome).
+//   Không chứa chữ: phần vẽ ghép câu bằng Txt.outcome (05-i18n). P.banner: { side, turn, t, dur } (+ chapter, sub do 90-main gắn).
 // P.levelUp (tuần 5): { list: growth.levels + growth.ranks, t } — bảng "Lên cấp" sau trận; chạm (Play.tap / dismissLevel) hoặc hết LEVEL_TIME thì đóng.
 //   Trong lúc hiện bảng, mọi thứ khác tạm dừng (busy). P.lastGrowth = growth log gần nhất (39-level).
 // S.phase: 'ta' | 'dich' | 'npc'. Hết lượt NPC thì sang lượt ta mới (S.turn + 1).
@@ -26,7 +31,7 @@ const Play = (() => {
   const BANNER_TIME = 1.1; // băng chữ đầu mỗi phe
   const GAP_TIME = .18;    // nghỉ giữa hai quân máy
   const LEVEL_TIME = 6;    // bảng Lên cấp tự đóng sau (giây)
-  const ORDER = ['ta', 'dich', 'npc'], NAME = { ta: 'Phe ta', dich: 'Phe địch', npc: 'NPC' };
+  const ORDER = ['ta', 'dich', 'npc'];
   // Nhịp phát lại trận (giây). Mỗi đòn: vung → trúng ở IMPACT → HP tụt trong DRAIN → nghỉ tới hết STRIKE.
   const STRIKE_TIME = .9, IMPACT = .28, DRAIN = .35, POPUP = .85, KO_TIME = .8, END_TIME = .45;
   // Khoảnh khắc chốt hạ (GDD 1.1, tuần 6): đòn trúng chí mạng / hạ gục dừng hình HITSTOP giây ngay lúc trúng, rồi mới tụt HP, bay số,
@@ -50,8 +55,8 @@ const Play = (() => {
 
   function create(S, data, seed) {
     const P = { S, data, mode: 'cho', unit: null, R: null, target: null, path: null, anim: null, undo: null, banner: null, queue: [], gap: 0, ver: 0,
-      rng: Core.rng(seed != null ? seed : 1), targets: [], foe: null, fc: null, wpns: [], wpn: null, battle: null, lastFight: null, over: null, act: null, lastPlan: null, lastAct: null, levelUp: null, lastGrowth: null, ff: 1 };
-    P.banner = { text: `Lượt ${S.turn} · ${NAME.ta}`, side: 'ta', t: 0, dur: BANNER_TIME };
+      rng: Core.rng(seed != null ? seed : 1), targets: [], foe: null, skills: [], skill: null, sTargets: [], sAim: null, sfc: null, note: null, fc: null, wpns: [], wpn: null, battle: null, lastFight: null, over: null, act: null, lastPlan: null, lastAct: null, levelUp: null, lastGrowth: null, ff: 1 };
+    P.banner = { side: 'ta', turn: S.turn, t: 0, dur: BANNER_TIME };
     return P;
   }
 
@@ -59,7 +64,8 @@ const Play = (() => {
   const ready = (P, u) => !!(u && u.side === 'ta' && u.hp > 0 && !u.done && P.S.phase === 'ta');
   const busy = P => !!(P.over || P.levelUp || P.banner || P.anim || P.battle || P.mode === 'may');
 
-  function clearSel(P) { P.mode = 'cho'; P.unit = null; P.R = null; P.target = null; P.path = null; P.undo = null; P.targets = []; P.foe = null; P.fc = null; P.wpns = []; P.wpn = null; P.ver++; }
+  function clearSel(P) { P.mode = 'cho'; P.unit = null; P.R = null; P.target = null; P.path = null; P.undo = null; P.targets = []; P.foe = null; P.fc = null; P.wpns = []; P.wpn = null; clearSkill(P); P.ver++; }
+  function clearSkill(P) { P.skills = []; P.skill = null; P.sTargets = []; P.sAim = null; P.sfc = null; }
   function select(P, u) { P.mode = 'chon'; P.unit = u; P.R = Core.reachable(P.S, u, P.data); P.target = null; P.path = null; P.ver++; }
   function cancel(P) { if (P.mode === 'chon') clearSel(P); }
 
@@ -82,6 +88,16 @@ const Play = (() => {
     if (P.levelUp) { dismissLevel(P); return 'lencap'; }
     if (busy(P) || P.mode === 'menu' || P.S.phase !== 'ta') return 'ban';
     const S = P.S, onMap = x !== null && x !== undefined && Core.inside(S, x, y), u = onMap ? Core.unitAt(S, x, y) : null;
+    if (P.mode === 'kynang') return 'ban';
+    if (P.mode === 'muctieu_kn') {
+      const ok = onMap && P.sTargets.some(t => t.x === x && t.y === y);
+      if (ok) {
+        if (P.sAim && P.sAim.x === x && P.sAim.y === y) { confirmSkill(P); return 'dungkn'; }
+        aimSkill(P, x, y); return 'dubaokn';
+      }
+      if (P.sAim) { P.sAim = null; P.sfc = null; P.ver++; return 'bodubao'; }
+      back(P); return 'kynang';
+    }
     if (P.mode === 'muctieu') {
       if (u && P.targets.includes(u)) {
         if (P.foe === u) { confirm(P); return 'danh'; }
@@ -163,6 +179,8 @@ const Play = (() => {
   function equip(u, w) { u.weapon = w; if (u.inventory) { const i = u.inventory.indexOf(w); if (i > 0) { u.inventory.splice(i, 1); u.inventory.unshift(w); } } }
   // Quay lại menu hành động (vẫn ở ô vừa đi tới, vẫn Hoàn tác được).
   function back(P) {
+    if (P.mode === 'muctieu_kn') { P.mode = 'kynang'; P.skill = null; P.sTargets = []; P.sAim = null; P.sfc = null; P.skills = skillList(P); P.ver++; return true; }
+    if (P.mode === 'kynang') { P.mode = 'menu'; clearSkill(P); P.ver++; return true; }
     if (P.mode !== 'muctieu') return false;
     P.mode = 'menu'; P.targets = []; P.foe = null; P.fc = null; P.wpns = []; P.wpn = null; P.ver++;
     return true;
@@ -183,7 +201,7 @@ const Play = (() => {
     const b = P.battle; P.battle = null; P.lastFight = b.res; clearSel(P);
     showGrowth(P, b.growth);
     const o = b.res.outcome;
-    if (o && o.gameOver) { P.over = { win: false, type: 'lord', text: 'Thua trận', side: 'dich', reason: (o.uid === b.a.uid ? b.a : b.d).name + ' đã ngã', turns: P.S.turn }; P.ver++; return; }
+    if (o && o.gameOver) { P.over = { win: false, type: 'lord', uid: o.uid, side: 'dich', turns: P.S.turn }; P.ver++; return; }
     if (checkWin(P)) return;
     if (P.S.phase !== 'ta') { P.mode = 'may'; P.gap = GAP_TIME; return; }   // trận của quân máy: đi tiếp quân sau
     if (!left(P)) endTurn(P);
@@ -210,6 +228,56 @@ const Play = (() => {
   // HP của uid sau đòn thứ j (đọc ngược nhật ký).
   function hpAfter(st, j, uid, hp0) { for (let i = j; i >= 0; i--) if (st[i].to === uid) return st[i].targetHp; return hp0[uid]; }
 
+  // ----- Kỹ năng (tuần 6 mục 2, GDD 2.6): menu → kỹ năng → ô mục tiêu → dự báo → xác nhận; thay cho Đánh -----
+  // Có nút Kỹ năng không: quân có kỹ năng và chương không cấm (rules.noSkills). Kỹ năng không dùng được vẫn liệt kê (xám).
+  const canSkill = P => !!(P.unit && (P.unit.skills || []).length && !(P.S.rules && P.S.rules.noSkills));
+  // Danh sách kỹ năng của quân đang chọn: { id, cost, resource, afford, targets (số ô hợp lệ), ok }.
+  function skillList(P) {
+    const u = P.unit, S = P.S, data = P.data;
+    return (u.skills || []).map(id => {
+      const k = data.skills.skills[id], afford = Core.canAfford(u, id, data), n = Core.skillTargets(S, u, id, data).length;
+      return { id, cost: k.cost, resource: k.resource, afford, targets: n, ok: afford && n > 0 };
+    });
+  }
+  // Menu → Kỹ năng.
+  function skillMenu(P) {
+    if (P.mode !== 'menu' || !canSkill(P)) return false;
+    P.mode = 'kynang'; P.skills = skillList(P); P.ver++;
+    return true;
+  }
+  // Chọn kỹ năng id trong danh sách: sang chọn ô mục tiêu (chỉ khi đủ tài nguyên và có mục tiêu).
+  function pickSkill(P, id) {
+    if (P.mode !== 'kynang') return false;
+    const e = P.skills.find(s => s.id === id); if (!e || !e.ok) return false;
+    P.mode = 'muctieu_kn'; P.skill = id; P.sTargets = Core.skillTargets(P.S, P.unit, id, P.data); P.sAim = null; P.sfc = null; P.ver++;
+    return true;
+  }
+  // Xem dự báo kỹ năng ở ô (x,y) (Core.skillForecast không đổi trạng thái).
+  function aimSkill(P, x, y) {
+    if (P.mode !== 'muctieu_kn' || !P.sTargets.some(t => t.x === x && t.y === y)) return false;
+    P.sAim = { x, y }; P.sfc = Core.skillForecast(P.S, P.unit, P.skill, x, y, P.data, { rng: P.rng, mode: P.S.mode || 'casual' }); P.ver++;
+    return true;
+  }
+  // Xác nhận: Core.useSkill (trừ tài nguyên, sát thương/hồi máu chạy thật; hiệu ứng khác ghi nhận, tuần 8) → EXP → phát lại nếu có trận.
+  function confirmSkill(P) {
+    if (P.mode !== 'muctieu_kn' || !P.sAim) return false;
+    const u = P.unit, S = P.S, { x, y } = P.sAim, tg = Core.unitAt(S, x, y), hp0 = tg ? { [u.uid]: u.hp, [tg.uid]: tg.hp } : null;
+    const r = Core.useSkill(S, u, P.skill, x, y, P.data, { rng: P.rng, mode: S.mode || 'casual' });
+    if (!r.ok) return false;
+    const growth = Core.awardSkill(S, u, r, P.data, P.rng);
+    u.done = true; P.undo = null; P.lastSkill = r;
+    P.note = { uid: u.uid, skill: r.skill, target: r.target, effects: r.effects, t: 0 };
+    if (r.combat && r.combat.strikes.length && tg) {
+      P.battle = { a: u, d: tg, res: r.combat, hp0, growth, skill: r.skill, t: 0, dur: beats(r.combat).dur };
+      P.mode = 'danh'; clearSkill(P); P.targets = []; P.ver++;
+      return true;
+    }
+    clearSel(P); showGrowth(P, growth);
+    if (checkWin(P)) return true;
+    if (!left(P)) endTurn(P);
+    return true;
+  }
+
   // ----- Vòng lượt -----
   function endTurn(P) {
     if (P.S.phase !== 'ta' || busy(P) || P.mode === 'menu') return false;
@@ -222,7 +290,7 @@ const Play = (() => {
     S.phase = side; P.ver++;
     const units = S.units.filter(u => u.side === side && u.hp > 0);
     if (side !== 'ta' && !units.length) return startPhase(P, ORDER[(ORDER.indexOf(side) + 1) % 3]); // phe trống: bỏ qua
-    P.banner = { text: side === 'ta' ? `Lượt ${S.turn} · ${NAME.ta}` : NAME[side], side, t: 0, dur: BANNER_TIME };
+    P.banner = { side, turn: S.turn, t: 0, dur: BANNER_TIME };
     P.mode = side === 'ta' ? 'cho' : 'may'; P.queue = side === 'ta' ? [] : units.map(u => u.uid); P.gap = 0;
   }
 
@@ -257,7 +325,7 @@ const Play = (() => {
     const o = P.over ? null : Core.outcome(P.S);
     if (!o) return false;
     clearSel(P); P.mode = 'cho'; P.queue = []; P.act = null; P.banner = null; P.anim = null;
-    P.over = { win: o.win, type: o.type, text: o.win ? 'Thắng trận' : 'Thua trận', side: o.win ? 'ta' : 'dich', reason: o.reason, turns: P.S.turn }; P.ver++;
+    P.over = Object.assign({}, o, { side: o.win ? 'ta' : 'dich', turns: P.S.turn }); P.ver++;
     return true;
   }
   // Lưu tạm được không (GDD 5.4): lượt ta, không có gì đang chạy, chưa chọn quân hoặc mới chọn (chưa đi).
@@ -312,5 +380,5 @@ const Play = (() => {
 
   const left = P => P.S.units.filter(u => ready(P, u)).length;
 
-  return { create, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, beats, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
+  return { create, canSkill, skillList, skillMenu, pickSkill, aimSkill, confirmSkill, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, beats, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
 })();

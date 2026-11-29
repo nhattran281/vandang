@@ -74,7 +74,7 @@ t('100 EXP lên cấp, dư mang sang; HP hiện tại tăng theo; nhật ký có
   const u = Core.makeUnit('dang', DATA, 'ta', 0, 0, 1); u.exp = 90; u.hp = 10;
   const g = Core.gainExp(u, 30, DATA, Core.rng(3));
   assert.strictEqual(u.lv, 2); assert.strictEqual(u.exp, 20);
-  assert.strictEqual(g.levels.length, 1); eq(g.exp[0], { uid: 1, name: 'Đăng', gained: 30, from: 90, exp: 20, lv: 2 });
+  assert.strictEqual(g.levels.length, 1); eq(g.exp[0], { uid: 1, tpl: 'dang', gained: 30, from: 90, exp: 20, lv: 2 });
   const L = g.levels[0]; assert.strictEqual(L.from, 1); assert.strictEqual(L.to, 2);
   for (const k in L.gains) assert.strictEqual(L.stats[k], Core.makeUnit('dang', DATA, 'ta', 0, 0, 1).stats[k] + L.gains[k]);
   assert.strictEqual(u.hp, 10 + (L.gains.hp || 0));
@@ -133,7 +133,7 @@ t('điểm vũ khí một lần mỗi trận dù đánh đôi; đủ mốc thì 
   const W = Core.makeWeapon('an_tru_ta', DATA); a.ranks.tru_ta = 'E'; a.wexp.tru_ta = 0;
   const g = Core.awardCombat(a, d, res, DATA, Core.rng(1));
   assert.strictEqual(a.wexp.lua_den, 30); assert.strictEqual(a.ranks.lua_den, 'C');
-  eq(g.ranks, [{ uid: a.uid, name: 'Linh', type: 'lua_den', from: 'E', to: 'C', wexp: 30 }]);
+  eq(g.ranks, [{ uid: a.uid, tpl: 'linh', type: 'lua_den', from: 'E', to: 'C', wexp: 30 }]);
   assert.ok(Core.canWield(a, Object.assign({}, W, { type: 'lua_den' })));
   assert.ok(!Core.canWield(a, W));                                         // loại khác vẫn hạng E
 });

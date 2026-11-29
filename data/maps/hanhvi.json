@@ -1,7 +1,6 @@
 {
   "_doc": "Map thử hành vi AI (tuần 4 mục 2): địa hình map thử, địch đủ hành vi — Giữ vị trí, Đạo tặc (rương (11,2) và (0,9), ô thoát (2,0)/(3,0)), Chữa trị, Hộ vệ (theo Y sư), Đứng yên, Chỉ phản ứng khi vào tầm. Mở bằng #map=hanhvi.",
   "id": "hanhvi",
-  "name": "Map thử hành vi",
   "biome": "ashen",
   "terrain": [
     "MM..FF....MM",

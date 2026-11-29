@@ -20,12 +20,12 @@ const Save = (() => {
   const chapterSeed = (C, i) => ((C.seed >>> 0) + Math.imul(i + 1, 0x9E3779B1)) >>> 0;   // mỗi chương một seed, tất định theo seed chiến dịch
 
   // ----- Chương (data/chapters.json, tuần 5 mục 4) -----
-  // Mỗi chương: { id, name, map, units?, roster?, join, win, lose?, rules?, intro?, outro?, tutorial? }
+  // Mỗi chương: { id, map, units?, roster?, join, win, lose?, rules?, intro?, outro?, tutorial? }
   //   units / roster: ghi đè lớp quân + roster của map (dùng lại map cho chương khác, vd map A cho Ch.1 và Ch.8). Không ghi thì dùng của map.
   //   join: quân ta gia nhập ở chương này (phải có trong roster A). Quân ra trận vẫn là roster A (GDD 5.4).
   //   win / lose: xem Core.outcome. rules: { noSkills, noStatus, fog, deadZone } — deadZone = Vùng Chết (GDD 2.9);
   //     noStatus / fog: mới ghi cờ, chạy thật ở tuần 8.
-  //   intro / outro: hội thoại ngắn [{ who: id mẫu | null (lời kể), text }]. tutorial: { turns, hints: { trạng thái: câu } }.
+  //   intro / outro: hội thoại ngắn [{ who: id mẫu | null (lời kể) }], câu ở data/i18n ch.<id>.<intro|outro>.<i>. tutorial: { turns, hints: [trạng thái] }, câu ở ch.<id>.hint.<trạng thái>.
   const RULES = ['noSkills', 'noStatus', 'fog', 'deadZone'];
   const HINT_KEYS = ['cho', 'chon', 'dich', 'menu', 'menuDanh', 'muctieu', 'dubao'];
   const LINE_MAX = 140;
@@ -40,7 +40,11 @@ const Save = (() => {
     if (!L.length) errs.push('chapters.json: chưa có chương nào');
     const ids = new Set();
     L.forEach((ch, i) => {
-      const p = `chương ${ch.id || i}`;
+      const p = `chương ${ch.id || i}`;   // [dev] lỗi dữ liệu cho người làm game, không hiện cho người chơi
+      // Chữ của chương ở data/i18n (khi có): mọi ngôn ngữ phải có khóa, mỗi câu ≤ LINE_MAX ký tự.
+      const text = key => { for (const l in data.i18n || {}) { const v = data.i18n[l][key]; if (typeof v !== 'string' || !v) errs.push(`${p}: i18n ${l} thiếu '${key}'`); else if (v.length > LINE_MAX) errs.push(`${p}: i18n ${l} '${key}' dài quá ${LINE_MAX} ký tự`); } };
+      if (ch.name !== undefined) errs.push(`${p}: tên chương chuyển sang data/i18n (ch.${ch.id}.title)`);
+      text(`ch.${ch.id}.title`);
       if (!ch.id || ids.has(ch.id)) errs.push(`chương ${i}: thiếu id hoặc trùng id`); ids.add(ch.id);
       const m = chapterMap(ch, data);
       if (!m) { errs.push(`${p}: không có map '${ch.map}'`); return; }
@@ -56,15 +60,17 @@ const Save = (() => {
         if (ch[k] === undefined) continue;
         if (!Array.isArray(ch[k])) { errs.push(`${p}: ${k} phải là mảng`); continue; }
         ch[k].forEach((l, j) => {
-          if (!l || typeof l.text !== 'string' || !l.text) errs.push(`${p}: ${k}[${j}] thiếu text`);
-          else if (l.text.length > LINE_MAX) errs.push(`${p}: ${k}[${j}] dài quá ${LINE_MAX} ký tự`);
-          if (l && l.who != null && !data.units.templates[l.who]) errs.push(`${p}: ${k}[${j}] who lạ '${l.who}'`);
+          if (!l || typeof l !== 'object') return errs.push(`${p}: ${k}[${j}] phải là { who }`);
+          if (l.text !== undefined) errs.push(`${p}: ${k}[${j}] chữ chuyển sang data/i18n (ch.${ch.id}.${k}.${j})`);
+          if (l.who != null && !data.units.templates[l.who]) errs.push(`${p}: ${k}[${j}] who lạ '${l.who}'`);
+          text(`ch.${ch.id}.${k}.${j}`);
         });
       }
       const T = ch.tutorial;
       if (T) {
         if (!(Number.isInteger(T.turns) && T.turns > 0)) errs.push(`${p}: tutorial.turns phải là số nguyên > 0`);
-        for (const k in T.hints || {}) { if (!HINT_KEYS.includes(k)) errs.push(`${p}: tutorial.hints.${k} lạ (${HINT_KEYS.join('/')})`); else if (String(T.hints[k]).length > LINE_MAX) errs.push(`${p}: tutorial.hints.${k} dài quá`); }
+        if (!Array.isArray(T.hints || [])) errs.push(`${p}: tutorial.hints phải là mảng trạng thái (chữ ở data/i18n)`);
+        else for (const k of T.hints || []) { if (!HINT_KEYS.includes(k)) errs.push(`${p}: tutorial.hints.${k} lạ (${HINT_KEYS.join('/')})`); else text(`ch.${ch.id}.hint.${k}`); }
       }
     });
     return errs;
@@ -87,9 +93,12 @@ const Save = (() => {
   }
   // Áp bản ghi đội hình lên đơn vị vừa dựng từ mẫu: cấp, EXP, chỉ số, hạng, túi đồ (độ bền giữ nguyên). HP đầy.
   function applyMember(u, m, data) {
+    const tplInv = u.inventory, tplRanks = u.ranks, tplWexp = u.wexp;   // của mẫu (u vừa dựng từ mẫu)
     u.lv = m.lv; u.exp = m.exp | 0; u.stats = Object.assign({}, m.stats); u.hp = u.stats.hp;
     u.ranks = Object.assign({}, m.ranks); u.wexp = Object.assign({}, m.wexp);
-    u.inventory = m.inventory.map(it => { const w = Core.makeWeapon(it.id, data); if (w.maxUses && it.uses != null) w.uses = it.uses; return w; });
+    // Bản lưu cũ (tuần 6 mục 2): loại vũ khí mẫu mới có (vd Nhạc khí của Cuội) thì thêm hạng; túi trống mà mẫu nay có vũ khí thì lấy túi của mẫu.
+    for (const ty in tplRanks) if (!(ty in u.ranks)) { u.ranks[ty] = tplRanks[ty]; u.wexp[ty] = tplWexp[ty] | 0; }
+    u.inventory = !m.inventory.length && tplInv.length ? tplInv : m.inventory.map(it => { const w = Core.makeWeapon(it.id, data); if (w.maxUses && it.uses != null) w.uses = it.uses; return w; });
     const w = u.inventory[m.slot];
     if (w && Core.usable(u, w)) { u.inventory.splice(m.slot, 1); u.inventory.unshift(w); }
     Core.equipFirst(u);
@@ -103,7 +112,7 @@ const Save = (() => {
   function startChapter(C, data) {
     const ch = chapterOf(C, data); if (!ch) throw new Error('chiến dịch đã hết chương');
     const S = Core.loadMap(chapterMap(ch, data), data), rules = Object.assign({}, ch.rules);
-    S.mode = rules.deadZone ? 'deadzone' : C.mode; S.chapter = ch.id; S.chapterName = ch.name || ch.id;
+    S.mode = rules.deadZone ? 'deadzone' : C.mode; S.chapter = ch.id;
     S.goal = Core.normalizeGoal(ch.win, ch.lose); S.rules = rules;
     S.win = typeof ch.win === 'string' ? ch.win : 'goal';   // giữ trường cũ cho bản lưu tạm cũ; điều kiện thật ở S.goal
     S.units = S.units.filter(u => {
@@ -163,11 +172,11 @@ const Save = (() => {
   const envSuspend = (C, P, at) => ({ v: VERSION, kind: 'suspend', at: at || 0, campaign: clone(C), battle: packBattle(P.S), rng: P.rng.state() });
 
   function checkCampaign(C, data) {
-    if (!C || C.kind !== 'campaign' || !MODES.includes(C.mode) || !Number.isInteger(C.chapter) || C.chapter < 0 || !Array.isArray(C.party) || !Array.isArray(C.convoy) || !Array.isArray(C.record)) return 'trạng thái chiến dịch không hợp lệ';
-    if (C.chapter > chapters(data).length) return 'chương không tồn tại';
+    if (!C || C.kind !== 'campaign' || !MODES.includes(C.mode) || !Number.isInteger(C.chapter) || C.chapter < 0 || !Array.isArray(C.party) || !Array.isArray(C.convoy) || !Array.isArray(C.record)) return 'trạng thái chiến dịch không hợp lệ';   // [dev] lỗi dữ liệu cho người làm game, không hiện cho người chơi
+    if (C.chapter > chapters(data).length) return 'chương không tồn tại';   // [dev] lỗi dữ liệu cho người làm game, không hiện cho người chơi
     for (const m of C.party) {
-      if (!m || !data.units.templates[m.tpl] || !m.stats || !Array.isArray(m.inventory)) return 'bản ghi đội hình không hợp lệ';
-      for (const it of m.inventory) if (!it || !data.weapons.items[it.id]) return `vũ khí lạ '${it && it.id}'`;
+      if (!m || !data.units.templates[m.tpl] || !m.stats || !Array.isArray(m.inventory)) return 'bản ghi đội hình không hợp lệ';   // [dev] lỗi dữ liệu cho người làm game, không hiện cho người chơi
+      for (const it of m.inventory) if (!it || !data.weapons.items[it.id]) return `vũ khí lạ '${it && it.id}'`;   // [dev] lỗi dữ liệu cho người làm game, không hiện cho người chơi
     }
     return null;
   }
@@ -209,7 +218,7 @@ const Save = (() => {
   }
   function store(backend, data, now) {
     const B = backend || local(), clock = now || (() => Date.now());
-    const write = (kind, env) => { try { B.setItem(KEYS[kind], JSON.stringify(env)); return { ok: true }; } catch (x) { return { ok: false, error: 'không ghi được bản lưu: ' + (x.message || x) }; } };
+    const write = (kind, env) => { try { B.setItem(KEYS[kind], JSON.stringify(env)); return { ok: true }; } catch (x) { return { ok: false, code: 'write', error: 'không ghi được bản lưu: ' + (x.message || x) }; } };
     const read = kind => { let t; try { t = B.getItem(KEYS[kind]); } catch (x) { return { ok: false, code: 'corrupt', error: 'không đọc được bản lưu' }; } return parse(t, kind, data); };
     const clear = kind => { try { B.removeItem(KEYS[kind]); } catch (x) {} };
     return {
@@ -218,16 +227,17 @@ const Save = (() => {
       saveSuspend: (C, P) => write('suspend', envSuspend(C, P, clock())),
       load: read, clear,
       // Bản để Tiếp tục: lưu tạm nếu có và dùng được, không thì lưu chương. errors: các bản lưu có nhưng không dùng được.
+      // codes: mã lỗi tương ứng ('corrupt' | 'version') để phần vẽ báo bằng chữ của ngôn ngữ đang chọn (errors chỉ để soi lỗi).
       resume() {
-        const errors = [];
+        const errors = [], codes = [];
         for (const kind of ['suspend', 'chapter']) {
           const r = read(kind);
-          if (!r.ok) { if (r.code !== 'none') errors.push(r.error); continue; }
+          if (!r.ok) { if (r.code !== 'none') { errors.push(r.error); codes.push(r.code); } continue; }
           const b = begin(r.data, data);
-          if (b.ok) return Object.assign(b, { kind, errors });
-          errors.push(b.error);
+          if (b.ok) return Object.assign(b, { kind, errors, codes });
+          errors.push(b.error); codes.push(b.code);
         }
-        return { ok: false, code: errors.length ? 'corrupt' : 'none', errors };
+        return { ok: false, code: errors.length ? 'corrupt' : 'none', errors, codes };
       },
     };
   }

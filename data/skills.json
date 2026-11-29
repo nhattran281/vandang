@@ -1,12 +1,12 @@
 {
-  "_doc": "Kỹ năng chủ động (GDD 2.6). Số liệu TẠM, chỉnh ở tuần 11. Kỹ năng thay cho hành động Đánh. Tài nguyên riêng mỗi trận, hồi đầy đầu trận; mức tối đa ghi ở mẫu đơn vị (units.json → resources). range: [min, max] tính theo ô (Manhattan) từ ô đang đứng; min 0 = dùng lên chính mình / ô mình đứng. max ≤ rangeCap (≈ 1/3 cạnh ngắn map chuẩn 12×16). exp: EXP khi phe ta dùng kỹ năng KHÔNG gây sát thương (hỗ trợ/chữa, GDD 5.1: 10–15); thiếu thì lấy supportExp. Kỹ năng gây sát thương tính EXP như đánh trúng/hạ gục.",
+  "_doc": "Kỹ năng chủ động (GDD 2.6). Số liệu TẠM, chỉnh ở tuần 11. Kỹ năng thay cho hành động Đánh. Tài nguyên riêng mỗi trận, hồi đầy đầu trận; mức tối đa ghi ở mẫu đơn vị (units.json → resources). range: [min, max] tính theo ô (Manhattan) từ ô đang đứng; min 0 = dùng lên chính mình / ô mình đứng. max ≤ rangeCap (≈ 1/3 cạnh ngắn map chuẩn 12×16). exp: EXP khi phe ta dùng kỹ năng KHÔNG gây sát thương (hỗ trợ/chữa, GDD 5.1: 10–15); thiếu thì lấy supportExp. Kỹ năng gây sát thương tính EXP như đánh trúng/hạ gục. Tên, mô tả kỹ năng và tài nguyên: data/i18n (skill.<id>.name / .desc, res.<id>).",
   "supportExp": { "heal": 15, "other": 10 },
   "rangeCap": 4,
   "resources": {
-    "dau_den":  { "name": "Dầu đèn" },
-    "nhip_dan": { "name": "Nhịp đàn" },
-    "linh_luc": { "name": "Linh lực" },
-    "niem_luc": { "name": "Niệm lực" }
+    "dau_den":  {},
+    "nhip_dan": {},
+    "linh_luc": {},
+    "niem_luc": {}
   },
   "_targets": "target: enemy = đơn vị phe địch còn sống · ally = đơn vị không thù địch còn sống (gồm chính mình nếu range min = 0) · tile = ô bất kỳ trong map.",
   "effects": {
@@ -24,24 +24,21 @@
   },
   "skills": {
     "soi": {
-      "name": "Soi", "owner": "dang", "resource": "dau_den", "cost": 1,
+      "owner": "dang", "resource": "dau_den", "cost": 1,
       "target": "tile", "range": [0, 3],
-      "desc": "Thắp đèn tại một ô, xua sương quanh đó.",
       "effects": [ { "type": "light", "radius": 2, "turns": 3 } ]
     },
     "tran": {
-      "name": "Trấn", "owner": "dang", "resource": "dau_den", "cost": 2,
+      "owner": "dang", "resource": "dau_den", "cost": 2,
       "target": "enemy", "range": [1, 1],
-      "desc": "Giơ đèn Trấn: đẩy lùi một địch kề bên; Ma thì bị choáng.",
       "effects": [
         { "type": "push", "dist": 1 },
         { "type": "status", "id": "choang", "turns": 1, "if": { "vs": ["Ma"] } }
       ]
     },
     "hoa": {
-      "name": "Hỏa", "owner": "dang", "resource": "dau_den", "cost": 2,
+      "owner": "dang", "resource": "dau_den", "cost": 2,
       "target": "enemy", "range": [1, 2],
-      "desc": "Phóng lửa đèn: sát thương phép, khắc Ma; trúng thì gây Bỏng, đốt được rừng.",
       "effects": [
         { "type": "damage", "dmgType": "lua_den", "mt": 6, "hit": 80, "crit": 0 },
         { "type": "status", "id": "bong", "turns": 3, "if": { "onHit": true } },
@@ -49,36 +46,31 @@
       ]
     },
     "ho": {
-      "name": "Hộ", "owner": "dang", "resource": "dau_den", "cost": 1,
+      "owner": "dang", "resource": "dau_den", "cost": 1,
       "target": "ally", "range": [0, 1],
-      "desc": "Bọc lửa đèn quanh mình hoặc đồng đội kề bên thành khiên.",
       "effects": [ { "type": "shield", "amount": 5, "turns": 1 } ]
     },
     "hat_xam": {
-      "name": "Hát Xẩm", "owner": "cuoi", "resource": "nhip_dan", "cost": 2,
+      "owner": "cuoi", "resource": "nhip_dan", "cost": 2,
       "target": "ally", "range": [1, 1],
-      "desc": "Cất giọng xẩm: một đồng đội kề bên đã đi xong được hành động thêm một lần.",
       "effects": [ { "type": "refresh" } ]
     },
     "noi_phet": {
-      "name": "Nói Phét", "owner": "cuoi", "resource": "nhip_dan", "cost": 1,
+      "owner": "cuoi", "resource": "nhip_dan", "cost": 1,
       "target": "enemy", "range": [1, 3],
-      "desc": "Kể chuyện phét làm địch ngẩn người: −20 Trúng 1 lượt, có khi bị Mê hoặc nhẹ.",
       "effects": [
         { "type": "debuff", "stat": "hit", "amount": -20, "turns": 1 },
         { "type": "status", "id": "me_hoac", "turns": 1, "chance": 25 }
       ]
     },
     "ve_khich": {
-      "name": "Vè Khích", "owner": "cuoi", "resource": "nhip_dan", "cost": 1,
+      "owner": "cuoi", "resource": "nhip_dan", "cost": 1,
       "target": "ally", "range": [0, 0],
-      "desc": "Đọc vè khích tướng: đồng minh trong bán kính 2 quanh Cuội +2 Sức 1 lượt.",
       "effects": [ { "type": "buff", "stat": "str", "amount": 2, "turns": 1, "radius": 2 } ]
     },
     "chua": {
-      "name": "Chữa", "owner": "vien_y", "resource": "linh_luc", "cost": 1,
+      "owner": "vien_y", "resource": "linh_luc", "cost": 1,
       "target": "ally", "range": [1, 1],
-      "desc": "Niệm chú hồi máu cho một đồng minh kề bên.",
       "effects": [ { "type": "heal", "mt": 5 } ]
     }
   }

@@ -1,7 +1,6 @@
 {
   "_doc": "Map thử tuần 1. Ba lớp ASCII theo GDD 3.4 (terrain / height / units), mỗi lớp là mảng dòng từ Bắc xuống Nam. roster gán mẫu đơn vị cho từng ký hiệu theo thứ tự đọc (trái→phải, trên→dưới).",
   "id": "thu",
-  "name": "Map thử",
   "biome": "ashen",
   "terrain": [
     "MM..FF....MM",

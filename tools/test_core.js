@@ -205,7 +205,7 @@ t('Đăng ngã khi phản đòn → thua trận, khóa thao tác', () => {
   const M = mk(['...']); const me = put(M, 0, 0, { mov: 0 }); me.hp = 1; me.stats.lck = 0; me.stats.spd = 0;
   const foe = put(M, 1, 0, { side: 'dich' }); foe.stats.hp = foe.hp = 99; foe.stats.def = 30; foe.stats.skl = 30; const P = mkP(M);
   toMenu(P, 0, 0); Play.attack(P); Play.tap(P, 1, 0); Play.tap(P, 1, 0); run(P, 10);
-  assert.strictEqual(me.hp, 0); assert.ok(P.over); assert.strictEqual(P.over.text, 'Thua trận'); assert.strictEqual(Play.tap(P, 1, 0), 'ban'); assert.ok(!Play.endTurn(P));
+  assert.strictEqual(me.hp, 0); assert.ok(P.over); eq([P.over.win, P.over.type, P.over.uid], [false, 'lord', me.uid]); assert.ok(!('text' in P.over)); assert.strictEqual(Play.tap(P, 1, 0), 'ban'); assert.ok(!Play.endTurn(P));
 });
 // ----- Đổi vũ khí tự do khi đánh (GDD 2.5) -----
 t('mục tiêu tính theo mọi vũ khí trong túi; ◀ ▶ chỉ đổi giữa các món với tới; dự báo không đổi món đang cầm', () => {

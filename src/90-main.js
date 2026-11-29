@@ -72,7 +72,7 @@ function newGame(mode) {
   if (T && T.hasSave && T.confirm !== mode) { T.confirm = mode; return true; }
   const C = Save.newCampaign(DATA, { mode, seed: (Date.now() ^ (Math.random() * 4294967296)) >>> 0 });
   G.store.clear('suspend'); const w = G.store.saveChapter(C);
-  if (!w.ok) { if (T) T.errors = [w.error]; return false; }
+  if (!w.ok) { if (T) T.codes = ['write']; return false; }
   relaunch(true); return true;
 }
 // Kết thúc trận (gọi một lần): thắng → ghi chiến dịch sang chương sau + xoá lưu tạm.
@@ -80,9 +80,9 @@ function onBattleEnd(over) {
   if (!G.campaign || !over.win) return;
   const C = G.campaign = Save.finishChapter(G.campaign, G.map, DATA);
   G.store.clear('suspend'); const w = G.store.saveChapter(C), next = Save.chapterOf(C, DATA);
-  over.saved = w.ok ? (C.done ? 'Đã lưu · Hết chiến dịch · Đèn lồng: ' + Save.lanterns(C) : 'Đã lưu · Tiếp: ' + (next.name || next.id)) : w.error;
+  over.saved = { ok: w.ok, done: !!C.done, lanterns: C.done ? Save.lanterns(C) : 0, next: next ? next.id : null };   // chữ: HUD.savedText
   const lines = (G.chapter && G.chapter.outro) || [];
-  if (lines.length) G.outro = { lines, i: 0 };
+  if (lines.length) G.outro = { lines, i: 0, ch: G.chapter.id };
 }
 // Màn chương → vào trận: băng chữ đầu trận hiện tên chương + mục tiêu.
 function startBattle() { G.intro = null; const b = G.play.banner; if (b) b.t = 0; }
@@ -104,7 +104,9 @@ function tapTile(p) {
   else if (ev === 'dich' || ev === 'xem' || ev === 'quaduoc' || ev === 'di') selectTile(p);
   else if (ev === 'huy' || ev === 'danh') G.sel = null;
   else if (ev === 'dubao') selectTile(p);
-  else if (ev === 'menu') selectTile({ x: P.unit.x, y: P.unit.y });
+  else if (ev === 'menu' || ev === 'kynang') selectTile({ x: P.unit.x, y: P.unit.y });
+  else if (ev === 'dubaokn') selectTile(p);
+  else if (ev === 'dungkn') G.sel = null;
   return ev;
 }
 // Nút HUD: Chờ / Hoàn tác / Hết lượt
@@ -114,6 +116,7 @@ function hudAction(act) {
   if (act === 'rung') { setShake(!G.shakeOn); G.last = act; return true; }
   if (act === 'tieng') { setSound(!G.soundOn); G.last = act; return true; }
   if (act === 'caidat') { G.settings = true; G.last = act; return true; }
+  if (act === 'ngonngu') { setLang(nextLang()); G.last = act; return true; }   // màn chính / bảng Cài đặt / phím L
   if (G.settings) { if (act === 'dong_caidat') { G.settings = false; ok = true; } G.last = act; return ok; }
   if (G.title) {   // màn chính: chỉ các nút của nó
     if (act === 'tieptuc' && G.title.hasSave) { G.title = null; if (!G.title_resumed && G.chapter) G.intro = { ch: G.chapter, i: 0 }; ok = true; }
@@ -127,7 +130,7 @@ function hudAction(act) {
   }
   if (act === 'tiep_ket' && G.outro) { G.outro.i++; ok = true; }
   else if (act === 'boqua_ket' && G.outro) { G.outro.i = G.outro.lines.length; ok = true; }
-  else if (act === 'luutam') { if (G.campaign && Play.canSuspend(P)) { const w = G.store.saveSuspend(G.campaign, P); toast(w.ok ? 'Đã lưu tạm' : w.error); ok = w.ok; } }
+  else if (act === 'luutam') { if (G.campaign && Play.canSuspend(P)) { const w = G.store.saveSuspend(G.campaign, P); toast(T(w.ok ? 'save.suspended' : 'save.err.write')); ok = w.ok; } }
   else if (act === 'chuongsau' || act === 'choilai') { if (act === 'choilai') G.store.clear('suspend'); relaunch(true); ok = true; }
   else if (act === 'manchinh') { relaunch(false); ok = true; }
   else if (act === 'cho') { ok = Play.wait(P); if (ok) G.sel = null; }
@@ -135,6 +138,9 @@ function hudAction(act) {
   else if (act === 'hetluot') { ok = Play.endTurn(P); if (ok) G.sel = null; }
   else if (act === 'danh') ok = Play.attack(P);
   else if (act === 'quaylai') { ok = Play.back(P); if (ok) selectTile({ x: P.unit.x, y: P.unit.y }); }
+  else if (act === 'kynang') ok = Play.skillMenu(P);
+  else if (act.startsWith('kn:')) ok = Play.pickSkill(P, act.slice(3));
+  else if (act === 'dungkn') { ok = Play.confirmSkill(P); if (ok) G.sel = null; }
   else if (act === 'vukhitruoc' || act === 'vukhisau') ok = Play.cycleWeapon(P, act === 'vukhitruoc' ? -1 : 1);
   else if (act === 'xacnhan') { ok = Play.confirm(P); if (ok) G.sel = null; }
   else if (act === 'lencap') ok = Play.dismissLevel(P);
@@ -153,6 +159,11 @@ function loadPref(k) { if (HASH.manual) return true; try { return localStorage.g
 function savePref(k, on) { if (!HASH.manual) try { localStorage.setItem(PREF[k], on ? '1' : '0'); } catch (e) {} }
 function setShake(on, keep = true) { G.shakeOn = !!on; FX.shakeK = G.shakeOn ? 1 : 0; if (!G.shakeOn) FX.shake = 0; if (keep) savePref('shake', G.shakeOn); }
 function setSound(on, keep = true) { G.soundOn = !!on; AU.setMuted(!G.soundOn); if (keep) savePref('sound', G.soundOn); }
+// Ngôn ngữ (GDD 12.1, tuần 6 mục 2): nhớ qua các lần chơi; #lang=en ghi đè (công cụ chụp). #manual không ghi localStorage.
+const LANG_KEY = 'vandang.lang';
+function loadLang() { if (HASH.lang) return HASH.lang; let v = null; if (!HASH.manual) try { v = localStorage.getItem(LANG_KEY); } catch (e) {} return I18N.pick(v, HASH.manual ? 'vi' : (navigator.language || '')); }
+function setLang(l, keep = true) { if (!I18N.setLang(l)) return false; try { document.documentElement.lang = l; document.title = T('game.title'); } catch (e) {} if (keep && !HASH.manual) try { localStorage.setItem(LANG_KEY, l); } catch (e) {} return true; }
+function nextLang() { const L = I18N.LANGS; return L[(L.indexOf(I18N.lang()) + 1) % L.length]; }
 const placeOf = (x, y) => { const w = tileWorld(G.map, x, y); return { x: w.x, y: standY(G.map, x, y), z: w.z }; };
 
 function initInput() {
@@ -178,12 +189,15 @@ function initInput() {
     const P = G.play;
     if (e.key === 'r' || e.key === 'R') { hudAction('rung'); return; }
     if (e.key === 'm' || e.key === 'M') { hudAction('tieng'); return; }
+    if ((e.key === 'l' || e.key === 'L') && (G.title || G.settings)) { hudAction('ngonngu'); return; }
     if (G.settings) { if (e.key === 'Escape' || e.key === 'Enter') hudAction('dong_caidat'); return; }
     if (G.title) return;
     if (G.intro) { if (e.key === 'Escape') hudAction('vaotran'); else if (e.key === 'Enter' || e.key === ' ') hudAction('tiep'); return; }
     if (P.over) { if (G.outro && (e.key === 'Enter' || e.key === ' ')) hudAction('tiep_ket'); else if (G.outro && e.key === 'Escape') hudAction('boqua_ket'); return; }
     if (P.levelUp) { hudAction('lencap'); return; }
-    if (P.mode === 'menu') { if (e.key === 'Enter' || e.key === ' ') hudAction('cho'); else if (e.key === 'Escape' || e.key === 'Backspace') hudAction('hoantac'); else if (e.key === 'x' || e.key === 'X') hudAction('danh'); return; }
+    if (P.mode === 'menu') { if (e.key === 'Enter' || e.key === ' ') hudAction('cho'); else if (e.key === 'Escape' || e.key === 'Backspace') hudAction('hoantac'); else if (e.key === 'x' || e.key === 'X') hudAction('danh'); else if (e.key === 'k' || e.key === 'K') hudAction('kynang'); return; }
+    if (P.mode === 'kynang') { if (e.key === 'Escape' || e.key === 'Backspace') hudAction('quaylai'); else if (/^[1-9]$/.test(e.key) && P.skills[+e.key - 1]) hudAction('kn:' + P.skills[+e.key - 1].id); return; }
+    if (P.mode === 'muctieu_kn') { if (e.key === 'Escape' || e.key === 'Backspace') hudAction('quaylai'); else if (P.sfc && (e.key === 'Enter' || e.key === ' ')) hudAction('dungkn'); else if (e.key === 'Tab' && P.sTargets.length) { e.preventDefault(); const l = P.sTargets, i = (l.findIndex(t => P.sAim && t.x === P.sAim.x && t.y === P.sAim.y) + 1) % l.length; Play.aimSkill(P, l[i].x, l[i].y); selectTile(l[i]); } return; }
     if (P.mode === 'muctieu') { if (e.key === 'Escape' || e.key === 'Backspace') hudAction('quaylai'); else if (P.fc && (e.key === 'Enter' || e.key === ' ')) hudAction('xacnhan'); else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') hudAction(e.key === 'ArrowLeft' ? 'vukhitruoc' : 'vukhisau'); else if (e.key === 'Tab') { e.preventDefault(); const l = P.targets, i = (l.indexOf(P.foe) + 1) % l.length; Play.aim(P, l[i]); selectTile(l[i]); } return; }
     if (e.key === 'Escape') { Play.cancel(P); G.sel = null; }
     else if (e.key === 'e' || e.key === 'E') hudAction('hetluot');
@@ -204,6 +218,7 @@ function step(dt) {
   Anim.sync(G.play, placeOf);   // tua Timeline GSAP tới đồng hồ của Play (54-anim)
   if (G.play.over && !G.ended) { G.ended = true; onBattleEnd(G.play.over); }
   if (G.toast && (G.toast.t += dt) >= G.toast.dur) G.toast = null;
+  if (G.play.note && !G.play.battle && !G.play.levelUp && (G.play.note.t += dt) >= HUD.NOTE_TIME) G.play.note = null;   // thông báo sau khi dùng kỹ năng
   drawUnits(G.map, G.t, G.play);
   battleFX(G.map, G.play);       // vệt chém / chớp / tia lửa / tiếng trúng ở mốc trúng (55-units)
   { const sk = Anim.shake(G.play, G.t, G.shakeOn); FX.shakeX += sk[0]; FX.shakeY += sk[1]; }   // rung camera chốt hạ (Timeline trận); tắt rung → 0
@@ -243,6 +258,7 @@ function frame(now) {
 function boot() {
   if (window.matchMedia && matchMedia('(pointer: coarse)').matches && !HASH.noscale) R.quality = .85;
   R.viewH = 26; R.fitW = 44; R.fitTall = 29; // khung nhìn vừa bàn cờ 12x16
+  I18N.load(DATA.i18n); setLang(loadLang(), false);   // chữ cho người chơi (05-i18n) — trước mọi thứ vẽ chữ
   initRenderer(); initMaterials(); resizeRenderer(); initLights(); initFX(); initWeather(); initKits(); HUD.init();
   // Trận: #map=… chạy map thử như trước (không lưu). Còn lại là chiến dịch: nạp bản lưu (lưu tạm > lưu chương) hoặc dựng chiến dịch mới làm nền màn chính.
   G.store = Save.store(null, DATA);
@@ -262,7 +278,7 @@ function boot() {
     const C = usable ? r.C : Save.newCampaign(DATA), st = usable ? r : Save.begin(Save.envChapter(C), DATA);
     G.campaign = C; S = st.S; seed = st.rng; G.chapter = st.chapter || null; G.title_resumed = !!(usable && r.resumed);
     const errors = r.errors || [];
-    G.title = HASH.go && usable ? null : { hasSave: usable, resumed: usable && r.resumed, done: !!(r.ok && r.done), lanterns: r.ok && r.done ? Save.lanterns(r.C) : 0, errors, confirm: null };
+    G.title = HASH.go && usable ? null : { hasSave: usable, resumed: usable && r.resumed, done: !!(r.ok && r.done), lanterns: r.ok && r.done ? Save.lanterns(r.C) : 0, errors, codes: r.codes || [], confirm: null };
     if (!G.title && !G.title_resumed && G.chapter) G.intro = { ch: G.chapter, i: 0 };   // vào chương mới (Chơi mới / Chương sau): màn chương trước
     if (HASH.go) try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
   }
@@ -272,9 +288,9 @@ function boot() {
   R.scene.add(B.group); activateGridBoard(B);
   G.play = Play.create(S, DATA, seed); Play.setSpeed(G.play, loadSpeed());
   setShake(loadPref('shake'), false); setSound(loadPref('sound'), false);
-  if (S.chapterName) G.play.banner.text = S.chapterName + ' · Lượt ' + S.turn;
-  if (S.goal) { G.play.banner.sub = 'Mục tiêu: ' + Core.goalText(S.goal, DATA).win; G.play.banner.dur = 2.6; }
-  if (S.mode === 'deadzone') { G.play.banner.sub = 'Vùng Chết · quân ngã sẽ chết vĩnh viễn'; G.play.banner.dur = 2.6; }
+  if (S.chapter) G.play.banner.chapter = S.chapter;   // băng đầu trận: tên chương · Lượt N (chữ ghép ở HUD.bannerText)
+  if (S.goal) { G.play.banner.sub = 'goal'; G.play.banner.dur = 2.6; }
+  if (S.mode === 'deadzone') { G.play.banner.sub = 'deadZone'; G.play.banner.dur = 2.6; }
   if (G.title || G.intro) G.play.banner.t = 0;
   initUnitViews(S); initOverlay(); G.cursor = makeTileCursor(); initInput();
   window.addEventListener('resize', resizeRenderer);
@@ -295,6 +311,6 @@ function boot() {
 }
 function start() {
   try { boot(); }
-  catch (e) { const ld = document.getElementById('load'); if (ld) ld.innerHTML = 'Vân Đăng không khởi động được.<br><small>' + String(e.message || e).replace(/</g, '&lt;') + '</small>'; throw e; }
+  catch (e) { const ld = document.getElementById('load'), msg = (window.__BOOT && window.__BOOT['boot.fail']) || T('boot.fail'); if (ld) ld.innerHTML = msg.replace(/</g, '&lt;') + '<br><small>' + String(e.message || e).replace(/</g, '&lt;') + '</small>'; throw e; }
 }
 if (HASH.manual || HASH.ff) start(); else requestAnimationFrame(() => setTimeout(start, 0));

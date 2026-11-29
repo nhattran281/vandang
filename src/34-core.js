@@ -75,8 +75,12 @@ const Core = (() => {
     const it = W.items[id]; if (!it) throw new Error('không có vũ khí ' + id);
     const ty = W.types[it.type]; if (!ty) throw new Error(`vũ khí ${id}: loại lạ '${it.type}'`);
     const r = it.range || [1, 1];
-    const w = { id, name: it.name, type: it.type, rank: it.rank || 'E', magic: !!ty.magic, mt: it.mt | 0, hit: it.hit | 0, crit: it.crit | 0, wt: it.wt | 0, minRange: r[0], maxRange: r[1] != null ? r[1] : r[0] };
+    const w = { id, type: it.type, rank: it.rank || 'E', magic: !!ty.magic, mt: it.mt | 0, hit: it.hit | 0, crit: it.crit | 0, wt: it.wt | 0, minRange: r[0], maxRange: r[1] != null ? r[1] : r[0] };
     w.effective = (ty.effective || []).map(k => Object.assign({ id: k }, W.effectiveness[k]));
+    // Nhạc khí (GDD 2.5, tuần 6 mục 2): Công = chỉ số atk của loại (Kỹ) + Uy lực; đánh vào vs của món (ghi đè) hoặc của loại (Kháng).
+    if (ty.atk) w.atkStat = ty.atk;
+    if (it.vs || ty.vs) w.vs = it.vs || ty.vs;
+    if (it.onHit) w.onHit = it.onHit.map(e => Object.assign({}, e));   // hiệu ứng khi trúng (vd Sáo trúc −2 Thủ), chỉ ghi nhận tới tuần 8
     if (ty.highGround) w.highGround = ty.highGround | 0;   // cung/nỏ: +tầm khi đứng cao hơn mục tiêu (GDD 3.2)
     if (ty.natural) w.natural = true;                       // vũ khí bẩm sinh của quái
     if (it.uses) { w.uses = it.uses; w.maxUses = it.uses; }   // chỉ vũ khí mạnh có độ bền
@@ -91,7 +95,7 @@ const Core = (() => {
   // Kiểm tra weapons.json + vũ khí của các mẫu đơn vị. Trả về mảng lỗi.
   function validateWeapons(data) {
     const errs = [], W = data.weapons;
-    if (!W) return ['thiếu data/weapons.json'];
+    if (!W) return ['thiếu data/weapons.json'];   // [dev] lỗi dữ liệu cho người làm game, không hiện cho người chơi
     for (const k in W.types) for (const e of W.types[k].effective || []) if (!W.effectiveness[e]) fail(errs, `loại ${k}: không có khắc chế '${e}'`);
     for (const id in W.items) {
       const it = W.items[id];
@@ -99,6 +103,11 @@ const Core = (() => {
       if (rankIdx(it.rank) < 0) fail(errs, `vũ khí ${id}: hạng lạ '${it.rank}'`);
       if (it.uses && rankIdx(it.rank) === 0) fail(errs, `vũ khí ${id}: hạng E là vũ khí thường, không có độ bền`);
       if (!Array.isArray(it.range) || it.range[0] < 1 || it.range[1] < it.range[0]) fail(errs, `vũ khí ${id}: range phải là [min, max] với 1 ≤ min ≤ max`);
+      const ty = W.types[it.type] || {};
+      if (ty.minRange && Array.isArray(it.range) && it.range[0] < ty.minRange) fail(errs, `vũ khí ${id}: loại ${it.type} cần tầm tối thiểu ≥ ${ty.minRange}`);
+      for (const v of [it.vs, ty.vs]) if (v !== undefined && !['def', 'res'].includes(v)) fail(errs, `vũ khí ${id}: vs phải là def hoặc res`);
+      if (ty.atk !== undefined && !STAT_KEYS.includes(ty.atk)) fail(errs, `loại ${it.type}: atk phải là khóa chỉ số`);
+      for (const e of it.onHit || []) if (!(e.type === 'debuff' && (STAT_KEYS.includes(e.stat) || ['hit', 'avo', 'crit'].includes(e.stat)) && Number.isInteger(e.amount) && Number.isInteger(e.turns))) fail(errs, `vũ khí ${id}: onHit chỉ nhận { type: 'debuff', stat, amount, turns }`);
     }
     for (const t in data.units.templates) {
       const tpl = data.units.templates[t];
@@ -118,7 +127,7 @@ const Core = (() => {
   // Growth khi lên cấp = growth class + growth cá nhân, kẹp ≥ 0 (chỉ quân ta dùng, 39-level.js).
   function classOf(tpl, data) {
     const C = data.classes && data.classes.classes[tpl.class];
-    if (!C) throw new Error(`mẫu ${tpl.name}: không có class '${tpl.class}' trong data/classes.json`);
+    if (!C) throw new Error(`không có class '${tpl.class}' trong data/classes.json`);
     return C;
   }
   const maxLv = data => (data.classes && data.classes.maxLv) || 20;
@@ -140,7 +149,7 @@ const Core = (() => {
   // Kiểm tra classes.json + class/base/growth/cấp của các mẫu đơn vị và lv trong roster các map. Trả về mảng lỗi.
   function validateClasses(data) {
     const errs = [], C = data.classes;
-    if (!C) return ['thiếu data/classes.json'];
+    if (!C) return ['thiếu data/classes.json'];   // [dev] lỗi dữ liệu cho người làm game, không hiện cho người chơi
     const ML = maxLv(data);
     for (const id in C.classes) {
       const c = C.classes[id];
@@ -173,7 +182,7 @@ const Core = (() => {
     const errs = [], U = data.units, W = data.weapons || { items: {}, types: {} }, C = (data.classes || {}).classes || {};
     const moveTypes = (data.terrain && data.terrain.moveTypes) || [], TT = U.traitTypes || {};
     for (const t in U.templates) {
-      const tpl = U.templates[t], p = `mẫu ${t}`, cls = C[tpl.class];
+      const tpl = U.templates[t], p = `mẫu ${t}`, cls = C[tpl.class];   // [dev] lỗi dữ liệu cho người làm game, không hiện cho người chơi
       for (const g of tpl.tags || []) if (!TAGS.includes(g)) fail(errs, `${p}: nhãn lạ '${g}' (${TAGS.join('/')})`);
       if (!(tpl.tags || []).length) fail(errs, `${p}: thiếu tags`);
       if (!moveTypes.includes(tpl.moveType || 'bo')) fail(errs, `${p}: moveType lạ '${tpl.moveType}'`);
@@ -210,7 +219,7 @@ const Core = (() => {
     if (!tpl) throw new Error('không có mẫu đơn vị ' + tplId);
     const lv = Math.min(maxLv(data), (opts && opts.lv) || tpl.lv || 1);
     const stats = statsOf(tpl, data, lv);
-    const u = { uid, tpl: tplId, cls: tpl.class, name: tpl.name, title: tpl.title || '', side, x, y, lv, exp: 0, moveType: tpl.moveType || 'bo', tags: (tpl.tags || []).slice(), stats, hp: stats.hp, done: false };
+    const u = { uid, tpl: tplId, cls: tpl.class, side, x, y, lv, exp: 0, moveType: tpl.moveType || 'bo', tags: (tpl.tags || []).slice(), stats, hp: stats.hp, done: false };
     u.growth = growthOf(tpl, data);
     if (tpl.boss) u.boss = true;
     u.ranks = Object.assign({}, tpl.ranks);
@@ -238,7 +247,7 @@ const Core = (() => {
       const c = m.terrain[y][x];
       tiles[y * w + x] = { x, y, c, id: T[c].id, h: m.height ? +m.height[y][x] : 0 };
     }
-    const S = { id: m.id, name: m.name || m.id, biome: m.biome || 'ashen', w, h, tiles, units: [], chests: [], turn: 1, phase: 'ta' };
+    const S = { id: m.id, biome: m.biome || 'ashen', w, h, tiles, units: [], chests: [], turn: 1, phase: 'ta' };
     if (m.exits) S.exits = m.exits.map(e => [e[0], e[1]]);
     if (m.decor) S.decor = JSON.parse(JSON.stringify(m.decor));
     if (m.units) {
@@ -268,7 +277,7 @@ const Core = (() => {
     const c = chestAt(S, x, y);
     if (!c) return { ok: false, error: `không có rương ở (${x},${y})` };
     if (c.open) return { ok: false, error: 'rương đã mở' };
-    if (!u.moRuong) return { ok: false, error: `${u.name} không mở được rương` };
+    if (!u.moRuong) return { ok: false, error: `${u.tpl} không mở được rương` };
     if (u.hp <= 0 || Math.abs(u.x - x) + Math.abs(u.y - y) !== 1) return { ok: false, error: 'phải đứng kề rương' };
     c.open = true; c.takenBy = { uid: u.uid, side: u.side };
     (u.loot = u.loot || []).push(c.item);
@@ -419,29 +428,19 @@ const Core = (() => {
     }
     return false;
   }
-  // null = trận chưa xong; { win, type, reason, uid? }
+  // null = trận chưa xong; { win, type, uid?, limit? } (uid: quân ngã; limit: số lượt của điều kiện turns). Chữ: Txt.outcome.
   function outcome(S) {
     const G = goalOf(S); if (!G) return null;
     const fell = S.units.find(u => u.hp <= 0 && !u.escaped && lordOf(u));
-    if (fell) return { win: false, type: 'lord', uid: fell.uid, reason: fell.name + ' đã ngã' };
+    if (fell) return { win: false, type: 'lord', uid: fell.uid };
     for (const c of G.lose) {
-      if (c.type === 'turns' && S.turn > c.turns) return { win: false, type: 'turns', reason: `Quá ${c.turns} lượt` };
-      if (c.type === 'protect') { const u = S.units.find(o => o.tpl === c.tpl && o.hp <= 0 && !o.escaped); if (u) return { win: false, type: 'protect', uid: u.uid, reason: u.name + ' đã ngã' }; }
+      if (c.type === 'turns' && S.turn > c.turns) return { win: false, type: 'turns', limit: c.turns };
+      if (c.type === 'protect') { const u = S.units.find(o => o.tpl === c.tpl && o.hp <= 0 && !o.escaped); if (u) return { win: false, type: 'protect', uid: u.uid }; }
     }
-    for (const c of G.win) if (goalMet(S, c)) return { win: true, type: c.type, reason: WIN_REASON[c.type] || 'Đạt mục tiêu' };
+    for (const c of G.win) if (goalMet(S, c)) return { win: true, type: c.type };
     return null;
   }
-  const WIN_REASON = { rout: 'Đã hạ hết quân địch', reach: 'Đã tới nơi', boss: 'Đã hạ thủ lĩnh', area: 'Cả đội đã tới nơi', survive: 'Đã cầm cự đủ lượt' };
-  // Câu mục tiêu cho người chơi (màn chương, băng chữ đầu trận). data dùng để lấy tên mẫu đơn vị.
-  function goalText(goal, data) {
-    const nm = id => (data.units.templates[id] || {}).name || id, names = l => l.map(nm).join(' và ');
-    const W = { rout: () => 'hạ hết quân địch', reach: c => `đưa ${names(c.units || ['dang'])} tới ô đích`, boss: c => c.tpl ? `hạ ${nm(c.tpl)}` : 'hạ thủ lĩnh địch',
-      area: () => 'đưa cả đội tới vùng đích', survive: c => `cầm cự ${c.turns} lượt` };
-    const L = { turns: c => `quá ${c.turns} lượt`, protect: c => `${nm(c.tpl)} ngã` };
-    const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
-    return { win: cap(goal.win.map(c => (c.text || (W[c.type] ? W[c.type](c) : c.type))).join(' hoặc ')),
-      lose: cap(['Đăng hoặc Linh ngã'].concat(goal.lose.map(c => c.text || (L[c.type] ? L[c.type](c) : c.type))).join(' · ')) };
-  }
+  // Câu mục tiêu / lý do thắng thua cho người chơi: Txt.goal / Txt.outcome (05-i18n), logic không ghép chữ.
   // Kiểm tra điều kiện thắng/thua của một chương trên map m (đã gộp roster). Trả về mảng lỗi.
   function validateGoal(win, lose, m, data, where) {
     const errs = [], G = normalizeGoal(win, lose), h = m.terrain.length, w = m.terrain[0].length;
@@ -473,6 +472,6 @@ const Core = (() => {
     return errs;
   }
 
-  return { WIN_TYPES, LOSE_TYPES, normalizeGoal, goalTiles, inZone, outcome, goalText, validateGoal, rosterTpl,
+  return { WIN_TYPES, LOSE_TYPES, normalizeGoal, goalTiles, inZone, outcome, validateGoal, rosterTpl,
     rangeBonus, heightAt, validateUnits, TAGS, STATUS_IDS, LOOK_RIGS, rng, validateMap, loadMap, makeUnit, validateClasses, statsOf, growthOf, classOf, maxLv, rankExp, makeWeapon, canWield, usable, equipFirst, validateWeapons, RANKS, inside, tile, terrainOf, moveCost, unitAt, chestAt, openChest, isExit, escape, toAscii, STAT_KEYS, heightRule, canStep, stepCost, reachable, pathTo, canStopAt };
 })();

@@ -4,13 +4,17 @@
 // nước đi; mọi thao tác đi qua đường của người chơi (pointer → HUD.hit / pickTile → Play), không gọi Play.* trực tiếp.
 // Đo: số chạm, số khung hình, lượt mỗi chương, thắng/thua, lần chơi lại, chạm hụt (giao diện không phản hồi), khoảng kẹt (softlock),
 // lỗi console (trừ cảnh báo hiệu năng của driver WebGL giả lập khi chụp ảnh: "GPU stall due to ReadPixels"). Ghi tools/shots/bot-report.json + ảnh kết quả từng chương. Thoát mã 1 nếu không qua hết Ch.3 hoặc có lỗi console.
-// Chạy: CHROME=/usr/bin/google-chrome node tools/bot_play.js [seed=42] [w,h=390,844]
+// Giới hạn cứng: 30 lượt mỗi chương ('hòa'), 3 phút mỗi lần chạy ('treo', đổi bằng BOT_MAX_MS); quá thì ghi báo cáo và dừng.
+// Chạy (luôn kèm timeout ngoài): CHROME=/usr/bin/google-chrome timeout 240 node tools/bot_play.js [seed=42] [w,h=390,844]
 const path = require('path'), fs = require('fs');
 const { chromium } = require('playwright');
 const ROOT = path.dirname(__dirname), OUT = path.join(__dirname, 'shots'); fs.mkdirSync(OUT, { recursive: true });
 const SEED = +(process.argv[2] || 42), [VW, VH] = (process.argv[3] || '390,844').split(',').map(Number);
 const CHAPTERS = 3, MAX_RETRY = 3, SOFTLOCK_S = 45;
+// Giới hạn cứng (yêu cầu 29/11): tối đa 30 lượt mỗi chương, 3 phút mỗi lần chạy. Quá giới hạn → ghi "hòa" / "treo" vào báo cáo rồi dừng hẳn.
+const MAX_TURNS = 30, MAX_RUN_MS = +(process.env.BOT_MAX_MS || 180000);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+let finished = false;   // đã ghi báo cáo và đang dừng (lỗi của lệnh dở dang sau đó bỏ qua)
 
 // Math.random / Date.now cố định → seed chiến dịch (Chơi mới) tất định, bot chạy lại ra cùng ván.
 const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -23,6 +27,23 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
   const page = await ctx.newPage(), cdp = await ctx.newCDPSession(page);
   await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 47, bottom: 34, left: 0, right: 0 } }).catch(() => {});
   const log = m => { console.log('  · ' + m); };
+  async function finish(status, note) {
+    if (finished) return; finished = true;
+    M.status = status; if (note) M.note = note; M.seconds = Math.round((Date.now() - T0) / 1000);
+    M.pass = status === 'xong' && !M.errors.length && !M.softlocks.length;
+    fs.writeFileSync(path.join(OUT, 'bot-report.json'), JSON.stringify(M, null, 1));
+    console.log(`[${status}] thắng ${M.chapters.filter(c => c.win).length}/${CHAPTERS} chương · ${M.seconds}s · chạm ${M.taps} (hụt ${M.missTaps}, kéo ${M.drags}) · kẹt ${M.softlocks.length} · lệch nhịp ${M.desync.length} · lỗi console ${M.errors.length}${note ? ' · ' + note : ''}`);
+    if (M.errors.length) console.log('lỗi:\n  ' + M.errors.slice(0, 10).join('\n  '));
+    try { await Promise.race([browser.close(), sleep(5000)]); } catch (e) {}
+    process.exit(M.pass ? 0 : 1);
+  }
+  const T0 = Date.now();
+  setTimeout(async () => {   // hết 3 phút: ghi trạng thái hiện tại là "treo" rồi dừng
+    const s = await Promise.race([state().catch(() => null), sleep(3000).then(() => null)]);
+    const u = await Promise.race([ev(() => window.__vd.G.play.S.units.filter(u => u.hp > 0).map(u => [u.tpl, u.side, u.x, u.y, u.hp, u.done])).catch(() => null), sleep(3000).then(() => null)]);
+    M.chapters.push({ ch: s && s.ch, win: false, reason: 'treo', turn: s && s.turn, units: u });
+    finish('treo', `quá ${MAX_RUN_MS / 1000}s ở ${s ? s.ch + ' lượt ' + s.turn : 'không đọc được trạng thái'}`);
+  }, MAX_RUN_MS).unref();
   const M = { seed: SEED, viewport: [VW, VH], taps: 0, missTaps: 0, drags: 0, reloads: 0, chapters: [], softlocks: [], errors: [], desync: [], perf: [] };
   page.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && !/GL Driver Message .*GPU stall due to ReadPixels/.test(m.text())) M.errors.push(m.type() + ': ' + m.text()); });
   page.on('pageerror', e => M.errors.push('pageerror: ' + e.message));
@@ -113,8 +134,11 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
     // Tua lượt địch tới Bỏ qua bằng nút (nhớ qua các lần chơi).
     for (let i = 0; i < 4 && (await state()).ff !== 0; i++) { await until(s => !s.busy && s.phase === 'ta', 'chờ lượt ta để chỉnh tua', 30); await tapBtn('tua'); }
     while (true) {
-      s = await until(s => s.over || (s.phase === 'ta' && !s.busy && s.mode === 'cho'), 'chờ lượt ta', 120); if (!s || s.over) break;
-      if (s.turn > 40) { M.softlocks.push({ label: 'quá 40 lượt', ch, units: await ev(() => window.__vd.G.play.S.units.filter(u => u.hp > 0).map(u => [u.tpl, u.side, u.x, u.y, u.hp])) }); break; }
+      s = await until(s => s.over || (s.phase === 'ta' && !s.busy && s.mode === 'cho'), 'chờ lượt ta', 120); if (!s) { M.chapters.push({ ch, win: false, reason: 'treo' }); return finish('treo', ch + ': kẹt chờ lượt ta'); } if (s.over) break;
+      if (s.turn > MAX_TURNS) {   // quá 30 lượt: hòa, ghi vị trí quân còn sống rồi dừng hẳn
+        const units = await ev(() => window.__vd.G.play.S.units.filter(u => u.hp > 0).map(u => [u.tpl, u.side, u.x, u.y, u.hp]));
+        M.chapters.push({ ch, win: false, reason: 'hòa', turns: s.turn - 1, units }); return finish('hòa', `${ch} quá ${MAX_TURNS} lượt`);
+      }
       const ready = await ev(() => { const S = window.__vd.G.play.S; return S.units.filter(u => u.side === 'ta' && u.hp > 0 && !u.done).sort((a, b) => (window.__vd.Core.isLord(a) - window.__vd.Core.isLord(b)) || a.uid - b.uid).map(u => u.uid); });
       if (!ready.length) { await tapBtn('hetluot', false); continue; }
       const ok = await playUnit(ready[0]);
@@ -139,10 +163,5 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
   // Kết thúc: về màn chính để chắc nút Màn chính chạy; ghi báo cáo.
   await tapBtn('manchinh', false); await sleep(1500);
   const fin = await state(); M.titleAfter = !!(fin && fin.title);
-  M.pass = M.chapters.filter(c => c.win).length >= CHAPTERS && !M.errors.length && !M.softlocks.length;
-  fs.writeFileSync(path.join(OUT, 'bot-report.json'), JSON.stringify(M, null, 1));
-  console.log(`thắng ${M.chapters.filter(c => c.win).length}/${CHAPTERS} chương · chạm ${M.taps} (hụt ${M.missTaps}, kéo ${M.drags}) · tải trang ${M.reloads} · kẹt ${M.softlocks.length} · lệch nhịp ${M.desync.length} · lỗi console ${M.errors.length}`);
-  if (M.desync.length) console.log('lệch nhịp:\n  ' + M.desync.slice(0, 15).join('\n  '));
-  if (M.errors.length) console.log('lỗi:\n  ' + M.errors.slice(0, 15).join('\n  '));
-  await browser.close(); process.exit(M.pass ? 0 : 1);
-})().catch(e => { console.error(e); process.exit(2); });
+  await finish(M.chapters.filter(c => c.win).length >= CHAPTERS ? 'xong' : 'thua');
+})().catch(e => { if (!finished) { console.error(e); process.exit(2); } });

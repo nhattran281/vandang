@@ -91,7 +91,7 @@ const MEASURE = `(() => { const V = __vd, R = V.R, HUD = V.HUD, k = R.cssW / R.d
       }
       const fmin = Math.min(...m.fonts); if (m.fonts.length && fmin < MIN_FONT - .05) bad.push(`chữ nhỏ nhất ${fmin.toFixed(1)} px < ${MIN_FONT}`);
       const portrait = m.H > m.W;
-      if (portrait && ['menu', 'dubao'].includes(st)) for (const b of m.btns.filter(b => !['hetluot', 'luutam', 'tua', 'caidat'].includes(b.act)))
+      if (portrait && ['menu', 'dubao', 'chon'].includes(st)) for (const b of m.btns.filter(b => !['luutam', 'tua', 'caidat'].includes(b.act)))   // Hết lượt cũng ở vùng ngón cái (GDD 1.1)
         if (b.y < m.H * 2 / 3) bad.push(`nút ${b.act} không ở 1/3 dưới (y=${b.y.toFixed(0)})`);
       if (['dubao', 'tran', 'chon', 'menu'].includes(st)) for   // danh sách kỹ năng là bảng chọn tạm thời: chỉ ghi nhận, không tính lỗi
          (const [fx, fy] of m.focus) for (const p of m.panels)
@@ -100,6 +100,17 @@ const MEASURE = `(() => { const V = __vd, R = V.R, HUD = V.HUD, k = R.cssW / R.d
       report.push({ view: V.id, state: st, fontMin: +fmin.toFixed(1), btns: m.btns.length, bad });
       console.log(`${bad.length ? 'FAIL' : 'ok  '} ${V.id}/${st}  chữ≥${fmin.toFixed(1)}px  nút ${m.btns.length}${bad.length ? '\n       - ' + [...new Set(bad)].join('\n       - ') : ''}`);
     }
+  }
+  // Mọi ô của Ch.1–3 chạm trúng được (pickTile từ toạ độ màn hình của chính ô đó), màn dọc và ngang — ô cao sát mép cũng vậy.
+  for (const V of VIEWS.slice(0, 2)) for (const ch of ['ch1', 'ch2', 'ch3']) {
+    const ctx = await browser.newContext({ viewport: { width: V.w, height: V.h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }), page = await ctx.newPage();
+    await page.goto('file://' + ROOT + '/index.html#ch=' + ch + '&skip=1&seed=3'); await page.waitForFunction(() => window.__vd && window.__vd.G.play); await page.waitForTimeout(1500);
+    const bad = await page.evaluate(() => { const V = window.__vd, S = V.G.map, out = []; for (let y = 0; y < S.h; y++) for (let x = 0; x < S.w; x++) { const [sx, sy] = V.screenOfTile(x, y);
+      if (sx < 0 || sy < 0 || sx > V.R.cssW || sy > V.R.cssH) continue; const q = V.pickTile(sx, sy); if (q && q.x === x && q.y === y) continue;
+      if (q && V.Core.tile(S, q.x, q.y).h > V.Core.tile(S, x, y).h) { V.__hidden = (V.__hidden || 0) + 1; continue; }   // ô thấp bị vách cao phía trước che kín ở góc nhìn này: ghi nhận, không tính lỗi chạm
+      out.push([x, y]); } return { out, hidden: V.__hidden || 0 }; });
+    await ctx.close(); report.push({ view: V.id, state: 'chamo-' + ch, hidden: bad.hidden, bad: bad.out.map(b => 'không chạm được ô ' + b) });
+    console.log(`${bad.out.length ? 'FAIL' : 'ok  '} ${V.id}/chạm mọi ô ${ch}${bad.hidden ? `  (${bad.hidden} ô bị vách che ở góc nhìn này)` : ''}${bad.out.length ? '  ' + JSON.stringify(bad.out.slice(0, 6)) : ''}`);
   }
   await browser.close();
   fs.writeFileSync(path.join(OUT, 'qa-mobile.json'), JSON.stringify({ lang: LANG, report, errors }, null, 1));

@@ -91,9 +91,15 @@ function startBattle() { G.intro = null; const b = G.play.banner; if (b) b.t = 0
 const _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2(), _pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), _hit = new THREE.Vector3();
 function pickTile(cssX, cssY) {
   const S = G.map; _ndc.set(cssX / R.cssW * 2 - 1, -(cssY / R.cssH) * 2 + 1); _ray.setFromCamera(_ndc, R.cam);
-  let y = 0, p = null;
-  for (let i = 0; i < 4; i++) { _pl.constant = -y; if (!_ray.ray.intersectPlane(_pl, _hit)) return null; p = worldTile(S, _hit.x, _hit.z); if (!Core.inside(S, p.x, p.y)) return null; y = standY(S, p.x, p.y); }
-  return p;
+  // Thử các mặt ô từ cao xuống thấp: mặt đầu tiên tia cắt đúng ô có mặt ở độ cao đó là ô gần camera nhất.
+  // (Trước tuần 6 mục 3: bắt đầu từ mặt 0 rồi trả null khi ra ngoài mép map → ô cao sát mép, vd hang Hùm tinh (4,0) ở Ch.3, không chạm được.)
+  const lv = S._pickLv || (S._pickLv = [...new Set(Array.from({ length: S.w * S.h }, (_, i) => standY(S, i % S.w, (i / S.w) | 0)))].sort((a, b) => b - a));
+  for (const y of lv) {
+    _pl.constant = -y; if (!_ray.ray.intersectPlane(_pl, _hit)) continue;
+    const p = worldTile(S, _hit.x, _hit.z);
+    if (Core.inside(S, p.x, p.y) && Math.abs(standY(S, p.x, p.y) - y) < 1e-4) return p;
+  }
+  return null;
 }
 function screenOfTile(x, y) { const w = tileWorld(G.map, x, y), v = new THREE.Vector3(w.x, standY(G.map, x, y), w.z).project(R.cam); return [Math.round((v.x + 1) / 2 * R.cssW), Math.round((1 - v.y) / 2 * R.cssH)]; }
 function selectTile(p) { G.sel = p && Core.inside(G.map, p.x, p.y) ? { x: p.x, y: p.y } : null; }

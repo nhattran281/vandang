@@ -40,7 +40,7 @@ const HUD = {
     c.font = `600 ${fs * 1.15}px system-ui, sans-serif`; c.fillStyle = '#e8b04a';
     c.fillText(T('game.short') + ' · ' + Txt.map(S.id), sl + pad, st + pad, W - sl - sr - pad * 2);   // tên ngắn cho thanh trên (en: Mist & Lantern)
     c.font = `400 ${fs * .8}px system-ui, sans-serif`; c.fillStyle = 'rgba(200,190,170,.8)';
-    // Gợi ý không được đè nút Hết lượt (góc trên phải, rộng 104): ép chữ vào bề rộng còn lại.
+    // Gợi ý không được đè cột nút góc trên phải (Lưu tạm · Tua · Cài đặt, rộng 104): xuống dòng trong bề rộng còn lại.
     const hw = W - sl - sr - pad * 3 - 104 * d, tut = !G.title && !G.intro && this.tutorial();
     let hy = st + pad + fs * 1.5;
     if (tut) {   // chương hướng dẫn (tuần 5 mục 4): gợi ý đi → đánh → chờ trong ô nổi bật, xuống dòng nếu dài
@@ -61,20 +61,22 @@ const HUD = {
     this.textTop = hy + 4 * d;   // mép dưới chữ gợi ý / mục tiêu: bảng dời lên trên đặt dưới mép này
     // Cột nút góc trên phải (tuần 6 mục 3: mọi nút cao ≥ 44 CSS px, cách nhau 8 px — checklist M1). Ô cố định để nút không nhảy chỗ.
     const colX = W - sr - pad - 104 * d, slot = i => st + pad + i * 52 * d, idle = S.phase === 'ta' && !Play.busy(P) && (P.mode === 'cho' || P.mode === 'chon');
-    if (idle) {   // Hết lượt + Lưu tạm (chiến dịch): khi đang lượt ta và không ở giữa một nước đi
-      this.button(c, T('btn.endTurn'), 'hetluot', colX, slot(0), 104 * d, 44 * d, false);
-      if (G.campaign && Play.canSuspend(P)) this.button(c, T('btn.suspend'), 'luutam', colX, slot(1), 104 * d, 44 * d, false);
-    }
+    // Hết lượt nằm ở hàng nút đáy (vùng ngón cái, GDD 1.1) — xem khối dưới. Cột trên phải: Lưu tạm · Tua · Cài đặt.
+    if (idle && G.campaign && Play.canSuspend(P)) this.button(c, T('btn.suspend'), 'luutam', colX, slot(0), 104 * d, 44 * d, false);
     // Nút tua lượt địch (tuần 6): luôn ở cùng chỗ khi đang trong trận, chỉnh trước được từ lượt ta.
-    if (!P.over) this.button(c, this.speedLabel(P), 'tua', colX, slot(2), 104 * d, 44 * d, Play.ffActive(P));
+    if (!P.over) this.button(c, this.speedLabel(P), 'tua', colX, slot(1), 104 * d, 44 * d, Play.ffActive(P));
     // Nút Cài đặt (rung camera, âm thanh): ngay dưới nút tua; chỉ hiện ở lượt ta khi rảnh tay để không vướng lúc xem trận.
-    if (!P.over && idle) this.button(c, T('btn.settings'), 'caidat', colX, slot(3), 104 * d, 44 * d, false);
+    if (!P.over && idle) this.button(c, T('btn.settings'), 'caidat', colX, slot(2), 104 * d, 44 * d, false);
     // Khối dưới (tuần 6 mục 3, GDD 1.1): nút hành động luôn sát đáy (vùng ngón cái); bảng thông tin / dự báo nằm ngay trên nút,
     // và tự dời lên trên (dưới chữ gợi ý) nếu che quân/ô đang chọn hay đang giao tranh (HUD.place).
-    const bottom = H - sb - pad, rowTop = bottom - pad - 50 * d, pw = Math.min(W - sl - sr - pad * 2, 400 * d);
+    const bottom = H - sb - pad, rowTop = bottom - pad - 50 * d - 6 * d, pw = Math.min(W - sl - sr - pad * 2, 400 * d);
     const sel = G.sel, bv = Anim.battle(P);   // trận đang phát: giá trị do GSAP Timeline ghi (54-anim)
     let top = bottom; // mép trên của khối dưới cùng
     // Menu hành động sau khi đi: Kỹ năng (quân có kỹ năng, chương cho dùng) / Đánh (khi có địch trong tầm) / Chờ / Hoàn tác. Vật phẩm, Mở rương thêm sau.
+    if (idle) {   // Hết lượt: vùng ngón cái (GDD 1.1); bảng thông tin chỉ phải nằm trên nút khi hai thứ chồng nhau theo chiều ngang (màn ngang thì không)
+      this.row(c, [[T('btn.endTurn'), 'hetluot']], bottom, sl, sr, W, pad, d);
+      const b = this.btns[this.btns.length - 1]; if (sl + pad + Math.min(W - sl - sr - pad * 2, 420 * d) > b.x - 8 * d) top = rowTop;
+    }
     if (P.mode === 'menu' && !P.anim) {
       const acts = [[T('btn.undo'), 'hoantac'], [T('btn.wait'), 'cho']];
       if (Play.canSkill(P)) acts.push([T('btn.skills'), 'kynang']);
@@ -89,7 +91,7 @@ const HUD = {
     // Menu Kỹ năng (tuần 6 mục 2): danh sách kỹ năng + tài nguyên; chọn kỹ năng → ô mục tiêu → dự báo → Dùng.
     if (P.mode === 'kynang') {
       this.row(c, [[T('btn.back'), 'quaylai']], bottom, sl, sr, W, pad, d);
-      this.place(c, (cc, b, xx = sl + pad) => this.skillMenu(cc, P, W, b, d, xx, pad), rowTop, sl + pad, Math.min(W - sl - sr - pad * 2, 420 * d), [P.unit]);
+      this.place(c, (cc, b, xx = sl + pad, ww) => this.skillMenu(cc, P, W, b, d, xx, pad, ww), rowTop, sl + pad, Math.min(W - sl - sr - pad * 2, 420 * d), [P.unit]);
     }
     if (P.mode === 'muctieu_kn') {
       this.row(c, P.sfc ? [[T('btn.back'), 'quaylai'], [T('btn.use'), 'dungkn']] : [[T('btn.back'), 'quaylai']], bottom, sl, sr, W, pad, d);
@@ -139,11 +141,15 @@ const HUD = {
     for (const p of list) if (p && G.map && Core.inside(G.map, p.x, p.y)) { const [hx, hy] = this.headOf(p), [fx, fy] = this.footOf(p); out.push({ x: (hx + fx) / 2, y0: Math.min(hy, fy), y1: Math.max(hy, fy) }); }
     return out;
   },
-  covers(x, y, w, h, F) { const m = 14 * R.dpr; return F.some(f => f.x >= x - m && f.x <= x + w + m && f.y1 >= y - m && f.y0 <= y + h + m); },
+  covers(x, y, w, h, F) { return this.overlap(x, y, w, h, F) > 0; },
+  // Tổng phần dải quân/ô bị bảng chồng lên (px, có lề 14 px): 0 = không che. Dùng để chọn chỗ che ít nhất khi chỗ nào cũng che.
+  overlap(x, y, w, h, F) { const m = 14 * R.dpr; let s = 0; for (const f of F) if (f.x >= x - m && f.x <= x + w + m) s += Math.max(0, Math.min(f.y1, y + h + m) - Math.max(f.y0, y - m)); return s; },
   // Vẽ bảng canh đáy tại `bottom`; nếu che dải F thì dời lên trên (dưới chữ gợi ý, tránh nút ở nửa trên), miễn chỗ mới không che.
   // `key`: nhớ chỗ đã chọn (vd suốt một trận) để bảng không nhảy qua lại giữa chừng.
   place(c, draw, bottom, x, w, list, key) {
-    const nb = this.btns.length, h = draw(this.dryCtx(), bottom), F = this.focusOf(list), d = R.dpr; this.btns.length = nb;   // lần vẽ thử không được để lại nút
+    const nb = this.btns.length, F = this.focusOf(list), d = R.dpr;
+    const hOf = (xx, ww) => { const v = draw(this.dryCtx(), bottom, xx, ww); this.btns.length = nb; return v; };   // vẽ thử theo bề rộng (chữ xuống dòng khác nhau); không để lại nút
+    const h = hOf(x, w);
     // Chỗ thử theo thứ tự: dưới-trái (mặc định) → trên-trái → dưới/trên-phải → (màn ngang) bản hẹp 320 px nằm sát trái cột nút phải.
     let pos = key && this._placed && this._placed.key === key && this._placed.ref === list[0] ? this._placed.pos : null;
     if (!pos) {
@@ -155,16 +161,19 @@ const HUD = {
       }
       const cands = [];
       for (const { x: xx, w: ww } of cols) {
+        const h = ww === w ? hOf(x, w) : hOf(xx, ww);
         let lim = this.textTop || 0, bot = bottom;
         for (const b of this.btns) if (b.x < xx + ww && b.x + b.w > xx) { if (b.y < R.dh / 2) lim = Math.max(lim, b.y + b.h + 8 * d); else if (xx !== x) bot = Math.min(bot, b.y - 8 * d); }
-        if (bot - h >= lim) cands.push({ x: xx, w: ww, b: bot });
-        if (lim + h <= bot) cands.push({ x: xx, w: ww, b: lim + h });
+        if (bot - h >= lim) cands.push({ x: xx, w: ww, b: bot, h });
+        if (lim + h <= bot) cands.push({ x: xx, w: ww, b: lim + h, h });
       }
-      pos = cands.find(p => !this.covers(p.x, p.b - h, p.w, h, F)) || { x, w, b: bottom };
+      pos = cands.find(p => !this.covers(p.x, p.b - p.h, p.w, p.h, F));
+      if (!pos) { pos = { x, w, b: bottom, h }; let best = this.overlap(x, bottom - h, w, h, F);   // chỗ nào cũng che: lấy chỗ che ít nhất (ưu tiên đáy khi bằng nhau)
+        for (const p of cands) { const o = this.overlap(p.x, p.b - p.h, p.w, p.h, F); if (o < best) { best = o; pos = p; } } }
       if (key) this._placed = { key, ref: list[0], pos };
     }
     draw(c, pos.b, pos.x, pos.w);
-    return pos.b - h;
+    return pos.b - pos.h;
   },
   // ----- Chương (tuần 5 mục 4) -----
   // Cắt chữ thành dòng vừa bề rộng maxW (theo font đang đặt).
@@ -255,7 +264,7 @@ const HUD = {
   title(c, TI, W, H, d) {
     c.fillStyle = 'rgba(2,3,8,.55)'; c.fillRect(0, 0, W, H);
     const bw = Math.min(W - 48 * d, 320 * d), bx = (W - bw) / 2, bh = 52 * d, gap = 12 * d;
-    let y = H * .2;
+    let y = W > H ? Math.max((R.safe ? R.safe[1] : 0) + 16 * d, H * .06) : H * .2;   // màn ngang thấp: bắt đầu cao hơn để ghi chú dưới không tràn
     c.textAlign = 'center'; c.textBaseline = 'top';
     c.font = `700 ${40 * d}px system-ui, sans-serif`; c.fillStyle = '#e8b04a'; c.fillText(T('game.title'), W / 2, y, W - 24 * d); y += 56 * d;   // tên dài (en) ép vừa bề ngang
     const C = G.campaign, ch = C && Save.chapterOf(C, DATA), info = [];
@@ -473,8 +482,8 @@ const HUD = {
   NOTE_TIME: 1.8,
   // Bảng chọn kỹ năng ở vùng ngón cái: tiêu đề (tên quân · tài nguyên còn), mỗi kỹ năng một nút (tên · giá · mô tả ngắn); xám nếu thiếu tài nguyên / không có mục tiêu.
   // Canh đáy tại `bottom` (ngay trên nút Quay lại); trả về chiều cao.
-  skillMenu(c, P, W, bottom, d, x, pad) {
-    const [sl, , sr] = R.safe || [0, 0, 0, 0], u = P.unit, fs = 15 * d, w = Math.min(W - sl - sr - pad * 2, 420 * d), bh = 58 * d, gap = 8 * d;
+  skillMenu(c, P, W, bottom, d, x, pad, ww) {
+    const [sl, , sr] = R.safe || [0, 0, 0, 0], u = P.unit, fs = 15 * d, w = ww || Math.min(W - sl - sr - pad * 2, 420 * d), bh = 58 * d, gap = 8 * d;
     const res = Object.keys(u.resMax || {}).map(r => T('info.res', { name: Txt.res(r), a: (u.res || {})[r] | 0, b: u.resMax[r] })).join(' · ');
     const list = P.skills, h = pad * 2 + fs * 1.4 + list.length * (bh + gap), y = bottom - h;
     this.panel(c, x, y, w, h);

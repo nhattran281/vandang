@@ -33,9 +33,11 @@ t('lần vẽ thử không để lại nút; chỉ vẽ thật một lần', () 
   reset(390, 844); setFocus([[200, 620]]); const c = mk(); HUD.place(c, panel(c, 366), 700, 12, 366, [{}]);
   assert.strictEqual(HUD.btns.filter(b => b.act === 'thu').length, 1); assert.strictEqual(c.drawn.length, 1);
 });
-t('che cả trên lẫn dưới (không còn chỗ): giữ ở đáy, không nhảy lung tung', () => {
+t('chỗ nào cũng che: chọn chỗ che ít nhất; bằng nhau thì giữ ở đáy', () => {
   reset(390, 844); setFocus([[200, 620], [200, 330]]); const c = mk(); HUD.place(c, panel(c, 366), 700, 12, 366, [{}]);
-  assert.strictEqual(c.drawn[0].y + 160, 700);
+  const F = HUD.focusOf(), p = c.drawn[0]; assert.ok(HUD.overlap(p.x, p.y, p.w, p.h, F) <= HUD.overlap(12, 540, 366, 160, F), 'không che nhiều hơn ở đáy');
+  reset(390, 844); setFocus([[200, 600], [200, 600 - 420]]); const c2 = mk(); HUD.textTop = 120; HUD.place(c2, panel(c2, 366), 700, 12, 366, [{}]);
+  const q = c2.drawn[0], F2 = HUD.focusOf(); if (HUD.overlap(12, 540, 366, 160, F2) === HUD.overlap(q.x, q.y, q.w, q.h, F2)) assert.strictEqual(q.y + 160, 700);
 });
 t('màn ngang: không đủ chỗ trên/dưới bên trái → bản hẹp cạnh cột nút phải, không đè nút', () => {
   reset(844, 390); HUD.textTop = 70; setFocus([[280, 280], [300, 260]]); const c = mk();

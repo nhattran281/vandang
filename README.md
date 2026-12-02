@@ -48,6 +48,10 @@ Nền kỹ thuật fork từ [Cinderwatch](https://github.com/kevintngo/cinderwa
 
 ![Trước / sau: HUD có icon](media/tuan7-icon-doc.jpg)
 
+- Chỉnh icon (02/12, sau góp ý từ ảnh tham khảo): vẽ lại **−Trúng** (ống ngắm + mũi tên xuống), **Linh lực** (cầu linh khí có tia), **Nhịp đàn** (đàn nguyệt dựng đứng) — bản cũ dễ nhầm ký hiệu ♂ — cùng **Trói** (cuộn dây thừng) và **Cung** (dựng đứng); `Icons.draw` mặc định vẽ bản **đậm**: bóng đổ nhẹ + viền tối + 2 tông (sáng trên, tối đáy), dựng một lần trên canvas phụ rồi lưu đệm; icon tối trên nút vàng vẫn vẽ phẳng. Ảnh tham khảo chỉ dùng làm mẫu phong cách, không nhúng ảnh.
+
+![Trước / sau: chỉnh icon](media/tuan7-icon-chinh.jpg)
+
 ![Trước / sau: ánh sáng & nước, cận cảnh](media/tuan7-anh-sang-can.jpg)
 
 ![Trước / sau: từng quân ở cỡ ~1 ô (phóng ×3) và cận cảnh](media/tuan7-tao-hinh-so-sanh.jpg)

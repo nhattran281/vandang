@@ -18,7 +18,7 @@ ${JSON.stringify(keys)}.forEach((k, i) => {
   const x = 8 + (i % ${cols}) * ${cw}, y = 30 + ((i / ${cols}) | 0) * ${rh};
   c.fillStyle = 'rgba(8,10,16,.75)'; c.fillRect(x, y, ${cw} - 6, ${rh} - 6);
   Icons.draw(c, k, x + 4, y + 4, 24); Icons.draw(c, k, x + 32, y + 1, 32); Icons.draw(c, k, x + 70, y + 4, 24, '#ffd27a');
-  c.fillStyle = 'rgba(232,176,74,.92)'; c.fillRect(x + 100, y + 2, 32, 32); Icons.draw(c, k, x + 104, y + 6, 24, '#1a1208');
+  c.fillStyle = 'rgba(232,176,74,.92)'; c.fillRect(x + 100, y + 2, 32, 32); Icons.draw(c, k, x + 104, y + 6, 24, '#1a1208', { flat: true });
   c.fillStyle = '#bbb'; c.font = '10px system-ui'; c.fillText(k + (DATA.icons.icons[k].src === 'kenney' ? ' (Kenney)' : ''), x + 4, y + 47);
 });
 </script>`;

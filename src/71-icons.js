@@ -13,23 +13,48 @@ const Icons = {
     const i = this.data().icons[k]; if (!i || typeof Path2D === 'undefined') return null;
     return (this._p[k] = i.p.map(([m, d, w]) => ({ m, w: w || 2, p: new Path2D(d) })));
   },
-  // Vẽ icon k trong ô vuông cạnh s tại (x, y). Ngữ cảnh đo thử (HUD.dryCtx) không có fill → bỏ qua.
-  draw(c, k, x, y, s, col) {
+  // Vẽ phẳng một màu (dùng trực tiếp khi không có document, vd test Node; hoặc o.flat — icon tối trên nút vàng).
+  // ol > 0: vẽ thêm viền dày ol (đơn vị lưới) quanh mọi nét — dùng cho lớp viền tối / bóng của bản "đậm".
+  flat(c, k, x, y, s, col, ol) {
     if (!c || typeof c.fill !== 'function') return false;
     const P = this.paths(k); if (!P) return false;
     const g = this.data().grid || 24, sc = s / g;
     c.save(); c.translate(x, y); c.scale(sc, sc);
     c.fillStyle = col || this.color(k, '#ffd27a'); c.strokeStyle = c.fillStyle; c.lineCap = 'round'; c.lineJoin = 'round';
-    for (const e of P) { if (e.m === 's') { c.lineWidth = e.w; c.stroke(e.p); } else c.fill(e.p, 'evenodd'); }
+    for (const e of P) {
+      if (e.m === 's') { c.lineWidth = e.w + (ol || 0); c.stroke(e.p); }
+      else { if (ol) { c.lineWidth = ol; c.stroke(e.p); } c.fill(e.p, 'evenodd'); }
+    }
     c.restore();
     return true;
   },
-  // Viền tối quanh icon (đọc rõ trên nền 3D sáng, vd chữ nổi trên đầu quân): vẽ icon màu tối lệch 8 hướng rồi vẽ icon thật.
-  drawOutlined(c, k, x, y, s, col, out) {
-    const o = Math.max(1, s / 16);
-    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-.7, -.7], [.7, -.7], [-.7, .7], [.7, .7]]) this.draw(c, k, x + dx * o, y + dy * o, s, out || 'rgba(0,0,0,.85)');
-    return this.draw(c, k, x, y, s, col);
+  // Vẽ icon k trong ô vuông cạnh s tại (x, y). Mặc định bản "đậm" (lượt chỉnh 02/12): bóng đổ nhẹ + viền tối + 2 tông
+  // (nửa trên sáng, đáy tối dần) — dựng một lần trên canvas phụ rồi lưu đệm theo (icon, cỡ, màu). o.flat: một màu phẳng.
+  // Ngữ cảnh đo thử (HUD.dryCtx) không có fill → bỏ qua.
+  _cache: new Map(),
+  draw(c, k, x, y, s, col, o) {
+    if (!c || typeof c.fill !== 'function' || !this.paths(k)) return false;
+    if ((o && o.flat) || typeof document === 'undefined' || typeof c.drawImage !== 'function' || s < 8) return this.flat(c, k, x, y, s, col);
+    col = col || this.color(k, '#ffd27a');
+    const m = (c.getTransform && Math.abs(c.getTransform().a)) || 1, S = s * m;   // dựng theo điểm ảnh thật (canvas có thể đang scale)
+    s = S; const key = k + '|' + Math.round(S * 4) + '|' + col; let im = this._cache.get(key);
+    if (!im) {
+      const pad = Math.ceil(s * .14), n = Math.ceil(s) + pad * 2, mk = () => { const cv = document.createElement('canvas'); cv.width = cv.height = n; return cv; };
+      const A = mk(), a = A.getContext('2d'); this.flat(a, k, pad, pad, s, col);
+      a.globalCompositeOperation = 'source-atop';   // 2 tông: sáng ở trên, tối ở đáy (chỉ trên nét của icon)
+      const gr = a.createLinearGradient(0, pad, 0, pad + s); gr.addColorStop(0, 'rgba(255,255,255,.30)'); gr.addColorStop(.42, 'rgba(255,255,255,0)'); gr.addColorStop(.58, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.34)');
+      a.fillStyle = gr; a.fillRect(0, 0, n, n);
+      im = mk(); const b = im.getContext('2d');
+      this.flat(b, k, pad, pad + s * .07, s, 'rgba(0,0,0,.45)', 2.6);   // bóng đổ
+      this.flat(b, k, pad, pad, s, 'rgba(14,10,6,.88)', 2.2);            // viền tối
+      b.drawImage(A, 0, 0); im._pad = pad;
+      if (this._cache.size > 400) this._cache.clear(); this._cache.set(key, im);
+    }
+    c.drawImage(im, x - im._pad / m, y - im._pad / m, im.width / m, im.height / m);
+    return true;
   },
+  // Giữ tên cũ (tuần 8 dùng cho icon trên đầu quân): bản đậm đã có viền tối.
+  drawOutlined(c, k, x, y, s, col) { return this.draw(c, k, x, y, s, col); },
   // Hiệu ứng (data/skills.json, onHit của vũ khí) → khóa icon; không có thì null.
   fx(e) {
     if (!e) return null;

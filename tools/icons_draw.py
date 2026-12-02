@@ -92,13 +92,16 @@ def icons():
     flame = quad((12, 7.6), (7.2, 13.4), (9.6, 18.2)) + quad((9.6, 18.2), (12, 20.2), (14.4, 18.2)) + quad((14.4, 18.2), (16.8, 13.4), (12, 7.6))
     I['res.dau_den'] = {'c': '#8fc8ff', 'p': [['f', poly(body) + poly(flame)]]}
     # đàn nguyệt: bầu tròn + cần đàn + 2 khoá; khoét lỗ thoát âm
+    # đàn nguyệt dựng đứng, đối xứng (02/12: bản nghiêng trông như ký hiệu ♂): bầu tròn + cần thẳng + đầu đàn 4 khoá; khoét lỗ thoát âm + 2 dây
     I['res.nhip_dan'] = {'c': '#ffd27a', 'p': [
-        ['f', poly(rot([(10.9, 1.5), (13.1, 1.5), (13.1, 12), (10.9, 12)], 30))],
-        ['f', poly(rot([(8.4, 2.6), (10.9, 2.6), (10.9, 4.2), (8.4, 4.2)], 30)) + poly(rot([(13.1, 5.2), (15.6, 5.2), (15.6, 6.8), (13.1, 6.8)], 30))],
-        ['f', poly(circle(9.6, 15.4, 6.6)) + poly(circle(9.6, 15.4, 1.8, 16)) + poly([(6.2, 19.6), (10.6, 19.6), (10.6, 20.6), (6.2, 20.6)])]]}
+        ['f', poly([(11.2, 3), (12.8, 3), (12.8, 12.4), (11.2, 12.4)]) + poly([(10.6, .7), (13.4, .7), (13.4, 4.2), (10.6, 4.2)])],
+        ['f', poly([(7.8, 1.2), (10.6, 1.2), (10.6, 2.2), (7.8, 2.2)]) + poly([(7.8, 3), (10.6, 3), (10.6, 4), (7.8, 4)]) + poly([(13.4, 1.2), (16.2, 1.2), (16.2, 2.2), (13.4, 2.2)]) + poly([(13.4, 3), (16.2, 3), (16.2, 4), (13.4, 4)])],
+        ['f', poly(circle(12, 17.4, 5.9, 24)) + poly(circle(12, 16.4, 1.5, 12)) + poly([(9.6, 20), (14.4, 20), (14.4, 21), (9.6, 21)])]]}
     # linh lực: quả cầu linh khí, khoét đường xoáy kiểu âm dương
-    sw = taper([(12 + 5.6 * math.cos(a) * (1 - i / 40), 12 + 5.6 * math.sin(a) * (1 - i / 40)) for i, a in enumerate(math.radians(-90 + 360 * 1.1 * j / 40) for j in range(41))], 2.4, .6)
-    I['res.linh_luc'] = {'c': '#c6a7ff', 'p': [['f', poly(circle(12, 12, 9.6, 36)) + poly(sw)], ['f', poly(spark(19.6, 3.8, 3.2))]]}
+    # linh lực: quả cầu linh khí đối xứng, khoét xoáy, 8 tia ngắn quanh (bỏ đốm lệch góc → hết giống ♂)
+    sw = taper([(12 + 4.4 * math.cos(a) * (1 - i / 40), 12 + 4.4 * math.sin(a) * (1 - i / 40)) for i, a in enumerate(math.radians(-90 + 360 * 1.1 * j / 40) for j in range(41))], 2.2, .5)
+    rays = ''.join(poly(rot([(11.2, .6), (12.8, .6), (12.4, 3.2), (11.6, 3.2)], a)) for a in range(0, 360, 45))
+    I['res.linh_luc'] = {'c': '#c6a7ff', 'p': [['f', poly(circle(12, 12, 7.4, 28)) + poly(sw)], ['f', rays]]}
     # niệm lực: hoa sen 5 cánh + đài
     petal = lambda deg, L, W: poly(rot(quad((12, 17), (12 - W, 17 - L * .55), (12, 17 - L)) + quad((12, 17 - L), (12 + W, 17 - L * .55), (12, 17))[1:], deg, 12, 17))
     I['res.niem_luc'] = {'c': '#ffb0a0', 'p': [['f', petal(0, 14, 4.2)], ['f', petal(-38, 12, 3.6)], ['f', petal(38, 12, 3.6)], ['f', petal(-72, 9.5, 3)], ['f', petal(72, 9.5, 3)],
@@ -107,9 +110,9 @@ def icons():
     I['status.bong'] = {'c': '#8fc8ff', 'p': [['f', poly(quad((12, 1.5), (13.5, 7), (17.5, 10)) + quad((17.5, 10), (21, 14.5), (17.6, 19.3)) + quad((17.6, 19.3), (12, 24), (6.4, 19.3))
                                                        + quad((6.4, 19.3), (3.6, 15.4), (6.9, 9.9)) + quad((6.9, 9.9), (7.6, 13.1), (10.1, 13.6)) + quad((10.1, 13.6), (8.6, 7), (12, 1.5)))
                                                   + poly(quad((12, 13), (9, 16.4), (10.4, 19.3)) + quad((10.4, 19.3), (12, 20.5), (13.6, 19.3)) + quad((13.6, 19.3), (15, 16.4), (12, 13)))]]}
-    moon = [(13 + 9 * math.cos(a), 13 + 9 * math.sin(a)) for a in (math.radians(-80 + 280 * i / 30) for i in range(31))]
-    inner = [(17.2 + 6.6 * math.cos(a), 9.6 + 6.6 * math.sin(a)) for a in (math.radians(200 - 300 * i / 30) for i in range(31))]
-    I['status.ngu'] = {'c': '#b9c8ff', 'p': [['f', poly(moon + inner)], ['s', 'M15.5 2.2h6l-6 6.2h6', 2.2]]}
+    moon = [(12 + 9 * math.cos(a), 14 + 9 * math.sin(a)) for a in (math.radians(-80 + 280 * i / 30) for i in range(31))]
+    inner = [(16.2 + 6.6 * math.cos(a), 10.6 + 6.6 * math.sin(a)) for a in (math.radians(200 - 300 * i / 30) for i in range(31))]
+    I['status.ngu'] = {'c': '#b9c8ff', 'p': [['f', poly(moon + inner)], ['s', 'M17.4 1.2h5l-5 5.2h5', 2]]}
     I['status.choang'] = {'c': '#ffe07a', 'p': [['s', poly(ellipse(12, 15, 9.5, 4.2, 40)[:-1]), 1.8], ['f', poly(spark(6.6, 8.2, 4.6))], ['f', poly(spark(17.6, 5.6, 3.6))], ['f', poly(spark(16.8, 17.8, 3.4))]]}
     sp = [(12 + .45 * t * math.cos(t), 12 + .45 * t * math.sin(t)) for t in (i * .25 for i in range(0, 77))]
     I['status.me_hoac'] = {'c': '#e2b4ff', 'p': [['s', poly(sp, False), 2.2]]}
@@ -119,14 +122,17 @@ def icons():
     small2 = [(x + 9.2, y + 9.6) for x, y in scale_pts(big, .42, 9, 3)]
     I['status.uot'] = {'c': '#7fd0ff', 'p': [['f', poly(big)], ['f', poly(small)], ['f', poly(small2)]]}
     # trói: cọc + 3 vòng dây quấn
-    I['status.troi'] = {'c': '#c9a46a', 'p': [['f', poly([(10.6, 1.5), (13.4, 1.5), (13.4, 22.5), (10.6, 22.5)])],
-                                              ['s', poly(ellipse(12, 7.6, 7.6, 2.4, 28)[:-1]), 2], ['s', poly(ellipse(12, 12.4, 8.4, 2.6, 28)[:-1]), 2], ['s', poly(ellipse(12, 17.2, 7.6, 2.4, 28)[:-1]), 2]]}
+    # trói (02/12): cuộn dây thừng 2 vòng + đầu dây thả xuống (bản cọc + vòng cũ trông như quả cầu)
+    I['status.troi'] = {'c': '#c9a46a', 'p': [
+        ['s', poly(ellipse(12, 7.6, 8.4, 3.8, 28)[:-1]), 2.6], ['s', poly(ellipse(12, 12.4, 8.4, 3.8, 28)[:-1]), 2.6],
+        ['s', poly(quad((20, 13.6), (21, 18.4), (17.4, 22.4)), False), 2.6]]}
     # ----- Buff / debuff / khiên (hiệu ứng kỹ năng, vũ khí) -----
     sh = shield()
     I['shield'] = {'c': '#bfe0ff', 'p': [['f', poly(sh) + poly(scale_pts(sh, .62, 12, 11.2))], ['f', poly(scale_pts(sh, .4, 12, 11.2))]]}
     I['debuff.def'] = {'c': '#ff9a7a', 'p': [['f', poly(sh) + poly(ARROW_DN)]]}
-    tg = [['s', poly(circle(10.5, 13.5, 7.6, 36)), 2.2], ['f', poly(circle(10.5, 13.5, 3.4, 20)) + poly(circle(10.5, 13.5, 1.2, 12))]]
-    I['debuff.hit'] = {'c': '#e2b4ff', 'p': tg + [['f', poly([(18.4, 1.5), (21.4, 1.5), (21.4, 7), (23.6, 7), (19.9, 11.6), (16.2, 7), (18.4, 7)])]]}
+    # −Trúng (02/12): ống ngắm (vòng + 4 vạch chữ thập) và mũi tên xuống ở tâm — không còn mũi tên chéo góc kiểu ♂
+    tg = [['s', poly(circle(12, 12, 7.6, 28)), 2.2], ['s', 'M12 .8v4M12 19.2v4M.8 12h4M19.2 12h4', 2.2]]
+    I['debuff.hit'] = {'c': '#e2b4ff', 'p': tg + [['f', poly([(10.7, 7.4), (13.3, 7.4), (13.3, 11.4), (15.6, 11.4), (12, 16), (8.4, 11.4), (10.7, 11.4)])]]}
     fist = [(5, 10), (5.6, 7.6), (8.2, 7.2), (9.2, 6), (11.4, 6), (12.3, 6.8), (13.3, 5.8), (15.5, 5.8), (16.5, 6.9), (17.6, 6.3), (19.4, 6.6), (20, 8.4), (20, 15), (18.8, 19), (16, 21.6), (10, 21.6), (6.6, 19), (5, 15.6)]
     I['buff.str'] = {'c': '#ffb070', 'p': [['f', poly(fist) + poly([(x, y + 2.4) for x, y in scale_pts(ARROW_UP, .9, 12, 12)])]]}
     I['buff'] = {'c': '#ffb070', 'p': [['f', poly(scale_pts(ARROW_UP, 1.45, 12, 12))]]}
@@ -139,8 +145,10 @@ def icons():
     dao = quad((10.4, 15.5), (10.2, 6), (12.6, .8)) + quad((12.6, .8), (16.6, 4), (14.4, 9)) + [(13.6, 15.5)]
     I['wtype.dao'] = {'p': W([dao, ellipse(12, 16.4, 3.6, 1.2, 16)[:-1], [(11.1, 17.3), (12.9, 17.3), (12.9, 22.6), (11.1, 22.6)]])}
     I['wtype.giao'] = {'p': W([[(12, .3), (14.3, 4.6), (13, 8.2), (11, 8.2), (9.7, 4.6)], [(10.2, 8.2), (13.8, 8.2), (14.8, 10.8), (9.2, 10.8)], [(11.35, 10.8), (12.65, 10.8), (12.65, 23.6), (11.35, 23.6)]])}
-    bow = rot(quad((9, 1.5), (21, 12), (9, 22.5), 20), 0)
-    I['wtype.cung'] = {'p': [['s', poly(rot(bow, 45), False), 2.4],                              ['s', poly(rot([(2.5, 12), (18, 12)], 45), False), 1.8], ['f', poly(rot([(21.5, 12), (17, 9.4), (17, 14.6)], 45)) + poly(rot([(2, 9.6), (5.6, 12), (2, 14.4), (3.6, 12)], 45))]]}
+    # cung (02/12): dựng đứng, không xoay — thân cung cong + dây + 1 mũi tên ngang, gọn ở 24 px
+    bow = quad((8.6, 1.4), (22, 12), (8.6, 22.6), 16)
+    I['wtype.cung'] = {'p': [['s', poly(bow, False), 2.6], ['s', 'M8.6 1.4V22.6', 1.1], ['s', 'M3 12H18', 1.8],
+                             ['f', poly([(22.6, 12), (17.6, 9), (17.6, 15)]) + poly([(1.2, 9.4), (5, 12), (1.2, 14.6), (2.8, 12)])]]}
     I['wtype.no'] = {'p': [['f', poly([(10.9, 7), (13.1, 7), (13.6, 22.5), (10.4, 22.5)])], ['s', poly(quad((2.5, 11), (12, 3.6), (21.5, 11), 16), False), 2.4],
                            ['s', poly([(2.5, 11), (12, 13.6), (21.5, 11)], False), 1], ['s', 'M12 13V4', 1.6], ['f', poly([(12, .6), (14, 4.4), (10, 4.4)])]]}
     I['wtype.lua_den'] = {'c': '#8fc8ff', 'p': [['s', poly(quad((8, 6.6), (12, -1), (16, 6.6)), False), 1.8],

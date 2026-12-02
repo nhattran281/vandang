@@ -580,7 +580,7 @@ const HUD = {
     const ic = this.BTN_ICON[act], is = 20 * d, gap = 6 * d;
     if (ic && Icons.has(ic) && c.measureText(label).width + is + gap <= w - 12 * d) {   // icon (tuần 7 mục 6) + chữ, canh giữa cả cụm; hẹp quá thì chỉ chữ
       const tw = Math.min(c.measureText(label).width, w - is - gap - 12 * d), x0 = x + (w - tw - is - gap) / 2;
-      Icons.draw(c, ic, x0, y + (h - is) / 2, is, c.fillStyle); c.textAlign = 'left'; c.fillText(label, x0 + is + gap, y + h / 2 + d, tw);
+      Icons.draw(c, ic, x0, y + (h - is) / 2, is, c.fillStyle, main ? { flat: true } : null); c.textAlign = 'left'; c.fillText(label, x0 + is + gap, y + h / 2 + d, tw);
     } else { c.textAlign = 'center'; c.fillText(label, x + w / 2, y + h / 2 + d); }
     c.textAlign = 'left'; c.textBaseline = 'top';
     this.btns.push({ x, y, w, h, act });

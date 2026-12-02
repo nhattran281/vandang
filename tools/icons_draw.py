@@ -1,0 +1,219 @@
+#!/usr/bin/env python3
+"""Vân Đăng · Bộ icon HUD (tuần 7 mục 6, GDD 1, 12.1; phụ lục Phát hành F).
+
+Sinh data/icons.json: mỗi icon là danh sách nét vẽ trên lưới 24×24, phần vẽ (src/71-icons.js) dựng Path2D rồi tô lên canvas #hud.
+  - Tự vẽ (nguồn "tu_ve"): tài nguyên kỹ năng, trạng thái, buff/debuff, loại vũ khí, rương/làng/đèn lồng — hình khối đậm, ít chi tiết
+    để đọc rõ ở 24–32 px; motif dân gian Việt (giọt dầu lửa xanh, đàn nguyệt, bùa giấy, hoa sen, nhà tranh, đèn ông sao).
+  - Kenney (nguồn "kenney", CC0): 4 nút HUD (Hết lượt, Lưu tạm, Tua, Cài đặt) lấy từ vendor/kenney-icons/*.svg (glyph font,
+    trục y hướng lên) và chỉ đổi toạ độ sang lưới 24, không sửa hình.
+Mỗi nét: ["f", d] tô kín (luật evenodd trong chính nét đó → khoét lỗ) · ["s", d, bề dày] vẽ nét (đầu tròn).
+Chạy: python3 tools/icons_draw.py   (rồi python3 tools/build.py)
+"""
+import json
+import math
+import os
+import re
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def f(v):
+    s = ('%.1f' % v).rstrip('0').rstrip('.')
+    return '0' if s in ('-0', '') else s
+
+
+def poly(pts, close=True):
+    return 'M' + 'L'.join(f(x) + ' ' + f(y) for x, y in pts) + ('Z' if close else '')
+
+
+def rot(pts, deg, cx=12, cy=12):
+    a = math.radians(deg); c, s = math.cos(a), math.sin(a)
+    return [(cx + (x - cx) * c - (y - cy) * s, cy + (x - cx) * s + (y - cy) * c) for x, y in pts]
+
+
+def circle(cx, cy, r, n=20):
+    return [(cx + r * math.cos(2 * math.pi * i / n), cy + r * math.sin(2 * math.pi * i / n)) for i in range(n)]
+
+
+def ellipse(cx, cy, rx, ry, n=24, a0=0, a1=2 * math.pi):
+    return [(cx + rx * math.cos(a0 + (a1 - a0) * i / n), cy + ry * math.sin(a0 + (a1 - a0) * i / n)) for i in range(n + 1)]
+
+
+def star(cx, cy, R, r, k=5, a0=-90):
+    out = []
+    for i in range(k * 2):
+        rr = R if i % 2 == 0 else r; a = math.radians(a0 + i * 180 / k)
+        out.append((cx + rr * math.cos(a), cy + rr * math.sin(a)))
+    return out
+
+
+def spark(cx, cy, r):   # sao 4 cánh (choáng)
+    q = r * .3
+    return [(cx, cy - r), (cx + q, cy - q), (cx + r, cy), (cx + q, cy + q), (cx, cy + r), (cx - q, cy + q), (cx - r, cy), (cx - q, cy - q)]
+
+
+def taper(curve, w0, w1):
+    """Dải thon theo đường cong (danh sách điểm): bề rộng w0 ở đầu → w1 ở cuối. Trả về đa giác."""
+    L, R = [], []
+    n = len(curve)
+    for i, (x, y) in enumerate(curve):
+        x0, y0 = curve[max(0, i - 1)]; x1, y1 = curve[min(n - 1, i + 1)]
+        dx, dy = x1 - x0, y1 - y0; l = math.hypot(dx, dy) or 1
+        nx, ny = -dy / l, dx / l; w = (w0 + (w1 - w0) * i / (n - 1)) / 2
+        L.append((x + nx * w, y + ny * w)); R.append((x - nx * w, y - ny * w))
+    return L + R[::-1]
+
+
+def quad(p0, p1, p2, n=8):
+    return [((1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * p1[0] + t * t * p2[0], (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * p1[1] + t * t * p2[1]) for t in (i / n for i in range(n + 1))]
+
+
+def shield(cx=12, top=2, w=17, h=20):
+    x0, x1 = cx - w / 2, cx + w / 2
+    side = [(x1, top + 2.6), (x1, top + h * .42)]
+    rcurve = quad((x1, top + h * .42), (x1 - .5, top + h * .85), (cx, top + h))
+    lcurve = quad((cx, top + h), (x0 + .5, top + h * .85), (x0, top + h * .42))
+    return [(cx, top)] + side + rcurve[1:] + lcurve[1:] + [(x0, top + 2.6)]
+
+
+def scale_pts(pts, k, cx=12, cy=12):
+    return [(cx + (x - cx) * k, cy + (y - cy) * k) for x, y in pts]
+
+
+ARROW_DN = [(10.6, 5.5), (13.4, 5.5), (13.4, 10.5), (16.2, 10.5), (12, 15.5), (7.8, 10.5), (10.6, 10.5)]
+ARROW_UP = [(x, 24 - y) for x, y in ARROW_DN]
+
+
+def icons():
+    I = {}
+    # ----- Tài nguyên kỹ năng (GDD 2.6) -----
+    # giọt dầu: đỉnh nhọn, đáy tròn; khoét ngọn lửa ở giữa (lửa xanh của Đăng khi tô màu)
+    body = quad((12, 1.5), (5.2, 9.6), (5.3, 15)) + [(12 - 6.7 * math.cos(i * math.pi / 14), 15 + 6.7 * math.sin(i * math.pi / 14)) for i in range(15)] + quad((18.7, 15), (18.8, 9.6), (12, 1.5))
+    flame = quad((12, 7.6), (7.2, 13.4), (9.6, 18.2)) + quad((9.6, 18.2), (12, 20.2), (14.4, 18.2)) + quad((14.4, 18.2), (16.8, 13.4), (12, 7.6))
+    I['res.dau_den'] = {'c': '#8fc8ff', 'p': [['f', poly(body) + poly(flame)]]}
+    # đàn nguyệt: bầu tròn + cần đàn + 2 khoá; khoét lỗ thoát âm
+    I['res.nhip_dan'] = {'c': '#ffd27a', 'p': [
+        ['f', poly(rot([(10.9, 1.5), (13.1, 1.5), (13.1, 12), (10.9, 12)], 30))],
+        ['f', poly(rot([(8.4, 2.6), (10.9, 2.6), (10.9, 4.2), (8.4, 4.2)], 30)) + poly(rot([(13.1, 5.2), (15.6, 5.2), (15.6, 6.8), (13.1, 6.8)], 30))],
+        ['f', poly(circle(9.6, 15.4, 6.6)) + poly(circle(9.6, 15.4, 1.8, 16)) + poly([(6.2, 19.6), (10.6, 19.6), (10.6, 20.6), (6.2, 20.6)])]]}
+    # linh lực: quả cầu linh khí, khoét đường xoáy kiểu âm dương
+    sw = taper([(12 + 5.6 * math.cos(a) * (1 - i / 40), 12 + 5.6 * math.sin(a) * (1 - i / 40)) for i, a in enumerate(math.radians(-90 + 360 * 1.1 * j / 40) for j in range(41))], 2.4, .6)
+    I['res.linh_luc'] = {'c': '#c6a7ff', 'p': [['f', poly(circle(12, 12, 9.6, 36)) + poly(sw)], ['f', poly(spark(19.6, 3.8, 3.2))]]}
+    # niệm lực: hoa sen 5 cánh + đài
+    petal = lambda deg, L, W: poly(rot(quad((12, 17), (12 - W, 17 - L * .55), (12, 17 - L)) + quad((12, 17 - L), (12 + W, 17 - L * .55), (12, 17))[1:], deg, 12, 17))
+    I['res.niem_luc'] = {'c': '#ffb0a0', 'p': [['f', petal(0, 14, 4.2)], ['f', petal(-38, 12, 3.6)], ['f', petal(38, 12, 3.6)], ['f', petal(-72, 9.5, 3)], ['f', petal(72, 9.5, 3)],
+                                                ['f', poly(quad((3, 19), (12, 23.5), (21, 19)) + quad((21, 19), (12, 20.5), (3, 19))[1:])]]}
+    # ----- Trạng thái (GDD 2.7) -----
+    I['status.bong'] = {'c': '#8fc8ff', 'p': [['f', poly(quad((12, 1.5), (13.5, 7), (17.5, 10)) + quad((17.5, 10), (21, 14.5), (17.6, 19.3)) + quad((17.6, 19.3), (12, 24), (6.4, 19.3))
+                                                       + quad((6.4, 19.3), (3.6, 15.4), (6.9, 9.9)) + quad((6.9, 9.9), (7.6, 13.1), (10.1, 13.6)) + quad((10.1, 13.6), (8.6, 7), (12, 1.5)))
+                                                  + poly(quad((12, 13), (9, 16.4), (10.4, 19.3)) + quad((10.4, 19.3), (12, 20.5), (13.6, 19.3)) + quad((13.6, 19.3), (15, 16.4), (12, 13)))]]}
+    moon = [(13 + 9 * math.cos(a), 13 + 9 * math.sin(a)) for a in (math.radians(-80 + 280 * i / 30) for i in range(31))]
+    inner = [(17.2 + 6.6 * math.cos(a), 9.6 + 6.6 * math.sin(a)) for a in (math.radians(200 - 300 * i / 30) for i in range(31))]
+    I['status.ngu'] = {'c': '#b9c8ff', 'p': [['f', poly(moon + inner)], ['s', 'M15.5 2.2h6l-6 6.2h6', 2.2]]}
+    I['status.choang'] = {'c': '#ffe07a', 'p': [['s', poly(ellipse(12, 15, 9.5, 4.2, 40)[:-1]), 1.8], ['f', poly(spark(6.6, 8.2, 4.6))], ['f', poly(spark(17.6, 5.6, 3.6))], ['f', poly(spark(16.8, 17.8, 3.4))]]}
+    sp = [(12 + .45 * t * math.cos(t), 12 + .45 * t * math.sin(t)) for t in (i * .25 for i in range(0, 77))]
+    I['status.me_hoac'] = {'c': '#e2b4ff', 'p': [['s', poly(sp, False), 2.2]]}
+    big = quad((9, 3), (2.8, 11.5), (3.4, 15.6)) + [(9 - 5.6 * math.cos(i * math.pi / 12), 15.6 + 5.6 * math.sin(i * math.pi / 12)) for i in range(13)] + quad((14.6, 15.6), (15.2, 11.5), (9, 3))
+    small = scale_pts(big, .5, 9, 3)
+    small = [(x + 9.6, y - .4) for x, y in small]
+    small2 = [(x + 9.2, y + 9.6) for x, y in scale_pts(big, .42, 9, 3)]
+    I['status.uot'] = {'c': '#7fd0ff', 'p': [['f', poly(big)], ['f', poly(small)], ['f', poly(small2)]]}
+    # trói: cọc + 3 vòng dây quấn
+    I['status.troi'] = {'c': '#c9a46a', 'p': [['f', poly([(10.6, 1.5), (13.4, 1.5), (13.4, 22.5), (10.6, 22.5)])],
+                                              ['s', poly(ellipse(12, 7.6, 7.6, 2.4, 28)[:-1]), 2], ['s', poly(ellipse(12, 12.4, 8.4, 2.6, 28)[:-1]), 2], ['s', poly(ellipse(12, 17.2, 7.6, 2.4, 28)[:-1]), 2]]}
+    # ----- Buff / debuff / khiên (hiệu ứng kỹ năng, vũ khí) -----
+    sh = shield()
+    I['shield'] = {'c': '#bfe0ff', 'p': [['f', poly(sh) + poly(scale_pts(sh, .62, 12, 11.2))], ['f', poly(scale_pts(sh, .4, 12, 11.2))]]}
+    I['debuff.def'] = {'c': '#ff9a7a', 'p': [['f', poly(sh) + poly(ARROW_DN)]]}
+    tg = [['s', poly(circle(10.5, 13.5, 7.6, 36)), 2.2], ['f', poly(circle(10.5, 13.5, 3.4, 20)) + poly(circle(10.5, 13.5, 1.2, 12))]]
+    I['debuff.hit'] = {'c': '#e2b4ff', 'p': tg + [['f', poly([(18.4, 1.5), (21.4, 1.5), (21.4, 7), (23.6, 7), (19.9, 11.6), (16.2, 7), (18.4, 7)])]]}
+    fist = [(5, 10), (5.6, 7.6), (8.2, 7.2), (9.2, 6), (11.4, 6), (12.3, 6.8), (13.3, 5.8), (15.5, 5.8), (16.5, 6.9), (17.6, 6.3), (19.4, 6.6), (20, 8.4), (20, 15), (18.8, 19), (16, 21.6), (10, 21.6), (6.6, 19), (5, 15.6)]
+    I['buff.str'] = {'c': '#ffb070', 'p': [['f', poly(fist) + poly([(x, y + 2.4) for x, y in scale_pts(ARROW_UP, .9, 12, 12)])]]}
+    I['buff'] = {'c': '#ffb070', 'p': [['f', poly(scale_pts(ARROW_UP, 1.45, 12, 12))]]}
+    I['debuff'] = {'c': '#e2b4ff', 'p': [['f', poly(scale_pts(ARROW_DN, 1.45, 12, 12))]]}
+    # ----- Loại vũ khí (GDD 2.5) — vẽ dựng đứng rồi xoay 45° -----
+    blade = [(12, .6), (13.4, 2.8), (13.4, 15), (10.6, 15), (10.6, 2.8)]
+    hilt = [[(7.6, 15), (16.4, 15), (16.4, 16.9), (7.6, 16.9)], [(11.1, 16.9), (12.9, 16.9), (12.9, 21.2), (11.1, 21.2)]]
+    W = lambda shapes: [['f', ''.join(poly(rot(s, 45)) for s in shapes)]]
+    I['wtype.kiem'] = {'p': W([blade] + hilt + [circle(12, 22.4, 1.5, 12)])}
+    dao = quad((10.4, 15.5), (10.2, 6), (12.6, .8)) + quad((12.6, .8), (16.6, 4), (14.4, 9)) + [(13.6, 15.5)]
+    I['wtype.dao'] = {'p': W([dao, ellipse(12, 16.4, 3.6, 1.2, 16)[:-1], [(11.1, 17.3), (12.9, 17.3), (12.9, 22.6), (11.1, 22.6)]])}
+    I['wtype.giao'] = {'p': W([[(12, .3), (14.3, 4.6), (13, 8.2), (11, 8.2), (9.7, 4.6)], [(10.2, 8.2), (13.8, 8.2), (14.8, 10.8), (9.2, 10.8)], [(11.35, 10.8), (12.65, 10.8), (12.65, 23.6), (11.35, 23.6)]])}
+    bow = rot(quad((9, 1.5), (21, 12), (9, 22.5), 20), 0)
+    I['wtype.cung'] = {'p': [['s', poly(rot(bow, 45), False), 2.4],                              ['s', poly(rot([(2.5, 12), (18, 12)], 45), False), 1.8], ['f', poly(rot([(21.5, 12), (17, 9.4), (17, 14.6)], 45)) + poly(rot([(2, 9.6), (5.6, 12), (2, 14.4), (3.6, 12)], 45))]]}
+    I['wtype.no'] = {'p': [['f', poly([(10.9, 7), (13.1, 7), (13.6, 22.5), (10.4, 22.5)])], ['s', poly(quad((2.5, 11), (12, 3.6), (21.5, 11), 16), False), 2.4],
+                           ['s', poly([(2.5, 11), (12, 13.6), (21.5, 11)], False), 1], ['s', 'M12 13V4', 1.6], ['f', poly([(12, .6), (14, 4.4), (10, 4.4)])]]}
+    I['wtype.lua_den'] = {'c': '#8fc8ff', 'p': [['s', poly(quad((8, 6.6), (12, -1), (16, 6.6)), False), 1.8],
+                                                ['f', poly([(7, 6.4), (17, 6.4), (17, 8), (7, 8)]) + poly([(7, 19.6), (17, 19.6), (17, 21.4), (7, 21.4)])],
+                                                ['f', poly([(7.8, 8), (16.2, 8), (17.4, 13.8), (16.2, 19.6), (7.8, 19.6), (6.6, 13.8)]) + poly([(x, y - 1.2) for x, y in flame])]]}
+    # trừ tà: lá bùa giấy dán dọc, khoét nét ấn
+    I['wtype.tru_ta'] = {'c': '#ffd27a', 'p': [['f', poly([(6.6, 1.5), (17.4, 1.5), (17.4, 22.5), (12, 19.6), (6.6, 22.5)])
+                                                    + poly([(9.6, 4.4), (14.4, 4.4), (14.4, 5.9), (9.6, 5.9)]) + poly([(8.8, 8), (15.2, 8), (15.2, 9.5), (8.8, 9.5)])
+                                                    + poly([(11.25, 9.5), (12.75, 9.5), (12.75, 16.4), (11.25, 16.4)]) + poly([(8.8, 12.2), (11.25, 12.2), (11.25, 13.6), (8.8, 13.6)]) + poly([(12.75, 12.2), (15.2, 12.2), (15.2, 13.6), (12.75, 13.6)])]]}
+    I['wtype.set'] = {'c': '#ffe07a', 'p': [['f', poly([(14.2, .8), (5, 13.6), (11, 13.6), (8.6, 23.2), (19.2, 9.4), (13, 9.4), (16.8, .8)])]]}
+    claws = [taper(quad((x, 2.6), (x + 5.2, 10), (x + 1.6, 21.6)), .6, 2.8) for x in (3.4, 9, 14.6)]
+    I['wtype.vuot'] = {'c': '#ff8f74', 'p': [['f', ''.join(poly(c) for c in claws)]]}
+    ghost = quad((4.6, 21.5), (3.6, 13), (4.8, 9.6)) + ellipse(12, 10, 7.2, 8, 18, math.pi, 2 * math.pi)[1:] + quad((19.2, 9.6), (20.4, 13), (19.4, 21.5)) + [(17, 19.4), (14.4, 21.8), (12, 19.4), (9.6, 21.8), (7, 19.4)]
+    I['wtype.am_khi'] = {'c': '#a6f0c8', 'p': [['f', poly(ghost) + poly(ellipse(9.4, 10.4, 1.3, 2, 12)[:-1]) + poly(ellipse(14.6, 10.4, 1.3, 2, 12)[:-1])]]}
+    flute = [(10.6, .8), (13.4, .8), (13.4, 23.2), (10.6, 23.2)]
+    holes = [circle(12, y, .75, 10) for y in (5, 8.4, 11.8, 15.2)]
+    I['wtype.nhac_khi'] = {'c': '#d7e6a0', 'p': [['f', poly(rot(flute, 45)) + ''.join(poly(rot(h, 45)) for h in holes) + poly(rot([(10.6, 18.6), (13.4, 18.6), (13.4, 19.6), (10.6, 19.6)], 45))]]}
+    # ----- Bàn cờ: rương / làng / đèn lồng (GDD 9: số rương/làng giữ được = số đèn lồng trận cuối) -----
+    I['map.chest'] = {'c': '#e8b04a', 'p': [['f', 'M3 10.2a4.2 4.2 0 0 1 4.2-4.2h9.6a4.2 4.2 0 0 1 4.2 4.2v.6H3z'],
+                                            ['f', poly([(3, 12.4), (21, 12.4), (21, 20.6), (3, 20.6)]) + poly([(10.4, 12.4), (13.6, 12.4), (13.6, 15.4), (12.6, 15.4), (12.6, 17), (11.4, 17), (11.4, 15.4), (10.4, 15.4)])]]}
+    I['map.village'] = {'c': '#c9a46a', 'p': [['f', poly([(.8, 12.4), (12, 2.4), (23.2, 12.4), (19.4, 12.4), (12, 6.4), (4.6, 12.4)])],
+                                              ['f', poly([(4.4, 11.6), (12, 5.4), (19.6, 11.6), (19.6, 21.6), (4.4, 21.6)]) + poly([(10.4, 15), (13.6, 15), (13.6, 21.6), (10.4, 21.6)])]]}
+    I['map.lantern'] = {'c': '#ffb347', 'p': [['f', poly(star(13.6, 10.4, 8.6, 3.9))], ['s', 'M7.4 15.4L2.4 22.2', 1.8],
+                                              ['s', 'M13.6 18.4v3.4', 1.4]]}
+    return I
+
+
+def kenney(name):
+    """Glyph font (em 1024, ascent 960, y hướng lên) → lưới 24, y hướng xuống. Chỉ đổi toạ độ (M L H V C S Q T Z)."""
+    svg = open(os.path.join(ROOT, 'vendor', 'kenney-icons', name + '.svg'), encoding='utf-8').read()
+    d = re.search(r' d="([^"]+)"', svg).group(1)
+    k = 24 / 1024.0
+    toks = re.findall(r'[A-Za-z]|-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?', d)
+    out, i, cmd = [], 0, None
+    ARGS = {'m': 2, 'l': 2, 'h': 1, 'v': 1, 'c': 6, 's': 4, 'q': 4, 't': 2, 'z': 0}
+    while i < len(toks):
+        t = toks[i]
+        if t.isalpha():
+            cmd = t; i += 1; out.append(cmd)
+            if cmd in 'zZ': continue
+        n = ARGS[cmd.lower()]; vals = [float(v) for v in toks[i:i + n]]; i += n
+        rel = cmd.islower(); res = []
+        if cmd.lower() == 'h': res = [vals[0] * k]
+        elif cmd.lower() == 'v': res = [-vals[0] * k if rel else (960 - vals[0]) * k]
+        else:
+            for j in range(0, n, 2):
+                x, y = vals[j], vals[j + 1]
+                res += [x * k, -y * k] if rel else [x * k, (960 - y) * k]
+        out.append(' '.join(f(v) for v in res) + ' ')
+    return re.sub(r' ([A-Za-z])', r'\1', ''.join(out)).strip()
+
+
+def main():
+    I = icons()
+    for key, name in (('nut.het_luot', 'step-forward'), ('nut.luu_tam', 'save'), ('nut.tua', 'forward'), ('nut.cai_dat', 'cog')):
+        I[key] = {'src': 'kenney', 'p': [['f', kenney(name)]]}
+    for v in I.values(): v.setdefault('src', 'tu_ve')
+    doc = {
+        '_doc': 'Icon HUD (tuần 7 mục 6). Sinh bằng tools/icons_draw.py — sửa ở đó rồi chạy lại. Lưới 24×24. Nét: ["f", d] tô kín (evenodd trong nét) · ["s", d, bề dày] vẽ nét. c = màu gợi ý khi tô màu riêng. src = khóa trong sources.',
+        'grid': 24,
+        'sources': {
+            'tu_ve': {'name': 'Vân Đăng (tự vẽ bằng code)', 'license': 'Theo giấy phép của dự án (LICENSE)', 'file': 'LICENSE'},
+            'kenney': {'name': 'Kenney Icon Font 0.2.0 — Kenney.nl, SamBrishes', 'license': 'CC0 1.0', 'file': 'vendor/LICENSE-kenney-icons.txt',
+                       'url': 'https://github.com/nicodinh/kenney-icon-font', 'raw': 'vendor/kenney-icons/'},
+        },
+        'icons': {k: I[k] for k in sorted(I)},
+    }
+    path = os.path.join(ROOT, 'data', 'icons.json')
+    with open(path, 'w', encoding='utf-8') as fh:
+        json.dump(doc, fh, ensure_ascii=False, indent=1)
+        fh.write('\n')
+    print('%d icon -> %s (%d byte)' % (len(I), path, os.path.getsize(path)))
+
+
+if __name__ == '__main__':
+    main()

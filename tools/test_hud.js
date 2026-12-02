@@ -5,7 +5,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const ROOT = path.dirname(__dirname);
 const R = { dpr: 1, dw: 390, dh: 844, safe: [0, 47, 0, 34] };
-const ctx = { R, G: { map: { w: 12, h: 16 } }, Core: { inside: () => true }, T: k => k, Txt: {}, PX: {}, Play: {}, Anim: {}, DATA: {}, HASH: {}, THREE: {}, document: {} };
+const ctx = { R, G: { map: { w: 12, h: 16 } }, Core: { inside: () => true }, T: k => k, Txt: {}, PX: {}, Play: {}, Anim: {}, DATA: {}, HASH: {}, THREE: {}, document: {}, Icons: { has: () => false, draw: () => false, segs: () => 0, segsWidth: () => 0, fx: () => null } };
 const HUD = vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'src/72-hud.js'), 'utf8') + '\nHUD', ctx);
 const real = { font: '', measureText: t => ({ width: String(t).length * 7 }) };
 HUD.ctx = real;

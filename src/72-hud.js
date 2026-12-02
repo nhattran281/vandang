@@ -122,6 +122,11 @@ const HUD = {
     this.panel(c, bx, by, bw, bh);
     lines.forEach((l, i) => {
       const txt = typeof l === 'string' ? l : l.t, tx = bx + pad * .8, ty = by + pad * .6 + i * lh;
+      if (l.segs) {   // dòng có icon (tài nguyên, hạng vũ khí, rương — tuần 7 mục 6); không vừa bảng thì vẽ chữ thường
+        c.font = `400 ${fs}px system-ui, sans-serif`;
+        if (Icons.segsWidth(c, l.segs, fs) <= bw - pad * 1.6) { Icons.segs(c, l.segs, tx, ty, fs, '#e6dccb'); return; }
+        c.fillStyle = '#e6dccb'; c.fillText(l.segs.map(g => g[1]).join(' · '), tx, ty, bw - pad * 1.6); return;
+      }
       c.font = `${i === 0 ? 600 : 400} ${fs}px system-ui, sans-serif`; c.fillStyle = i === 0 ? '#ffd27a' : '#e6dccb'; c.fillText(txt, tx, ty, l.bar != null ? undefined : bw - pad * 1.6);   // ép vừa bảng (chữ tiếng Anh/Việt dài)
       if (l.bar != null) { const x0 = tx + c.measureText(txt).width + pad * .6; const ww = Math.max(0, bx + bw - pad * .8 - x0); c.fillStyle = 'rgba(255,255,255,.14)'; c.fillRect(x0, ty + fs * .3, ww, 7 * d); c.fillStyle = '#8fc4ff'; c.fillRect(x0, ty + fs * .3, ww * Math.min(1, l.bar), 7 * d); }   // thanh EXP
     });
@@ -300,7 +305,10 @@ const HUD = {
     this.panel(c, x, y, w, h);
     this.button(c, '◀', 'vukhitruoc', x, y, bw, h, false); this.button(c, '▶', 'vukhisau', x + w - bw, y, bw, h, false);
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#f2e6cc'; c.font = `600 ${15 * d}px system-ui, sans-serif`;
-    c.fillText(`${Txt.weapon(P.wpn)} · ${i}/${P.wpns.length}`, x + w / 2, y + h / 2 + d, w - bw * 2 - 12 * d);
+    const wl = `${Txt.weapon(P.wpn)} · ${i}/${P.wpns.length}`, wk = P.wpn && 'wtype.' + P.wpn.type, is = 20 * d, room = w - bw * 2 - 12 * d;
+    if (Icons.has(wk) && c.measureText(wl).width + is + 6 * d <= room) { const x0 = x + w / 2 - (c.measureText(wl).width + is + 6 * d) / 2;   // icon loại vũ khí (tuần 7 mục 6)
+      Icons.draw(c, wk, x0, y + (h - is) / 2, is, '#f2e6cc'); c.textAlign = 'left'; c.fillText(wl, x0 + is + 6 * d, y + h / 2 + d); }
+    else c.fillText(wl, x + w / 2, y + h / 2 + d, room);
     c.textAlign = 'left'; c.textBaseline = 'top';
     return y;
   },
@@ -337,8 +345,13 @@ const HUD = {
     c.fillStyle = sideOf(a); c.textAlign = 'left'; c.fillText(Txt.unit(a), x + pad, yy);
     c.fillStyle = sideOf(b); c.textAlign = 'right'; c.fillText(Txt.unit(b), x + w - pad, yy);
     yy += fs * 1.3; c.font = `400 ${fs * .85}px system-ui, sans-serif`; c.fillStyle = DIM;
-    c.textAlign = 'left'; c.fillText(bv && bv.skill ? Txt.skill(bv.skill) : wA ? Txt.weapon(wA) : dash, x + pad, yy, w / 2 - pad);
-    c.textAlign = 'right'; c.fillText(wB ? Txt.weapon(wB) : dash, x + w - pad, yy, w / 2 - pad);
+    // Icon loại vũ khí trước tên (tuần 7 mục 6); kỹ năng (wa.skill) không có loại vũ khí → chỉ chữ.
+    const wi = (wp, sk) => !sk && wp && wp.type && Icons.has('wtype.' + wp.type) ? 'wtype.' + wp.type : null, isz = Math.round(fs * .85 * 1.15), ig = fs * .3;
+    const iA = wi(wA, bv && bv.skill || (wa && wa.skill)), iB = wi(wB);
+    c.textAlign = 'left'; if (iA) Icons.draw(c, iA, x + pad, yy - fs * .04, isz, DIM);
+    c.fillText(bv && bv.skill ? Txt.skill(bv.skill) : wA ? Txt.weapon(wA) : dash, x + pad + (iA ? isz + ig : 0), yy, w / 2 - pad - (iA ? isz + ig : 0));
+    c.textAlign = 'right'; const tB = wB ? Txt.weapon(wB) : dash; c.fillText(tB, x + w - pad, yy, w / 2 - pad - (iB ? isz + ig : 0));
+    if (iB) Icons.draw(c, iB, x + w - pad - Math.min(c.measureText(tB).width, w / 2 - pad - isz - ig) - ig - isz, yy - fs * .04, isz, DIM);
     yy += fs * 1.15;
     if (effH) {
       c.font = `600 ${fs * .8}px system-ui, sans-serif`; c.fillStyle = EFF;
@@ -425,17 +438,21 @@ const HUD = {
   // (trạng thái / buff / debuff chạy thật ở tuần 8). Nốt nhạc vẽ bằng đường (không phụ thuộc phông có ký tự ♪).
   skillText(c, P, d) {
     const cv = Anim.cast(P), bs = Anim.battleSkill(P);
-    const tag = (u, text, col, k, dy = 0) => {
+    // Nhãn nổi trên đầu quân: icon trạng thái/hiệu ứng (tuần 7 mục 6, viền tối) + chữ.
+    const tag = (u, text, col, k, dy = 0, ic) => {
       if (!(k > .02)) return; const [sx, hy] = this.headOf(u), y = hy - (16 + dy) * d - (1 - Math.min(1, k * 1.4)) * 10 * d;
-      c.globalAlpha = Math.min(1, k); c.font = `800 ${14 * d}px system-ui, sans-serif`; c.textAlign = 'center'; c.lineWidth = 4 * d; c.strokeStyle = 'rgba(0,0,0,.85)';
-      c.strokeText(text, sx, y); c.fillStyle = col; c.fillText(text, sx, y); c.globalAlpha = 1; c.textAlign = 'left';
+      c.globalAlpha = Math.min(1, k); c.font = `800 ${14 * d}px system-ui, sans-serif`; c.lineWidth = 4 * d; c.strokeStyle = 'rgba(0,0,0,.85)';
+      const is = 18 * d, has = ic && Icons.has(ic), tw = c.measureText(text).width, x0 = sx - (tw + (has ? is + 4 * d : 0)) / 2;
+      c.textAlign = 'left'; c.textBaseline = 'middle';
+      const ym = y + 7 * d; if (has) Icons.drawOutlined(c, ic, x0, ym - is / 2, is, col);
+      const tx = x0 + (has ? is + 4 * d : 0); c.strokeText(text, tx, ym); c.fillStyle = col; c.fillText(text, tx, ym); c.globalAlpha = 1; c.textBaseline = 'top';
     };
-    if (bs && bs.burn > 0) tag(bs.d, T('status.bong'), '#8fc8ff', bs.burn, 30);
+    if (bs && bs.burn > 0) tag(bs.d, T('status.bong'), '#8fc8ff', bs.burn, 30, 'status.bong');
     if (!cv) return;
     const eff = type => ((P.cast && P.cast.effects) || []).find(e => e.type === type && !e.skipped), f = cv.fade;
     const arc = (p, a, b, lift) => { const A = this.headOf(a), B = this.headOf(b); return [A[0] + (B[0] - A[0]) * p, A[1] + (B[1] - A[1]) * p - Math.sin(p * Math.PI) * lift * d]; };
-    if (cv.skill === 'tran' && cv.tg) tag(cv.tg, T('status.choang'), '#ffe07a', cv.stun * f);
-    else if (cv.skill === 'ho' && cv.tg) { const e = eff('shield'); if (e) tag(cv.tg, '+' + e.amount, '#bfe0ff', cv.shield * f); }
+    if (cv.skill === 'tran' && cv.tg) tag(cv.tg, T('status.choang'), '#ffe07a', cv.stun * f, 0, 'status.choang');
+    else if (cv.skill === 'ho' && cv.tg) { const e = eff('shield'); if (e) tag(cv.tg, '+' + e.amount, '#bfe0ff', cv.shield * f, 0, 'shield'); }
     else if (cv.skill === 'hat_xam' && cv.u && cv.tg) {
       for (let i = 0; i < 4; i++) {
         const p = Math.max(0, Math.min(1, cv.notes * 1.5 - i * .17)); if (p <= 0 || p >= 1) continue;
@@ -453,9 +470,9 @@ const HUD = {
         c.globalAlpha = Math.min(1, (1 - p) * 5); c.font = `900 ${(15 + i * 2) * d}px system-ui, sans-serif`; c.textAlign = 'center'; c.lineWidth = 4 * d; c.strokeStyle = 'rgba(20,0,30,.85)';
         c.strokeText(W[i], x, y - i * 6 * d); c.fillStyle = '#e2b4ff'; c.fillText(W[i], x, y - i * 6 * d); c.globalAlpha = 1; c.textAlign = 'left';
       }
-      const e = eff('debuff'); if (e) tag(cv.tg, `${e.amount} ${T('stat.' + e.stat)}`, '#e2b4ff', cv.daze * f);
+      const e = eff('debuff'); if (e) tag(cv.tg, `${e.amount} ${T('stat.' + e.stat)}`, '#e2b4ff', cv.daze * f, 0, Icons.fx(e));
     } else if (cv.skill === 've_khich') {
-      const e = eff('buff'); if (e) for (const o of skillAllies(P.S, cv)) tag(o, `+${e.amount} ${T('stat.' + e.stat)}`, '#ffb070', cv.up * f, cv.up * 10);
+      const e = eff('buff'); if (e) for (const o of skillAllies(P.S, cv)) tag(o, `+${e.amount} ${T('stat.' + e.stat)}`, '#ffb070', cv.up * f, cv.up * 10, Icons.fx(e));
     }
   },
   _v: null,
@@ -470,12 +487,19 @@ const HUD = {
     v.set(w.x, standY(G.map, u.x, u.y), w.z).project(R.cam);
     return [(v.x + 1) / 2 * R.dw, (1 - v.y) / 2 * R.dh];
   },
+  // Icon cho nút HUD (Kenney CC0, data/icons.json); nút khác chỉ có chữ.
+  BTN_ICON: { hetluot: 'nut.het_luot', luutam: 'nut.luu_tam', tua: 'nut.tua', caidat: 'nut.cai_dat' },
   button(c, label, act, x, y, w, h, main) {
     const d = R.dpr;
     c.fillStyle = main ? 'rgba(232,176,74,.92)' : 'rgba(8,10,16,.8)'; c.fillRect(x, y, w, h);
     c.strokeStyle = 'rgba(232,176,74,.85)'; c.lineWidth = Math.max(1, d * 1.2); c.strokeRect(x + .5, y + .5, w - 1, h - 1);
-    c.font = `600 ${16 * d}px system-ui, sans-serif`; c.fillStyle = main ? '#1a1208' : '#ffd27a'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillText(label, x + w / 2, y + h / 2 + d); c.textAlign = 'left'; c.textBaseline = 'top';
+    c.font = `600 ${16 * d}px system-ui, sans-serif`; c.fillStyle = main ? '#1a1208' : '#ffd27a'; c.textBaseline = 'middle';
+    const ic = this.BTN_ICON[act], is = 20 * d, gap = 6 * d;
+    if (ic && Icons.has(ic) && c.measureText(label).width + is + gap <= w - 12 * d) {   // icon (tuần 7 mục 6) + chữ, canh giữa cả cụm; hẹp quá thì chỉ chữ
+      const tw = Math.min(c.measureText(label).width, w - is - gap - 12 * d), x0 = x + (w - tw - is - gap) / 2;
+      Icons.draw(c, ic, x0, y + (h - is) / 2, is, c.fillStyle); c.textAlign = 'left'; c.fillText(label, x0 + is + gap, y + h / 2 + d, tw);
+    } else { c.textAlign = 'center'; c.fillText(label, x + w / 2, y + h / 2 + d); }
+    c.textAlign = 'left'; c.textBaseline = 'top';
     this.btns.push({ x, y, w, h, act });
   },
   // Băng chữ đầu mỗi phe: hiện dần, đứng, tắt dần
@@ -522,20 +546,24 @@ const HUD = {
   // Canh đáy tại `bottom` (ngay trên nút Quay lại); trả về chiều cao.
   skillMenu(c, P, W, bottom, d, x, pad, ww) {
     const [sl, , sr] = R.safe || [0, 0, 0, 0], u = P.unit, fs = 15 * d, w = ww || Math.min(W - sl - sr - pad * 2, 420 * d), bh = 58 * d, gap = 8 * d;
-    const res = Object.keys(u.resMax || {}).map(r => T('info.res', { name: Txt.res(r), a: (u.res || {})[r] | 0, b: u.resMax[r] })).join(' · ');
+    const resL = Object.keys(u.resMax || {}).map(r => ['res.' + r, T('info.res', { name: Txt.res(r), a: (u.res || {})[r] | 0, b: u.resMax[r] })]), res = resL.map(g => g[1]).join(' · ');
     const list = P.skills, h = pad * 2 + fs * 1.4 + list.length * (bh + gap), y = bottom - h;
     this.panel(c, x, y, w, h);
     c.textBaseline = 'top'; c.textAlign = 'left';
     c.font = `700 ${fs}px system-ui, sans-serif`; c.fillStyle = '#8fc4ff'; c.fillText(T('skill.menuTitle', { who: Txt.unit(u) }), x + pad, y + pad, w * .5);
-    c.font = `600 ${fs * .85}px system-ui, sans-serif`; c.fillStyle = '#ffd27a'; c.textAlign = 'right'; c.fillText(res, x + w - pad, y + pad + 1 * d, w * .48); c.textAlign = 'left';
+    c.font = `600 ${fs * .85}px system-ui, sans-serif`; c.fillStyle = '#ffd27a';
+    { const rw = Icons.segsWidth(c, resL, fs * .85); if (rw <= w * .48) Icons.segs(c, resL, x + w - pad - rw, y + pad + 1 * d, fs * .85, '#ffd27a');   // icon tài nguyên (tuần 7 mục 6)
+      else { c.textAlign = 'right'; c.fillText(res, x + w - pad, y + pad + 1 * d, w * .48); c.textAlign = 'left'; } }
     let yy = y + pad + fs * 1.4;
     for (const k of list) {
       const bx = x + pad * .6, bw = w - pad * 1.2, why = !k.afford ? T('skill.noRes', { res: Txt.res(k.resource) }) : !k.targets ? T('skill.noTarget') : '';
       c.fillStyle = k.ok ? 'rgba(232,176,74,.16)' : 'rgba(255,255,255,.04)'; c.fillRect(bx, yy, bw, bh);
       c.strokeStyle = k.ok ? 'rgba(232,176,74,.85)' : 'rgba(200,190,170,.25)'; c.lineWidth = Math.max(1, d); c.strokeRect(bx + .5, yy + .5, bw - 1, bh - 1);
       c.font = `700 ${fs}px system-ui, sans-serif`; c.fillStyle = k.ok ? '#ffd27a' : 'rgba(200,190,170,.5)'; c.fillText(Txt.skill(k.id), bx + pad * .7, yy + 7 * d, bw * .6);
-      c.font = `600 ${fs * .85}px system-ui, sans-serif`; c.textAlign = 'right'; c.fillStyle = k.ok ? '#f2e6cc' : 'rgba(200,190,170,.5)';
-      c.fillText(T('skill.cost', { n: k.cost, res: Txt.res(k.resource) }), bx + bw - pad * .7, yy + 8 * d, bw * .38); c.textAlign = 'left';
+      c.font = `600 ${fs * .85}px system-ui, sans-serif`; c.fillStyle = k.ok ? '#f2e6cc' : 'rgba(200,190,170,.5)';
+      { const cl = [['res.' + k.resource, T('skill.cost', { n: k.cost, res: Txt.res(k.resource) })]], cw2 = Icons.segsWidth(c, cl, fs * .85);
+        if (cw2 <= bw * .38) { if (!k.ok) c.globalAlpha = .5; Icons.segs(c, cl, bx + bw - pad * .7 - cw2, yy + 8 * d, fs * .85, c.fillStyle); c.globalAlpha = 1; }
+        else { c.textAlign = 'right'; c.fillText(cl[0][1], bx + bw - pad * .7, yy + 8 * d, bw * .38); c.textAlign = 'left'; } }
       c.font = `400 ${fs * .8}px system-ui, sans-serif`; c.fillStyle = why ? '#ff8f74' : 'rgba(220,210,190,.8)';
       c.fillText(why || Txt.skillDesc(k.id), bx + pad * .7, yy + 7 * d + fs * 1.4, bw - pad * 1.4);
       if (k.ok) this.btns.push({ x: bx, y: yy, w: bw, h: bh, act: 'kn:' + k.id });
@@ -548,12 +576,14 @@ const HUD = {
     const u = P.unit, f = P.sfc, k = DATA.skills.skills[P.skill], tg = Core.unitAt(P.S, P.sAim.x, P.sAim.y);
     if (f.damage && tg) return this.forecast(c, u, tg, f.damage, x, bottom, w, d, false, { skill: P.skill });   // vũ khí tạm của kỹ năng: Txt.weapon ra tên kỹ năng
     const fs = 15 * d, pad = 10 * d, lines = [];
-    lines.push([T('fc.cost'), T('skill.cost', { n: k.cost, res: Txt.res(k.resource) }) + `  (${(u.res[k.resource] | 0)} → ${(u.res[k.resource] | 0) - k.cost})`]);
+    lines.push([T('fc.cost'), T('skill.cost', { n: k.cost, res: Txt.res(k.resource) }) + `  (${(u.res[k.resource] | 0)} → ${(u.res[k.resource] | 0) - k.cost})`, null, 'res.' + k.resource]);
     if (f.heal != null) lines.push([T('fc.heal'), '+' + f.heal + ' HP']);
-    const fx = k.effects.filter(e => e.type !== 'damage' && e.type !== 'heal').map(e => this.fxText(e));
-    if (fx.length) lines.push(['', fx.join(' · ') + ' ' + T('fc.pending')]);
+    const fxE = k.effects.filter(e => e.type !== 'damage' && e.type !== 'heal'), fx = fxE.map(e => this.fxText(e));
+    if (fx.length) lines.push(['', fx.join(' · ') + ' ' + T('fc.pending'), fxE.map((e, i) => [Icons.fx(e), fx[i] + (i === fx.length - 1 ? ' ' + T('fc.pending') : '')])]);
     c.font = `400 ${fs * .9}px system-ui, sans-serif`;
-    const wrapped = lines.map(([a, b]) => [a, this.wrap(c, b, w - pad * 2 - 70 * d)]), lh = fs * 1.35;
+    // Dòng có icon (tuần 7 mục 6): vừa một dòng thì vẽ icon + chữ, không thì xuống dòng chữ như cũ.
+    const wrapped = lines.map(([a, b, sg, ic]) => { const segs = sg || (ic ? [[ic, b]] : null), cw = w - pad * 2 - 70 * d;
+      return [a, segs && Icons.segsWidth(c, segs, fs * .9) <= cw ? [segs] : this.wrap(c, b, cw)]; }), lh = fs * 1.35;
     const h = pad * 2 + fs * 1.4 + wrapped.reduce((s, [, L]) => s + L.length * lh, 0), y = bottom - h;
     this.panel(c, x, y, w, h);
     c.textBaseline = 'top'; c.textAlign = 'left';
@@ -563,7 +593,7 @@ const HUD = {
     let yy = y + pad + fs * 1.4;
     for (const [a, L] of wrapped) {
       c.font = `600 ${fs * .8}px system-ui, sans-serif`; c.fillStyle = 'rgba(200,190,170,.8)'; c.fillText(a, x + pad, yy + 2 * d);
-      c.font = `400 ${fs * .9}px system-ui, sans-serif`; c.fillStyle = '#f2e6cc'; L.forEach((l, i) => c.fillText(l, x + pad + 70 * d, yy + i * lh)); yy += L.length * lh;
+      c.font = `400 ${fs * .9}px system-ui, sans-serif`; c.fillStyle = '#f2e6cc'; L.forEach((l, i) => Array.isArray(l) ? Icons.segs(c, l, x + pad + 70 * d, yy + i * lh, fs * .9, '#f2e6cc') : c.fillText(l, x + pad + 70 * d, yy + i * lh)); yy += L.length * lh;
     }
     return h;
   },
@@ -607,15 +637,16 @@ const HUD = {
     if (u) { const s = u.stats, tl = Txt.title(u); out.push(T('info.unit', { name: Txt.unit(u), title: tl ? ' · ' + tl : '', side: T('sideShort.' + u.side), lv: u.lv, hp: u.hp, max: s.hp }) + (u.done ? T('info.done') : ''));
       out.push(['str', 'mag', 'skl', 'spd', 'lck', 'def', 'res', 'mov'].map(k => Txt.stat(k) + ' ' + s[k]).join(' '));
       const rs = Object.keys(u.resMax || {});   // tài nguyên kỹ năng (GDD 2.6): Dầu đèn 6/6 · Nhịp đàn 4/4
-      if (rs.length) out.push(rs.map(r => T('info.res', { name: Txt.res(r), a: (u.res || {})[r] | 0, b: u.resMax[r] })).join(' · '));
+      if (rs.length) out.push({ segs: rs.map(r => ['res.' + r, T('info.res', { name: Txt.res(r), a: (u.res || {})[r] | 0, b: u.resMax[r] })]) });
       if (u.side === 'ta') {   // tuần 5: thanh EXP + hạng vũ khí (điểm tới hạng kế)
         const per = DATA.classes.expPerLevel || 100, max = u.lv >= Core.maxLv(DATA), RE = Core.rankExp(DATA);
-        const rk = Object.keys(u.ranks || {}).map(ty => { const r = u.ranks[ty], nx = Core.RANKS[Core.RANKS.indexOf(r) + 1];
-          return `${Txt.wtype(ty)} ${r}` + (nx ? ` ${(u.wexp && u.wexp[ty]) | 0}/${RE[nx]}` : ''); }).join(' · ');
+        const rkL = Object.keys(u.ranks || {}).map(ty => { const r = u.ranks[ty], nx = Core.RANKS[Core.RANKS.indexOf(r) + 1];
+          return ['wtype.' + ty, `${Txt.wtype(ty)} ${r}` + (nx ? ` ${(u.wexp && u.wexp[ty]) | 0}/${RE[nx]}` : '')]; }), rk = rkL.map(g => g[1]).join(' · ');
         out.push({ t: max ? T('info.expMax') : T('info.exp', { a: u.exp, b: per }), bar: max ? 1 : u.exp / per });
-        if (rk) out.push(T('info.ranks', { list: rk }));
+        if (rk) { const t0 = T('info.ranks', { list: '\u0001' }).split('\u0001'); rkL[0][1] = t0[0] + rkL[0][1]; rkL[rkL.length - 1][1] += t0[1] || '';   // giữ khung chữ i18n
+          out.push({ segs: rkL, t: T('info.ranks', { list: rk }) }); }
       } }
-    const k = Core.chestAt(S, x, y); if (k) out.push(T('info.chest', { item: Txt.item(k.item) }));
+    const k = Core.chestAt(S, x, y); if (k) out.push({ segs: [['map.chest', T('info.chest', { item: Txt.item(k.item) })]] });
     return out;
   },
 };

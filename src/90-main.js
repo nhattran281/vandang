@@ -273,7 +273,8 @@ function frame(now) {
   _acc += raw; _frames++;
   if (_acc >= 2) { // tự hạ độ phân giải khi máy chậm (giữ từ Cinderwatch)
     const ms = _acc / _frames * 1000;
-    R.fpsText = (1000 / ms).toFixed(0) + ' fps  ' + R.iw + 'x' + R.ih + '  calls ' + R.renderer.info.render.calls;
+    const ri = R.renderer.info.render;   // #fps (đo trên điện thoại thật, tuần 7 mục 4): fps · ms/khung · độ phân giải vẽ · hệ số chất lượng tự hạ · draw call · tam giác
+    R.fpsText = (1000 / ms).toFixed(0) + ' fps ' + ms.toFixed(1) + 'ms  ' + R.iw + 'x' + R.ih + ' q' + R.quality.toFixed(2) + '  calls ' + ri.calls + '  ' + Math.round(ri.triangles / 1000) + 'k tris';
     if (ms > 22.5) { _slow++; _fast = 0; } else { _slow = 0; _fast = ms < 18.6 ? _fast + 1 : 0; }
     _hold -= _acc;
     if (!HASH.noscale) {

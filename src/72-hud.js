@@ -54,7 +54,7 @@ const HUD = {
       c.font = `400 ${fs * .8}px system-ui, sans-serif`; c.fillStyle = 'rgba(255,210,122,.85)';
       for (const l of this.wrap(c, T('hud.goal', { goal: Txt.goal(S0.goal).win }), hw)) { c.fillText(l, sl + pad, hy); hy += fs * 1.0; } hy += fs * .2;
     }
-    if (HASH.fps && R.fpsText) { c.fillStyle = 'rgba(200,190,170,.8)'; c.fillText(R.fpsText, sl + pad, hy); }
+    if (HASH.fps && R.fpsText) { c.fillStyle = 'rgba(200,190,170,.8)'; for (const l of this.wrap(c, R.fpsText, hw)) { c.fillText(l, sl + pad, hy); hy += fs * 1.0; } }
     const P = G.play;
     if (G.title) { this.title(c, G.title, W, H, d); return; }
     if (G.intro) { this.intro(c, G.intro, W, H, d, sl, sr, sb, pad); return; }

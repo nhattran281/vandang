@@ -46,3 +46,18 @@ Công cụ: `tools/qa_mobile.js` (M1–M7, đo trên 3 khung nhìn × 9 trạng 
 | Q5 | Không có khóa API / bí mật trong mã | `grep` | 0 |
 | Q6 | Giấy phép / ghi công (GDD 1, 11) | README + `vendor/LICENSE-*` + `LICENSE` | Cinderwatch, three.js, GSAP (Standard No Charge), threejs-game-skills (tham khảo) |
 | Q7 | Âm thanh mở sau thao tác đầu, tắt được | đọc mã + bảng Cài đặt | có |
+
+## P8 · Đo FPS trên điện thoại thật (tuần 7 mục 4)
+
+Chrome không giao diện vẽ bằng CPU nên FPS chỉ đo được trên máy thật. Dòng `#fps` (góc trên trái, cập nhật mỗi 2 giây):
+`<fps> fps <ms>ms  <rộng>x<cao> q<chất lượng>  calls <draw call>  <nghìn> tris`. `q` < 1 nghĩa là game đã tự hạ độ phân giải vì chậm.
+
+1. Mở trên điện thoại (Chrome Android / Safari iOS), sạc pin trên 30 %, tắt chế độ tiết kiệm pin:
+   `https://nhattran281.github.io/vandang/#ch=ch3&skip=1&fps=1` (Ch.3 nặng nhất). Đổi hash thì **tải lại trang**.
+2. **Đứng yên** 10 giây, ghi dòng `#fps` (màn dọc), rồi xoay ngang, chờ 10 giây, ghi lại.
+3. **Đang đánh:** bấm **Hết lượt**, xem lượt địch ở x1, ghi số thấp nhất thấy được.
+4. Lặp lại với `#ch=ch1&skip=1&fps=1`.
+5. (Tuỳ chọn) thêm `&noscale=1` để tắt tự hạ độ phân giải → thấy sức máy thật ở chất lượng đầy đủ.
+6. Gửi lại: tên máy + trình duyệt, và các dòng `#fps` ở bước 2–5.
+
+Ngưỡng: ≥ 30 fps khi đánh ở `q1.00` là đạt; 30 fps chỉ giữ được khi `q` tụt xuống 0.55 là cần giảm tải (bớt cây Ch.3, bỏ bóng cây nhỏ, hạ hậu kỳ).

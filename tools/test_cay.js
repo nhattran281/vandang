@@ -37,7 +37,7 @@ t('cây dùng instancing (InstancedMesh + MAT.deco), không nhập vào lưới 
   assert.ok(src('35-board.js').includes('buildDeco('));
 });
 t('logic (34–39) không đụng bảng màu / cây cối', () => {
-  for (const f of ['34-core.js', '36-combat.js', '36-play.js', '37-skills.js', '38-ai.js', '39-level.js', '39-save.js'])
+  for (const f of ['34-core.js', '35-status.js', '36-combat.js', '36-play.js', '37-skills.js', '38-ai.js', '39-level.js', '39-save.js'])
     assert.ok(!/decor\.(forest|water)|CAY\b|updateDeco|BIOMES/.test(src(f)), f);
 });
 t('decoHides: che khi điểm nằm trong hộp màn hình và cây ở gần camera hơn', () => {

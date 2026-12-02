@@ -10,16 +10,16 @@
   },
   "_targets": "target: enemy = đơn vị phe địch còn sống · ally = đơn vị không thù địch còn sống (gồm chính mình nếu range min = 0) · tile = ô bất kỳ trong map.",
   "effects": {
-    "_doc": "Loại hiệu ứng. live = chạy thật ngay; còn lại chỉ ghi nhận vào kết quả (applied: false), làm thật ở tuần 8. if: điều kiện (vs: nhãn mục tiêu, vsStatus: trạng thái mục tiêu, tileFlag: cờ địa hình ô đích, onHit: chỉ khi đòn sát thương trúng).",
+    "_doc": "Loại hiệu ứng. live = chạy thật ngay; còn lại chỉ ghi nhận vào kết quả (applied: false), làm ở các mục sau của tuần 8. status/shield/buff/debuff gắn trạng thái thật từ tuần 8 mục 1 (data/status.json, khóa fromEffect). if: điều kiện (vs: nhãn mục tiêu, vsStatus: trạng thái mục tiêu, tileFlag: cờ địa hình ô đích, onHit: chỉ khi đòn sát thương trúng).",
     "damage": { "live": true,  "_doc": "Một đòn theo công thức 36-combat (Công = Phép/Sức + mt, trúng, chí mạng, khắc chế theo dmgType = loại vũ khí trong weapons.json). Không phản đòn, không đánh đôi." },
-    "status": { "live": false, "_doc": "Gây trạng thái id (GDD 2.7) trong turns lượt. chance (0–100, tùy chọn): xác suất gây (1RN), thiếu = luôn gây." },
+    "status": { "live": true, "_doc": "Gây trạng thái id (GDD 2.7) trong turns lượt. chance (0–100, tùy chọn): xác suất gây (1RN), thiếu = luôn gây." },
     "push":   { "live": false, "_doc": "Đẩy mục tiêu ra xa người dùng dist ô." },
     "light":  { "live": false, "_doc": "Nguồn sáng tại ô đích: xua sương bán kính radius trong turns lượt." },
     "ignite": { "live": false, "_doc": "Đốt ô đích trong turns lượt (chặn đường, gây Bỏng)." },
-    "shield": { "live": false, "_doc": "Khiên hấp thụ amount sát thương trong turns lượt." },
+    "shield": { "live": true, "_doc": "Khiên hấp thụ amount sát thương trong turns lượt." },
     "refresh": { "live": false, "_doc": "Hành động thêm (Hát Xẩm, GDD 7): mục tiêu đã đi xong được đi + hành động lại trong lượt này. Không dùng lên người cũng có refresh." },
-    "buff":   { "live": false, "_doc": "Cộng stat (khóa chỉ số GDD 2.2) thêm amount trong turns lượt cho mục tiêu; radius > 0 = mọi đồng minh trong bán kính quanh ô đích (gồm cả mục tiêu)." },
-    "debuff": { "live": false, "_doc": "Trừ vào chỉ số trận stat (hit = Trúng, avo = Né, hoặc khóa chỉ số) amount (số âm) trong turns lượt." },
+    "buff":   { "live": true, "_doc": "Cộng stat (khóa chỉ số GDD 2.2) thêm amount trong turns lượt cho mục tiêu; radius > 0 = mọi đồng minh trong bán kính quanh ô đích (gồm cả mục tiêu)." },
+    "debuff": { "live": true, "_doc": "Trừ vào chỉ số trận stat (hit = Trúng, avo = Né, hoặc khóa chỉ số) amount (số âm) trong turns lượt." },
     "heal":   { "live": true,  "_doc": "Hồi máu (chốt tuần 4, bản tối thiểu): hồi Phép + mt HP, không trượt, kẹp HP tối đa. Cần target ally." }
   },
   "skills": {

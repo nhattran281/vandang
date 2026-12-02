@@ -5,9 +5,12 @@
 // Trọng số ở data/ai.json (thiếu thì dùng DEF). Phương án không đánh (tiến về ô gần nhất đánh được / đứng yên) cũng bị trừ
 // rủi ro ô đứng; nước đánh tốt nhất phải hơn nó quá minScore thì mới đánh.
 // Không đổi trạng thái: vũ khí / vị trí chỉ đặt tạm trong lúc tính rồi trả lại (try/finally).
+// Trạng thái (tuần 8 mục 1, 35-status): forecast đã tính chỉ số tạm, Choáng/Ngủ không phản đòn, Choáng −20 né → AI tự ưu tiên mục tiêu bị
+//   −Thủ / Choáng. Thêm: Khiên tính vào kỳ vọng; quân đang Ngủ không đe dọa ô đứng (mất lượt kế); đánh quân đang Ngủ mà không hạ được
+//   bị trừ wake × xác suất đánh thức; quân bị Mê hoặc chỉ đánh đồng đội gần nhất (không kỹ năng, không tính rủi ro).
 // Tất định: không dùng RNG; duyệt ô theo chỉ số tăng dần, quân theo thứ tự S.units, vũ khí theo thứ tự túi; hòa điểm giữ nước gặp trước.
 Object.assign(Core, (() => {
-  const DEF = { weights: { damage: 1, kill: 15, counter: 1, death: 25, tile: .5, skillCost: 2, heal: 1, low: 2, guard: 1, lordTile: 3, lordDeath: 4 }, minScore: 0 };
+  const DEF = { weights: { damage: 1, kill: 15, counter: 1, death: 25, tile: .5, skillCost: 2, heal: 1, low: 2, guard: 1, lordTile: 3, lordDeath: 4, wake: 12 }, minScore: 0 };
   // Hành vi gắn theo đơn vị (GDD 4) và tham số mặc định; data/ai.json → behaviors ghi đè, u.ai (mẫu / roster) ghi đè tiếp.
   const BEHAVIORS = {
     lao_vao: {},                         // Lao vào: chấm điểm đầy đủ, không có nước đánh thì tiến về địch
@@ -38,27 +41,31 @@ Object.assign(Core, (() => {
 
   // Kỳ vọng của một trận theo forecast: duyệt đủ nhánh trượt / trúng / chí mạng của từng đòn theo thứ tự A → D → A → D,
   // dừng khi có bên về 0 HP (giống Core.fight). Tỷ lệ trúng dùng True Hit 2RN; chí mạng 1RN chỉ khi trúng.
-  // Trả về { dealt, taken, kill, die }: HP kỳ vọng mất của bên bị đánh / bên đánh, xác suất hạ gục / bị hạ.
+  // Trả về { dealt, taken, kill, die, touch }: HP kỳ vọng mất của bên bị đánh / bên đánh, xác suất hạ gục / bị hạ,
+  // touch = xác suất bên bị đánh trúng ít nhất 1 đòn mà còn sống (đánh thức quân đang Ngủ vô ích).
+  // Khiên (tuần 8): a.absorb / d.absorb = khiên của bên bị đánh / bên đánh, hút dần qua các đòn như Core.fight.
   function expect(fc, aHp, dHp) {
-    const a = fc.attacker, d = fc.defender, r = { dealt: 0, taken: 0, kill: 0, die: 0 };
+    const a = fc.attacker, d = fc.defender, r = { dealt: 0, taken: 0, kill: 0, die: 0, touch: 0 };
     if (!a.canAttack) return r;
     const order = [a];
     if (d.canCounter) order.push(d);
     if (a.doubles) order.push(a);
     if (d.canCounter && d.doubles) order.push(d);
-    (function go(i, ah, dh, pr) {
+    (function go(i, ah, dh, pr, as, ds, tch) {
       if (pr <= 0) return;
       if (i === order.length || ah <= 0 || dh <= 0) {
         r.dealt += pr * (dHp - dh); r.taken += pr * (aHp - ah);
-        if (dh <= 0) r.kill += pr; if (ah <= 0) r.die += pr;
+        if (dh <= 0) r.kill += pr; if (ah <= 0) r.die += pr; if (dh > 0 && tch) r.touch += pr;
         return;
       }
       const s = order[i], p = s.trueHit / 100, c = s.crit / 100;
-      const hit = dmg => s === a ? [ah, Math.max(0, dh - dmg)] : [Math.max(0, ah - dmg), dh];
-      go(i + 1, ah, dh, pr * (1 - p));
-      go(i + 1, ...hit(s.dmg), pr * p * (1 - c));
-      go(i + 1, ...hit(s.dmg * 3), pr * p * c);
-    })(0, aHp, dHp, 1);
+      // as / ds: khiên còn lại của bên đánh / bên bị đánh.
+      const hit = dmg => { if (s === a) { const k = Math.min(ds, dmg); return [ah, Math.max(0, dh - dmg + k), as, ds - k, true]; } const k = Math.min(as, dmg); return [Math.max(0, ah - dmg + k), dh, as - k, ds, tch]; };
+      go(i + 1, ah, dh, pr * (1 - p), as, ds, tch);
+      const h1 = hit(s.dmg), h3 = hit(s.dmg * 3);
+      go(i + 1, h1[0], h1[1], pr * p * (1 - c), h1[2], h1[3], h1[4]);
+      go(i + 1, h3[0], h3[1], pr * p * c, h3[2], h3[3], h3[4]);
+    })(0, aHp, dHp, 1, d.absorb | 0, a.absorb | 0, false);
     return r;
   }
 
@@ -97,27 +104,32 @@ Object.assign(Core, (() => {
     opts = opts || {};
     const C = config(data), { W, minScore } = C;
     let B = behaviorOf(u, C);
+    const charm = Core.charmed(u);   // Mê hoặc (tuần 8): như Lao vào, đánh đồng đội gần nhất
+    if (charm) B = behaviorOf({ ai: {} }, C);
     const isLord = o => o.side === 'ta' && Core.isLord(o);   // Đăng/Linh chỉ ở phe ta (mẫu 'dang' dựng làm địch trong test thì không tính)
-    const lord = isLord(u), wTile = W.tile * (lord ? W.lordTile : 1), wDeath = W.death * (lord ? W.lordDeath : 1);
+    const lord = isLord(u) && !charm, wTile = W.tile * (lord ? W.lordTile : 1), wDeath = W.death * (lord ? W.lordDeath : 1);
     const mov = B.type === 'dung_yen' ? 0 : opts.mov;
     const R = Core.reachable(S, u, data, mov !== undefined ? { mov } : undefined);
     const plan = (x, y, action, extra) => Object.assign({ uid: u.uid, path: x === u.x && y === u.y ? [[u.x, u.y]] : Core.pathTo(R, x, y), x, y, action: action || null, behavior: B.type }, extra);
     const stops = R.stops.map(i => [i % S.w, (i / S.w) | 0]);
+    if (!Core.canAct(u)) return plan(u.x, u.y, null, { score: 0, asleep: true });   // Ngủ: mất lượt (36-play không gọi tới đây; phòng khi bên khác gọi)
 
-    if (B.type === 'dao_tac') {
+    if (B.type === 'dao_tac' && !charm) {
       const p = thief(S, u, data, R, stops, plan);
       if (p) return p;
       B = behaviorOf({ tpl: u.tpl, ai: { type: B.then || 'lao_vao' } }, C);
       if (B.type === 'dao_tac') B = behaviorOf({ ai: {} }, C);
     }
 
-    const foes = S.units.filter(o => o.hp > 0 && o !== u && hostile(u, o));
-    const threats = S.units.filter(o => o.hp > 0 && o !== u && hostile(o, u) && usableWeapons(o).length).map(o => threatOf(S, o, data));
+    let foes = S.units.filter(o => o.hp > 0 && o !== u && (charm ? o.side === u.side : hostile(u, o)));
+    if (charm && foes.length) { const m = Math.min(...foes.map(o => dist(u.x, u.y, o.x, o.y))); foes = foes.filter(o => dist(u.x, u.y, o.x, o.y) === m); }   // đồng đội gần nhất
+    // Quân đang Ngủ mất lượt kế (trạng thái chỉ trừ ở cuối lượt phe nó) → không đe dọa ô đứng. Quân bị Mê hoặc không tính rủi ro.
+    const threats = charm ? [] : S.units.filter(o => o.hp > 0 && o !== u && hostile(o, u) && Core.canAct(o) && usableWeapons(o).length).map(o => threatOf(S, o, data));
     const wpns = usableWeapons(u);
-    const skills = S.rules && S.rules.noSkills ? [] : (u.skills || []).filter(id => Core.canAfford(u, id, data));   // luật chương noSkills (Ch.1)
+    const skills = charm || (S.rules && S.rules.noSkills) ? [] : (u.skills || []).filter(id => Core.canAfford(u, id, data));   // luật chương noSkills (Ch.1)
     const dmgSkills = skills.filter(id => data.skills.skills[id].effects.some(e => e.type === 'damage'));
     const healSkills = skills.filter(id => data.skills.skills[id].effects.some(e => e.type === 'heal'));
-    const allies = S.units.filter(o => o.hp > 0 && o !== u && o.side === u.side);
+    const allies = charm ? [] : S.units.filter(o => o.hp > 0 && o !== u && o.side === u.side);
 
     // Người được Hộ vệ: follow = uid (số) hoặc id mẫu; lấy quân cùng phe còn sống gặp trước. Không có thì như Lao vào.
     let ward = null;
@@ -150,8 +162,9 @@ Object.assign(Core, (() => {
     function score(fc, tg, x, y, extra) {
       const e = expect(fc, u.hp, tg.hp), risk = tileRisk(x, y, tg, e.kill, Math.max(0, u.hp - e.taken)) * (1 - e.die);
       const guard = wards.length ? guardOf(tg) * e.kill : 0;
-      const parts = { dealt: e.dealt, kill: e.kill, taken: e.taken, die: e.die, risk, guard };
-      return { score: W.damage * e.dealt + W.kill * e.kill - W.counter * e.taken - wDeath * e.die - wTile * risk + W.guard * guard - (extra || 0), parts };
+      const wake = Core.canAct(tg) ? 0 : e.touch;   // đánh quân đang Ngủ mà không hạ được → nó tỉnh, lượt sau đánh lại
+      const parts = { dealt: e.dealt, kill: e.kill, taken: e.taken, die: e.die, risk, guard, wake };
+      return { score: W.damage * e.dealt + W.kill * e.kill - W.counter * e.taken - wDeath * e.die - wTile * risk + W.guard * guard - W.wake * wake - (extra || 0), parts };
     }
 
     let best = null, canHit = false;
@@ -234,8 +247,9 @@ Object.assign(Core, (() => {
       // Đăng/Linh: ô tiến tới có rủi ro thì lùi về ô an toàn nhất (hòa thì ô tiến tới, rồi ô hiện tại).
       if (lord && risk0(fb) > 0) fb = safest([fb, ...withHere(stops)]);
     }
+    // Mê hoặc: đánh được thì luôn đánh (kể cả khi thiệt), không thì tiến về đồng đội gần nhất.
     const fbScore = -wTile * risk0(fb), w8 = wake ? { wake: true } : {};
-    if (best && best.score - fbScore > minScore) return plan(best.x, best.y, best, Object.assign({ score: best.score }, w8));
+    if (best && (charm || best.score - fbScore > minScore)) return plan(best.x, best.y, best, Object.assign({ score: best.score }, w8));
     return plan(fb[0], fb[1], null, Object.assign({ score: fbScore }, w8));
   }
 
@@ -320,7 +334,7 @@ Object.assign(Core, (() => {
       const uH = Core.heightAt(S, u.x, u.y), gH = Core.heightAt(S, tg.x, tg.y);
       if (!w || !withWeapon(u, w, () => Core.inRange(u, d, Core.rangeBonus(u, uH, gH)))) return { ok: false, error: 'ngoài tầm' };
       u.weapon = w; if (u.inventory) { const i = u.inventory.indexOf(w); if (i > 0) { u.inventory.splice(i, 1); u.inventory.unshift(w); } }
-      const combat = Core.fight(u, tg, Object.assign({}, ctx, { distance: d, atkTerrain: Core.terrainOf(S, u.x, u.y, data), defTerrain: Core.terrainOf(S, tg.x, tg.y, data), atkH: uH, defH: gH }));
+      const combat = Core.fight(u, tg, Object.assign({ phase: S.phase, noStatus: !!(S.rules && S.rules.noStatus), data }, ctx, { distance: d, atkTerrain: Core.terrainOf(S, u.x, u.y, data), defTerrain: Core.terrainOf(S, tg.x, tg.y, data), atkH: uH, defH: gH }));
       // EXP / lên cấp / hạng vũ khí (39-level): chỉ phe ta nhận (quân ta do AI điều khiển, hoặc quân ta phản đòn khi bị địch đánh).
       return { ok: true, combat, growth: Core.awardCombat(u, tg, combat, data, Core.growthRng(ctx)) };
     }

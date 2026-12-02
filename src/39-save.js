@@ -202,6 +202,7 @@ const Save = (() => {
       if (env.kind === 'suspend') {
         const S = unpackBattle(env.battle);
         for (const u of S.units) if (!data.units.templates[u.tpl]) throw new Error(`mẫu đơn vị lạ '${u.tpl}'`);
+        for (const u of S.units) for (const x of u.statuses || []) if (!(x && data.status && data.status.statuses[x.id] && Number.isInteger(x.turns))) throw new Error(`trạng thái lạ '${x && x.id}'`);   // tuần 8
         return { ok: true, C, S, rng: env.rng >>> 0, chapter: chapterOf(C, data), resumed: true };
       }
       const r = startChapter(C, data);

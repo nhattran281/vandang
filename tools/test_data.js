@@ -2,10 +2,10 @@
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const ROOT = path.dirname(__dirname);
 const src = f => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8');
-const { Core, Play } = vm.runInNewContext(['34-core.js', '36-combat.js', '36-play.js', '37-skills.js', '38-ai.js', '39-level.js'].map(src).join('\n') + '\n({ Core, Play })', {});
+const { Core, Play } = vm.runInNewContext(['34-core.js', '35-status.js', '36-combat.js', '36-play.js', '37-skills.js', '38-ai.js', '39-level.js'].map(src).join('\n') + '\n({ Core, Play })', {});
 const eq = (a, b) => assert.strictEqual(JSON.stringify(a), JSON.stringify(b)); // đối tượng từ vm khác realm nên so qua JSON
 const rd = p => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
-const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), ai: rd('data/ai.json'), maps: {} };
+const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), status: rd('data/status.json'), ai: rd('data/ai.json'), maps: {} };
 for (const f of fs.readdirSync(path.join(ROOT, 'data/maps'))) if (f.endsWith('.json')) { const m = rd('data/maps/' + f); DATA.maps[m.id] = m; }
 const clone = o => JSON.parse(JSON.stringify(o));
 const T = DATA.units.templates;
@@ -92,7 +92,7 @@ t('Ma da chờ tầm: người còn xa thì đứng yên; tới mép nước th�
 // ---------- Cơ chế riêng của quái: chỉ dữ liệu, tuần 8 ----------
 t('cơ chế quái ghi trong dữ liệu, chưa chạy (live: false, tuần 8): Ma da kéo + ẩn nước, trành tiếp sức Hùm tinh, Ma đè gây Ngủ', () => {
   const TT = DATA.units.traitTypes, types = id => (T[id].traits || []).map(x => x.type);
-  for (const k in TT) if (k !== '_doc') { assert.strictEqual(TT[k].live, false, k); assert.strictEqual(TT[k].tuan, 8, k); }
+  for (const k in TT) if (k !== '_doc') { assert.strictEqual(TT[k].live, k === 'gay_trang_thai', k); assert.strictEqual(TT[k].tuan, 8, k); }   // tuần 8 mục 1: gay_trang_thai chạy thật
   eq(types('ma_da'), ['keo_nuoc', 'an_nuoc']); eq(types('ma_tranh'), ['tiep_suc']); eq(types('ma_de'), ['gay_trang_thai']);
   const tr = T.ma_tranh.traits[0], de = T.ma_de.traits[0];
   eq([tr.to, tr.stats], ['hum_tinh', { str: 2, spd: 2 }]); eq([de.status, de.turns], ['ngu', 2]);
@@ -101,8 +101,9 @@ t('cơ chế quái ghi trong dữ liệu, chưa chạy (live: false, tuần 8): 
   put(S, 'ma_tranh', 'dich', 1, 0); put(S, 'ma_tranh', 'dich', 2, 0);
   assert.strictEqual(h.stats.str, str0); eq(S.units[1].traits, T.ma_tranh.traits);
 });
-t('kỹ năng Cuội: dữ liệu đủ, hiệu ứng ghi nhận (applied: false) chờ tuần 8', () => {
-  for (const ty of ['refresh', 'buff', 'debuff', 'status']) assert.strictEqual(DATA.skills.effects[ty].live, false);
+t('kỹ năng Cuội: dữ liệu đủ; Hát Xẩm (refresh) còn ghi nhận, buff/debuff/trạng thái chạy thật từ tuần 8 mục 1', () => {
+  assert.strictEqual(DATA.skills.effects.refresh.live, false);
+  for (const ty of ['buff', 'debuff', 'status', 'shield']) assert.strictEqual(DATA.skills.effects[ty].live, true);
   const S = mk(['.....']), c = put(S, 'cuoi', 'ta', 1, 0), d = put(S, 'dang', 'ta', 2, 0), e = put(S, 'vien_kiem', 'dich', 4, 0);
   d.done = true;
   const r1 = Core.useSkill(S, c, 'hat_xam', 2, 0, DATA, { seed: 1 }); assert.ok(r1.ok); eq(r1.effects.map(x => [x.type, x.applied]), [['refresh', false]]);

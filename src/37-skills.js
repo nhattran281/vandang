@@ -3,7 +3,8 @@
 // Dữ liệu: data/skills.json. Đơn vị (makeUnit) có u.skills [id], u.res {tàiNguyên: còn}, u.resMax {tàiNguyên: tối đa}.
 // Kỹ năng thay cho hành động Đánh: phần chơi gọi Core.useSkill rồi đặt u.done = true như khi đánh.
 // Hiệu ứng: 'damage' và 'heal' (tuần 4) chạy thật (dùng Core.fight: công thức + khắc chế 36-combat, 1 đòn, không phản đòn).
-// Các loại còn lại (status, push, light, ignite, shield, refresh, buff, debuff) chỉ ghi nhận vào kết quả (applied: false) — làm thật ở tuần 8.
+// Tuần 8 mục 1: status / buff / debuff / shield gắn trạng thái thật (35-status, data/status.json); luật chương noStatus chặn 6 trạng thái GDD 2.7.
+// Các loại còn lại (push, light, ignite, refresh) vẫn chỉ ghi nhận (applied: false) — làm ở các mục sau của tuần 8.
 Object.assign(Core, (() => {
   const FOES = { ta: ['dich'], dich: ['ta', 'npc'], npc: ['dich'] };   // giống 36-play.js
   const TARGETS = ['enemy', 'ally', 'tile'];
@@ -61,7 +62,7 @@ Object.assign(Core, (() => {
   function withWeapon(u, w, fn) { const o = u.weapon; u.weapon = w; try { return fn(); } finally { u.weapon = o; } }
   // Ngữ cảnh trận cho đòn kỹ năng: 1 đòn, không phản đòn.
   function ctxOf(S, u, tg, data, ctx) {
-    return Object.assign({ mode: S.mode || 'casual' }, ctx, { distance: dist(u.x, u.y, tg.x, tg.y), atkTerrain: Core.terrainOf(S, u.x, u.y, data), defTerrain: Core.terrainOf(S, tg.x, tg.y, data), noCounter: true, noDouble: true });
+    return Object.assign({ mode: S.mode || 'casual', phase: S.phase, noStatus: !!(S.rules && S.rules.noStatus), data }, ctx, { distance: dist(u.x, u.y, tg.x, tg.y), atkTerrain: Core.terrainOf(S, u.x, u.y, data), defTerrain: Core.terrainOf(S, tg.x, tg.y, data), noCounter: true, noDouble: true });
   }
 
   // Hồi máu (chốt tuần 4, bản tối thiểu): lượng hồi = Phép + mt, không trượt, kẹp HP tối đa. Trả về số HP hồi thực.
@@ -90,7 +91,9 @@ Object.assign(Core, (() => {
     if (!canAfford(u, id, data)) return { ok: false, code: 'noRes', error: `không đủ tài nguyên ${k.resource}` };
     if (!skillTargets(S, u, id, data).some(t => t.x === x && t.y === y)) return { ok: false, code: 'badTarget', error: `ô (${x},${y}) không phải mục tiêu hợp lệ của ${id}` };
     u.res[k.resource] -= k.cost;
-    const tg = Core.unitAt(S, x, y), tileT = Core.terrainOf(S, x, y, data);
+    // Một RNG cho cả lần dùng: đòn sát thương (Core.fight) rồi xác suất trạng thái (1RN) theo thứ tự hiệu ứng → tất định theo seed.
+    ctx = Object.assign({}, ctx); if (!ctx.rng) ctx.rng = Core.rng(ctx.seed != null ? ctx.seed : 1);
+    const tg = Core.unitAt(S, x, y), tileT = Core.terrainOf(S, x, y, data), sOpts = { phase: S.phase, noStatus: !!(S.rules && S.rules.noStatus) };
     let combat = null, hit = true;
     const effects = [];
     for (const e of k.effects) {
@@ -109,7 +112,15 @@ Object.assign(Core, (() => {
         continue;
       }
       const rec = Object.assign({}, e, { target: tg ? tg.uid : null, x, y, applied: live }); delete rec.if;
-      if (!passes(e.if, tg, tileT, hit) || (tg && tg.hp <= 0 && e.type !== 'ignite' && e.type !== 'light')) { rec.skipped = true; rec.applied = false; }
+      if (!passes(e.if, tg, tileT, hit) || (tg && tg.hp <= 0 && e.type !== 'ignite' && e.type !== 'light')) { rec.skipped = true; rec.applied = false; effects.push(rec); continue; }
+      const spec = data.status && Core.effectToStatus(e, data);
+      if (spec) {   // trạng thái / chỉ số tạm (tuần 8): buff có radius → mọi đồng minh còn sống của u trong bán kính quanh ô đích
+        const who = e.radius ? S.units.filter(o => o.hp > 0 && !hostile(u, o) && dist(o.x, o.y, x, y) <= e.radius) : tg ? [tg] : [];
+        if (e.chance != null && !(Math.floor(ctx.rng() * 100) < e.chance)) { rec.applied = false; rec.roll = 'miss'; effects.push(rec); continue; }
+        rec.statuses = who.map(o => Core.applyStatus(o, spec, data, sOpts)).filter(Boolean);
+        rec.applied = rec.statuses.some(v => v.kind !== 'blocked');
+        if (!rec.applied && rec.statuses.length) rec.blocked = rec.statuses[0].why;
+      } else if (['status', 'buff', 'debuff', 'shield'].includes(e.type)) rec.applied = false;   // thiếu data/status.json (test cũ): chỉ ghi nhận
       effects.push(rec);
     }
     return { ok: true, skill: id, cost: k.cost, resource: k.resource, left: u.res[k.resource], x, y, target: tg ? tg.uid : null, combat, effects };

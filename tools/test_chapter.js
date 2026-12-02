@@ -4,10 +4,10 @@
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const ROOT = path.dirname(__dirname);
 const src = f => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8');
-const { Core, Play, Save, I18N, Txt } = vm.runInNewContext(['05-i18n.js', '34-core.js', '36-combat.js', '36-play.js', '37-skills.js', '38-ai.js', '39-level.js', '39-save.js'].map(src).join('\n') + '\n({ Core, Play, Save, I18N, Txt })', {});
+const { Core, Play, Save, I18N, Txt } = vm.runInNewContext(['05-i18n.js', '34-core.js', '35-status.js', '36-combat.js', '36-play.js', '37-skills.js', '38-ai.js', '39-level.js', '39-save.js'].map(src).join('\n') + '\n({ Core, Play, Save, I18N, Txt })', {});
 const eq = (a, b, m) => assert.strictEqual(JSON.stringify(a), JSON.stringify(b), m);
 const rd = p => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
-const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), ai: rd('data/ai.json'), chapters: rd('data/chapters.json'), maps: {}, i18n: { vi: rd('data/i18n/vi.json'), en: rd('data/i18n/en.json') } };
+const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), status: rd('data/status.json'), ai: rd('data/ai.json'), chapters: rd('data/chapters.json'), maps: {}, i18n: { vi: rd('data/i18n/vi.json'), en: rd('data/i18n/en.json') } };
 I18N.load(DATA.i18n); I18N.setLang('vi');
 for (const f of fs.readdirSync(path.join(ROOT, 'data/maps'))) if (f.endsWith('.json')) { const m = rd('data/maps/' + f); DATA.maps[m.id] = m; }
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
@@ -168,13 +168,15 @@ function sim(seed, mode, opts) {
   const C = Save.newCampaign(DATA, { mode: mode || 'casual', seed }); C.chapter = opts.chapter || 0;
   const r = Save.startChapter(C, DATA), S = r.S, rng = Core.rng(r.seed), log = [], kills = {}, hits = {}, noSkills = !!(S.rules && S.rules.noSkills);
   if (opts.ai) for (const u of S.units) if (u.side === 'ta') u.ai = { type: opts.ai };
-  let out = null;
+  let out = null; const stat = { slept: 0, dot: 0, on: {} };
   const fallen = () => S.units.filter(u => u.hp <= 0 && !u.escaped).map(u => u.tpl + ':' + u.side);
   loop: for (S.turn = 1; S.turn <= 30; S.turn++) for (const side of ['ta', 'dich', 'npc']) {
     S.phase = side; for (const u of S.units) if (u.side === side) u.done = false;
+    for (const e of Core.statusPhaseStart(S, side)) if (e.kind === 'dot') stat.dot += e.amount;   // trạng thái (tuần 8): Bỏng trừ HP, Ngủ mất lượt — như Play.startPhase
     if ((out = Core.outcome(S))) break loop;
     for (const u of S.units.filter(o => o.side === side)) {
       if (u.hp <= 0) continue;
+      if (u.done) { stat.slept++; continue; }   // Ngủ: mất lượt
       const p = Core.planTurn(S, u, DATA);
       assert.ok(Core.canStopAt(Core.reachable(S, u, DATA), p.x, p.y), `seed ${seed}: ô đứng lỗi`);
       if (noSkills) assert.ok(!p.action || p.action.type !== 'skill', `seed ${seed}: dùng kỹ năng ở chương noSkills`);
@@ -187,10 +189,12 @@ function sim(seed, mode, opts) {
       if (res && res.combat) for (const st of res.combat.strikes) if (st.hit && st.damage > 0) { const f = S.units.find(x => x.uid === st.from); hits[f.side] = (hits[f.side] || 0) + st.damage; }
       log.push([S.turn, u.uid, p.x, p.y, a ? a.type : '-', res && res.combat ? res.combat.strikes.map(s => s.damage) : []]);
       const pos = S.units.filter(o => o.hp > 0).map(o => o.x + ',' + o.y); assert.strictEqual(new Set(pos).size, pos.length, `seed ${seed}: chồng ô`);
+      if (res && res.combat) for (const st of res.combat.strikes) { if (st.woke) stat.woke = (stat.woke || 0) + 1; for (const e of st.effects || []) if (e.status && e.status.kind !== 'blocked') stat.on[e.status.id] = (stat.on[e.status.id] || 0) + 1; }
       if ((out = Core.outcome(S))) break loop;
     }
+    Core.statusPhaseEnd(S, side);
   }
-  return { result: out ? (out.win ? 'ta' : 'dich') : 'hoa', type: out && out.type, turns: Math.min(S.turn, 30), fallen: fallen(), log, kills, hits };
+  return { stat, result: out ? (out.win ? 'ta' : 'dich') : 'hoa', type: out && out.type, turns: Math.min(S.turn, 30), fallen: fallen(), log, kills, hits };
 }
 t('AI vs AI 100 trận trên Ch.1: không lỗi, không kỹ năng, tất định theo seed; in tỷ lệ thắng, số lượt, ai hay ngã', () => {
   const tally = { ta: 0, dich: 0, hoa: 0 }, types = {}, fall = {}, turns = [], kills = {}, dmg = {};
@@ -292,8 +296,8 @@ t('Ch.3 địch theo phiếu: Hùm tinh giữ hang (bán kính 2), 4 Ma trành c
   for (const u of tr.filter(u => u.x >= 9)) assert.strictEqual(Core.heightAt(S, u.x, u.y), 2);
   for (const u of tr.filter(u => u.x <= 3)) assert.ok('=.'.includes(Core.tile(S, u.x, u.y).c), 'trành đứng trên lối mòn');
   eq(E.filter(u => u.tpl === 'ma_de').map(u => u.ai.type).sort(), ['cho_tam', 'ho_ve']);
-  // Chờ tuần 8: trành chưa tiếp sức cho Hùm tinh (chỉ số = bảng class), Ma đè chưa gây Ngủ.
-  eq(h.stats, Core.statsOf(DATA.units.templates.hum_tinh, DATA, h.lv)); eq(DATA.units.traitTypes.tiep_suc.live, false); eq(DATA.units.traitTypes.gay_trang_thai.live, false);
+  // Chờ tuần 8: trành chưa tiếp sức cho Hùm tinh (chỉ số = bảng class); Ma đè gây Ngủ đã chạy (tuần 8 mục 1).
+  eq(h.stats, Core.statsOf(DATA.units.templates.hum_tinh, DATA, h.lv)); eq(DATA.units.traitTypes.tiep_suc.live, false); eq(DATA.units.traitTypes.gay_trang_thai.live, true);   // tuần 8 mục 1: Ma đè gây Ngủ chạy thật
 });
 t('Ch.3 map C: hang trên cao (2 bậc) chỉ lên qua 2 dốc; lối mòn Tây hẹp 1 ô giữa rừng; sườn Đông cao hơn rừng (nỏ +1 tầm)', () => {
   const m = DATA.maps.rung_co_thu, from = [4, 13], lair = [5, 1], S = Core.loadMap(m, DATA);

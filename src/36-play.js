@@ -24,6 +24,10 @@
 // P.levelUp (tuần 5): { list: growth.levels + growth.ranks, t } — bảng "Lên cấp" sau trận; chạm (Play.tap / dismissLevel) hoặc hết LEVEL_TIME thì đóng.
 //   Trong lúc hiện bảng, mọi thứ khác tạm dừng (busy). P.lastGrowth = growth log gần nhất (39-level).
 // S.phase: 'ta' | 'dich' | 'npc'. Hết lượt NPC thì sang lượt ta mới (S.turn + 1).
+// Trạng thái (tuần 8 mục 1, 35-status): startPhase gọi Core.statusPhaseEnd (phe vừa xong) rồi Core.statusPhaseStart (phe mới: Bỏng trừ HP,
+//   Ngủ mất lượt). Quân bị Mê hoặc: đầu lượt phe nó, máy điều khiển (planTurn đánh đồng đội gần nhất); phe ta thì chạy trước khi người chơi
+//   điều khiển (P.auto = true, P.mode 'may'). P.sfx = [{ uid, id, kind: 'on'|'up'|'off'|'dot'|'skip'|'blocked', amount?, t }]: sự kiện trạng thái
+//   cho phần vẽ (nhãn nổi); t tăng bằng dt, hết SFX_TIME thì bỏ — chỉ để hiển thị, không ảnh hưởng logic hay RNG.
 // P.ff (tuần 6): tốc độ phát lượt Địch/NPC — 1 · 2 · 4 · 0 = bỏ qua hoạt ảnh. Chỉ nhân dt cho băng chữ, đi, trận, nghỉ giữa quân;
 //   không đổi thứ tự tính toán hay số lần gọi RNG, nên kết quả trận như nhau ở mọi tốc độ. Bảng Lên cấp không bị tua.
 // Hoạt ảnh hiển thị (54-anim.js, GSAP Timeline) tua theo đồng hồ của Play (P.anim.t, P.battle.t); file này không dùng GSAP.
@@ -56,12 +60,13 @@ const Play = (() => {
     const strikes = res.strikes.map(s => { const stop = hitStop(s), b = { t0: t, ti: t + IMPACT, stop, len: STRIKE_TIME + stop, shake: shakeOf(s) }; t += b.len; return b; });
     return { strikes, tKO: t, dur: t + (res.outcome ? KO_TIME : 0) + END_TIME };
   }
+  const SFX_TIME = 1.4;    // nhãn trạng thái nổi trên đầu quân (giây)
   const SPEEDS = [1, 2, 4, 0];   // nút tua lượt địch: x1 → x2 → x4 → bỏ qua → x1
   const SKIP_STEPS = 600;        // bỏ qua: tối đa số bước update trong một khung hình
 
   function create(S, data, seed) {
     const P = { S, data, mode: 'cho', unit: null, R: null, target: null, path: null, anim: null, undo: null, banner: null, queue: [], gap: 0, ver: 0,
-      rng: Core.rng(seed != null ? seed : 1), targets: [], foe: null, skills: [], skill: null, sTargets: [], sAim: null, sfc: null, note: null, fc: null, wpns: [], wpn: null, battle: null, cast: null, lastFight: null, over: null, act: null, lastPlan: null, lastAct: null, levelUp: null, lastGrowth: null, ff: 1 };
+      rng: Core.rng(seed != null ? seed : 1), targets: [], foe: null, skills: [], skill: null, sTargets: [], sAim: null, sfc: null, note: null, fc: null, wpns: [], wpn: null, battle: null, cast: null, lastFight: null, over: null, act: null, lastPlan: null, lastAct: null, levelUp: null, lastGrowth: null, ff: 1, auto: false, sfx: [] };
     P.banner = { side: 'ta', turn: S.turn, t: 0, dur: BANNER_TIME };
     return P;
   }
@@ -69,6 +74,20 @@ const Play = (() => {
   // Quân có nhận lệnh được không: quân ta, còn sống, chưa đi, đang lượt ta.
   const ready = (P, u) => !!(u && u.side === 'ta' && u.hp > 0 && !u.done && P.S.phase === 'ta');
   const busy = P => !!(P.over || P.levelUp || P.banner || P.anim || P.battle || P.cast || P.mode === 'may');
+  // Máy đang điều khiển: lượt Địch/NPC, hoặc quân ta bị Mê hoặc chạy đầu lượt ta (P.auto).
+  const machine = P => P.S.phase !== 'ta' || P.auto;
+  // Ghi sự kiện trạng thái cho phần vẽ (nhãn nổi). Không ảnh hưởng logic.
+  function pushSfx(P, list) { for (const e of list || []) if (e) P.sfx.push(Object.assign({ t: 0 }, e)); if (list && list.length) P.ver++; }
+  // Sự kiện trạng thái trong kết quả trận / kỹ năng (nhật ký đòn: woke, effects[].status; kỹ năng: effects[].statuses).
+  function statusEvents(res, effects) {
+    const out = [];
+    for (const s of (res && res.strikes) || []) {
+      for (const id of s.woke || []) out.push({ uid: s.to, id, kind: 'off' });
+      for (const e of s.effects || []) if (e.status) out.push(e.status);
+    }
+    for (const e of effects || []) for (const v of e.statuses || []) out.push(v);
+    return out;
+  }
 
   function clearSel(P) { P.mode = 'cho'; P.unit = null; P.R = null; P.target = null; P.path = null; P.undo = null; P.targets = []; P.foe = null; P.fc = null; P.wpns = []; P.wpn = null; clearSkill(P); P.ver++; }
   function clearSkill(P) { P.skills = []; P.skill = null; P.sTargets = []; P.sAim = null; P.sfc = null; }
@@ -157,7 +176,8 @@ const Play = (() => {
   // Ngữ cảnh cho Core.forecast / Core.fight: khoảng cách, ô địa hình hai bên, RNG có seed của trận, chế độ tử vong.
   function ctxOf(P, a, d) {
     const S = P.S, data = P.data;
-    return { distance: dist(a, d), atkTerrain: Core.terrainOf(S, a.x, a.y, data), defTerrain: Core.terrainOf(S, d.x, d.y, data), atkH: Core.heightAt(S, a.x, a.y), defH: Core.heightAt(S, d.x, d.y), rng: P.rng, mode: S.mode || 'casual' };
+    return { distance: dist(a, d), atkTerrain: Core.terrainOf(S, a.x, a.y, data), defTerrain: Core.terrainOf(S, d.x, d.y, data), atkH: Core.heightAt(S, a.x, a.y), defH: Core.heightAt(S, d.x, d.y), rng: P.rng, mode: S.mode || 'casual',
+      phase: S.phase, noStatus: !!(S.rules && S.rules.noStatus), data };   // trạng thái (tuần 8): đếm lượt + luật chương
   }
   // Menu → Đánh: sang chọn mục tiêu (nếu có ai trong tầm).
   function attack(P) {
@@ -205,11 +225,12 @@ const Play = (() => {
   }
   function endBattle(P) {
     const b = P.battle; P.battle = null; P.lastFight = b.res; clearSel(P);
+    pushSfx(P, statusEvents(b.res, b.effects));
     showGrowth(P, b.growth);
     const o = b.res.outcome;
     if (o && o.gameOver) { P.over = { win: false, type: 'lord', uid: o.uid, side: 'dich', turns: P.S.turn }; P.ver++; return; }
     if (checkWin(P)) return;
-    if (P.S.phase !== 'ta') { P.mode = 'may'; P.gap = GAP_TIME; return; }   // trận của quân máy: đi tiếp quân sau
+    if (machine(P)) { P.mode = 'may'; P.gap = GAP_TIME; return; }   // trận của quân máy: đi tiếp quân sau
     if (!left(P)) endTurn(P);
   }
   // Ảnh chụp phát lại tại thời điểm hiện tại, cho phần vẽ: HP đang hiện, đòn đang chạy, số bay lên, quân đang rút lui.
@@ -290,9 +311,10 @@ const Play = (() => {
   }
   function endCast(P) {
     const c = P.cast; P.cast = null; P.ver++;
+    pushSfx(P, statusEvents(null, c.effects));
     showGrowth(P, c.growth);
     if (checkWin(P)) return;
-    if (P.S.phase !== 'ta') { P.mode = 'may'; P.gap = GAP_TIME; return; }   // kỹ năng của quân máy: đi tiếp quân sau
+    if (machine(P)) { P.mode = 'may'; P.gap = GAP_TIME; return; }   // kỹ năng của quân máy: đi tiếp quân sau
     if (!left(P)) endTurn(P);
   }
 
@@ -303,9 +325,11 @@ const Play = (() => {
   }
   function startPhase(P, side) {
     const S = P.S;
+    pushSfx(P, Core.statusPhaseEnd(S, S.phase));   // cuối lượt phe vừa xong: trừ thời hạn trạng thái
     if (side === 'ta') { S.turn++; for (const u of S.units) u.done = false; }
     else for (const u of S.units) if (u.side === side) u.done = false;
-    S.phase = side; P.ver++;
+    S.phase = side; P.ver++; P.auto = false;
+    pushSfx(P, Core.statusPhaseStart(S, side));   // đầu lượt: Bỏng trừ HP, Ngủ mất lượt (u.done)
     // Sang phe khác = mọi quân ta đã xong lượt: xét thắng/thua ngay (tuần 6 mục 3). Không có bước này thì khi địch + NPC đã hết,
     // phe trống bị bỏ qua và lượt ta mới xoá cờ done trước khi kịp xét → 'area' / 'reach' không bao giờ thoả (bot kẹt Ch.2).
     if (side !== 'ta' && checkWin(P)) return;
@@ -313,6 +337,8 @@ const Play = (() => {
     if (side !== 'ta' && !units.length) return startPhase(P, ORDER[(ORDER.indexOf(side) + 1) % 3]); // phe trống: bỏ qua
     P.banner = { side, turn: S.turn, t: 0, dur: BANNER_TIME };
     P.mode = side === 'ta' ? 'cho' : 'may'; P.queue = side === 'ta' ? [] : units.map(u => u.uid); P.gap = 0;
+    // Quân ta bị Mê hoặc (tuần 8): máy cho nó đánh đồng đội trước, xong mới trả quyền cho người chơi.
+    if (side === 'ta') { const ch = units.filter(u => !u.done && Core.charmed(u)); if (ch.length) { P.auto = true; P.mode = 'may'; P.queue = ch.map(u => u.uid); } }
   }
 
   // ----- Quân máy (tuần 4): Core.planTurn (38-ai.js) chọn ô đứng + hành động; đi xong mới đánh. -----
@@ -371,15 +397,18 @@ const Play = (() => {
     if (P.over) return;
     if (P.levelUp) { P.levelUp.t += dt0; if (P.levelUp.t >= P.levelUp.dur) dismissLevel(P); return; }
     const dt = dt0 * scaleOf(P);
+    if (P.sfx.length) { for (const e of P.sfx) e.t += dt0; P.sfx = P.sfx.filter(e => e.t < SFX_TIME); }   // nhãn trạng thái (chỉ hiển thị)
     if (P.battle) { P.battle.t += dt; if (P.battle.t >= P.battle.dur) endBattle(P); return; }
     if (P.cast) { P.cast.t += dt; if (P.cast.t >= P.cast.dur) endCast(P); return; }
     if (!P.anim && checkWin(P)) return;
     if (P.banner) { P.banner.t += dt; if (P.banner.t >= P.banner.dur) { P.banner = null; P.ver++; } return; }
+    // Lượt ta mà mọi quân ta còn sống đều mất lượt (Ngủ): tự hết lượt.
+    if (P.S.phase === 'ta' && P.mode === 'cho' && !P.auto && !left(P) && P.S.units.some(u => u.side === 'ta' && u.hp > 0)) { endTurn(P); return; }
     const a = P.anim;
     if (a) {
       a.t += dt; if (a.t < a.dur) return;
       P.anim = null; P.ver++;
-      if (P.S.phase === 'ta') P.mode = 'menu'; else P.gap = GAP_TIME;
+      if (!machine(P)) P.mode = 'menu'; else P.gap = GAP_TIME;
       return;
     }
     if (P.mode !== 'may') return;
@@ -388,10 +417,12 @@ const Play = (() => {
     if (P.act) { const { u, a } = P.act; P.act = null; if (act(P, u, a)) return; }   // đi xong → đánh
     while (P.queue.length) {
       const id = P.queue.shift(), u = S.units.find(o => o.uid === id); if (!u || u.hp <= 0) continue;
+      if (!Core.canAct(u)) { u.done = true; continue; }   // Ngủ: mất lượt (statusPhaseStart đã đánh dấu)
       u.done = true; const plan = Core.planTurn(S, u, P.data); P.lastPlan = plan; if (plan.wake) u.awake = true;
       if (plan.path.length > 1) { P.act = plan.action ? { u, a: plan.action } : null; walk(P, u, plan.path); P.ver++; return; }
       if (plan.action && act(P, u, plan.action)) return;
     }
+    if (P.auto) { P.auto = false; P.mode = 'cho'; P.ver++; if (!left(P)) endTurn(P); return; }   // xong quân ta bị Mê hoặc → người chơi điều khiển
     startPhase(P, ORDER[(ORDER.indexOf(S.phase) + 1) % 3]);
   }
 
@@ -404,6 +435,8 @@ const Play = (() => {
   }
 
   const left = P => P.S.units.filter(u => ready(P, u)).length;
+  // Quân đang mang trạng thái (cho phần vẽ / bảng thông tin): [{ id, turns, amount? }].
+  const statusesOf = u => (u && u.statuses || []).map(s => ({ id: s.id, turns: s.turns, amount: s.amount }));
 
-  return { create, canSkill, skillList, skillMenu, pickSkill, aimSkill, confirmSkill, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, beats, castBeats, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
+  return { create, statusesOf, SFX_TIME, machine, canSkill, skillList, skillMenu, pickSkill, aimSkill, confirmSkill, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, beats, castBeats, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
 })();

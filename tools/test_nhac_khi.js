@@ -5,9 +5,9 @@
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const ROOT = path.dirname(__dirname);
 const src = f => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8');
-const { Core, Play, Save } = vm.runInNewContext(['34-core.js', '36-combat.js', '36-play.js', '37-skills.js', '38-ai.js', '39-level.js', '39-save.js'].map(src).join('\n') + '\n({ Core, Play, Save })', {});
+const { Core, Play, Save } = vm.runInNewContext(['34-core.js', '35-status.js', '36-combat.js', '36-play.js', '37-skills.js', '38-ai.js', '39-level.js', '39-save.js'].map(src).join('\n') + '\n({ Core, Play, Save })', {});
 const rd = p => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
-const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), ai: rd('data/ai.json'), chapters: rd('data/chapters.json'), maps: {} };
+const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), status: rd('data/status.json'), ai: rd('data/ai.json'), chapters: rd('data/chapters.json'), maps: {} };
 for (const f of fs.readdirSync(path.join(ROOT, 'data/maps'))) if (f.endsWith('.json')) { const m = rd('data/maps/' + f); DATA.maps[m.id] = m; }
 const eq = (a, b, m) => assert.strictEqual(JSON.stringify(a), JSON.stringify(b), m);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -132,7 +132,8 @@ t('Hộ (không sát thương): dùng lên đồng đội kề bên → không c
   eq(P.sTargets.map(t => t.unit.tpl).sort(), ['dang', 'linh']);
   Play.tap(P, 0, 0); assert.strictEqual(P.sfc.damage, null); Play.tap(P, 0, 0);
   assert.ok(!P.battle); assert.ok(d.done); assert.strictEqual(d.res.dau_den, 5);
-  assert.ok(P.note && P.note.skill === 'ho' && P.note.effects[0].type === 'shield' && P.note.effects[0].applied === false); assert.strictEqual(P.note.effects[0].target, l.uid);
+  assert.ok(P.note && P.note.skill === 'ho' && P.note.effects[0].type === 'shield' && P.note.effects[0].applied === true); assert.strictEqual(P.note.effects[0].target, l.uid);
+  eq(l.statuses.map(s => [s.id, s.amount]), [['khien', 5]]);   // tuần 8 mục 1: Khiên gắn thật
 });
 t('thiếu tài nguyên: kỹ năng xám, không chọn được; hết quân ta chưa đi thì tự sang lượt địch', () => {
   const { S, d, l } = board(); l.done = true; d.res.dau_den = 1; const P = mkP(S); toMenu(P, 0, 1); Play.skillMenu(P);
@@ -144,12 +145,14 @@ t('thiếu tài nguyên: kỹ năng xám, không chọn được; hết quân ta
   for (let i = 0; i < 200 && P.cast; i++) Play.update(P, 1 / 60);
   assert.ok(!P.cast); assert.strictEqual(S.phase, 'dich');
 });
-t('Cuội: Nói Phét (địch tầm 1–3) qua menu → ghi nhận −20 Trúng; Hát Xẩm cần đồng đội kề bên', () => {
+t('Cuội: Nói Phét (địch tầm 1–3) qua menu → −20 Trúng gắn thật (tuần 8), Mê hoặc theo 25%; Hát Xẩm cần đồng đội kề bên', () => {
   const S = mk(['......', '......']), c = put(S, 'cuoi', 'ta', 0, 0), e = put(S, 'vien_kiem', 'dich', 3, 0); c.stats.mov = 0; put(S, 'dang', 'ta', 5, 1);
   const P = mkP(S); toMenu(P, 0, 0); Play.skillMenu(P);
   eq(P.skills.map(k => [k.id, k.ok]), [['hat_xam', false], ['noi_phet', true], ['ve_khich', true]]);
   Play.pickSkill(P, 'noi_phet'); Play.tap(P, 3, 0); Play.tap(P, 3, 0);
-  assert.ok(!P.battle); assert.strictEqual(c.res.nhip_dan, 3); eq(P.note.effects.map(x => [x.type, x.applied]), [['debuff', false], ['status', false]]);
+  assert.ok(!P.battle); assert.strictEqual(c.res.nhip_dan, 3); eq(P.note.effects.map(x => [x.type, x.applied || x.roll === 'miss']), [['debuff', true], ['status', true]]);
+  eq(e.statuses.find(s => s.id === 'tru_trung').amount, -20);
+  assert.strictEqual(!!Core.getStatus(e, 'me_hoac'), P.note.effects[1].applied);   // trúng 25% thì gắn Mê hoặc, trượt thì roll: 'miss'
 });
 t('cùng seed → cùng kết quả kỹ năng qua menu và gọi thẳng Core.useSkill', () => {
   const a = board(), P = mkP(a.S); toMenu(P, 0, 1); Play.skillMenu(P); Play.pickSkill(P, 'hoa'); Play.tap(P, 2, 1); Play.tap(P, 2, 1);

@@ -109,6 +109,7 @@ const HUD = {
       this.place(c, (cc, b, xx = sl + pad, ww = pw) => this.forecast(cc, bv.a, bv.d, bv.fc, xx, b, ww, d, bv), bottom, sl + pad, pw, [bv.a, bv.d], P.battle);   // nhớ chỗ suốt một trận
       this.popups(c, bv, d);
     }
+    this.statusMarks(c, P, d); this.statusFx(c, P, d);   // icon trạng thái trên đầu quân + nhãn gắn/hết (tuần 8 mục 1)
     this.skillText(c, P, d);   // chữ / nốt nhạc của hiệu ứng kỹ năng (tuần 7 mục 2; hình 3D ở 57-skillfx)
     if (P.levelUp) this.levelUp(c, P.levelUp, W, H, d);
     else if (P.banner) this.banner(c, P.banner, W, H, d);
@@ -331,11 +332,15 @@ const HUD = {
       [T('fc.crit'), s => s.crit],
     ];
     if (hasUses) rows.push([T('fc.uses'), s => s.uses === null ? dash : s.uses + '/' + (s === A ? wA : wB).maxUses]);
-    // Hiệu ứng khi trúng của vũ khí (vd Sáo trúc −2 Thủ): ghi cạnh dòng khắc chế, kèm "(bản sau)" vì chạy thật ở tuần 8.
-    const onHit = (w, s) => w && w.onHit && s ? T('fc.onHit', { fx: w.onHit.map(e => this.fxText(e)).join(', ') }) + ' ' + T('fc.pending') : '';
+    // Hiệu ứng khi trúng của vũ khí (vd Sáo trúc −2 Thủ): ghi cạnh dòng khắc chế (chạy thật từ tuần 8 mục 1).
+    const onHit = (w, s) => w && w.onHit && s ? T('fc.onHit', { fx: w.onHit.map(e => this.fxText(e)).join(', ') }) : '';
     [[wA, A.canAttack], [wB, D.canCounter]].forEach(([w, ok], i) => { const o = onHit(w, ok); if (o) effs[i] = effs[i] ? effs[i] + ' · ' + o : o; });
+    // Khiên của mỗi bên (tuần 8): ghi dưới tên bên đang có khiên.
+    [[D.absorb, 0], [A.absorb, 1]].forEach(([n, i]) => { if (n) { const o = T('fx.shield', { n }); effs[i] = effs[i] ? effs[i] + ' · ' + o : o; } });
     const effH = effs.some(e => e) ? fs * 1.25 : 0;
-    const h = pad * 2 + fs * 1.3 + fs * 1.15 + effH + rows.length * lh + (bv ? fs * .9 : 0), y = bottom - h;
+    // Hàng icon trạng thái dưới tên (tuần 8 mục 1): trái = bên đánh, phải = bên bị đánh.
+    const stA = Play.statusesOf(a), stB = Play.statusesOf(b), stH = stA.length || stB.length ? fs * 1.15 : 0;
+    const h = pad * 2 + fs * 1.3 + fs * 1.15 + stH + effH + rows.length * lh + (bv ? fs * .9 : 0), y = bottom - h;
     this.panel(c, x, y, w, h);
     const cl = x + w * .2, cm = x + w * .5, cr = x + w * .8, sideOf = u => COL[u.side] || '#fff';
     // Tên + vũ khí
@@ -353,6 +358,7 @@ const HUD = {
     c.textAlign = 'right'; const tB = wB ? Txt.weapon(wB) : dash; c.fillText(tB, x + w - pad, yy, w / 2 - pad - (iB ? isz + ig : 0));
     if (iB) Icons.draw(c, iB, x + w - pad - Math.min(c.measureText(tB).width, w / 2 - pad - isz - ig) - ig - isz, yy - fs * .04, isz, DIM);
     yy += fs * 1.15;
+    if (stH) { this.statusRow(c, stA, x + pad, yy, fs, 'left', w / 2 - pad); this.statusRow(c, stB, x + w - pad, yy, fs, 'right', w / 2 - pad); yy += stH; }
     if (effH) {
       c.font = `600 ${fs * .8}px system-ui, sans-serif`; c.fillStyle = EFF;
       c.textAlign = 'left'; c.fillText(effs[0], x + pad, yy); c.textAlign = 'right'; c.fillText(effs[1], x + w - pad, yy); yy += effH;
@@ -477,6 +483,44 @@ const HUD = {
   },
   _v: null,
   // Toạ độ màn hình (px thiết bị) trên đầu quân u.
+  // ----- Trạng thái (tuần 8 mục 1) -----
+  stDef(id) { return (DATA.status && DATA.status.statuses[id]) || {}; },
+  // Một hàng icon trạng thái + số lượt còn (vd [Bỏng]3), canh trái/phải tại x; hết chỗ thì dừng.
+  statusRow(c, list, x, y, fs, align, maxW) {
+    const s = Math.round(fs * .95), gap = fs * .35; c.font = `700 ${fs * .75}px system-ui, sans-serif`; c.textBaseline = 'top';
+    const items = list.map(st => { const n = String(st.turns); return { st, n, w: s + c.measureText(n).width + 2 }; });
+    let used = 0; const fit = items.filter(it => (used += it.w + gap) <= maxW + gap);
+    let xx = align === 'right' ? x - fit.reduce((a, it) => a + it.w + gap, -gap) : x;
+    for (const it of fit) { const D = this.stDef(it.st.id), col = D.color || '#f2e6cc';
+      Icons.draw(c, D.icon, xx, y, s, col); c.fillStyle = col; c.textAlign = 'left'; c.fillText(it.n, xx + s + 1, y + s * .25); xx += it.w + gap; }
+    c.textAlign = 'left';
+  },
+  // Icon trạng thái nhỏ trên đầu mọi quân đang mang trạng thái (luật "sống": thấy được mà không cần mở bảng).
+  statusMarks(c, P, d) {
+    const S = P.S, s = Math.round(13 * d), gap = 2 * d;
+    for (const u of S.units) {
+      if (u.hp <= 0 || !u.statuses || !u.statuses.length || !Core.inside(S, u.x, u.y)) continue;
+      const [hx, hy] = this.headOf(u), L = u.statuses.slice(0, 4), w = L.length * (s + gap) - gap;
+      L.forEach((st, i) => { const D = this.stDef(st.id); Icons.drawOutlined(c, D.icon, hx - w / 2 + i * (s + gap), hy - s - 2 * d, s, D.color || '#f2e6cc'); });
+    }
+  },
+  // Nhãn nổi khi gắn / hết / Bỏng trừ máu / mất lượt (P.sfx của Play, mỗi sự kiện sống Play.SFX_TIME giây).
+  statusFx(c, P, d) {
+    const per = {}, TT = Play.SFX_TIME || 1.4;
+    for (const e of P.sfx || []) {
+      const u = P.S.units.find(o => o.uid === e.uid); if (!u || !Core.inside(P.S, u.x, u.y)) continue;
+      const k = per[e.uid] = (per[e.uid] || 0) + 1, D = this.stDef(e.id), name = Txt.status(e.id);
+      const text = e.kind === 'off' ? T('status.off', { name }) : e.kind === 'dot' ? T('status.dot', { name, n: e.amount }) : e.kind === 'skip' ? T('status.skip') : e.kind === 'blocked' ? T('status.blocked') : name;
+      const col = e.kind === 'off' || e.kind === 'blocked' ? 'rgba(220,210,190,.9)' : e.kind === 'dot' ? '#ff7a3a' : D.color || '#f2e6cc';
+      const p = e.t / TT, a = p < .15 ? p / .15 : 1 - Math.max(0, (p - .6) / .4), [sx, hy] = this.headOf(u), y = hy - (30 + 18 * (k - 1)) * d - p * 22 * d;
+      c.globalAlpha = Math.max(0, Math.min(1, a)); c.font = `800 ${13 * d}px system-ui, sans-serif`; c.lineWidth = 4 * d; c.strokeStyle = 'rgba(0,0,0,.85)';
+      const is = 16 * d, has = D.icon && Icons.has(D.icon) && e.kind !== 'skip', tw = c.measureText(text).width, x0 = sx - (tw + (has ? is + 4 * d : 0)) / 2;
+      c.textAlign = 'left'; c.textBaseline = 'middle';
+      if (has) { if (e.kind === 'off') c.globalAlpha *= .6; Icons.drawOutlined(c, D.icon, x0, y - is / 2, is, col); c.globalAlpha = Math.max(0, Math.min(1, a)); }
+      const tx = x0 + (has ? is + 4 * d : 0); c.strokeText(text, tx, y); c.fillStyle = col; c.fillText(text, tx, y);
+      c.globalAlpha = 1; c.textBaseline = 'top';
+    }
+  },
   headOf(u) {
     const v = this._v || (this._v = new THREE.Vector3()), w = tileWorld(G.map, u.x, u.y);
     v.set(w.x, standY(G.map, u.x, u.y) + 3.4, w.z).project(R.cam);
@@ -579,7 +623,8 @@ const HUD = {
     lines.push([T('fc.cost'), T('skill.cost', { n: k.cost, res: Txt.res(k.resource) }) + `  (${(u.res[k.resource] | 0)} → ${(u.res[k.resource] | 0) - k.cost})`, null, 'res.' + k.resource]);
     if (f.heal != null) lines.push([T('fc.heal'), '+' + f.heal + ' HP']);
     const fxE = k.effects.filter(e => e.type !== 'damage' && e.type !== 'heal'), fx = fxE.map(e => this.fxText(e));
-    if (fx.length) lines.push(['', fx.join(' · ') + ' ' + T('fc.pending'), fxE.map((e, i) => [Icons.fx(e), fx[i] + (i === fx.length - 1 ? ' ' + T('fc.pending') : '')])]);
+    const pend = e => !((DATA.skills.effects[e.type] || {}).live), fxP = fxE.map((e, i) => fx[i] + (pend(e) ? ' ' + T('fc.pending') : ''));   // "(bản sau)" chỉ cho hiệu ứng chưa chạy thật
+    if (fx.length) lines.push(['', fxP.join(' · '), fxE.map((e, i) => [Icons.fx(e), fxP[i]])]);
     c.font = `400 ${fs * .9}px system-ui, sans-serif`;
     // Dòng có icon (tuần 7 mục 6): vừa một dòng thì vẽ icon + chữ, không thì xuống dòng chữ như cũ.
     const wrapped = lines.map(([a, b, sg, ic]) => { const segs = sg || (ic ? [[ic, b]] : null), cw = w - pad * 2 - 70 * d;
@@ -601,7 +646,7 @@ const HUD = {
   noteText(P, n) {
     const u = P.S.units.find(o => o.uid === n.uid), who = u ? Txt.unit(u) : '', heal = (n.effects || []).find(e => e.type === 'heal');
     if (heal) { const t = P.S.units.find(o => o.uid === heal.target); return T('skill.healed', { who: t ? Txt.unit(t) : who, n: heal.amount }); }
-    const pending = (n.effects || []).some(e => !e.applied);
+    const pending = (n.effects || []).some(e => !e.skipped && !((DATA.skills.effects[e.type] || {}).live));   // còn hiệu ứng chưa chạy thật (đẩy, soi, đốt, Hát Xẩm)
     return T(pending ? 'skill.pending' : 'skill.used', { who, skill: Txt.skill(n.skill) });
   },
   speedLabel(P) { return P.ff === 0 ? T('speed.skip') : T('speed.x', { n: P.ff }); },
@@ -620,6 +665,7 @@ const HUD = {
     if (P.mode === 'kynang') return T('hint.skillList');
     if (P.mode === 'muctieu_kn') return T(P.sfc ? 'hint.skillConfirm' : 'hint.skillPick');
     if (P.mode === 'muctieu') return P.fc ? T(P.wpns.length > 1 ? 'hint.confirmSwap' : 'hint.confirm') : T('hint.pickFoe');
+    if (P.mode === 'may' && P.auto) return T('hint.charmed');
     if (P.mode === 'may') return T('hint.aiMoving', { side: Txt.side(P.S.phase === 'npc' ? 'npc' : 'dich') }) + (P.ff !== 1 ? (P.ff ? T('hint.ffX', { n: P.ff }) : T('hint.ffSkip')) : '');
     if (P.mode === 'di') return T('hint.walking');
     if (P.mode === 'menu') return T(Play.targets(P).length || Play.canSkill(P) ? 'hint.menuAct' : 'hint.menuWait');
@@ -638,6 +684,9 @@ const HUD = {
       out.push(['str', 'mag', 'skl', 'spd', 'lck', 'def', 'res', 'mov'].map(k => Txt.stat(k) + ' ' + s[k]).join(' '));
       const rs = Object.keys(u.resMax || {});   // tài nguyên kỹ năng (GDD 2.6): Dầu đèn 6/6 · Nhịp đàn 4/4
       if (rs.length) out.push({ segs: rs.map(r => ['res.' + r, T('info.res', { name: Txt.res(r), a: (u.res || {})[r] | 0, b: u.resMax[r] })]) });
+      const sts = Play.statusesOf(u);   // trạng thái đang mang (tuần 8 mục 1): icon + tên (+ mức) + số lượt còn
+      if (sts.length) { const sg = v => (v > 0 ? '+' : '') + v;
+        out.push({ segs: sts.map(st => [(DATA.status.statuses[st.id] || {}).icon, st.amount != null ? T('info.statusAmt', { name: Txt.status(st.id), n: (DATA.status.statuses[st.id] || {}).shield ? st.amount : sg(st.amount), t: st.turns }) : T('info.status', { name: Txt.status(st.id), t: st.turns })]) }); }
       if (u.side === 'ta') {   // tuần 5: thanh EXP + hạng vũ khí (điểm tới hạng kế)
         const per = DATA.classes.expPerLevel || 100, max = u.lv >= Core.maxLv(DATA), RE = Core.rankExp(DATA);
         const rkL = Object.keys(u.ranks || {}).map(ty => { const r = u.ranks[ty], nx = Core.RANKS[Core.RANKS.indexOf(r) + 1];

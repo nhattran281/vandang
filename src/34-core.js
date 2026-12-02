@@ -328,7 +328,7 @@ const Core = (() => {
   // Trả về { w, start, cost: Map(idx→chi phí), prev: Map(idx→idx), stops: [idx...] }, idx = y*w+x.
   function reachable(S, u, data, opts) {
     opts = opts || {};
-    const mov = opts.mov !== undefined ? opts.mov : u.stats.mov;
+    const mov = Core.canMove && !Core.canMove(u) ? 0 : opts.mov !== undefined ? opts.mov : u.stats.mov;   // Trói / Ngủ (35-status): không di chuyển
     const pass = opts.passSides || [u.side];
     const occ = new Map(), ground = new Set(), flying = u.moveType === 'bay';
     for (const o of S.units) if (o !== u && o.hp > 0) occ.set(o.y * S.w + o.x, o);

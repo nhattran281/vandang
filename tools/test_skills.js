@@ -2,10 +2,10 @@
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const ROOT = path.dirname(__dirname);
 const src = f => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8');
-const Core = vm.runInNewContext(src('34-core.js') + '\n' + src('36-combat.js') + '\n' + src('37-skills.js') + '\nCore', {});
+const Core = vm.runInNewContext(src('34-core.js') + '\n' + src('35-status.js') + '\n' + src('36-combat.js') + '\n' + src('37-skills.js') + '\nCore', {});
 const eq = (a, b) => assert.strictEqual(JSON.stringify(a), JSON.stringify(b)); // mảng từ vm khác realm nên so qua JSON
 const rd = p => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
-const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json') };
+const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), status: rd('data/status.json') };
 const clone = o => JSON.parse(JSON.stringify(o));
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
 
@@ -108,9 +108,9 @@ t('Hỏa: trúng thì ghi Bỏng; trượt thì bỏ qua; ô rừng thì ghi đ�
   let r = Core.useSkill(S, dang, 'hoa', 3, 2, DATA, { seed: 1 });
   const by = (r, ty) => r.effects.find(e => e.type === ty);
   assert.ok(by(r, 'damage').hit); assert.ok(!by(r, 'status').skipped); assert.strictEqual(by(r, 'status').id, 'bong');
-  assert.strictEqual(by(r, 'status').applied, false);                  // chỉ ghi nhận, tuần 8 làm thật
+  assert.strictEqual(by(r, 'status').applied, true);                   // tuần 8 mục 1: gắn Bỏng thật
   assert.ok(!by(r, 'ignite').skipped);                                 // (3,2) là rừng
-  eq(near.statuses, undefined);                                        // chưa gắn trạng thái lên đơn vị
+  eq(near.statuses.map(s => [s.id, s.turns]), [['bong', 3]]);
   ({ S, dang, near } = battle());
   near.stats.spd = 40; near.stats.lck = 40; dang.stats.skl = 0; dang.stats.lck = 0;  // chắc trượt
   r = Core.useSkill(S, dang, 'hoa', 3, 2, DATA, { seed: 1 });
@@ -128,7 +128,7 @@ t('Trấn: ghi đẩy lùi; choáng chỉ khi mục tiêu là Ma; không đổi 
   ({ S, dang, near } = battle()); near.tags = ['Ma'];
   r = Core.useSkill(S, dang, 'tran', 3, 2, DATA);
   eq(r.effects.map(e => [e.type, !!e.skipped]), [['push', false], ['status', false]]);
-  assert.strictEqual(r.effects[1].id, 'choang');
+  assert.strictEqual(r.effects[1].id, 'choang'); eq(near.statuses.map(s => [s.id, s.turns]), [['choang', 1]]);   // tuần 8 mục 1: gắn Choáng thật
 });
 t('Soi lên ô trống, Hộ lên đồng đội: ghi nhận, trừ 1 Dầu', () => {
   const { S, dang, tran } = battle();

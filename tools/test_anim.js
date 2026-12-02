@@ -14,7 +14,7 @@ for (const f of fs.readdirSync(path.join(ROOT, 'data/maps'))) if (f.endsWith('.j
 const ctx = { requestAnimationFrame: () => 0, cancelAnimationFrame: () => {}, setTimeout: () => 0, clearTimeout: () => {}, console, performance: { now: () => 0 }, Date };
 ctx.window = ctx; ctx.self = ctx; vm.createContext(ctx);
 vm.runInContext(src('vendor/gsap.min.js'), ctx);
-const game = ['34-core.js', '36-combat.js', '36-play.js', '37-skills.js', '38-ai.js', '39-level.js', '39-save.js', '54-anim.js'].map(f => src('src/' + f)).join('\n');
+const game = ['34-core.js', '35-status.js', '36-combat.js', '36-play.js', '37-skills.js', '38-ai.js', '39-level.js', '39-save.js', '54-anim.js'].map(f => src('src/' + f)).join('\n');
 const { Core, Play, Save, Anim, gsap } = vm.runInContext(game + '\n({ Core, Play, Save, Anim, gsap })', ctx);
 
 const eq = (a, b, m) => assert.strictEqual(JSON.stringify(a), JSON.stringify(b), m);
@@ -30,7 +30,7 @@ t('GSAP 3.15.1 lõi nạp được; file vendor giữ dòng bản quyền', () =
   assert.ok(fs.existsSync(path.join(ROOT, 'vendor/LICENSE-gsap.txt')));
 });
 t('logic không dùng GSAP: 34-core, 36-combat, 36-play, 37-skills, 38-ai, 39-level, 39-save không nhắc tới gsap', () => {
-  for (const f of ['34-core.js', '36-combat.js', '36-play.js', '37-skills.js', '38-ai.js', '39-level.js', '39-save.js'])
+  for (const f of ['34-core.js', '35-status.js', '36-combat.js', '36-play.js', '37-skills.js', '38-ai.js', '39-level.js', '39-save.js'])
     assert.ok(!/gsap\s*\.|\bgsap\(/i.test(src('src/' + f).replace(/\/\/.*$/gm, '')), f);
 });
 

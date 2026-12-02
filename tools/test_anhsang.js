@@ -67,7 +67,7 @@ t('đom đóm của Linh: Points vàng ấm, luôn bay quanh (không phụ thu�
 });
 t('sprite nằm trên đất (ground) không bị cull: lô sprite DoubleSide', () => { assert.ok(/side: THREE\.DoubleSide/.test(FXS.slice(FXS.indexOf('class SpriteBatch')))); });
 t('logic (34–39) không đụng ánh sáng / nước / đom đóm', () => {
-  for (const f of ['34-core.js', '36-combat.js', '36-play.js', '37-skills.js', '38-ai.js', '39-level.js', '39-save.js'])
+  for (const f of ['34-core.js', '35-status.js', '36-combat.js', '36-play.js', '37-skills.js', '38-ai.js', '39-level.js', '39-save.js'])
     for (const w of ['denFlick', 'DOMDOM', 'waterDepth', 'uWD', 'domDom']) assert.ok(!src(f).includes(w), f + ' ' + w);
 });
 console.log(n + ' bài kiểm thử đạt');

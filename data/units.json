@@ -6,7 +6,7 @@
     "keo_nuoc":       { "live": false, "tuan": 8, "_doc": "Kéo (Ma da): đánh trúng quân đứng mép nước (ô kề ô có cờ nuoc) thì kéo nó xuống ô nước kề nhất, dist ô." },
     "an_nuoc":        { "live": false, "tuan": 8, "_doc": "Ẩn dưới nước (Ma da): đứng ô nước thì không lộ cho tới khi có quân đối phương kề bên (cần sương/tầm nhìn tuần 8)." },
     "tiep_suc":       { "live": false, "tuan": 8, "_doc": "Tiếp sức (Ma trành): mỗi đơn vị mang trait còn sống cộng stats cho mọi đơn vị cùng phe dựng từ mẫu to. Hạ trành thì chủ yếu đi (GDD 8, Ch.3)." },
-    "gay_trang_thai": { "live": false, "tuan": 8, "_doc": "Đánh trúng thì gây trạng thái status (GDD 2.7) trong turns lượt; chance 0–100 (thiếu = luôn gây)." }
+    "gay_trang_thai": { "live": true,  "tuan": 8, "_doc": "Đánh trúng (bằng vũ khí, cả khi phản đòn) mà mục tiêu còn sống thì gây trạng thái status (GDD 2.7, data/status.json) trong turns lượt; chance 0–100 (thiếu = luôn gây). Chạy thật từ tuần 8 mục 1 (36-combat)." }
   },
   "templates": {
     "dang": {

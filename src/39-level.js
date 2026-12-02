@@ -74,6 +74,7 @@ Object.assign(Core, (() => {
   function awardCombat(att, def, res, data, rng, out) {
     out = out || empty();
     if (!res || !res.strikes) return out;
+    if (att.side === def.side) return out;   // quân bị Mê hoặc đánh đồng đội (tuần 8): không ai nhận EXP
     for (const [u, foe] of [[att, def], [def, att]]) {
       if (!learner(u)) continue;
       const hits = res.strikes.filter(s => s.from === u.uid && s.hit);

@@ -15,7 +15,8 @@ const has = k => !!IC.icons[k], need = (keys, what) => { const miss = keys.filte
 const effects = [];
 for (const k of Object.values(SK.skills)) effects.push(...(k.effects || []));
 for (const w of Object.values(WP.items)) effects.push(...(w.onHit || []));
-const statusIds = new Set(Object.keys(VI).filter(k => /^status\.[a-z_]+$/.test(k)).map(k => k.slice(7)));
+const STJ = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/status.json'), 'utf8')).statuses;   // tuần 8 mục 1: icon ghi ở status.json
+const statusIds = new Set(Object.keys(VI).filter(k => /^status\.[a-z_]+$/.test(k) && STJ[k.slice(7)]).map(k => k.slice(7)));
 for (const e of effects) if (e.type === 'status') statusIds.add(e.id);
 for (const u of Object.values(UN.units || UN.templates || {})) for (const tr of (u.traits || [])) if (tr.status) statusIds.add(tr.status);
 JSON.stringify(UN).replace(/"status":\s*"([a-z_]+)"/g, (_, id) => statusIds.add(id));
@@ -23,7 +24,8 @@ JSON.stringify(UN).replace(/"status":\s*"([a-z_]+)"/g, (_, id) => statusIds.add(
 t('mỗi tài nguyên kỹ năng có icon', () => need(Object.keys(SK.resources).map(r => 'res.' + r), 'tài nguyên'));
 t('mỗi trạng thái có icon (GDD 2.7 + dữ liệu)', () => {
   for (const s of ['ngu', 'choang', 'me_hoac', 'bong', 'uot', 'troi']) assert.ok(statusIds.has(s), 'GDD 2.7: ' + s);
-  need([...statusIds].map(s => 'status.' + s), 'trạng thái');
+  need([...statusIds].map(s => STJ[s] ? STJ[s].icon : 'status.' + s), 'trạng thái');
+  for (const s of statusIds) assert.ok(STJ[s], 'status.json thiếu ' + s);
 });
 t('buff/debuff/khiên đang dùng có icon riêng (−Thủ, −Trúng, +Sức, Khiên) + mũi tên chung', () => {
   need(['debuff.def', 'debuff.hit', 'buff.str', 'shield', 'buff', 'debuff'], 'hiệu ứng');

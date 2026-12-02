@@ -40,6 +40,18 @@ function initUnitViews(S) {
   }
 }
 
+// Vị trí hiển thị của quân u: ô logic, trừ quân đang bị Ma da kéo trong trận (tuần 8 mục 3) — đứng ô cũ tới lúc kéo, rồi trượt xuống ô nước
+// (bv.pull.k 0 → 1, chìm nhẹ giữa đường). tileOf: ô dùng để tính khoảng cách / hướng trong trận.
+function unitWorld(S, u, bv) {
+  const pl = bv && bv.pull;
+  if (pl && pl.uid === u.uid && pl.k < 1) {
+    const k = pl.k, a = tileWorld(S, pl.from[0], pl.from[1]), b = tileWorld(S, pl.to[0], pl.to[1]), ya = standY(S, pl.from[0], pl.from[1]), yb = standY(S, pl.to[0], pl.to[1]);
+    return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, y: ya + (yb - ya) * k - Math.sin(k * PI) * .18 };
+  }
+  const p = tileWorld(S, u.x, u.y); return { x: p.x, z: p.z, y: standY(S, u.x, u.y) };
+}
+const unitTile = (u, bv) => bv && bv.pull && bv.pull.uid === u.uid && bv.pull.k < 1 ? bv.pull.from : [u.x, u.y];
+
 function drawUnits(S, t, P) {
   UNITS.torch.length = 0;
   const I = KIT.item, bv = Anim.battle(P), cv = Anim.cast(P);   // I: vũ khí / khiên theo tên trong look; bv: trận đang phát, cv: kỹ năng không trận đang phát (GSAP Timeline, 54-anim)
@@ -51,17 +63,19 @@ function drawUnits(S, t, P) {
     // Đang đi: tư thế do Timeline đi (54-anim) tính — giữa hai ô, nảy nhẹ khi đổi bậc, quay mặt theo hướng bước.
     const a = Anim.walk(P, u), picked = !a && P.mode === 'chon' && P.unit === u;
     if (a) { v.x = a.x; v.z = a.z; v.y = a.y; v.yaw = a.yaw; }
-    else { const p = tileWorld(S, u.x, u.y); v.x = p.x; v.z = p.z; v.y = standY(S, u.x, u.y) + (picked ? .12 + .08 * Math.sin(t * 6) : 0); }
+    else { const p = unitWorld(S, u, bv); v.x = p.x; v.z = p.z; v.y = p.y + (picked ? .12 + .08 * Math.sin(t * 6) : 0); }
+    v.hx = v.x; v.hy = v.y; v.hz = v.z;   // chỗ đặt nhãn HUD (trước khi lao / chìm)
     // Đánh (Timeline trận, 54-anim): quay mặt vào đối thủ, lao tới + vung vũ khí (rig.atk) rồi lùi về; bên bị trúng giật lùi + chớp,
     // trượt thì né sang bên; rút lui = chìm xuống và mờ dần. Đánh gần lao ~1/3 ô, đánh xa chỉ nhích ~1/8 ô.
     let atk = -1, flinch = 0, flash = 0;
     if (inFight) {
-      const o = bv.a === u ? bv.d : bv.a, q = bv.U[u.uid]; v.yaw = Math.atan2(o.x - u.x, o.y - u.y);
-      const po = tileWorld(S, o.x, o.y), dx = po.x - v.x, dz = po.z - v.z, len = Math.hypot(dx, dz) || 1, n = Math.abs(o.x - u.x) + Math.abs(o.y - u.y);
+      const o = bv.a === u ? bv.d : bv.a, q = bv.U[u.uid], [ux, uy] = unitTile(u, bv), [ox, oy] = unitTile(o, bv); v.yaw = Math.atan2(ox - ux, oy - uy);
+      const po = unitWorld(S, o, bv), dx = po.x - v.x, dz = po.z - v.z, len = Math.hypot(dx, dz) || 1, n = Math.abs(ox - ux) + Math.abs(oy - uy);
       const reach = q.lunge * (n <= 1 ? .34 : .12) * len / Math.max(1, n), side = q.dodge * .22 * len / Math.max(1, n);
       v.x += dx / len * (reach - side * .4) + dz / len * side; v.z += dz / len * (reach - side * .4) - dx / len * side;
       atk = q.atk; flinch = q.flinch; flash = q.flash;
       v.y -= ko * 1.6;
+      if (bv.pull && bv.pull.uid === u.uid && bv.pull.k > 0 && bv.pull.k < 1) flinch = Math.max(flinch, Math.sin(bv.pull.k * PI) * .9);   // bị kéo: giật ngửa
     }
     // Kỹ năng không trận (tuần 7 mục 2, 57-skillfx): người dùng quay về ô mục tiêu + vung (V.cast như rig.atk); mục tiêu chớp sáng lúc tác động,
     // Trấn (đẩy thật từ tuần 8 mục 2): bị đẩy → trượt sang ô mới; bị chặn → nảy ra ~0,3 ô rồi về ô (va).
@@ -82,6 +96,9 @@ function drawUnits(S, t, P) {
     let dim = null;
     if (u.done && !a && !inFight) dim = [.45, .45, .5];
     if (ko) { const f = 1 - ko * .8; dim = dim ? dim.map(c => c * f) : [f, f, f]; }
+    // Ẩn dưới nước (tuần 8 mục 3, Core.isHidden): chìm xuống dưới mặt nước, tối và ngả xanh; v.sink đổi dần theo khung hình (chỉ để vẽ).
+    const hid = Core.isHidden(S, u) ? 1 : 0; v.sink = v.sink == null ? hid : v.sink + (hid - v.sink) * .14;
+    if (v.sink > .005) { v.y -= v.sink * 1.05 * (look.scale || 1); const m = [.62, .45, .3]; dim = (dim || [1, 1, 1]).map((c, i) => c * (1 - v.sink * m[i])); }
     const t0 = look.tint || null, tint = t0 && dim ? t0.map((c, i) => c * dim[i]) : (t0 || dim);
     const breath = Math.sin(t * 1.8 + v.seed) * .04;
     const e = {
@@ -96,8 +113,8 @@ function drawUnits(S, t, P) {
     RIGOUT.torch.set(v.x, v.y + 1.6, v.z);
     v.draw(e);   // nhóm người / ma / yêu thú (55-hinh-*.js); mỗi hàm đặt RIGOUT.torch = chỗ lửa của quân (đuốc, đèn lồng, ma trơi)
     if (v.flame) {
-      const q = RIGOUT.torch; v.flame.x = q.x; v.flame.y = q.y; v.flame.z = q.z; v.flame.on = 1;
-      v.light.lx = q.x; v.light.ly = q.y + .3; v.light.lz = q.z; v.light.alive = true; UNITS.torch.push(v.light);
+      const q = RIGOUT.torch, sk = v.sink || 0; v.flame.x = q.x; v.flame.y = q.y; v.flame.z = q.z; v.flame.on = Math.max(0, 1 - sk * 1.6);   // lặn: tắt đốm ma trơi
+      v.light.lx = q.x; v.light.ly = q.y + .3; v.light.lz = q.z; v.light.alive = sk < .5; if (sk < .5) UNITS.torch.push(v.light);
     }
   }
 }

@@ -12,6 +12,7 @@
 //       tiếp theo trong nhật ký Core.fight. Hết đòn: bên ngã rút lui (chìm + mờ) trong KO_TIME, rồi +EXP tới hết trận.
 // Chốt hạ (GDD 1.1): đòn chí mạng / hạ gục dừng hình HITSTOP ngay lúc trúng (mọi tư thế đứng yên, số hiện nhưng chưa bay) rồi chạy
 //       tiếp; V.shake bật lúc trúng, tắt dần sau dừng hình. Mốc từng đòn lấy từ Play.beats (cùng độ dài với P.battle.dur).
+// Kéo (tuần 8 mục 3): trận có res.pull thì sau đòn cuối (Play.beats → tPull) V.pull 0 → 1: quân bị Ma da kéo trượt xuống ô nước.
 // Chạy được trong Node (tools/test_anim.js): chỉ cần biến toàn cục gsap; vị trí ô do hàm place(x, y) → {x, y, z} truyền vào.
 const Anim = (() => {
   const GS = typeof gsap !== 'undefined' ? gsap : null;
@@ -81,6 +82,8 @@ const Anim = (() => {
     const tKO = B.tKO;
     tl.set(V, on({ cur: -1, imp: 0, exp: 1 }), tKO);
     if (o) { tl.set(V, on({ koOn: 1 }), tKO); tl.fromTo(V, { ko: 0 }, on({ ko: 1, duration: KO_TIME, ease: 'power1.in' }), tKO); }
+    // Ma da kéo xuống nước (tuần 8 mục 3): V.pull 0 → 1 từ B.tPull (sau đòn cuối) trong ~PULL_TIME; quân bị kéo trượt từ ô cũ xuống ô nước.
+    if (b.res.pull && B.tPull != null) { V.pull = 0; tl.fromTo(V, { pull: 0 }, on({ pull: 1, duration: T().PULL_TIME * .8, ease: 'power2.inOut' }), B.tPull); }
     if (b.skill) skillOnBattle(tl, V, b, B);
     tl.set(V, on({ end: 1 }), b.dur);   // ghim độ dài Timeline = b.dur (Play kết thúc trận đúng lúc này)
     return { tl, V, B };
@@ -226,6 +229,7 @@ const Anim = (() => {
       cur: V.cur >= 0 ? { i: V.cur, s: st[V.cur], impact: V.imp === 1, stop: V.stop === 1 } : null, shake: V.shake,
       pops: V.pops.filter(p => p.on === 1).map(p => ({ uid: p.uid, hit: p.hit, crit: p.crit, damage: p.damage, broke: p.broke, from: p.from, age: p.age })),
       ko: o && V.koOn === 1 ? { uid: o.uid, result: o.result, k: V.ko } : null,
+      pull: b.res.pull ? { uid: b.res.pull.uid, by: b.res.pull.by, from: b.res.pull.from, to: b.res.pull.to, k: V.pull || 0 } : null,   // tuần 8 mục 3
       exp: V.cur < 0 && V.exp === 1 && b.growth ? b.growth.exp : null,
     };
   }

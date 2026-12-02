@@ -8,7 +8,7 @@ Nền kỹ thuật fork từ [Cinderwatch](https://github.com/kevintngo/cinderwa
 
 **Chơi ngay:** https://nhattran281.github.io/vandang/ (GitHub Pages, nhánh `main`).
 
-## Trạng thái: Bản 0.2 + tuần 8 mục 1–2 (trạng thái; kỹ năng Đăng/Cuội chạy thật: đẩy lùi, đốt rừng, Soi, Hát Xẩm) + hết tuần 7 (tạo hình nhân vật theo nhóm, hiệu ứng kỹ năng, bảng màu + cây Việt, camera nhìn xuyên, ánh sáng & nước theo độ sâu) — hết tuần 6: GSAP Timeline cho di chuyển + trận đánh, tua lượt địch, hit-stop + rung camera; đa ngôn ngữ Việt/Anh, Nhạc khí của Cuội, menu Kỹ năng; UX mobile + checklist phát hành)
+## Trạng thái: Bản 0.2 + tuần 8 mục 1–3 (trạng thái; kỹ năng Đăng/Cuội chạy thật: đẩy lùi, đốt rừng, Soi, Hát Xẩm; cơ chế quái Ch.1–3: Ma da kéo + ẩn nước, trành tiếp sức Hùm tinh, Ma đè gây Ngủ) + hết tuần 7 (tạo hình nhân vật theo nhóm, hiệu ứng kỹ năng, bảng màu + cây Việt, camera nhìn xuyên, ánh sáng & nước theo độ sâu) — hết tuần 6: GSAP Timeline cho di chuyển + trận đánh, tua lượt địch, hit-stop + rung camera; đa ngôn ngữ Việt/Anh, Nhạc khí của Cuội, menu Kỹ năng; UX mobile + checklist phát hành)
 
 - Đã gỡ logic tower defense (`60-towers`, `61-monsters`, `62-game`).
 - Dữ liệu dạng JSON trong `data/`, được nhúng vào bản build.
@@ -58,6 +58,11 @@ Nền kỹ thuật fork từ [Cinderwatch](https://github.com/kevintngo/cinderwa
 ![Hỏa đốt rừng: lửa xanh còn cháy sau trận](media/tuan8-ky-nang-hoa.jpg)
 ![Trấn: đẩy sang ô mới](media/tuan8-ky-nang-tran-day.jpg)
 
+- Tuần 8 mục 3 (GDD 8, 9, 1.1, 4): **cơ chế quái Ch.1–3 chạy thật** — mọi `traits` trong `data/units.json` `live: true`; logic ở cuối `src/35-status.js` (thuần dữ liệu, không gọi RNG). **Ma trành tiếp sức:** mỗi trành còn sống +2 Sức +2 Tốc cho Hùm tinh cùng phe (`u.aura`, `Core.refreshAuras`, cộng qua `Core.effStats` → dự báo, trận, AI); tính lại sau mỗi trận / kỹ năng / đầu lượt; số liệu một trận vẫn chốt ở đầu trận. **Ma da kéo:** cuối trận mà Ma da còn sống và đã đánh trúng (cả khi phản đòn) một quân còn sống đứng ô cạn kề nước → kéo xuống ô nước kề mà quân đó đứng được (quân bộ: nước nông), trống, không rương / cháy, không cao hơn; nhiều ô thì ô gần Ma da nhất; xuống nước → Ướt 2 lượt (noStatus chặn); quân bay / bị Trói không bị kéo (`Core.pullPreview`, `res.pull`). **Ma da ẩn:** lặn (`u.sub`) lúc dựng map và đầu lượt phe nó nếu đứng ô nước, nổi lên khi tấn công; đang lặn mà ô không được Soi = ẩn (`Core.isHidden`) → không bị chọn làm mục tiêu đánh / kỹ năng (người chơi lẫn AI), vẫn chiếm ô. **Ma đè** gây Ngủ 2 lượt (khung trạng thái mục 1). **AI** (`data/ai.json`): phe ta tránh ô mép nước mà Ma da với tới và kéo được (`pull`, Đăng/Linh ×lordTile), ưu tiên hạ trành khi Hùm tinh còn sống (`tiepSuc`), Soi để lộ Ma da đang ẩn (`reveal`); Ma da thưởng kéo được (`keo`), Ma đè thưởng gây Ngủ (`sleep`). **Hình** (`src/57-quai.js`, chỉ phần vẽ, không thêm draw call / đèn): Ma da lặn chìm dưới mặt nước, tối xanh, tắt đốm ma trơi + 2 vòng gợn nước; nổi lên / lặn xuống bắn bọt + tiếng nước, nhãn "Nổi lên" / "Lặn"; kéo = trận dài thêm `PULL_TIME` (`Play.beats` → `tPull`, Timeline `V.pull`), quân bị kéo trượt xuống nước kèm vệt bọt + tay ma, tới nơi bắn nước, nhãn "Bị kéo xuống nước!"; dây mờ vàng cam nét đứt từ mỗi trành tới Hùm tinh + số "+N" trên lưng Hùm tinh; bảng thông tin ghi "Tiếp sức …" / "Đang lặn dưới nước"; bảng dự báo ghi tiếp sức và "Trúng thì kéo xuống nước". Camera màn ngang Ch.3 ngẩng thêm 1,5° dư (`camElevNeed`) để chạm được mọi ô. Ảnh: `media/tuan8-quai-*.jpg`.
+
+![Ma da kéo quân đứng mép nước](media/tuan8-quai-keo.jpg)
+![Trành tiếp sức Hùm tinh: +8 → +4 → hết](media/tuan8-quai-tiep-suc.jpg)
+
 ## Chạy, build, test
 
 ```bash
@@ -72,6 +77,8 @@ python3 tools/icons_draw.py # sinh lại data/icons.json sau khi sửa icon
 node tools/test_save.js     # test lưu game (chiến dịch, lưu chương, lưu tạm + RNG, bản lưu hỏng)
 node tools/test_data.js     # test dữ liệu class/nhân vật/quái Ch.1–3, cơ chế quái (tuần 8), cung/nỏ đứng cao +1 tầm
 node tools/test_status.js   # test trạng thái (tuần 8 mục 1): thời hạn, cộng dồn, dự báo khớp kết quả, Ngủ/Choáng/Mê hoặc/Bỏng, noStatus, AI, lưu tạm
+node tools/test_quai.js     # test cơ chế quái (tuần 8 mục 3): tiếp sức, kéo nước mọi trường hợp biên, ẩn nước (Play / kỹ năng / AI / Soi), Ma đè Ngủ, AI hai phe, nhịp kéo, lưu tạm, tất định
+CHROME=/usr/bin/google-chrome node tools/shot_quai.js [index.html]  # ảnh cơ chế quái → tools/shots/q8-*; python3 tools/sheet_quai.py → media/tuan8-quai-*.jpg
 node tools/test_ky_nang.js  # test kỹ năng chạy thật (tuần 8 mục 2): đẩy lùi mọi trường hợp biên, đốt rừng, Soi, Hát Xẩm, dự báo khớp kết quả 400 thế trận, AI, lưu tạm, tất định
 CHROME=/usr/bin/google-chrome node tools/shot_kynang8.js [index.html]  # ảnh từng kỹ năng (3 khung + khung sau) → tools/shots/k8-*; python3 tools/sheet_kynang.py → media/tuan8-ky-nang-*.jpg
 node tools/test_anim.js     # test hoạt ảnh GSAP (Timeline đi/trận khớp nhật ký, tất định theo đồng hồ game) + tua lượt địch x1/x2/x4/bỏ qua ra cùng kết quả + hit-stop/rung (độ dài trận, dừng hình, tắt rung, tua)

@@ -12,6 +12,7 @@
 //   atkH/defH: độ cao ô hai bên (Core.heightAt) — cung/nỏ đứng cao hơn được +1 tầm, cả khi phản đòn (GDD 3.2).
 //   noDouble: bên đánh chỉ ra 1 đòn (kỹ năng sát thương, 37-skills.js).
 //   phase: phe đang tới lượt (S.phase, để đếm lượt trạng thái); noStatus: luật chương chặn 6 trạng thái GDD 2.7; data: cần để gắn trạng thái.
+//   S (tuần 8 mục 3): trạng thái trận — có thì fight chạy cơ chế quái sau trận (Core.afterFight: nổi lên, kéo nước → res.pull, tiếp sức).
 //   atkTerrain/defTerrain: ô địa hình của terrain.json (dùng khóa avo, def) — lấy bằng Core.terrainOf.
 Object.assign(Core, (() => {
   const DOUBLE_AS = 4;            // AS chênh ≥ 4 → đánh đôi
@@ -143,7 +144,10 @@ Object.assign(Core, (() => {
     }
     // Vũ khí gãy → tự đổi sang cái tiếp theo trong túi (nếu có) cho lượt sau.
     for (const u of [att, def]) if (u.weapon && u.weapon.maxUses && u.weapon.uses <= 0 && u.inventory) Core.equipFirst(u);
-    return { forecast: fc, strikes: log, outcome: fallen ? knockOut(fallen, ctx.mode || 'casual') : null };
+    const res = { forecast: fc, strikes: log, outcome: fallen ? knockOut(fallen, ctx.mode || 'casual') : null };
+    // Cơ chế quái (tuần 8 mục 3, 35-status): có S + data thì bên đánh nổi lên (Ma da), kéo nước (pull), tính lại tiếp sức. Không gọi RNG.
+    if (ctx.S && ctx.data) Object.assign(res, Core.afterFight(ctx.S, att, def, log, ctx.data, ctx));
+    return res;
   }
 
   return { isLord, effectiveOn, roll2RN, trueHit, attackSpeed, inRange, forecast, fight, knockOut };

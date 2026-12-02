@@ -41,6 +41,8 @@ const Play = (() => {
   const ORDER = ['ta', 'dich', 'npc'];
   // Nhịp phát lại trận (giây). Mỗi đòn: vung → trúng ở IMPACT → HP tụt trong DRAIN → nghỉ tới hết STRIKE.
   const STRIKE_TIME = .9, IMPACT = .28, DRAIN = .35, POPUP = .85, KO_TIME = .8, END_TIME = .45;
+  // Ma da kéo xuống nước (tuần 8 mục 3): sau đòn cuối, quân bị kéo trượt từ ô cũ xuống ô nước trong PULL_TIME (nằm trong P.battle.dur).
+  const PULL_TIME = .6;
   // Khoảnh khắc chốt hạ (GDD 1.1, tuần 6): đòn trúng chí mạng / hạ gục dừng hình HITSTOP giây ngay lúc trúng, rồi mới tụt HP, bay số,
   // lùi về. Thời lượng này nằm TRONG đồng hồ trận (P.battle.dur) nên logic và Timeline cùng độ dài; không đổi kết quả hay số lần gọi RNG.
   // SHAKE: biên độ rung camera (0–1, phần vẽ nhân ra toạ độ thế giới), tắt dần trong SHAKE_TIME tính từ lúc hết dừng hình.
@@ -49,18 +51,19 @@ const Play = (() => {
   // Hiệu ứng kỹ năng không có trận (tuần 7 mục 2, GDD 1.1 luật "sống"): P.cast phát trong CAST[id] giây (thiếu → CAST._), mốc tác động
   // ở CAST_IMPACT. Kỹ năng có sát thương (Hỏa) vẫn phát như trận (P.battle.skill), hiệu ứng vẽ chồng lên Timeline trận, độ dài trận không đổi.
   const CAST = { soi: 1.1, tran: .95, ho: .9, hat_xam: 1.1, noi_phet: 1.1, ve_khich: 1.1, _: .8 }, CAST_IMPACT = .32;
-  const TIMING = { STEP_TIME, STRIKE_TIME, IMPACT, DRAIN, POPUP, KO_TIME, END_TIME, HITSTOP_CRIT, HITSTOP_KO, SHAKE_CRIT, SHAKE_KO, SHAKE_TIME, CAST, CAST_IMPACT };
+  const TIMING = { STEP_TIME, STRIKE_TIME, IMPACT, DRAIN, POPUP, KO_TIME, END_TIME, PULL_TIME, HITSTOP_CRIT, HITSTOP_KO, SHAKE_CRIT, SHAKE_KO, SHAKE_TIME, CAST, CAST_IMPACT };
   // Nhịp của một lần dùng kỹ năng không có trận: { ti: lúc tác động, dur }. Play (P.cast.dur) và Timeline (54-anim) cùng đọc hàm này.
   const castBeats = id => ({ ti: CAST_IMPACT, dur: CAST[id] || CAST._ });   // dùng chung với Timeline (54-anim)
   // Đòn nặng = trúng và (chí mạng hoặc đưa mục tiêu về 0 HP). Trả về số giây dừng hình (0 nếu đòn thường / trượt).
   const hitStop = s => !s.hit ? 0 : Math.max(s.crit ? HITSTOP_CRIT : 0, s.targetHp <= 0 ? HITSTOP_KO : 0);
   const shakeOf = s => !s.hit ? 0 : Math.max(s.crit ? SHAKE_CRIT : 0, s.targetHp <= 0 ? SHAKE_KO : 0) + (s.crit && s.targetHp <= 0 ? .2 : 0);
   // Nhịp của một trận từ nhật ký Core.fight: mỗi đòn { t0: bắt đầu, ti: lúc trúng, stop: dừng hình, len: STRIKE_TIME + stop, shake };
-  // tKO: hết đòn (bắt đầu rút lui); dur: độ dài cả trận. Play (P.battle.dur, battleView) và Timeline (54-anim) cùng đọc hàm này.
+  // tKO: hết đòn (bắt đầu rút lui / bị kéo); tPull: lúc bắt đầu kéo (res.pull, tuần 8 mục 3; kéo và ngã không cùng xảy ra);
+  // dur: độ dài cả trận. Play (P.battle.dur, battleView) và Timeline (54-anim) cùng đọc hàm này.
   function beats(res) {
     let t = 0;
     const strikes = res.strikes.map(s => { const stop = hitStop(s), b = { t0: t, ti: t + IMPACT, stop, len: STRIKE_TIME + stop, shake: shakeOf(s) }; t += b.len; return b; });
-    return { strikes, tKO: t, dur: t + (res.outcome ? KO_TIME : 0) + END_TIME };
+    return { strikes, tKO: t, tPull: res.pull ? t : null, dur: t + (res.outcome ? KO_TIME : 0) + (res.pull ? PULL_TIME : 0) + END_TIME };
   }
   const SFX_TIME = 1.4;    // nhãn trạng thái nổi trên đầu quân (giây)
   const SPEEDS = [1, 2, 4, 0];   // nút tua lượt địch: x1 → x2 → x4 → bỏ qua → x1
@@ -87,6 +90,9 @@ const Play = (() => {
       for (const id of s.woke || []) out.push({ uid: s.to, id, kind: 'off' });
       for (const e of s.effects || []) if (e.status) out.push(e.status);
     }
+    // Cơ chế quái (tuần 8 mục 3): bị kéo xuống nước (+ Ướt / không dính), Ma da nổi lên.
+    if (res && res.pull) { out.push({ uid: res.pull.uid, id: 'keo', kind: 'pull' }); for (const v of res.pull.statuses || []) out.push(v); }
+    if (res && res.surfaced != null) out.push({ uid: res.surfaced, id: 'an_nuoc', kind: 'surface' });
     for (const e of effects || []) {
       for (const v of e.statuses || []) out.push(v);
       if (e.type === 'push' && e.bump > 0) out.push({ uid: e.target, id: 'bump', kind: 'bump', amount: e.bump });   // va (tuần 8 mục 2)
@@ -177,13 +183,14 @@ const Play = (() => {
   // Cung/nỏ đứng cao hơn mục tiêu +1 tầm (GDD 3.2, Core.rangeBonus).
   const reachOf = (S, u, o) => usableWeapons(u).filter(w => withWeapon(u, w, () => Core.inRange(u, dist(u, o), Core.rangeBonus(u, Core.heightAt(S, u.x, u.y), Core.heightAt(S, o.x, o.y)))));
   // Địch còn sống mà ít nhất một vũ khí trong túi của u với tới.
-  function targetsOf(S, u) { return S.units.filter(o => o.hp > 0 && hostile(u, o) && reachOf(S, u, o).length); }
+  // Quân đang ẩn nước (Ma da lặn, ô không được soi — tuần 8 mục 3) không nhắm được.
+  function targetsOf(S, u) { return S.units.filter(o => o.hp > 0 && hostile(u, o) && !Core.isHidden(S, o) && reachOf(S, u, o).length); }
   const targets = P => P.unit ? targetsOf(P.S, P.unit) : [];
   // Ngữ cảnh cho Core.forecast / Core.fight: khoảng cách, ô địa hình hai bên, RNG có seed của trận, chế độ tử vong.
   function ctxOf(P, a, d) {
     const S = P.S, data = P.data;
     return { distance: dist(a, d), atkTerrain: Core.terrainOf(S, a.x, a.y, data), defTerrain: Core.terrainOf(S, d.x, d.y, data), atkH: Core.heightAt(S, a.x, a.y), defH: Core.heightAt(S, d.x, d.y), rng: P.rng, mode: S.mode || 'casual',
-      phase: S.phase, noStatus: !!(S.rules && S.rules.noStatus), data };   // trạng thái (tuần 8): đếm lượt + luật chương
+      phase: S.phase, noStatus: !!(S.rules && S.rules.noStatus), data, S };   // trạng thái (tuần 8): đếm lượt + luật chương; S: cơ chế quái sau trận (tuần 8 mục 3)
   }
   // Menu → Đánh: sang chọn mục tiêu (nếu có ai trong tầm).
   function attack(P) {
@@ -448,5 +455,5 @@ const Play = (() => {
   // Quân đang mang trạng thái (cho phần vẽ / bảng thông tin): [{ id, turns, amount? }].
   const statusesOf = u => (u && u.statuses || []).map(s => ({ id: s.id, turns: s.turns, amount: s.amount }));
 
-  return { create, statusesOf, SFX_TIME, machine, canSkill, skillList, skillMenu, pickSkill, aimSkill, confirmSkill, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, beats, castBeats, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
+  return { create, statusesOf, PULL_TIME, SFX_TIME, machine, canSkill, skillList, skillMenu, pickSkill, aimSkill, confirmSkill, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, beats, castBeats, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
 })();

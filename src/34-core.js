@@ -203,7 +203,8 @@ const Core = (() => {
           if (!(Number.isInteger(tr.turns) && tr.turns > 0)) fail(errs, `${q}: turns phải là số nguyên > 0`);
           if (tr.chance !== undefined && !(tr.chance >= 0 && tr.chance <= 100)) fail(errs, `${q}: chance phải là 0–100`);
         }
-        if (tr.type === 'keo_nuoc' && tr.dist !== undefined && !(Number.isInteger(tr.dist) && tr.dist > 0)) fail(errs, `${q}: dist phải là số nguyên > 0`);
+        if (tr.type === 'keo_nuoc' && tr.dist !== undefined && tr.dist !== 1) fail(errs, `${q}: dist hiện chỉ hỗ trợ 1 (kéo xuống ô nước kề)`);
+        if (tr.type === 'keo_nuoc' && tr.water !== undefined && !(STATUS_IDS.includes(tr.water) && Number.isInteger(tr.waterTurns) && tr.waterTurns > 0)) fail(errs, `${q}: water phải là trạng thái, waterTurns số nguyên > 0`);
       }
       const look = tpl.look || {};
       if (!LOOK_RIGS.includes(look.rig || 'foot')) fail(errs, `${p}: look.rig lạ '${look.rig}'`);
@@ -233,7 +234,7 @@ const Core = (() => {
     // AI (38-ai.js): hành vi gắn theo đơn vị; home = ô xuất phát (cho Giữ vị trí). moRuong: mở được rương (đạo tặc, Mèo).
     u.ai = Object.assign({}, tpl.ai); u.home = [x, y];
     if (tpl.moRuong) u.moRuong = true;
-    if (tpl.traits) u.traits = tpl.traits.map(x => Object.assign({}, x));   // cơ chế riêng của quái (tuần 8)
+    if (tpl.traits) u.traits = tpl.traits.map(x => Object.assign({}, x));   // cơ chế riêng của quái (chạy thật từ tuần 8 mục 3, 35-status)
     return u;
   }
 
@@ -259,6 +260,7 @@ const Core = (() => {
         else { const u = makeUnit(id, data, SIDES[c], x, y, uid++, { lv }); if (e && e.ai) Object.assign(u.ai, e.ai); S.units.push(u); }
       }
     }
+    if (Core.monsterInit) Core.monsterInit(S, data);   // cơ chế quái (tuần 8 mục 3, 35-status): tiếp sức + Ma da lặn
     return S;
   }
 

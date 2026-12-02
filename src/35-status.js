@@ -31,9 +31,13 @@ Object.assign(Core, (() => {
     return f;
   }
   // Chỉ số dùng trong trận (GDD 2.2 + chỉ số tạm), kẹp ≥ 0. Không có chỉ số tạm thì trả lại chính u.stats.
+  // Tuần 8 mục 3: cộng thêm tiếp sức của quái (u.aura.stats, Core.refreshAuras — vd Hùm tinh +2 Sức/Tốc mỗi trành còn sống).
   function effStats(u) {
-    if (!list(u).length) return u.stats;
-    const m = statusFx(u).stats, ks = Object.keys(m); if (!ks.length) return u.stats;
+    const au = u.aura && u.aura.stats;
+    if (!list(u).length && !au) return u.stats;
+    const m = Object.assign({}, list(u).length ? statusFx(u).stats : null);
+    if (au) for (const k in au) m[k] = (m[k] | 0) + au[k];
+    const ks = Object.keys(m); if (!ks.length) return u.stats;
     const o = Object.assign({}, u.stats); for (const k of ks) o[k] = Math.max(0, (o[k] | 0) + m[k]);
     return o;
   }
@@ -156,4 +160,94 @@ Object.assign(Core, (() => {
   }
 
   return { getStatus, hasStatus, statusDef, statusFx, effStats, canMove, canAct, charmed, removeStatus, clearStatuses, applyStatus, effectToStatus, absorb, wake, statusPhaseStart, statusPhaseEnd, validateStatus };
+})());
+
+// ===== Cơ chế quái (tuần 8 mục 3, GDD 8) =====
+// Logic thuần, tất định, không gọi RNG. Khai báo ở data/units.json → traits (loại ở traitTypes).
+//   tiep_suc (Ma trành): mỗi quân mang trait còn sống cộng `stats` cho mọi quân CÙNG PHE dựng từ mẫu `to` (Hùm tinh).
+//     Lưu thành u.aura = { n, stats } trên quân nhận (Core.refreshAuras); Core.effStats cộng vào chỉ số trong trận.
+//     Tính lại sau mỗi trận / kỹ năng (fight, useSkill có S), đầu mỗi lượt (envPhaseStart), lúc dựng map. Số liệu một trận vẫn chốt ở đầu trận.
+//   keo_nuoc (Ma da): cuối một trận mà quân mang trait còn sống và đã đánh TRÚNG (đánh hoặc phản đòn) một quân còn sống đứng trên ô cạn
+//     kề ô nước → kéo quân đó xuống ô nước kề (Core.pullPreview): ô quân đó đứng được (quân bộ: nước nông), trống, không rương, không cháy,
+//     không cao hơn, qua được luật độ cao; nhiều ô thì ô gần quân kéo nhất, hòa theo thứ tự hướng cố định. Quân bay / bị Trói (noPush) không bị kéo.
+//     Xuống nước → trạng thái `water` (Ướt) `waterTurns` lượt (trừ nhãn Thủy; noStatus chặn như mọi trạng thái). Mỗi trận tối đa 1 lần kéo.
+//   an_nuoc (Ma da): u.sub = đang lặn. Lặn lúc dựng map và ĐẦU lượt phe nó nếu đứng ô nước; nổi lên khi tấn công (đánh / dùng kỹ năng).
+//     Ẩn (Core.isHidden) = đang lặn và ô không được nguồn sáng soi (Soi) → không bị chọn làm mục tiêu đánh / kỹ năng (người chơi lẫn AI);
+//     vẫn chiếm ô (thấy gợn nước), vẫn đe dọa ô đứng.
+Object.assign(Core, (() => {
+  const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+  const traitOf = (u, type) => ((u && u.traits) || []).find(t => t.type === type) || null;
+  const isWater = (S, x, y, data) => { const T = Core.terrainOf(S, x, y, data); return !!(T && (T.flags || []).includes('nuoc')); };
+
+  // Tiếp sức: dựng lại u.aura cho mọi quân. Trả về S.
+  function refreshAuras(S) {
+    for (const u of S.units) if (u.aura) delete u.aura;
+    for (const s of S.units) {
+      if (s.hp <= 0) continue;
+      for (const tr of s.traits || []) {
+        if (tr.type !== 'tiep_suc') continue;
+        for (const o of S.units) {
+          if (o.hp <= 0 || o === s || o.side !== s.side || o.tpl !== tr.to) continue;
+          const a = o.aura || (o.aura = { n: 0, stats: {} }); a.n++;
+          for (const k in tr.stats) a.stats[k] = (a.stats[k] | 0) + tr.stats[k];
+        }
+      }
+    }
+    return S;
+  }
+
+  // Xem trước cú kéo của src (mang keo_nuoc) lên tg. from = ô đứng (thử) của src, mặc định ô hiện tại; null = ô bất kỳ (AI đo rủi ro mép nước).
+  // Trả về { from:[x,y], to:[x,y], wet } hoặc null (không kéo được).
+  function pullPreview(S, src, tg, data, from) {
+    if (!tg || tg.hp <= 0 || (src && !traitOf(src, 'keo_nuoc'))) return null;
+    if (tg.moveType === 'bay' || (tg.statuses || []).some(s => s.noPush)) return null;
+    if (isWater(S, tg.x, tg.y, data)) return null;   // đã ở dưới nước
+    const at = from === undefined ? (src ? [src.x, src.y] : null) : from;
+    let best = null;
+    for (const [dx, dy] of DIRS) {
+      const x = tg.x + dx, y = tg.y + dy;
+      if (!Core.inside(S, x, y) || !isWater(S, x, y, data) || Core.chestAt(S, x, y)) continue;
+      if (at && x === at[0] && y === at[1]) continue;   // ô quân kéo đứng
+      const o = Core.unitAt(S, x, y); if (o && o !== tg && o !== src) continue;   // src đứng thử ô khác thì ô cũ coi như trống
+      if (Core.heightAt(S, x, y) > Core.heightAt(S, tg.x, tg.y) || Core.stepCost(S, tg.x, tg.y, x, y, tg.moveType, data) === null) continue;
+      const d = at ? Math.abs(x - at[0]) + Math.abs(y - at[1]) : 0;
+      if (!best || d < best.d) best = { x, y, d };
+    }
+    return best ? { from: [tg.x, tg.y], to: [best.x, best.y], wet: !(tg.tags || []).includes('Thuy') } : null;
+  }
+
+  // Sau một trận (36-combat fight, khi ctx có S + data): bên tấn công nổi lên (an_nuoc), kéo nước, tính lại tiếp sức.
+  // log = nhật ký đòn. Trả về { pull?, surfaced? } để ghi vào kết quả trận.
+  function afterFight(S, att, def, log, data, ctx) {
+    const out = {};
+    if (att.sub) { delete att.sub; out.surfaced = att.uid; }
+    for (const [src, tg] of [[att, def], [def, att]]) {
+      const tr = traitOf(src, 'keo_nuoc');
+      if (!tr || src.hp <= 0 || tg.hp <= 0 || !log.some(s => s.from === src.uid && s.hit)) continue;
+      const pv = pullPreview(S, src, tg, data); if (!pv) continue;
+      tg.x = pv.to[0]; tg.y = pv.to[1];
+      const p = { uid: tg.uid, by: src.uid, from: pv.from, to: pv.to };
+      if (pv.wet && tr.water && data.status) p.statuses = [Core.applyStatus(tg, { id: tr.water, turns: tr.waterTurns }, data, { phase: ctx.phase, noStatus: ctx.noStatus })].filter(Boolean);
+      out.pull = p; break;
+    }
+    refreshAuras(S);
+    return out;
+  }
+
+  // Ẩn nước: đang lặn và ô không được soi.
+  const isHidden = (S, u) => !!(u && u.sub && u.hp > 0 && !Core.litAt(S, u.x, u.y));
+  // Lặn: quân phe side (side = null: mọi phe) mang an_nuoc đứng ô nước thì u.sub = true. Trả về sự kiện { uid, kind: 'dive' } cho phần vẽ.
+  function dive(S, side, data) {
+    const ev = [];
+    for (const u of S.units) {
+      if (u.hp <= 0 || (side && u.side !== side) || !traitOf(u, 'an_nuoc')) continue;
+      if (isWater(S, u.x, u.y, data)) { if (!u.sub) ev.push({ uid: u.uid, id: 'an_nuoc', kind: 'dive' }); u.sub = true; }
+      else if (u.sub) delete u.sub;
+    }
+    return ev;
+  }
+  // Dựng map xong (34-core loadMap) / bắt đầu chương: tiếp sức + lặn.
+  function monsterInit(S, data) { refreshAuras(S); dive(S, null, data); return S; }
+
+  return { traitOf, refreshAuras, pullPreview, afterFight, isHidden, dive, monsterInit };
 })());

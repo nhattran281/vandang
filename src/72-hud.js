@@ -109,7 +109,7 @@ const HUD = {
       this.place(c, (cc, b, xx = sl + pad, ww = pw) => this.forecast(cc, bv.a, bv.d, bv.fc, xx, b, ww, d, bv), bottom, sl + pad, pw, [bv.a, bv.d], P.battle);   // nhớ chỗ suốt một trận
       this.popups(c, bv, d);
     }
-    this.statusMarks(c, P, d); this.statusFx(c, P, d);   // icon trạng thái trên đầu quân + nhãn gắn/hết (tuần 8 mục 1)
+    this.statusMarks(c, P, d); this.auraMarks(c, P, d); this.statusFx(c, P, d);   // + số tiếp sức (tuần 8 mục 3)   // icon trạng thái trên đầu quân + nhãn gắn/hết (tuần 8 mục 1)
     this.skillText(c, P, d);   // chữ / nốt nhạc của hiệu ứng kỹ năng (tuần 7 mục 2; hình 3D ở 57-skillfx)
     if (P.levelUp) this.levelUp(c, P.levelUp, W, H, d);
     else if (P.banner) this.banner(c, P.banner, W, H, d);
@@ -343,6 +343,12 @@ const HUD = {
     }
     // Khiên của mỗi bên (tuần 8): ghi dưới tên bên đang có khiên.
     [[D.absorb, 0], [A.absorb, 1]].forEach(([n, i]) => { if (n) { const o = T('fx.shield', { n }); effs[i] = effs[i] ? effs[i] + ' · ' + o : o; } });
+    // Cơ chế quái (tuần 8 mục 3): tiếp sức (Hùm tinh) và Ma da trúng thì kéo xuống nước (Core.pullPreview, chỉ khi kéo được thật).
+    const S0 = G.map, add = (i, o) => { effs[i] = effs[i] ? effs[i] + ' · ' + o : o; };
+    [[a, 0, A.canAttack, b], [b, 1, D.canCounter, a]].forEach(([u, i, ok, o]) => {
+      if (u.aura) add(i, T('fx.aura', { list: this.auraList(u) }));
+      if (S0 && ok && !bv && Core.traitOf(u, 'keo_nuoc') && Core.pullPreview(S0, u, o, DATA)) add(i, T('fx.pull'));
+    });
     const effH = effs.some(e => e) ? fs * 1.25 : 0;
     // Hàng icon trạng thái dưới tên (tuần 8 mục 1): trái = bên đánh, phải = bên bị đánh.
     const stA = Play.statusesOf(a), stB = Play.statusesOf(b), stH = stA.length || stB.length ? fs * 1.15 : 0;
@@ -510,11 +516,27 @@ const HUD = {
       L.forEach((st, i) => { const D = this.stDef(st.id); Icons.drawOutlined(c, D.icon, hx - w / 2 + i * (s + gap), hy - s - 2 * d, s, D.color || '#f2e6cc'); });
     }
   },
+  // Tiếp sức (tuần 8 mục 3): "+4 Sức +4 Tốc".
+  auraList(u) { const st = (u.aura && u.aura.stats) || {}; return Object.keys(st).map(k => (st[k] > 0 ? '+' : '') + st[k] + ' ' + Txt.stat(k)).join(' '); },
+  // Số tiếp sức trên đầu quân được tiếp sức (Hùm tinh): icon mũi tên + "+N" (N = mức cộng lớn nhất), trên hàng icon trạng thái.
+  auraMarks(c, P, d) {
+    const S = P.S, s = Math.round(15 * d);
+    for (const u of S.units) {
+      if (u.hp <= 0 || !u.aura || !Core.inside(S, u.x, u.y)) continue;
+      const sc = ((DATA.units.templates[u.tpl] || {}).look || {}).scale || 1, [hx, hy] = this.headOf(u, 1.4 * sc), n = Math.max(...Object.values(u.aura.stats)), txt = '+' + n, y = hy - s;   // ngay trên đầu quân (thấp hơn hàng icon trạng thái)
+      c.font = `900 ${14 * d}px system-ui, sans-serif`; const tw = c.measureText(txt).width, x0 = hx - (s + 3 * d + tw) / 2;
+      Icons.drawOutlined(c, 'buff', x0, y, s, '#ffb070');
+      c.textAlign = 'left'; c.textBaseline = 'middle'; c.lineWidth = 4 * d; c.strokeStyle = 'rgba(0,0,0,.85)';
+      c.strokeText(txt, x0 + s + 3 * d, y + s / 2); c.fillStyle = '#ffb070'; c.fillText(txt, x0 + s + 3 * d, y + s / 2); c.textBaseline = 'top';
+    }
+  },
   // Nhãn nổi khi gắn / hết / Bỏng trừ máu / mất lượt (P.sfx của Play, mỗi sự kiện sống Play.SFX_TIME giây).
   statusFx(c, P, d) {
     const per = {}, TT = Play.SFX_TIME || 1.4;
     for (const e of P.sfx || []) {
       const u = P.S.units.find(o => o.uid === e.uid); if (!u || !Core.inside(P.S, u.x, u.y)) continue;
+      const QK = { pull: 'status.pull', dive: 'status.dive', surface: 'status.surface' };   // cơ chế quái (tuần 8 mục 3): bị kéo, lặn, nổi lên
+      if (QK[e.kind]) { this.floatLabel(c, u, T(QK[e.kind]), '#7fc8ff', e.t / TT, per[e.uid] = (per[e.uid] || 0) + 1, d); continue; }
       const k = per[e.uid] = (per[e.uid] || 0) + 1, D = this.stDef(e.id), name = e.kind === 'bump' || e.kind === 'again' ? '' : Txt.status(e.id);
       // tuần 8 mục 2: 'bump' = va khi bị đẩy vào vật cản, 'again' = Hát Xẩm cho hành động thêm
       const text = e.kind === 'bump' ? T('status.bump', { n: e.amount }) : e.kind === 'again' ? T('status.again') : e.kind === 'off' ? T('status.off', { name }) : e.kind === 'dot' ? T('status.dot', { name, n: e.amount }) : e.kind === 'skip' ? T('status.skip') : e.kind === 'blocked' ? T('status.blocked') : name;
@@ -528,9 +550,19 @@ const HUD = {
       c.globalAlpha = 1; c.textBaseline = 'top';
     }
   },
-  headOf(u) {
-    const v = this._v || (this._v = new THREE.Vector3()), w = tileWorld(G.map, u.x, u.y);
-    v.set(w.x, standY(G.map, u.x, u.y) + 3.4, w.z).project(R.cam);
+  // Nhãn nổi chỉ có chữ (cơ chế quái): bay lên rồi tắt như statusFx.
+  floatLabel(c, u, text, col, p, k, d) {
+    const a = p < .15 ? p / .15 : 1 - Math.max(0, (p - .6) / .4), [sx, hy] = this.headOf(u), y = hy - (30 + 18 * (k - 1)) * d - p * 22 * d;
+    c.globalAlpha = Math.max(0, Math.min(1, a)); c.font = `800 ${13 * d}px system-ui, sans-serif`; c.lineWidth = 4 * d; c.strokeStyle = 'rgba(0,0,0,.85)';
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.strokeText(text, sx, y); c.fillStyle = col; c.fillText(text, sx, y);
+    c.globalAlpha = 1; c.textAlign = 'left'; c.textBaseline = 'top';
+  },
+  // Toạ độ màn hình trên đầu quân: theo vị trí đang vẽ (55-units: v.hx/hy/hz — quân đang bị kéo, đang đi) nếu có, không thì ô logic.
+  headOf(u, lift) {
+    const L = lift != null ? lift : 3.4, v = this._v || (this._v = new THREE.Vector3()), q = (typeof UNITS !== 'undefined') && UNITS.views.find(o => o.u === u);
+    if (q && q.hx !== undefined && Core.inside(G.map, u.x, u.y)) { v.set(q.hx, q.hy + L, q.hz).project(R.cam); return [(v.x + 1) / 2 * R.dw, (1 - v.y) / 2 * R.dh]; }
+    const w = tileWorld(G.map, u.x, u.y);
+    v.set(w.x, standY(G.map, u.x, u.y) + L, w.z).project(R.cam);
     return [(v.x + 1) / 2 * R.dw, (1 - v.y) / 2 * R.dh];
   },
   footOf(u) {
@@ -700,6 +732,8 @@ const HUD = {
       out.push(['str', 'mag', 'skl', 'spd', 'lck', 'def', 'res', 'mov'].map(k => Txt.stat(k) + ' ' + s[k]).join(' '));
       const rs = Object.keys(u.resMax || {});   // tài nguyên kỹ năng (GDD 2.6): Dầu đèn 6/6 · Nhịp đàn 4/4
       if (rs.length) out.push({ segs: rs.map(r => ['res.' + r, T('info.res', { name: Txt.res(r), a: (u.res || {})[r] | 0, b: u.resMax[r] })]) });
+      if (u.aura) out.push({ segs: [['buff', T('info.aura', { list: this.auraList(u), n: u.aura.n })]] });   // tiếp sức (tuần 8 mục 3)
+      if (Core.isHidden(S, u)) out.push({ segs: [['status.uot', T('info.hidden')]] });                        // Ma da đang lặn
       const sts = Play.statusesOf(u);   // trạng thái đang mang (tuần 8 mục 1): icon + tên (+ mức) + số lượt còn
       if (sts.length) { const sg = v => (v > 0 ? '+' : '') + v;
         out.push({ segs: sts.map(st => [(DATA.status.statuses[st.id] || {}).icon, st.amount != null ? T('info.statusAmt', { name: Txt.status(st.id), n: (DATA.status.statuses[st.id] || {}).shield ? st.amount : sg(st.amount), t: st.turns }) : T('info.status', { name: Txt.status(st.id), t: st.turns })]) }); }

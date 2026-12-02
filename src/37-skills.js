@@ -66,6 +66,8 @@ Object.assign(Core, (() => {
       for (const f of S[k].filter(f => S.turn >= f.until)) ev.push({ kind: k === 'fires' ? 'fireOut' : 'lightOut', x: f.x, y: f.y });
       S[k] = S[k].filter(f => S.turn < f.until); if (!S[k].length) delete S[k];
     }
+    // Cơ chế quái (tuần 8 mục 3): Ma da phe side lặn lại nếu đứng ô nước; tính lại tiếp sức.
+    ev.push(...Core.dive(S, side, data)); Core.refreshAuras(S);
     for (const f of S.fires || []) {
       const u = Core.unitAt(S, f.x, f.y);
       if (u && u.side === side && f.burn && data.status) { const v = Core.applyStatus(u, { id: f.burn }, data, { phase: side, noStatus }); if (v && v.kind !== 'up') ev.push(v); }   // đang Bỏng thì chỉ làm mới thời hạn, không báo lại
@@ -96,6 +98,7 @@ Object.assign(Core, (() => {
         const o = (x === fx && y === fy) ? u : Core.unitAt(S, x, y);
         if (!o || o.hp <= 0 || (o === u && (x !== fx || y !== fy))) continue;
         if (k.target === 'enemy' ? !hostile(u, o) : (o !== u && hostile(u, o))) continue;
+        if (hostile(u, o) && Core.isHidden(S, o)) continue;   // Ma da đang lặn (tuần 8 mục 3): không nhắm được
         if (isRefresh(k) && (o === u || !canRefresh(o, data))) continue;   // Hát Xẩm: chỉ đồng đội đã đi xong (tuần 8 mục 2)
         out.push({ x, y, unit: o });
       }
@@ -125,7 +128,7 @@ Object.assign(Core, (() => {
   function withWeapon(u, w, fn) { const o = u.weapon; u.weapon = w; try { return fn(); } finally { u.weapon = o; } }
   // Ngữ cảnh trận cho đòn kỹ năng: 1 đòn, không phản đòn.
   function ctxOf(S, u, tg, data, ctx) {
-    return Object.assign({ mode: S.mode || 'casual', phase: S.phase, noStatus: !!(S.rules && S.rules.noStatus), data }, ctx, { distance: dist(u.x, u.y, tg.x, tg.y), atkTerrain: Core.terrainOf(S, u.x, u.y, data), defTerrain: Core.terrainOf(S, tg.x, tg.y, data), noCounter: true, noDouble: true });
+    return Object.assign({ mode: S.mode || 'casual', phase: S.phase, noStatus: !!(S.rules && S.rules.noStatus), data, S }, ctx, { distance: dist(u.x, u.y, tg.x, tg.y), atkTerrain: Core.terrainOf(S, u.x, u.y, data), defTerrain: Core.terrainOf(S, tg.x, tg.y, data), noCounter: true, noDouble: true });
   }
 
   // Hồi máu (chốt tuần 4, bản tối thiểu): lượng hồi = Phép + mt, không trượt, kẹp HP tối đa. Trả về số HP hồi thực.
@@ -163,6 +166,7 @@ Object.assign(Core, (() => {
     if (!canAfford(u, id, data)) return { ok: false, code: 'noRes', error: `không đủ tài nguyên ${k.resource}` };
     if (!skillTargets(S, u, id, data).some(t => t.x === x && t.y === y)) return { ok: false, code: 'badTarget', error: `ô (${x},${y}) không phải mục tiêu hợp lệ của ${id}` };
     u.res[k.resource] -= k.cost;
+    if (u.sub) delete u.sub;   // dùng kỹ năng = lộ mình (ẩn nước, tuần 8 mục 3)
     // Một RNG cho cả lần dùng: đòn sát thương (Core.fight) rồi xác suất trạng thái (1RN) theo thứ tự hiệu ứng → tất định theo seed.
     ctx = Object.assign({}, ctx); if (!ctx.rng) ctx.rng = Core.rng(ctx.seed != null ? ctx.seed : 1);
     const tg = Core.unitAt(S, x, y), tileT = Core.terrainOf(S, x, y, data), sOpts = { phase: S.phase, noStatus: !!(S.rules && S.rules.noStatus) };
@@ -217,6 +221,7 @@ Object.assign(Core, (() => {
       } else if (['status', 'buff', 'debuff', 'shield'].includes(e.type)) rec.applied = false;   // thiếu data/status.json (test cũ): chỉ ghi nhận
       effects.push(rec);
     }
+    Core.refreshAuras(S);   // tiếp sức (tuần 8 mục 3)
     return { ok: true, skill: id, cost: k.cost, resource: k.resource, left: u.res[k.resource], x, y, target: tg ? tg.uid : null, combat, effects };
   }
 

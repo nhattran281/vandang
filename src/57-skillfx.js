@@ -32,6 +32,7 @@ function skillFX(S, P, t) {
   if (cv) veCast(S, P, t, cv, A, SG);
   if (bs) veHoa(S, t, bs, A, SG);
   veMoiTruong(S, P, t, A);
+  quaiFX(S, P, t, A, SG);   // cơ chế quái (tuần 8 mục 3, 57-quai)
   if (SKFX.light.alive) UNITS.torch.push(SKFX.light);
 }
 

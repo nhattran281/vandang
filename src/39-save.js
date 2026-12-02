@@ -123,6 +123,7 @@ const Save = (() => {
       return true;
     });
     for (const u of S.units) { u.hp = u.stats.hp; u.res = Object.assign({}, u.resMax); u.done = false; }
+    if (Core.monsterInit) Core.monsterInit(S, data);   // tiếp sức + Ma da lặn (tuần 8 mục 3)
     return { S, seed: chapterSeed(C, C.chapter), chapter: ch };
   }
 

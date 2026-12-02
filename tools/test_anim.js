@@ -258,4 +258,19 @@ t('tua lượt địch: x1/x2/x4 cùng các đòn nặng (cùng hit-stop), dừn
   assert.ok(tot > 0, 'có đòn nặng trong lượt địch');
 });
 
+// ---------- Kéo nước (tuần 8 mục 3) ----------
+t('Timeline trận có kéo (res.pull): V.pull = 0 tới tPull, lên 1 trước hết trận; độ dài = Play.beats(res).dur; trận không kéo thì không có rãnh pull', () => {
+  const a = { uid: 1 }, d = { uid: 2 };
+  const res = { strikes: [{ who: 'A', from: 1, to: 2, hit: true, crit: false, damage: 3, targetHp: 20, broke: false }], outcome: null, pull: { uid: 2, by: 1, from: [2, 0], to: [1, 0] } };
+  const B = Play.beats(res), b = { a, d, res, hp0: { 1: 20, 2: 23 }, growth: null, t: 0, dur: B.dur };
+  const { tl, V } = Anim.buildBattle(b);
+  near(tl.duration(), B.dur, 1e-9, 'độ dài'); near(B.tPull, Play.TIMING.STRIKE_TIME, 1e-9, 'tPull = hết đòn');
+  tl.seek(B.tPull - .01, false); assert.strictEqual(V.pull, 0);
+  tl.seek(B.tPull + Play.PULL_TIME * .4, false); assert.ok(V.pull > 0 && V.pull < 1);
+  tl.seek(B.dur, false); near(V.pull, 1, 1e-6);
+  const r2 = Object.assign({}, res); delete r2.pull; const x = Anim.buildBattle({ a, d, res: r2, hp0: b.hp0, growth: null, t: 0, dur: Play.beats(r2).dur });
+  assert.strictEqual(x.V.pull, undefined); assert.ok(Play.beats(r2).dur < B.dur);
+  tl.kill(); x.tl.kill();
+});
+
 console.log(n + ' test qua');

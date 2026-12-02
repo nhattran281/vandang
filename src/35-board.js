@@ -41,7 +41,8 @@ function camElevNeed(S, yaw, e0, eMax = 56 * PI / 180) {
     }
     return true;
   };
-  for (let e = e0; e < eMax; e += .5 * PI / 180) if (ok(e)) return e;
+  // Cần ngẩng thì cộng thêm 1,5° dư: tia thử chỉ đi qua tâm ô, còn chạm thật (pickTile) theo điểm ảnh làm tròn → sát mép vẫn bị sườn che (qa_mobile Ch.3 ngang, tuần 8 mục 3).
+  for (let e = e0; e < eMax; e += .5 * PI / 180) if (ok(e)) return e > e0 ? Math.min(eMax, e + 1.5 * PI / 180) : e;
   return eMax;
 }
 

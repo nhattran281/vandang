@@ -90,13 +90,13 @@ t('Ma da chờ tầm: người còn xa thì đứng yên; tới mép nước th�
 });
 
 // ---------- Cơ chế riêng của quái: chỉ dữ liệu, tuần 8 ----------
-t('cơ chế quái ghi trong dữ liệu, chưa chạy (live: false, tuần 8): Ma da kéo + ẩn nước, trành tiếp sức Hùm tinh, Ma đè gây Ngủ', () => {
+t('cơ chế quái ghi trong dữ liệu, chạy thật hết (live: true, tuần 8 mục 1–3): Ma da kéo + ẩn nước, trành tiếp sức Hùm tinh, Ma đè gây Ngủ', () => {
   const TT = DATA.units.traitTypes, types = id => (T[id].traits || []).map(x => x.type);
-  for (const k in TT) if (k !== '_doc') { assert.strictEqual(TT[k].live, k === 'gay_trang_thai', k); assert.strictEqual(TT[k].tuan, 8, k); }   // tuần 8 mục 1: gay_trang_thai chạy thật
+  for (const k in TT) if (k !== '_doc') { assert.strictEqual(TT[k].live, true, k); assert.strictEqual(TT[k].tuan, 8, k); }   // tuần 8 mục 3: không còn trait live: false
   eq(types('ma_da'), ['keo_nuoc', 'an_nuoc']); eq(types('ma_tranh'), ['tiep_suc']); eq(types('ma_de'), ['gay_trang_thai']);
   const tr = T.ma_tranh.traits[0], de = T.ma_de.traits[0];
   eq([tr.to, tr.stats], ['hum_tinh', { str: 2, spd: 2 }]); eq([de.status, de.turns], ['ngu', 2]);
-  // Chưa chạy: đơn vị mang traits nhưng chỉ số Hùm tinh không đổi khi có trành.
+  // Chỉ số gốc Hùm tinh không đổi; tiếp sức nằm ở u.aura (Core.refreshAuras) và cộng qua Core.effStats (test_quai.js).
   const S = mk(['....']), h = put(S, 'hum_tinh', 'dich', 0, 0), str0 = h.stats.str;
   put(S, 'ma_tranh', 'dich', 1, 0); put(S, 'ma_tranh', 'dich', 2, 0);
   assert.strictEqual(h.stats.str, str0); eq(S.units[1].traits, T.ma_tranh.traits);

@@ -230,6 +230,8 @@ Object.assign(Core, (() => {
       if (pv.wet && tr.water && data.status) p.statuses = [Core.applyStatus(tg, { id: tr.water, turns: tr.waterTurns }, data, { phase: ctx.phase, noStatus: ctx.noStatus })].filter(Boolean);
       out.pull = p; break;
     }
+    // Đạo tặc (tuần 8 mục 5): bên ngã đang mang đồ (chưa thoát) → bên hạ nhận luôn (kiểu FE). Không gọi RNG.
+    for (const [k, v] of [[att, def], [def, att]]) if (v.hp <= 0 && k.hp > 0 && v.loot && v.loot.length && !v.escaped) out.loot = Core.takeLoot(S, k, v);
     refreshAuras(S);
     return out;
   }
@@ -250,4 +252,74 @@ Object.assign(Core, (() => {
   function monsterInit(S, data) { refreshAuras(S); dive(S, null, data); return S; }
 
   return { traitOf, refreshAuras, pullPreview, afterFight, isHidden, dive, monsterInit };
+})());
+
+// ===== Đạo tặc & viện binh (tuần 8 mục 5, GDD 4, 5.4, 8, 9) =====
+// Logic thuần, không gọi RNG → tất định theo seed.
+// Đạo tặc (AI 'dao_tac', 38-ai): tới ô kề rương chưa mở → mở (Core.openChest, đồ vào u.loot, chest.takenBy) → chạy tới ô thoát → Core.escape
+//   (u.escaped, hp 0). Rương bị mang thoát không tính vào Save.lanterns (39-save finishChapter). Hạ đạo tặc đang mang đồ → Core.takeLoot:
+//   đồ sang túi bên hạ (u.loot), chest.takenBy đổi sang bên hạ → phe ta hạ thì rương tính là giữ được.
+// Viện binh: S.reinforce = [{ turn, every?, until?, side?, at:[[x,y]...], units:[tpl | { tpl, lv?, ai? }], block?:[[x,y]...], fired:[lượt] }]
+//   (chép từ chapters.json → reinforce, hoặc map thử → reinforce). Xuất hiện ở CUỐI lượt phe side (mặc định 'dich') của các lượt
+//   turn, turn+every, … ≤ until (không có every: chỉ lượt turn) → lượt sau mới đi. Báo trước: suốt lượt đó (lượt ta + lượt địch tới lúc
+//   xuất hiện) ô 'at' được tô và có nhãn (Core.reinforceDue). Chặn: có block → quân ta còn sống đứng trên BẤT KỲ ô block nào (vd miếu)
+//   thì cả đợt không tới; không có block → từng ô 'at' có quân (phe nào cũng vậy) thì quân ở ô đó không tới. units[i] ra ở at[i] (thiếu thì
+//   lặp lại danh sách units).
+Object.assign(Core, (() => {
+  function takeLoot(S, k, v) {
+    const items = v.loot.splice(0);
+    (k.loot = k.loot || []).push(...items);
+    for (const c of S.chests) if (c.takenBy && c.takenBy.uid === v.uid) c.takenBy = { uid: k.uid, side: k.side, from: v.uid };
+    return { uid: k.uid, from: v.uid, items };
+  }
+  const waveSide = w => w.side || 'dich';
+  const onTurn = (w, t) => t >= w.turn && t <= (w.until != null ? w.until : w.every ? Infinity : w.turn) && (t - w.turn) % (w.every || 1) === 0;
+  const spec = (w, i) => { const e = w.units[i % w.units.length]; return typeof e === 'string' ? { tpl: e } : e; };
+  const blockers = (S, w) => (w.block || []).map(([x, y]) => Core.unitAt(S, x, y)).filter(o => o && o.side === 'ta');
+  // Các đợt sẽ tới ở lượt `turn` (mặc định lượt hiện tại), chưa tới. Trả về [{ i, side, tiles:[[x,y,tpl]], blocked:[uid] }].
+  function reinforceDue(S, turn) {
+    const t = turn != null ? turn : S.turn, out = [];
+    (S.reinforce || []).forEach((w, i) => {
+      if (!onTurn(w, t) || (w.fired || []).includes(t)) return;
+      out.push({ i, side: waveSide(w), tiles: w.at.map((p, j) => [p[0], p[1], spec(w, j).tpl]), blocked: blockers(S, w).map(o => o.uid) });
+    });
+    return out;
+  }
+  // Cuối lượt phe `side`: chạy các đợt đến hạn. Trả về sự kiện cho phần vẽ: { uid, kind:'reinforce' } (quân mới) ·
+  // { uid, kind:'rblock' } (quân ta đứng chặn) · { x, y, kind:'rskip' } (ô bị chiếm).
+  function reinforce(S, side, data) {
+    const ev = []; let uid = S.units.reduce((m, u) => Math.max(m, u.uid), 0) + 1;
+    for (const d of reinforceDue(S)) {
+      const w = S.reinforce[d.i]; if (waveSide(w) !== side) continue;
+      (w.fired = w.fired || []).push(S.turn);
+      if (d.blocked.length) { for (const id of d.blocked) ev.push({ uid: id, id: 'rblock', kind: 'rblock' }); continue; }
+      w.at.forEach(([x, y], j) => {
+        if (Core.unitAt(S, x, y) || Core.chestAt(S, x, y)) { ev.push({ x, y, kind: 'rskip' }); return; }
+        const e = spec(w, j), u = Core.makeUnit(e.tpl, data, side, x, y, uid++, { lv: e.lv });
+        if (e.ai) Object.assign(u.ai, e.ai);
+        u.done = true; u.reinf = S.turn; S.units.push(u);
+        ev.push({ uid: u.uid, id: 'reinforce', kind: 'reinforce' });
+      });
+    }
+    if (ev.some(e => e.kind === 'reinforce')) { Core.refreshAuras(S); Core.dive(S, side, data); }
+    return ev;
+  }
+  // Kiểm tra khai báo viện binh (chapters.json / map). Trả về mảng lỗi.
+  function validateReinforce(list, w, h, data, where) {
+    const errs = [], inside = p => Array.isArray(p) && p[0] >= 0 && p[0] < w && p[1] >= 0 && p[1] < h;
+    if (!Array.isArray(list)) return [`${where}: reinforce phải là mảng`];   // [dev]
+    list.forEach((r, i) => {
+      const p = `${where}: reinforce[${i}]`;
+      if (!(Number.isInteger(r.turn) && r.turn >= 1)) errs.push(`${p}: turn phải là số nguyên ≥ 1`);
+      if (r.every != null && !(Number.isInteger(r.every) && r.every >= 1)) errs.push(`${p}: every phải là số nguyên ≥ 1`);
+      if (r.until != null && !(Number.isInteger(r.until) && r.until >= r.turn)) errs.push(`${p}: until phải ≥ turn`);
+      if (r.side != null && !['dich', 'npc'].includes(r.side)) errs.push(`${p}: side chỉ 'dich' | 'npc'`);
+      if (!Array.isArray(r.at) || !r.at.length || !r.at.every(inside)) errs.push(`${p}: at phải là [[x,y],...] trong map`);
+      if (r.block != null && (!Array.isArray(r.block) || !r.block.every(inside))) errs.push(`${p}: block phải là [[x,y],...] trong map`);
+      if (!Array.isArray(r.units) || !r.units.length) errs.push(`${p}: thiếu units`);
+      else r.units.forEach(e => { const t = typeof e === 'string' ? e : e && e.tpl; if (!data.units.templates[t]) errs.push(`${p}: mẫu lạ '${t}'`); });
+    });
+    return errs;
+  }
+  return { takeLoot, reinforceDue, reinforce, validateReinforce };
 })());

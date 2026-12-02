@@ -98,6 +98,7 @@ const Play = (() => {
     // Cơ chế quái (tuần 8 mục 3): bị kéo xuống nước (+ Ướt / không dính), Ma da nổi lên.
     if (res && res.pull) { out.push({ uid: res.pull.uid, id: 'keo', kind: 'pull' }); for (const v of res.pull.statuses || []) out.push(v); }
     if (res && res.surfaced != null) out.push({ uid: res.surfaced, id: 'an_nuoc', kind: 'surface' });
+    if (res && res.loot) out.push({ uid: res.loot.uid, id: 'loot', kind: 'loot', item: res.loot.items[0] });   // hạ đạo tặc: thu hồi đồ (tuần 8 mục 5)
     for (const e of effects || []) {
       for (const v of e.statuses || []) out.push(v);
       if (e.type === 'push' && e.bump > 0) out.push({ uid: e.target, id: 'bump', kind: 'bump', amount: e.bump });   // va (tuần 8 mục 2)
@@ -181,6 +182,20 @@ const Play = (() => {
   function wait(P) {
     if (P.mode !== 'menu') return false;
     P.unit.done = true; clearSel(P);
+    if (!left(P)) endTurn(P);
+    return true;
+  }
+  // Mở rương (móc nối cho Mèo, Ch.4; tuần 8 mục 5): quân ta có moRuong đứng kề rương chưa mở → hành động thay Đánh. Đồ vào u.loot
+  // (cuối chương vào kho đồ, Save.finishChapter). Rương mở bằng tay phe ta vẫn tính là giữ được. Mở rồi thì không Hoàn tác.
+  function chestsOf(P) {
+    const u = P.unit; if (P.mode !== 'menu' || !u || !u.moRuong) return [];
+    return P.S.chests.filter(c => !c.open && Math.abs(c.x - u.x) + Math.abs(c.y - u.y) === 1);
+  }
+  function openChest(P) {
+    const c = chestsOf(P)[0]; if (!c) return false;
+    const u = P.unit, r = Core.openChest(P.S, u, c.x, c.y); if (!r.ok) return false;
+    pushSfx(P, [{ uid: u.uid, id: 'open', kind: 'open', item: r.item }]);
+    u.done = true; clearSel(P); if (checkWin(P)) return true;
     if (!left(P)) endTurn(P);
     return true;
   }
@@ -365,6 +380,7 @@ const Play = (() => {
   function startPhase(P, side) {
     const S = P.S;
     pushSfx(P, Core.statusPhaseEnd(S, S.phase));   // cuối lượt phe vừa xong: trừ thời hạn trạng thái
+    if (Core.reinforce && S.reinforce) pushSfx(P, Core.reinforce(S, S.phase, P.data).filter(e => e.uid != null));   // viện binh cuối lượt phe đó (tuần 8 mục 5)
     if (side === 'ta') { S.turn++; for (const u of S.units) u.done = false; }
     else for (const u of S.units) if (u.side === side) u.done = false;
     S.phase = side; P.ver++; P.auto = false;
@@ -390,6 +406,8 @@ const Play = (() => {
     const hp0 = tg ? { [u.uid]: u.hp, [tg.uid]: tg.hp } : null;
     const r = Core.aiAct(S, u, a, P.data, { rng: P.rng, mode: S.mode || 'casual' });
     P.lastAct = r; P.ver++;
+    if (r.ok && a.type === 'open') pushSfx(P, [{ uid: u.uid, id: 'open', kind: 'open', item: r.item }]);    // đạo tặc mở rương (tuần 8 mục 5)
+    if (r.ok && a.type === 'escape') pushSfx(P, [{ uid: u.uid, id: 'escape', kind: 'escape' }]);              // mang đồ thoát khỏi map
     const sk = a.type === 'skill' ? a.skill : null;
     if (r.ok && sk && (!r.combat || !r.combat.strikes.length)) { startCast(P, u, { skill: sk, x: a.tx, y: a.ty, target: a.target, effects: r.effects }, r.growth); return true; }   // kỹ năng không trận (hồi máu…): có hiệu ứng như quân ta
     if (!r.ok || !r.combat || !r.combat.strikes.length) { if (r.ok) showGrowth(P, r.growth); return false; }
@@ -488,5 +506,5 @@ const Play = (() => {
   // Quân đang mang trạng thái (cho phần vẽ / bảng thông tin): [{ id, turns, amount? }].
   const statusesOf = u => (u && u.statuses || []).map(s => ({ id: s.id, turns: s.turns, amount: s.amount }));
 
-  return { create, statusesOf, PULL_TIME, SFX_TIME, machine, canSkill, skillList, skillMenu, pickSkill, aimSkill, confirmSkill, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, beats, castBeats, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
+  return { create, chestsOf, openChest, statusesOf, PULL_TIME, SFX_TIME, machine, canSkill, skillList, skillMenu, pickSkill, aimSkill, confirmSkill, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, beats, castBeats, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
 })();

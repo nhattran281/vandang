@@ -16,9 +16,11 @@ Object.assign(Core, (() => {
 
   // ----- Công thức EXP (GDD 5.1) -----
   // Đánh trúng: max(1, (31 + cấp địch − cấp ta) / 3), chia làm tròn xuống.
-  const hitExp = (u, foe) => Math.max(1, Math.floor((31 + foe.lv - u.lv) / 3));
+  // Cấp dùng để tính EXP (tuần 8 mục 5): quân đã thăng class (tier 2) tính cấp + 20 → thăng xong (về cấp 1) không nhận EXP quá nhiều.
+  const elv = u => u.lv + ((u.tier | 0) > 1 ? 20 * ((u.tier | 0) - 1) : 0);
+  const hitExp = (u, foe) => Math.max(1, Math.floor((31 + elv(foe) - elv(u)) / 3));
   // Hạ gục: EXP đánh trúng + (cấp địch − cấp ta)×3 + 20 (+40 nếu boss), kẹp 1–100.
-  const killExp = (u, foe) => clamp(hitExp(u, foe) + (foe.lv - u.lv) * 3 + 20 + (foe.boss ? 40 : 0), 1, 100);
+  const killExp = (u, foe) => clamp(hitExp(u, foe) + (elv(foe) - elv(u)) * 3 + 20 + (foe.boss ? 40 : 0), 1, 100);
 
   // Quay growth cho một lần lên cấp: mỗi chỉ số +floor(g/100) chắc chắn, phần dư quay 1 số 0–99 (chỉ quay khi phần dư > 0).
   function rollGains(u, rng) {
@@ -103,7 +105,55 @@ Object.assign(Core, (() => {
     return gainExp(u, supportExp(r.skill, data), data, rng, out);
   }
 
+  // ----- Thăng class (GDD 5.3, tuần 8 mục 5; dữ liệu classes.json → promotion) -----
+  const promoData = data => (data.classes && data.classes.promotion) || { lv: 10, items: {}, paths: {} };
+  // Đường thăng của u (theo class hiện tại) hoặc null. Không kiểm cấp / vật phẩm / chương (xem Save.promotable).
+  const promoPath = (u, data) => promoData(data).paths[u.cls] || null;
+  // Thăng u sang class `to` (thuộc promoPath(u).to): cộng bonus, cấp 1, EXP 0, tier 2, growth mới, hạng vũ khí tối thiểu, HP đầy.
+  // Không gọi RNG. Trả về { ok, uid, tpl, from, to, gains, ranks:[{type, from, to}] } hoặc { ok:false, error }.
+  function promote(u, to, data) {
+    const path = promoPath(u, data), K = data.classes.classes[to];
+    if (!path || !path.to.includes(to) || !K) return { ok: false, error: `${u.tpl}: không thăng được sang '${to}'` };
+    if ((u.tier | 0) > 1) return { ok: false, error: `${u.tpl}: đã thăng class` };
+    const from = u.cls, gains = Object.assign({}, K.bonus || {}), ranks = [], RE = Core.rankExp(data), ORD = Core.RANKS;
+    for (const k in gains) u.stats[k] = (u.stats[k] | 0) + gains[k];
+    for (const ty in K.ranks || {}) {
+      const want = K.ranks[ty], have = u.ranks[ty];
+      if (have && ORD.indexOf(have) >= ORD.indexOf(want)) continue;
+      u.ranks[ty] = want; u.wexp[ty] = Math.max(u.wexp[ty] | 0, RE[want] | 0); ranks.push({ type: ty, from: have || null, to: want });
+    }
+    const tpl = data.units.templates[u.tpl] || {};
+    u.cls = to; u.tier = 2; u.lv = 1; u.exp = 0; u.hp = u.stats.hp;
+    u.growth = Core.growthOf(Object.assign({}, tpl, { class: to }), data);
+    Core.equipFirst(u);
+    return { ok: true, uid: u.uid, tpl: u.tpl, from, to, gains, ranks };
+  }
+  // Kiểm tra promotion trong classes.json. Trả về mảng lỗi.
+  function validatePromotion(data) {
+    const errs = [], P = data.classes.promotion, C = data.classes.classes, chs = ((data.chapters || {}).chapters || []).map(c => c.id);
+    if (!P) return errs;
+    if (!(Number.isInteger(P.lv) && P.lv >= 1 && P.lv <= Core.maxLv(data))) errs.push('promotion.lv phải là 1–maxLv');
+    for (const id in C) {
+      const K = C[id]; if (!K.tier) continue;
+      if (K.tier !== 2 || !C[K.from]) errs.push(`class ${id}: tier 2 cần from là class gốc`);
+      else if (!((P.paths[K.from] || {}).to || []).includes(id)) errs.push(`class ${id}: không nằm trong promotion.paths.${K.from}.to`);
+      for (const k in K.bonus || {}) if (!Core.STAT_KEYS.includes(k) || !Number.isInteger(K.bonus[k])) errs.push(`class ${id}: bonus.${k} lạ`);
+      for (const ty in K.ranks || {}) if (!(K.weaponTypes || []).includes(ty) || !Core.RANKS.includes(K.ranks[ty])) errs.push(`class ${id}: ranks.${ty} lạ`);
+      if (C[K.from] && !(C[K.from].weaponTypes || []).every(t => (K.weaponTypes || []).includes(t))) errs.push(`class ${id}: phải cầm được mọi loại vũ khí của ${K.from}`);
+    }
+    for (const f in P.paths) {
+      const p = P.paths[f];
+      if (!C[f] || C[f].tier) errs.push(`promotion.paths.${f}: class gốc lạ`);
+      if (!Array.isArray(p.to) || p.to.length < 1 || p.to.length > 2) errs.push(`promotion.paths.${f}: to phải có 1–2 class`);
+      else for (const t of p.to) if (!C[t] || C[t].from !== f) errs.push(`promotion.paths.${f}: '${t}' không phải class thăng từ ${f}`);
+      if (p.item != null && !(P.items || {})[p.item]) errs.push(`promotion.paths.${f}: vật phẩm lạ '${p.item}'`);
+      if (p.after != null && chs.length && !chs.includes(p.after)) errs.push(`promotion.paths.${f}: chương lạ '${p.after}'`);
+      if (p.item == null && p.after == null && p.story == null) errs.push(`promotion.paths.${f}: cần item, after hoặc story`);
+    }
+    return errs;
+  }
+
   const rngOf = ctx => (ctx && ctx.rng) || Core.rng(((ctx && ctx.seed != null ? ctx.seed : 1) ^ 0x5bd1e995) >>> 0);
 
-  return { hitExp, killExp, rollGains, gainExp, gainWexp, awardCombat, awardSkill, supportExp, growthAny: any, growthRng: rngOf, emptyGrowth: empty };
+  return { promoData, promoPath, promote, validatePromotion, effLevel: elv, hitExp, killExp, rollGains, gainExp, gainWexp, awardCombat, awardSkill, supportExp, growthAny: any, growthRng: rngOf, emptyGrowth: empty };
 })());

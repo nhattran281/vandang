@@ -6,11 +6,13 @@
 // lỗi console (trừ cảnh báo hiệu năng của driver WebGL giả lập khi chụp ảnh: "GPU stall due to ReadPixels"). Ghi tools/shots/bot-report.json + ảnh kết quả từng chương. Thoát mã 1 nếu không qua hết Ch.3 hoặc có lỗi console.
 // Giới hạn cứng: 30 lượt mỗi chương ('hòa'), 3 phút mỗi lần chạy ('treo', đổi bằng BOT_MAX_MS); quá thì ghi báo cáo và dừng.
 // Chạy (luôn kèm timeout ngoài): CHROME=/usr/bin/google-chrome timeout 240 node tools/bot_play.js [seed=42] [w,h=390,844]
+// Chạy từng chương (tuần 8 mục 5, giữ giới hạn 3 phút/lần): BOT_CH=ch2 … → vào thẳng #ch=ch2 (chiến dịch tạm trong bộ nhớ, đội theo mẫu,
+//   không đụng bản lưu thật), chơi đúng 1 chương; thua thì tải lại #ch=…; báo cáo tools/shots/bot-report-ch2.json.
 const path = require('path'), fs = require('fs');
 const { chromium } = require('playwright');
 const ROOT = path.dirname(__dirname), OUT = path.join(__dirname, 'shots'); fs.mkdirSync(OUT, { recursive: true });
 const SEED = +(process.argv[2] || 42), [VW, VH] = (process.argv[3] || '390,844').split(',').map(Number);
-const CHAPTERS = 3, MAX_RETRY = 3, SOFTLOCK_S = 45;
+const ONLY = process.env.BOT_CH || '', CHAPTERS = ONLY ? 1 : 3, MAX_RETRY = 3, SOFTLOCK_S = 45;
 // Giới hạn cứng (yêu cầu 29/11): tối đa 30 lượt mỗi chương, 3 phút mỗi lần chạy. Quá giới hạn → ghi "hòa" / "treo" vào báo cáo rồi dừng hẳn.
 const MAX_TURNS = 30, MAX_RUN_MS = +(process.env.BOT_MAX_MS || 180000);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -31,7 +33,7 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
     if (finished) return; finished = true;
     M.status = status; if (note) M.note = note; M.seconds = Math.round((Date.now() - T0) / 1000);
     M.pass = status === 'xong' && !M.errors.length && !M.softlocks.length;
-    fs.writeFileSync(path.join(OUT, 'bot-report.json'), JSON.stringify(M, null, 1));
+    fs.writeFileSync(path.join(OUT, ONLY ? `bot-report-${ONLY}.json` : 'bot-report.json'), JSON.stringify(M, null, 1));
     console.log(`[${status}] thắng ${M.chapters.filter(c => c.win).length}/${CHAPTERS} chương · ${M.seconds}s · chạm ${M.taps} (hụt ${M.missTaps}, kéo ${M.drags}) · kẹt ${M.softlocks.length} · lệch nhịp ${M.desync.length} · lỗi console ${M.errors.length}${note ? ' · ' + note : ''}`);
     if (M.errors.length) console.log('lỗi:\n  ' + M.errors.slice(0, 10).join('\n  '));
     try { await Promise.race([browser.close(), sleep(5000)]); } catch (e) {}
@@ -119,10 +121,11 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
     return !!s;
   }
 
-  await page.goto('file://' + ROOT + '/index.html');
+  const URL = 'file://' + ROOT + '/index.html' + (ONLY ? `#ch=${ONLY}&seed=${SEED}` : '');
+  await page.goto(URL);
   await page.waitForFunction(() => window.__vd && window.__vd.G.play, null, { timeout: 60000 });
-  await sleep(800); await page.screenshot({ path: path.join(OUT, 'bot-title.png') });
-  if (!await tapBtn('moi_casual')) throw new Error('không chạm được Chơi mới');
+  await sleep(800); await page.screenshot({ path: path.join(OUT, ONLY ? `bot-${ONLY}-dau.png` : 'bot-title.png') });
+  if (!ONLY && !await tapBtn('moi_casual')) throw new Error('không chạm được Chơi mới');
   let retries = 0, guard = 0;
   while (M.chapters.filter(c => c.win).length < CHAPTERS && guard++ < 40) {
     await page.waitForFunction(() => window.__vd && window.__vd.G.play, null, { timeout: 60000 }).catch(() => {});
@@ -157,11 +160,11 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
     if (!over) break;
     // Hội thoại kết: Tiếp một câu rồi Bỏ qua; sau đó Chương sau / Chơi lại (tải lại trang).
     if (over.win) { if ((await state()).outro) { await tapBtn('tiep_ket'); if ((await state()).outro) await tapBtn('boqua_ket'); } if (M.chapters.filter(c => c.win).length >= CHAPTERS) break; await tapBtn('chuongsau'); }
-    else { if (++retries > MAX_RETRY) break; await tapBtn('choilai'); }
+    else { if (++retries > MAX_RETRY) break; if (ONLY) await page.goto(URL + '&r=' + retries); else await tapBtn('choilai'); }
     await sleep(1500);
   }
   // Kết thúc: về màn chính để chắc nút Màn chính chạy; ghi báo cáo.
-  await tapBtn('manchinh', false); await sleep(1500);
+  if (!ONLY) { await tapBtn('manchinh', false); await sleep(1500); }
   const fin = await state(); M.titleAfter = !!(fin && fin.title);
   await finish(M.chapters.filter(c => c.win).length >= CHAPTERS ? 'xong' : 'thua');
 })().catch(e => { if (!finished) { console.error(e); process.exit(2); } });

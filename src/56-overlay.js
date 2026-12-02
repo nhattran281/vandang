@@ -7,7 +7,7 @@
 //       mục tiêu kỹ năng (tuần 6 mục 2): địch = đỏ · đồng minh = xanh lam · ô = vàng nhạt · ô đang xem = sáng
 const OVL = {
   COL: { stop: [.24, .55, 1, .42], pass: [.66, .5, .9, .34], dest: [.45, .75, 1, .62], path: [1, .82, .45, .95],
-    reach: [1, .3, .2, .2], foe: [1, .28, .18, .55], aim: [1, .45, .3, .85], goal: [1, .78, .3, .38], ally: [.3, .7, 1, .5], skillAim: [.55, .9, 1, .85], skillTile: [1, .9, .55, .3] },
+    reach: [1, .3, .2, .2], foe: [1, .28, .18, .55], aim: [1, .45, .3, .85], goal: [1, .78, .3, .38], reinf: [.75, .35, 1, .5], reinfOff: [.6, .6, .6, .3], ally: [.3, .7, 1, .5], skillAim: [.55, .9, 1, .85], skillTile: [1, .9, .55, .3] },
   mesh: null, ver: -1,
 };
 
@@ -39,6 +39,8 @@ function buildOverlay(P) {
     const aim = P.sAim && P.sAim.x === t.x && P.sAim.y === t.y, o = t.unit;
     sq(t.x, t.y, aim ? (o && o.side !== P.unit.side ? OVL.COL.aim : OVL.COL.skillAim) : o ? (o.side !== P.unit.side ? OVL.COL.foe : OVL.COL.ally) : OVL.COL.skillTile);
   }
+  // Viện binh sắp tới (tuần 8 mục 5): ô xuất hiện tô tím suốt lượt trước khi tới; đợt đang bị chặn (quân ta đứng miếu) tô xám.
+  if (Core.reinforceDue && !P.over) for (const w of Core.reinforceDue(S)) for (const [x, y] of w.tiles) sq(x, y, w.blocked.length ? OVL.COL.reinfOff : OVL.COL.reinf, .8);
   // Ô đích của chương: reach (tiles hoặc exits) / area (rect hoặc tiles). Vẽ nhỏ hơn để vùng đi được vẫn đọc rõ khi chồng lên.
   if (S.goal && !P.over) for (const c of S.goal.win) {
     if (c.type === 'reach' || (c.type === 'area' && !c.rect)) for (const [x, y] of Core.goalTiles(S, c)) sq(x, y, OVL.COL.goal, .62);

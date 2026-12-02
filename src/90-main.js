@@ -149,6 +149,7 @@ function hudAction(act) {
     G.last = act; return ok;
   }
   if (G.intro) {   // màn chương: Tiếp (câu sau; hết câu thì vào trận) · Vào trận / Bỏ qua
+    if (G.promo || act === 'thangclass') { ok = promoAction(act); G.last = act; return ok; }   // Thăng class (tuần 8 mục 5)
     if (act === 'tiep') { if (++G.intro.i >= (G.intro.ch.intro || []).length) startBattle(); ok = true; }
     else if (act === 'vaotran') { startBattle(); ok = true; }
     G.last = act; return ok;
@@ -162,6 +163,7 @@ function hudAction(act) {
   else if (act === 'hoantac') { ok = Play.undo(P); if (ok) selectTile({ x: P.unit.x, y: P.unit.y }); }
   else if (act === 'hetluot') { ok = Play.endTurn(P); if (ok) G.sel = null; }
   else if (act === 'danh') ok = Play.attack(P);
+  else if (act === 'moruong') { ok = Play.openChest(P); if (ok) G.sel = null; }
   else if (act === 'quaylai') { ok = Play.back(P); if (ok) selectTile({ x: P.unit.x, y: P.unit.y }); }
   else if (act === 'kynang') ok = Play.skillMenu(P);
   else if (act.startsWith('kn:')) ok = Play.pickSkill(P, act.slice(3));
@@ -171,6 +173,25 @@ function hudAction(act) {
   else if (act === 'lencap') ok = Play.dismissLevel(P);
   else if (act === 'tua') { ok = Play.nextSpeed(P); if (ok) saveSpeed(P.ff); }
   G.last = act; return ok;
+}
+
+// Thăng class ở màn chương (tuần 8 mục 5, GDD 5.3): chọn người → chọn nhánh → xác nhận → Save.promote → lưu chương; đơn vị trong trận
+// sắp chơi (G.map) thăng tại chỗ bằng Core.promote để khớp với bản lưu. G.promo = { step, tpl?, to? }.
+function promoAction(act) {
+  const Q = G.promo;
+  if (act === 'thangclass') { G.promo = { step: 'list' }; return true; }
+  if (!Q) return false;
+  if (act === 'pc_back') { G.promo = Q.step === 'confirm' && Save.promotable(G.campaign, DATA).find(e => e.tpl === Q.tpl).to.length > 1 ? { step: 'branch', tpl: Q.tpl } : Q.step === 'list' ? null : { step: 'list' }; return true; }
+  if (act.startsWith('pc:')) { const e = Save.promotable(G.campaign, DATA).find(o => o.tpl === act.slice(3) && o.ok); if (!e) return false; G.promo = e.to.length > 1 ? { step: 'branch', tpl: e.tpl } : { step: 'confirm', tpl: e.tpl, to: e.to[0] }; return true; }
+  if (act.startsWith('pb:') && Q.step === 'branch') { G.promo = { step: 'confirm', tpl: Q.tpl, to: act.slice(3) }; return true; }
+  if (act === 'pc_ok' && Q.step === 'confirm') {
+    const r = Save.promote(G.campaign, Q.tpl, Q.to, DATA); if (!r.ok) return false;
+    G.campaign = r.C; const w = G.store.saveChapter(r.C);
+    const u = G.map.units.find(o => o.side === 'ta' && o.tpl === Q.tpl); if (u) Core.promote(u, Q.to, DATA);
+    G.promo = null; toast(T('promo.done', { who: Txt.unit(Q.tpl), cls: Txt.cls(Q.to) }) + (w.ok ? '' : ' · ' + T('save.err.write')));
+    return true;
+  }
+  return false;
 }
 
 // Tốc độ tua lượt địch là thói quen của người chơi: nhớ qua các trận (localStorage). Công cụ chụp/quay (#manual) luôn bắt đầu x1.

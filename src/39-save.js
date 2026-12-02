@@ -3,7 +3,7 @@
 //
 // Trạng thái chiến dịch C (JSON, có số phiên bản):
 //   { v, kind:'campaign', mode:'casual'|'classic', seed, chapter (chỉ số chương sắp chơi), done,
-//     party: [{ tpl, lv, exp, stats, ranks, wexp, inventory:[{id, uses?}], slot, status:'ok'|'dead' }],
+//     party: [{ tpl, lv, exp, stats, ranks, wexp, inventory:[{id, uses?}], slot, status:'ok'|'dead', cls?, tier? }],   cls/tier: đã thăng class (tuần 8 mục 5)
 //     convoy: [id món đồ quân ta lấy từ rương], record: [{ chapter, turns, chests, kept, villages }] }
 //   Số đèn lồng trận cuối = Save.lanterns(C) = tổng rương + làng giữ được qua các chương (GDD 9).
 // Hai ô lưu:
@@ -20,7 +20,8 @@ const Save = (() => {
   const chapterSeed = (C, i) => ((C.seed >>> 0) + Math.imul(i + 1, 0x9E3779B1)) >>> 0;   // mỗi chương một seed, tất định theo seed chiến dịch
 
   // ----- Chương (data/chapters.json, tuần 5 mục 4) -----
-  // Mỗi chương: { id, map, units?, roster?, join, win, lose?, rules?, intro?, outro?, tutorial? }
+  // Mỗi chương: { id, map, units?, roster?, reinforce?, join, win, lose?, rules?, intro?, outro?, tutorial? }
+  //   reinforce (tuần 8 mục 5): viện binh [{ turn, every?, until?, side?, at, units, block? }] — xem 35-status (Core.reinforce).
   //   units / roster: ghi đè lớp quân + roster của map (dùng lại map cho chương khác, vd map A cho Ch.1 và Ch.8). Không ghi thì dùng của map.
   //   join: quân ta gia nhập ở chương này (phải có trong roster A). Quân ra trận vẫn là roster A (GDD 5.4).
   //   win / lose: xem Core.outcome. rules: { noSkills, noStatus, fog, deadZone } — deadZone = Vùng Chết (GDD 2.9);
@@ -32,7 +33,7 @@ const Save = (() => {
   // Map của chương: map gốc + lớp quân / roster ghi đè.
   function chapterMap(ch, data) {
     const m = data.maps[ch.map]; if (!m) return null;
-    return Object.assign({}, m, ch.units ? { units: ch.units } : {}, ch.roster ? { roster: ch.roster } : {});
+    return Object.assign({}, m, ch.units ? { units: ch.units } : {}, ch.roster ? { roster: ch.roster } : {}, ch.reinforce ? { reinforce: ch.reinforce } : {});   // viện binh (tuần 8 mục 5)
   }
   // Kiểm tra data/chapters.json. Trả về mảng lỗi.
   function validateCampaign(data) {
@@ -89,12 +90,14 @@ const Save = (() => {
   function memberOf(u) {
     const inv = u.inventory || [];
     return { tpl: u.tpl, lv: u.lv, exp: u.exp | 0, stats: Object.assign({}, u.stats), ranks: Object.assign({}, u.ranks), wexp: Object.assign({}, u.wexp),
-      inventory: inv.map(w => w.maxUses ? { id: w.id, uses: w.uses } : { id: w.id }), slot: Math.max(0, inv.indexOf(u.weapon)), status: u.dead ? 'dead' : 'ok' };
+      inventory: inv.map(w => w.maxUses ? { id: w.id, uses: w.uses } : { id: w.id }), slot: Math.max(0, inv.indexOf(u.weapon)), status: u.dead ? 'dead' : 'ok',
+      ...((u.tier | 0) > 1 ? { cls: u.cls, tier: u.tier } : {}) };
   }
   // Áp bản ghi đội hình lên đơn vị vừa dựng từ mẫu: cấp, EXP, chỉ số, hạng, túi đồ (độ bền giữ nguyên). HP đầy.
   function applyMember(u, m, data) {
     const tplInv = u.inventory, tplRanks = u.ranks, tplWexp = u.wexp;   // của mẫu (u vừa dựng từ mẫu)
     u.lv = m.lv; u.exp = m.exp | 0; u.stats = Object.assign({}, m.stats); u.hp = u.stats.hp;
+    if (m.cls && m.cls !== u.cls) { u.cls = m.cls; u.tier = m.tier | 0 || 2; u.growth = Core.growthOf(Object.assign({}, data.units.templates[u.tpl], { class: m.cls }), data); }   // đã thăng class
     u.ranks = Object.assign({}, m.ranks); u.wexp = Object.assign({}, m.wexp);
     // Bản lưu cũ (tuần 6 mục 2): loại vũ khí mẫu mới có (vd Nhạc khí của Cuội) thì thêm hạng; túi trống mà mẫu nay có vũ khí thì lấy túi của mẫu.
     for (const ty in tplRanks) if (!(ty in u.ranks)) { u.ranks[ty] = tplRanks[ty]; u.wexp[ty] = tplWexp[ty] | 0; }
@@ -167,6 +170,34 @@ const Save = (() => {
     return S;
   }
 
+  // ----- Thăng class ở màn chương (GDD 5.3, tuần 8 mục 5) -----
+  // Danh sách quân trong đội (còn sống, chưa thăng) có đường thăng (classes.json → promotion.paths), kèm lý do chưa thăng được:
+  // [{ tpl, cls, lv, to:[...], item, after, story, ok, why: null | 'lv' | 'item' | 'after' | 'story' }]. Không đổi C.
+  function promotable(C, data) {
+    const P = Core.promoData(data), out = [], done = new Set((C.record || []).map(r => r.chapter));
+    for (const m of C.party) {
+      if (m.status === 'dead' || (m.tier | 0) > 1) continue;
+      const cls = m.cls || data.units.templates[m.tpl].class, p = P.paths[cls]; if (!p) continue;
+      const why = p.story ? 'story' : m.lv < P.lv ? 'lv' : p.after && !done.has(p.after) ? 'after' : p.item && !C.convoy.includes(p.item) ? 'item' : null;
+      out.push({ tpl: m.tpl, cls, lv: m.lv, to: p.to.slice(), item: p.item || null, after: p.after || null, story: p.story || null, ok: !why, why });
+    }
+    return out;
+  }
+  // Thăng quân tpl sang class `to`: dựng đơn vị từ bản ghi đội hình → Core.promote → ghi lại; dùng vật phẩm (bỏ 1 món khỏi convoy).
+  // Trả về { ok, C (chiến dịch mới, không sửa C cũ), log } | { ok:false, error }.
+  function promote(C, tpl, to, data) {
+    const e = promotable(C, data).find(x => x.tpl === tpl);
+    if (!e) return { ok: false, error: `${tpl}: không có đường thăng` };
+    if (!e.ok) return { ok: false, error: `${tpl}: chưa đủ điều kiện (${e.why})` };
+    if (!e.to.includes(to)) return { ok: false, error: `${tpl}: không thăng sang '${to}'` };
+    const N = clone(C), i = N.party.findIndex(p => p.tpl === tpl), u = Core.makeUnit(tpl, data, 'ta', 0, 0, 1);
+    applyMember(u, N.party[i], data);
+    const log = Core.promote(u, to, data); if (!log.ok) return log;
+    N.party[i] = memberOf(u);
+    if (e.item) N.convoy.splice(N.convoy.indexOf(e.item), 1);
+    return { ok: true, C: N, log };
+  }
+
   // ----- Phong bì + kiểm tra -----
   const envChapter = (C, at) => ({ v: VERSION, kind: 'chapter', at: at || 0, campaign: clone(C) });
   // P: trạng thái Play (36-play). Chỉ lưu tạm khi Play.canSuspend(P).
@@ -178,6 +209,7 @@ const Save = (() => {
     for (const m of C.party) {
       if (!m || !data.units.templates[m.tpl] || !m.stats || !Array.isArray(m.inventory)) return 'bản ghi đội hình không hợp lệ';   // [dev] lỗi dữ liệu cho người làm game, không hiện cho người chơi
       for (const it of m.inventory) if (!it || !data.weapons.items[it.id]) return `vũ khí lạ '${it && it.id}'`;   // [dev] lỗi dữ liệu cho người làm game, không hiện cho người chơi
+      if (m.cls != null && !(data.classes.classes[m.cls] && data.classes.classes[m.cls].tier)) return `class thăng lạ '${m.cls}'`;   // [dev]
     }
     return null;
   }
@@ -244,5 +276,5 @@ const Save = (() => {
     };
   }
 
-  return { VERSION, KEYS, MODES, RULES, HINT_KEYS, validateCampaign, validateChapters: validateCampaign, chapterMap, chapters, newCampaign, chapterOf, chapterSeed, lanterns, memberOf, applyMember, startChapter, finishChapter, packBattle, unpackBattle, parse, begin, envChapter, envSuspend, memory, local, store };
+  return { promotable, promote, VERSION, KEYS, MODES, RULES, HINT_KEYS, validateCampaign, validateChapters: validateCampaign, chapterMap, chapters, newCampaign, chapterOf, chapterSeed, lanterns, memberOf, applyMember, startChapter, finishChapter, packBattle, unpackBattle, parse, begin, envChapter, envSuspend, memory, local, store };
 })();

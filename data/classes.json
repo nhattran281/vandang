@@ -77,6 +77,110 @@
       "_fe": "Quái (Ma, Bay) — mồi nhử, yếu", "weaponTypes": ["am_khi"],
       "base":   { "hp": 12, "str": 0, "mag": 3, "skl": 5, "spd": 7, "lck": 4, "def": 0, "res": 5, "con": 3, "mov": 5 },
       "growth": { "hp": 40, "str": 0, "mag": 30, "skl": 35, "spd": 40, "lck": 20, "def": 5, "res": 30, "con": 0, "mov": 0 }
+    },
+    "dang_tran": {
+      "_fe": "Great Lord (thủ)", "tier": 2, "from": "dang_su", "weaponTypes": ["kiem", "dao", "giao", "lua_den"],
+      "bonus":  {"hp": 3, "str": 1, "def": 3, "res": 2, "con": 1, "mov": 1}, "ranks": {"dao": "C", "giao": "E"},
+      "base":   {"hp": 21, "str": 6, "mag": 2, "skl": 5, "spd": 6, "lck": 0, "def": 7, "res": 4, "con": 8, "mov": 6},
+      "growth": {"hp": 75, "str": 40, "mag": 20, "skl": 45, "spd": 40, "lck": 30, "def": 35, "res": 20, "con": 0, "mov": 0}
+    },
+    "dang_hoa": {
+      "_fe": "Great Lord (phép)", "tier": 2, "from": "dang_su", "weaponTypes": ["kiem", "dao", "lua_den"],
+      "bonus":  {"hp": 2, "mag": 3, "skl": 2, "spd": 2, "res": 2, "mov": 1}, "ranks": {"lua_den": "C"},
+      "base":   {"hp": 20, "str": 5, "mag": 5, "skl": 7, "spd": 8, "lck": 0, "def": 4, "res": 4, "con": 7, "mov": 6},
+      "growth": {"hp": 70, "str": 40, "mag": 35, "skl": 45, "spd": 45, "lck": 30, "def": 20, "res": 30, "con": 0, "mov": 0}
+    },
+    "lao_tuong": {
+      "_fe": "General", "tier": 2, "from": "cam_ve", "weaponTypes": ["kiem", "giao", "dao"],
+      "bonus":  {"hp": 3, "str": 2, "def": 2, "res": 2, "con": 1, "mov": 1}, "ranks": {"giao": "C", "dao": "E"},
+      "base":   {"hp": 23, "str": 8, "mag": 0, "skl": 3, "spd": 2, "lck": 0, "def": 11, "res": 3, "con": 12, "mov": 5},
+      "growth": {"hp": 80, "str": 45, "mag": 0, "skl": 30, "spd": 20, "lck": 20, "def": 45, "res": 10, "con": 0, "mov": 0}
+    },
+    "kep_dan": {
+      "_fe": "Dancer+ (hỗ trợ)", "tier": 2, "from": "hat_rong", "weaponTypes": ["nhac_khi"],
+      "bonus":  {"hp": 3, "skl": 2, "spd": 1, "res": 2, "def": 1, "mov": 1}, "ranks": {"nhac_khi": "C"},
+      "base":   {"hp": 18, "str": 3, "mag": 2, "skl": 6, "spd": 8, "lck": 6, "def": 3, "res": 5, "con": 5, "mov": 6},
+      "growth": {"hp": 60, "str": 25, "mag": 20, "skl": 40, "spd": 55, "lck": 50, "def": 15, "res": 35, "con": 0, "mov": 0}
+    },
+    "trang_phet": {
+      "_fe": "Dancer+ (quấy rối)", "tier": 2, "from": "hat_rong", "weaponTypes": ["nhac_khi", "kiem"],
+      "bonus":  {"hp": 2, "skl": 1, "spd": 2, "lck": 3, "res": 1, "mov": 1}, "ranks": {"nhac_khi": "C", "kiem": "E"},
+      "base":   {"hp": 17, "str": 3, "mag": 2, "skl": 5, "spd": 9, "lck": 9, "def": 2, "res": 4, "con": 5, "mov": 6},
+      "growth": {"hp": 55, "str": 25, "mag": 20, "skl": 40, "spd": 60, "lck": 60, "def": 15, "res": 25, "con": 0, "mov": 0}
+    },
+    "tho_san": {
+      "_fe": "Ranger", "tier": 2, "from": "cung_thu", "weaponTypes": ["cung", "no", "kiem"],
+      "bonus":  {"hp": 3, "skl": 2, "spd": 2, "def": 1, "mov": 1}, "ranks": {"cung": "C", "kiem": "E"},
+      "base":   {"hp": 19, "str": 4, "mag": 0, "skl": 7, "spd": 6, "lck": 1, "def": 4, "res": 0, "con": 6, "mov": 6},
+      "growth": {"hp": 60, "str": 35, "mag": 0, "skl": 45, "spd": 45, "lck": 20, "def": 15, "res": 10, "con": 0, "mov": 0}
+    },
+    "xa_no": {
+      "_fe": "Sniper", "tier": 2, "from": "cung_thu", "weaponTypes": ["cung", "no"],
+      "bonus":  {"hp": 2, "str": 3, "skl": 3, "def": 1, "mov": 1}, "ranks": {"no": "A"},
+      "base":   {"hp": 18, "str": 7, "mag": 0, "skl": 8, "spd": 4, "lck": 1, "def": 4, "res": 0, "con": 6, "mov": 6},
+      "growth": {"hp": 60, "str": 40, "mag": 0, "skl": 50, "spd": 35, "lck": 20, "def": 15, "res": 10, "con": 0, "mov": 0}
+    },
+    "den_thieng": {
+      "_fe": "Sage (cốt truyện)", "tier": 2, "from": "hon_lua", "weaponTypes": ["lua_den", "tru_ta"],
+      "bonus":  {"hp": 3, "mag": 3, "spd": 2, "def": 1, "res": 3, "mov": 1}, "ranks": {"lua_den": "C", "tru_ta": "E"},
+      "base":   {"hp": 16, "str": 0, "mag": 6, "skl": 2, "spd": 7, "lck": 0, "def": 2, "res": 7, "con": 4, "mov": 6},
+      "growth": {"hp": 50, "str": 5, "mag": 50, "skl": 35, "spd": 45, "lck": 30, "def": 10, "res": 40, "con": 0, "mov": 0}
+    }
+  },
+  "promotion": {
+    "_doc": "Thăng class (GDD 5.3, tuần 8 mục 5). lv: cấp tối thiểu. items: vật phẩm hiếm dùng để thăng (tên ở i18n item.<id>; nằm trong kho đồ chiến dịch convoy, thăng xong thì mất). paths: class gốc → { to: [1–2 class thăng (rẽ nhánh)], item?: id vật phẩm cần, after?: id chương phải thắng xong, story?: id chương thăng theo cốt truyện (không thăng ở màn chương) }. Class thăng (classes, tier 2): from = class gốc, bonus = chỉ số cộng ngay khi thăng (gồm +1 Di chuyển), ranks = hạng vũ khí tối thiểu sau khi thăng (loại mới mở thêm). Khi thăng: cấp về 1, EXP 0, tier 2 (tính EXP coi như cấp + 20), growth = growth class mới + growth cá nhân, HP đầy. Thăng ở màn chương trước trận (Save.promote) rồi lưu chương.",
+    "lv": 10,
+    "items": {
+      "an_den": {
+        "classes": [
+          "dang_su"
+        ]
+      },
+      "phach_tre": {
+        "classes": [
+          "hat_rong"
+        ]
+      },
+      "vuot_kim_quy": {
+        "classes": [
+          "cung_thu"
+        ]
+      }
+    },
+    "paths": {
+      "dang_su": {
+        "to": [
+          "dang_tran",
+          "dang_hoa"
+        ],
+        "item": "an_den"
+      },
+      "cam_ve": {
+        "to": [
+          "lao_tuong"
+        ],
+        "after": "ch3"
+      },
+      "hat_rong": {
+        "to": [
+          "kep_dan",
+          "trang_phet"
+        ],
+        "item": "phach_tre"
+      },
+      "cung_thu": {
+        "to": [
+          "tho_san",
+          "xa_no"
+        ],
+        "item": "vuot_kim_quy"
+      },
+      "hon_lua": {
+        "to": [
+          "den_thieng"
+        ],
+        "story": "ch5"
+      }
     }
   }
 }

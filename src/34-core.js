@@ -53,6 +53,7 @@ const Core = (() => {
       if (!Array.isArray(m.exits)) fail(errs, 'exits phải là mảng [[x,y],...]');
       else m.exits.forEach((e, i) => { if (!Array.isArray(e) || !(e[0] >= 0 && e[0] < w && e[1] >= 0 && e[1] < h)) fail(errs, `exits[${i}] nằm ngoài map`); });
     }
+    if (m.reinforce !== undefined && Core.validateReinforce) Core.validateReinforce(m.reinforce, w, h, data, 'map').forEach(e => fail(errs, e));   // viện binh (tuần 8 mục 5)
     // decor (chỉ cho phần vẽ): wall = cách vẽ ô vách '#' ('nha' = nhà tranh), boats = ô có thuyền neo.
     if (m.decor !== undefined) {
       const D = m.decor || {};
@@ -263,6 +264,7 @@ const Core = (() => {
     if (m.exits) S.exits = m.exits.map(e => [e[0], e[1]]);
     if (m.decor) S.decor = JSON.parse(JSON.stringify(m.decor));
     if (m.rules) S.rules = Object.assign({}, m.rules);   // map thử (tuần 8 mục 4): chương ghi đè (39-save startChapter)
+    if (m.reinforce) S.reinforce = JSON.parse(JSON.stringify(m.reinforce));   // viện binh (tuần 8 mục 5, 35-status); chương ghi đè (39-save)
     if (m.lights && m.lights.length) S.lights = m.lights.map(l => ({ x: l.x, y: l.y, r: l.r, until: null, kind: l.kind }));   // until null = không tắt
     if (m.units) {
       const next = { A: 0, E: 0, N: 0, C: 0 }; let uid = 1;

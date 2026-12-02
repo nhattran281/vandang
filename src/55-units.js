@@ -22,7 +22,12 @@ const LOOK_FLAGS = ['helm', 'plate', 'robe', 'hood', 'bow', 'drum', 'wraps', 'cr
 
 function initUnitViews(S) {
   UNITS.views.length = 0;
-  for (const u of S.units) {
+  for (const u of S.units) addUnitView(u);
+}
+// Quân mới giữa trận (viện binh, tuần 8 mục 5): thêm hình cho quân chưa có (drawUnits gọi mỗi khung, rẻ khi không có quân mới).
+function syncUnitViews(S) { if (UNITS.views.length < S.units.length) for (const u of S.units) if (!UNITS.views.some(v => v.u === u)) addUnitView(u); }
+function addUnitView(u) {
+  {
     const look = (DATA.units.templates[u.tpl] || {}).look || {};
     const v = { u, look, draw: lookDraw(look), group: lookGroup(look), seed: u.uid * 1.7, yaw: u.side === 'dich' ? 0 : PI, x: 0, y: 0, z: 0, flame: null, light: null };
     if (Core.traitOf(u, 'den_gia')) {   // Ma trơi (tuần 8 mục 4): chính nó là đốm lửa xanh lục lạnh — to hơn đốm quanh các ma khác
@@ -56,6 +61,7 @@ function unitWorld(S, u, bv) {
 const unitTile = (u, bv) => bv && bv.pull && bv.pull.uid === u.uid && bv.pull.k < 1 ? bv.pull.from : [u.x, u.y];
 
 function drawUnits(S, t, P) {
+  syncUnitViews(S);
   UNITS.torch.length = 0;
   const I = KIT.item, bv = Anim.battle(P), cv = Anim.cast(P);   // I: vũ khí / khiên theo tên trong look; bv: trận đang phát, cv: kỹ năng không trận đang phát (GSAP Timeline, 54-anim)
   for (const v of UNITS.views) {

@@ -41,6 +41,10 @@ function initRenderer() {
   R.fsMesh = new THREE.Mesh(g, null); R.fsMesh.frustumCulled = false; R.fsScene.add(R.fsMesh);
 
   const M = R.mats;
+  // Sương ma theo ô (tuần 8 mục 4, 59-suong), cuối shader atmo: độ dày mỗi ô (tFog, lọc tuyến tính) × sợi nhiễu cuộn theo gió, mỏng dần ở vách
+  // dưới mép map; màu sương = uFogCol + 0,3 × uMistAmb (theo bảng màu). Đèn trong sương (uFogL xyz + w, uFogC màu; quầng tắt nhanh q²):
+  // w > 0 đèn thật — làm sương ánh màu và rọi ấm lên chỗ đã tan; w < 0 đèn giả Ma trơi — chỉ làm sương tự sáng (xanh lục), sương vẫn dày.
+  // uFogCol.w = 0: chương không sương, bỏ qua.
   M.atmo = fsMat(`
 precision highp float;
 varying vec2 vUv;
@@ -50,6 +54,7 @@ uniform vec3 uLightPos[${R.NL}]; uniform vec3 uLightCol[${R.NL}];
 uniform vec3 uMistAmb; uniform vec4 uMist;
 uniform vec3 uAO;
 uniform vec2 uDither; uniform vec2 uWind;
+uniform sampler2D tFog; uniform vec4 uFogMap; uniform vec4 uFogCol; uniform vec4 uFogL[6]; uniform vec3 uFogC[6];
 ${GLSL_BAYER}
 vec3 wpos(vec2 uv, float d){ vec4 p = uInvVP * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -80,12 +85,25 @@ void main(){
     vec3 L = uMistAmb; vec3 Pm = P + vec3(0.0, 0.35, 0.0);
     for (int i = 0; i < ${R.NL}; i++) { vec3 dv = uLightPos[i] - Pm; L += uLightCol[i] / (dot(dv, dv) + 2.0); }
     col = mix(col, L * uMist.w, f);
+    if (uFogCol.w > 0.5) {
+      float fk = texture2D(tFog, (P.xz - uFogMap.xy) * uFogMap.zw).r;
+      {
+        float w2 = vn(P.xz * 0.55 - uWind * 2.3);
+        float dens = clamp(fk * (0.7 + 0.42 * n + 0.28 * w2), 0.0, 1.0) * smoothstep(-2.4, -1.0, P.y);
+        vec3 FL = (uFogCol.rgb + uMistAmb * 0.3) * (0.78 + 0.44 * w2);
+        vec3 G = vec3(0.0);
+        for (int i = 0; i < 6; i++) { vec3 dv = uFogL[i].xyz - P; float w = abs(uFogL[i].w), q = w / (dot(dv, dv) + w); vec3 c = uFogC[i] * q * q; FL += c; if (uFogL[i].w > 0.0) G += c; }
+        col = mix(col + G * 0.7, FL, dens);
+      }
+    }
   }
   gl_FragColor = vec4(col, 1.0);
 }`, {
     tColor: { value: null }, tDepth: { value: null }, uInvVP: { value: new THREE.Matrix4() }, uCamDir: { value: new THREE.Vector3() }, uPx: { value: new THREE.Vector2() }, uTime: SH.uTime,
     uLightPos: { value: R.lightPos }, uLightCol: { value: R.lightCol }, uMistAmb: { value: new THREE.Vector3(0.05, 0.08, 0.14) }, uMist: { value: new THREE.Vector4(-0.3, 0.42, 0.75, 0.1) },
     uAO: { value: new THREE.Vector3(1.0, 18, 0.7) }, uDither: { value: R.ditherOfs }, uWind: { value: new THREE.Vector2() },
+    tFog: { value: null }, uFogMap: { value: new THREE.Vector4(0, 0, 1, 1) }, uFogCol: { value: new THREE.Vector4(0, 0, 0, 0) },   // sương (59-suong)
+    uFogL: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 1)) }, uFogC: { value: Array.from({ length: 6 }, () => new THREE.Vector3()) },
   });
 
   M.dof = fsMat(`

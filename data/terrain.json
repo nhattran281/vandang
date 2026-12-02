@@ -2,6 +2,7 @@
   "_doc": "Bảng địa hình theo GDD 3.1. cost: chi phí di chuyển theo loại quân (null = không đi được). avo = cộng Né, def = cộng Thủ. Giá trị khởi điểm, chỉnh ở tuần 2. Tên địa hình: data/i18n (terrain.<id>).",
   "moveTypes": ["bo", "nhe", "bay", "thuy"],
   "height": { "_doc": "GDD 3.2. cliff: chênh từ ngần này bậc trở lên thì không đi được (lên lẫn xuống), trừ khi ô đi hoặc ô đến là dốc. climbCost: chi phí cộng thêm cho mỗi bậc đi lên (xuống không tốn); có thể ghi đè theo độ khó. Quân bay bỏ qua cả hai.", "cliff": 2, "climbCost": 1 },
+  "fog": { "_doc": "Sương ma (GDD 3.3, tuần 8 mục 4, 35-suong). Bật bằng luật chương rules.fog: true = suong (Ch.4) · 'nhe' (Ch.5) · 'toi' = tối hoàn toàn (Ch.7). levels.<mức>.vision = tầm nhìn gốc (khoảng cách ô) của mỗi quân; cộng u.vision (mẫu) và vision của ô đang đứng (núi +1). Ô có cờ cover (rừng) chỉ lộ khi đứng cách ≤ coverRange, trừ khi ô được soi. Ô được nguồn sáng thật soi: mọi phe đều thấy. Số liệu tạm, chỉnh ở tuần 11.", "levels": { "suong": { "vision": 3 }, "nhe": { "vision": 4 }, "toi": { "vision": 1 } }, "cover": "cheTamNhin", "coverRange": 1 },
   "tiles": {
     ".": { "id": "dong",      "cost": { "bo": 1,    "nhe": 1,    "bay": 1, "thuy": null }, "avo": 0,   "def": 0 },
     "=": { "id": "duong",     "cost": { "bo": 1,    "nhe": 1,    "bay": 1, "thuy": null }, "avo": 0,   "def": 0 },

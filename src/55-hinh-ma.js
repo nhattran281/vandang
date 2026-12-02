@@ -60,6 +60,17 @@ function initHinhMa() {
       o: { hover: .12, shX: .38, shY: .66, shZ: .05, tailY: .3, arm: -.1 },
     };
   }
+  // Ma trơi (tuần 8 mục 4): đốm lửa ma lơ lửng cao — lõi tròn xanh lục lạnh trong suốt, vài tàn lửa nhỏ quay quanh (khe "tay"),
+  // đuôi khói mỏng rủ xuống; không mặt, không thân người. Ngọn lửa xanh lục (55-units: v.flame) bay ngay trên lõi.
+  {
+    const g = C(0x7fffc0), gD = C(0x3f9f78), core = C(0xd8fff0);
+    HM.troi = {
+      body: B(S => { S.ico(.24, 0, .78, 0, g, { d: 1, emis: .9 }); S.ico(.13, 0, .8, .06, core, { d: 1, emis: 1.4, jit: 0 }); }, 8, .3),
+      tail: B(S => tail(S, .38, .55, 0, gD, 3), 8, .3),
+      arm: B(S => { S.ico(.06, 0, -.05, .1, g, { d: 0, emis: 1.2, jit: 0 }); }, 16, .1),
+      o: { hover: .55, shX: .34, shY: .82, shZ: 0, tailY: .6, arm: 0 },
+    };
+  }
 }
 
 // Lướt nổi: bập bềnh, thân ngả theo hướng lướt; đánh = lao người tới + vươn hai tay; trúng đòn = giật ngửa ra sau.

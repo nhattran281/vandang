@@ -33,6 +33,10 @@
 // P.ff (tuần 6): tốc độ phát lượt Địch/NPC — 1 · 2 · 4 · 0 = bỏ qua hoạt ảnh. Chỉ nhân dt cho băng chữ, đi, trận, nghỉ giữa quân;
 //   không đổi thứ tự tính toán hay số lần gọi RNG, nên kết quả trận như nhau ở mọi tốc độ. Bảng Lên cấp không bị tua.
 // Hoạt ảnh hiển thị (54-anim.js, GSAP Timeline) tua theo đồng hồ của Play (P.anim.t, P.battle.t); file này không dùng GSAP.
+// Sương (tuần 8 mục 4, 35-suong; chỉ khi S.rules.fog): vùng đi được không lộ quân địch chưa thấy (reachable blind); đi đụng quân địch chưa thấy
+//   thì bị chặn, dừng ở ô trống trước đó (Core.walkPath, nhãn 'ambush'); đi xong mà lộ thêm địch hoặc bị chặn thì MẤT Hoàn tác (P.undo = null)
+//   → không dò sương bằng Hoàn tác. Chỉ nhắm / dự báo quân thấy rõ (Core.canTarget). Quân máy đi hoàn toàn trong sương (phe ta không thấy ô nào
+//   trên đường) thì không phát hoạt cảnh đi (dur 0) — chỉ đổi nhịp hiển thị, không đổi kết quả hay RNG. S.explored cập nhật ở Play (fogTick).
 const Play = (() => {
   const STEP_TIME = .16;   // giây mỗi ô khi đi (nhịp hiển thị; logic chốt ngay khi ra lệnh)
   const BANNER_TIME = 1.1; // băng chữ đầu mỗi phe
@@ -73,6 +77,7 @@ const Play = (() => {
     const P = { S, data, mode: 'cho', unit: null, R: null, target: null, path: null, anim: null, undo: null, banner: null, queue: [], gap: 0, ver: 0,
       rng: Core.rng(seed != null ? seed : 1), targets: [], foe: null, skills: [], skill: null, sTargets: [], sAim: null, sfc: null, note: null, fc: null, wpns: [], wpn: null, battle: null, cast: null, lastFight: null, over: null, act: null, lastPlan: null, lastAct: null, levelUp: null, lastGrowth: null, ff: 1, auto: false, sfx: [] };
     P.banner = { side: 'ta', turn: S.turn, t: 0, dur: BANNER_TIME };
+    fogTick(P);
     return P;
   }
 
@@ -103,19 +108,33 @@ const Play = (() => {
 
   function clearSel(P) { P.mode = 'cho'; P.unit = null; P.R = null; P.target = null; P.path = null; P.undo = null; P.targets = []; P.foe = null; P.fc = null; P.wpns = []; P.wpn = null; clearSkill(P); P.ver++; }
   function clearSkill(P) { P.skills = []; P.skill = null; P.sTargets = []; P.sAim = null; P.sfc = null; }
-  function select(P, u) { P.mode = 'chon'; P.unit = u; P.R = Core.reachable(P.S, u, P.data); P.target = null; P.path = null; P.ver++; }
+  function select(P, u) { P.mode = 'chon'; P.unit = u; P.R = Core.reachable(P.S, u, P.data, blindOf(P.S, u.side, P.data)); P.target = null; P.path = null; P.ver++; }
+  // ----- Sương (tuần 8 mục 4) -----
+  const fogOn = S => !!(Core.fogOn && Core.fogOn(S));
+  // Tuỳ chọn reachable khi có sương: quân địch phe side chưa thấy không chặn vùng đi (đụng phải lúc đi thì bị chặn — Core.walkPath).
+  const blindOf = (S, side, data) => fogOn(S) ? { blind: Core.visionGrid(S, side, data) } : undefined;
+  // uid các quân địch của phe side đang thấy rõ.
+  const seenFoes = (P, side) => { const S = P.S, g = Core.visionGrid(S, side, P.data); return S.units.filter(o => o.hp > 0 && (FOES[side] || []).includes(o.side) && Core.seenBy(S, side, o, P.data, g)).map(o => o.uid); };
+  function fogTick(P) { if (fogOn(P.S)) { Core.fogExplore(P.S, P.data); P.ver++; } }
   function cancel(P) { if (P.mode === 'chon') clearSel(P); }
 
   // Bắt đầu hoạt cảnh đi; vị trí trong logic chốt ngay.
-  function walk(P, u, path) {
+  function walk(P, u, path, quiet) {
     const [x, y] = path[path.length - 1]; u.x = x; u.y = y;
-    P.anim = { u, path, t: 0, dur: Math.max(0, path.length - 1) * STEP_TIME };
+    P.anim = { u, path, t: 0, dur: quiet ? 0 : Math.max(0, path.length - 1) * STEP_TIME };
   }
 
   // Ra lệnh đi tới ô đích; nhớ ô cũ để Hoàn tác. Đi xong sang 'menu'.
   function commit(P) {
     const u = P.unit; P.undo = { u, x: u.x, y: u.y };
-    walk(P, u, P.path); P.mode = 'di'; P.R = null; P.target = null; P.path = null; P.ver++;
+    if (!fogOn(P.S)) { walk(P, u, P.path); P.mode = 'di'; P.R = null; P.target = null; P.path = null; P.ver++; return; }
+    // Sương: bị chặn giữa đường / lộ thêm địch → không Hoàn tác được.
+    const before = seenFoes(P, u.side), w = Core.walkPath(P.S, u, P.path);
+    walk(P, u, w.path); P.mode = 'di'; P.R = null; P.target = null; P.path = null; P.ver++;
+    const fresh = seenFoes(P, u.side).filter(id => !before.includes(id));
+    if (w.ambush != null || fresh.length) P.undo = null;
+    pushSfx(P, (w.ambush != null ? [{ uid: u.uid, id: 'ambush', kind: 'ambush' }] : []).concat(fresh.map(id => ({ uid: id, id: 'spot', kind: 'spot' }))));
+    P.lastWalk = w; fogTick(P);
   }
 
   // Xử lý một lần chạm vào ô (x,y); (x,y) = null nghĩa là chạm ra ngoài bàn cờ.
@@ -184,8 +203,12 @@ const Play = (() => {
   const reachOf = (S, u, o) => usableWeapons(u).filter(w => withWeapon(u, w, () => Core.inRange(u, dist(u, o), Core.rangeBonus(u, Core.heightAt(S, u.x, u.y), Core.heightAt(S, o.x, o.y)))));
   // Địch còn sống mà ít nhất một vũ khí trong túi của u với tới.
   // Quân đang ẩn nước (Ma da lặn, ô không được soi — tuần 8 mục 3) không nhắm được.
-  function targetsOf(S, u) { return S.units.filter(o => o.hp > 0 && hostile(u, o) && !Core.isHidden(S, o) && reachOf(S, u, o).length); }
-  const targets = P => P.unit ? targetsOf(P.S, P.unit) : [];
+  // Sương (tuần 8 mục 4): chỉ quân thấy rõ (Core.canTarget, cần data). Không truyền data / không sương: như cũ.
+  function targetsOf(S, u, data) {
+    const g = data && fogOn(S) ? Core.visionGrid(S, u.side, data) : null;
+    return S.units.filter(o => o.hp > 0 && hostile(u, o) && !Core.isHidden(S, o) && (!g || g[o.y * S.w + o.x]) && reachOf(S, u, o).length);
+  }
+  const targets = P => P.unit ? targetsOf(P.S, P.unit, P.data) : [];
   // Ngữ cảnh cho Core.forecast / Core.fight: khoảng cách, ô địa hình hai bên, RNG có seed của trận, chế độ tử vong.
   function ctxOf(P, a, d) {
     const S = P.S, data = P.data;
@@ -237,7 +260,7 @@ const Play = (() => {
     return true;
   }
   function endBattle(P) {
-    const b = P.battle; P.battle = null; P.lastFight = b.res; clearSel(P);
+    const b = P.battle; P.battle = null; P.lastFight = b.res; clearSel(P); fogTick(P);
     pushSfx(P, statusEvents(b.res, b.effects));
     showGrowth(P, b.growth);
     const o = b.res.outcome;
@@ -323,7 +346,7 @@ const Play = (() => {
     P.cast = { u, tg, skill: r.skill, x: r.x, y: r.y, ux: u.x, uy: u.y, effects: r.effects, growth, t: 0, dur: B.dur, ti: B.ti }; P.ver++;
   }
   function endCast(P) {
-    const c = P.cast; P.cast = null; P.ver++;
+    const c = P.cast; P.cast = null; P.ver++; fogTick(P);
     pushSfx(P, statusEvents(null, c.effects));
     showGrowth(P, c.growth);
     if (checkWin(P)) return;
@@ -347,6 +370,7 @@ const Play = (() => {
     S.phase = side; P.ver++; P.auto = false;
     if (Core.envPhaseStart) pushSfx(P, Core.envPhaseStart(S, side, P.data).filter(e => e.uid != null));   // tuần 8 mục 2: tắt ô cháy / nguồn sáng hết hạn, đứng trên ô cháy → Bỏng
     pushSfx(P, Core.statusPhaseStart(S, side));   // đầu lượt: Bỏng trừ HP, Ngủ mất lượt (u.done)
+    fogTick(P);
     // Sang phe khác = mọi quân ta đã xong lượt: xét thắng/thua ngay (tuần 6 mục 3). Không có bước này thì khi địch + NPC đã hết,
     // phe trống bị bỏ qua và lượt ta mới xoá cờ done trước khi kịp xét → 'area' / 'reach' không bao giờ thoả (bot kẹt Ch.2).
     if (side !== 'ta' && checkWin(P)) return;
@@ -424,7 +448,7 @@ const Play = (() => {
     const a = P.anim;
     if (a) {
       a.t += dt; if (a.t < a.dur) return;
-      P.anim = null; P.ver++;
+      P.anim = null; P.ver++; if (machine(P)) fogTick(P);
       if (!machine(P)) P.mode = 'menu'; else P.gap = GAP_TIME;
       return;
     }
@@ -436,7 +460,16 @@ const Play = (() => {
       const id = P.queue.shift(), u = S.units.find(o => o.uid === id); if (!u || u.hp <= 0) continue;
       if (!Core.canAct(u)) { u.done = true; continue; }   // Ngủ: mất lượt (statusPhaseStart đã đánh dấu)
       u.done = true; const plan = Core.planTurn(S, u, P.data); P.lastPlan = plan; if (plan.wake) u.awake = true;
-      if (plan.path.length > 1) { P.act = plan.action ? { u, a: plan.action } : null; walk(P, u, plan.path); P.ver++; return; }
+      if (plan.path.length > 1) {
+        let path = plan.path, quiet = false;
+        if (fogOn(S)) {   // sương: bị chặn thì bỏ hành động; đi hoàn toàn trong sương (phe ta không thấy ô nào trên đường) thì không phát hoạt cảnh
+          const w = Core.walkPath(S, u, path); path = w.path;
+          if (w.ambush != null) { plan.action = null; pushSfx(P, [{ uid: u.uid, id: 'ambush', kind: 'ambush' }]); }
+          const g = u.side === 'dich' ? Core.visionGrid(S, 'ta', P.data) : null;
+          quiet = !!g && path.every(([x, y]) => !g[y * S.w + x]);
+        }
+        P.act = plan.action ? { u, a: plan.action } : null; walk(P, u, path, quiet); P.ver++; return;
+      }
       if (plan.action && act(P, u, plan.action)) return;
     }
     if (P.auto) { P.auto = false; P.mode = 'cho'; P.ver++; if (!left(P)) endTurn(P); return; }   // xong quân ta bị Mê hoặc → người chơi điều khiển

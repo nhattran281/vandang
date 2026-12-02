@@ -59,8 +59,17 @@ const Core = (() => {
       if (D.wall !== undefined && !['nha'].includes(D.wall)) fail(errs, `decor.wall lạ '${D.wall}'`);
       (D.boats || []).forEach((e, i) => { if (!Array.isArray(e) || !(e[0] >= 0 && e[0] < w && e[1] >= 0 && e[1] < h)) fail(errs, `decor.boats[${i}] nằm ngoài map`); });
     }
+    // Sương (tuần 8 mục 4, GDD 3.3): lights = nguồn sáng cố định của map (đuốc cắm, tháp đã thắp) [{ x, y, r, kind: 'duoc' | 'thap' }];
+    // rules = luật mặc định khi chạy map thử (#map=…); chương ghi đè bằng rules của chapters.json.
+    if (m.lights !== undefined) {
+      if (!Array.isArray(m.lights)) fail(errs, 'lights phải là mảng [{ x, y, r, kind }]');
+      else m.lights.forEach((l, i) => { if (!l || !(l.x >= 0 && l.x < w && l.y >= 0 && l.y < h)) fail(errs, `lights[${i}] nằm ngoài map`); else if (!(Number.isInteger(l.r) && l.r >= 0) || !['duoc', 'thap'].includes(l.kind)) fail(errs, `lights[${i}]: r là số nguyên ≥ 0, kind là duoc/thap`); });
+    }
+    if (m.rules !== undefined && (typeof m.rules !== 'object' || (m.rules.fog !== undefined && !FOG_RULES.includes(m.rules.fog)))) fail(errs, `rules.fog phải là ${FOG_RULES.join('/')}`);
     return errs;
   }
+  // Giá trị hợp lệ của luật chương fog (GDD 9.2): false = không sương · true = sương (Ch.4) · 'nhe' = sương nhẹ (Ch.5) · 'toi' = tối hoàn toàn (Ch.7).
+  const FOG_RULES = [false, true, 'nhe', 'toi'];
   // Mục roster: chuỗi id mẫu, hoặc { tpl, ai, lv } để gắn hành vi AI riêng (GDD 4; ghi đè ai của mẫu) / đổi cấp (địch tự sinh chỉ số theo cấp, GDD 5.2).
   const rosterTpl = e => typeof e === 'string' ? e : e && e.tpl;
 
@@ -234,6 +243,8 @@ const Core = (() => {
     // AI (38-ai.js): hành vi gắn theo đơn vị; home = ô xuất phát (cho Giữ vị trí). moRuong: mở được rương (đạo tặc, Mèo).
     u.ai = Object.assign({}, tpl.ai); u.home = [x, y];
     if (tpl.moRuong) u.moRuong = true;
+    if (tpl.light) u.light = tpl.light;     // đèn mang theo (đèn lồng của Đăng): bán kính, chỉ có tác dụng khi chương có sương (tuần 8 mục 4)
+    if (tpl.vision) u.vision = tpl.vision;  // cộng tầm nhìn trong sương
     if (tpl.traits) u.traits = tpl.traits.map(x => Object.assign({}, x));   // cơ chế riêng của quái (chạy thật từ tuần 8 mục 3, 35-status)
     return u;
   }
@@ -251,6 +262,8 @@ const Core = (() => {
     const S = { id: m.id, biome: m.biome || 'ashen', w, h, tiles, units: [], chests: [], turn: 1, phase: 'ta' };
     if (m.exits) S.exits = m.exits.map(e => [e[0], e[1]]);
     if (m.decor) S.decor = JSON.parse(JSON.stringify(m.decor));
+    if (m.rules) S.rules = Object.assign({}, m.rules);   // map thử (tuần 8 mục 4): chương ghi đè (39-save startChapter)
+    if (m.lights && m.lights.length) S.lights = m.lights.map(l => ({ x: l.x, y: l.y, r: l.r, until: null, kind: l.kind }));   // until null = không tắt
     if (m.units) {
       const next = { A: 0, E: 0, N: 0, C: 0 }; let uid = 1;
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -273,8 +286,11 @@ const Core = (() => {
   // Môi trường trong trận (tuần 8 mục 2, GDD 2.8, 3.3): S.fires = [{ x, y, until }] ô đang cháy · S.lights = [{ x, y, r, until, uid }] nguồn sáng (Soi).
   //   until = số lượt (S.turn) mà ở ĐẦU lượt ta đó thì tắt (Core.envPhaseStart, 37-skills). Lưu tạm giữ nguyên (S là dữ liệu thuần).
   const fireAt = (S, x, y) => !!(S.fires && S.fires.some(f => f.x === x && f.y === y));
-  // Ô (x,y) có được nguồn sáng nào soi không (khoảng cách ô ≤ bán kính). Móc nối cho sương (tuần 8 mục 4): ô sáng = nhìn thấy.
-  const litAt = (S, x, y) => !!(S.lights && S.lights.some(l => Math.abs(l.x - x) + Math.abs(l.y - y) <= l.r));
+  // Ô (x,y) có được nguồn sáng nào soi không (khoảng cách ô ≤ bán kính). Sương (tuần 8 mục 4, 35-suong): ô sáng = mọi phe đều thấy.
+  // Nguồn sáng: S.lights (Soi, đuốc / tháp của map) + đèn quân mang theo (u.light, đèn lồng Đăng) — loại sau CHỈ khi chương có sương
+  // (ban ngày đèn lồng không đổi gì, nên Ch.1–3 giữ nguyên kết quả cũ).
+  const litAt = (S, x, y) => !!((S.lights && S.lights.some(l => Math.abs(l.x - x) + Math.abs(l.y - y) <= l.r))
+    || (S.rules && S.rules.fog && S.units.some(u => u.light > 0 && u.hp > 0 && Math.abs(u.x - x) + Math.abs(u.y - y) <= u.light)));
   const unitAt = (S, x, y) => S.units.find(u => u.x === x && u.y === y && u.hp > 0) || null;
   const chestAt = (S, x, y) => S.chests.find(c => c.x === x && c.y === y) || null;
 
@@ -339,7 +355,8 @@ const Core = (() => {
     const mov = Core.canMove && !Core.canMove(u) ? 0 : opts.mov !== undefined ? opts.mov : u.stats.mov;   // Trói / Ngủ (35-status): không di chuyển
     const pass = opts.passSides || [u.side];
     const occ = new Map(), ground = new Set(), flying = u.moveType === 'bay';
-    for (const o of S.units) if (o !== u && o.hp > 0) occ.set(o.y * S.w + o.x, o);
+    // opts.blind (sương, tuần 8 mục 4): lưới tầm nhìn của phe u — quân phe khác đứng ô chưa thấy coi như không có (đụng phải lúc đi: Core.walkPath).
+    for (const o of S.units) if (o !== u && o.hp > 0 && !(opts.blind && o.side !== u.side && !opts.blind[o.y * S.w + o.x])) occ.set(o.y * S.w + o.x, o);
     for (const c of S.chests) ground.add(c.y * S.w + c.x);
     const start = u.y * S.w + u.x;
     const cost = new Map([[start, 0]]), prev = new Map(), open = [start];
@@ -481,5 +498,5 @@ const Core = (() => {
   }
 
   return { WIN_TYPES, LOSE_TYPES, normalizeGoal, goalTiles, inZone, outcome, validateGoal, rosterTpl,
-    rangeBonus, heightAt, validateUnits, TAGS, STATUS_IDS, LOOK_RIGS, rng, validateMap, loadMap, makeUnit, validateClasses, statsOf, growthOf, classOf, maxLv, rankExp, makeWeapon, canWield, usable, equipFirst, validateWeapons, RANKS, inside, tile, terrainOf, moveCost, fireAt, litAt, unitAt, chestAt, openChest, isExit, escape, toAscii, STAT_KEYS, heightRule, canStep, stepCost, reachable, pathTo, canStopAt };
+    rangeBonus, heightAt, validateUnits, TAGS, STATUS_IDS, FOG_RULES, LOOK_RIGS, rng, validateMap, loadMap, makeUnit, validateClasses, statsOf, growthOf, classOf, maxLv, rankExp, makeWeapon, canWield, usable, equipFirst, validateWeapons, RANKS, inside, tile, terrainOf, moveCost, fireAt, litAt, unitAt, chestAt, openChest, isExit, escape, toAscii, STAT_KEYS, heightRule, canStep, stepCost, reachable, pathTo, canStopAt };
 })();

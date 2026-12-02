@@ -25,7 +25,10 @@ function initUnitViews(S) {
   for (const u of S.units) {
     const look = (DATA.units.templates[u.tpl] || {}).look || {};
     const v = { u, look, draw: lookDraw(look), group: lookGroup(look), seed: u.uid * 1.7, yaw: u.side === 'dich' ? 0 : PI, x: 0, y: 0, z: 0, flame: null, light: null };
-    if (v.group === 'ma' && HM[look.form]) {   // ma trơi: đốm lửa lạnh nhỏ bay quanh ma
+    if (Core.traitOf(u, 'den_gia')) {   // Ma trơi (tuần 8 mục 4): chính nó là đốm lửa xanh lục lạnh — to hơn đốm quanh các ma khác
+      v.flame = addFlame({ x: 0, y: 0, z: 0, size: .2, r: .35, g: 1.6, b: .95, embers: .45, glow: 1.1 });
+      v.light = { lI: 5, lx: 0, ly: 0, lz: 0, lCol: 0x6fffb0, lseed: u.uid, alive: true };
+    } else if (v.group === 'ma' && HM[look.form]) {   // ma trơi: đốm lửa lạnh nhỏ bay quanh ma
       v.flame = addFlame({ x: 0, y: 0, z: 0, size: .07, r: .45, g: 1.5, b: 1.2, embers: .15, glow: .45 });
       v.light = { lI: 3, lx: 0, ly: 0, lz: 0, lCol: 0x7fffd0, lseed: u.uid, alive: true };
     } else if (look.lantern) {
@@ -60,6 +63,9 @@ function drawUnits(S, t, P) {
     // Trong lúc phát lại trận, quân đã về 0 HP vẫn đứng cho tới khi tới đoạn rút lui.
     const inFight = bv && (bv.a === u || bv.d === u), ko = inFight && bv.ko && bv.ko.uid === u.uid ? bv.ko.k : 0;
     if ((u.hp <= 0 && !inFight) || ko >= 1) { if (v.flame) v.flame.on = 0; if (v.light) v.light.alive = false; continue; }
+    // Sương (tuần 8 mục 4, 59-suong): quân địch đứng ô phe ta không thấy → không vẽ (đèn giả của Ma trơi vẽ bằng sương tự sáng, không vẽ ở đây).
+    if (!fogShow(u)) { v.hidden = true; if (v.flame) v.flame.on = 0; if (v.light) v.light.alive = false; continue; }
+    v.hidden = false;
     // Đang đi: tư thế do Timeline đi (54-anim) tính — giữa hai ô, nảy nhẹ khi đổi bậc, quay mặt theo hướng bước.
     const a = Anim.walk(P, u), picked = !a && P.mode === 'chon' && P.unit === u;
     if (a) { v.x = a.x; v.z = a.z; v.y = a.y; v.yaw = a.yaw; }

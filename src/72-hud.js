@@ -78,7 +78,7 @@ const HUD = {
       const b = this.btns[this.btns.length - 1]; if (sl + pad + Math.min(W - sl - sr - pad * 2, 420 * d) > b.x - 8 * d) top = rowTop;
     }
     if (P.mode === 'menu' && !P.anim) {
-      const acts = [[T('btn.undo'), 'hoantac'], [T('btn.wait'), 'cho']];
+      const acts = (P.undo ? [[T('btn.undo'), 'hoantac']] : []).concat([[T('btn.wait'), 'cho']]);   // sương: bị chặn / lộ địch mới thì mất Hoàn tác (tuần 8 mục 4)
       if (Play.canSkill(P)) acts.push([T('btn.skills'), 'kynang']);
       if (Play.targets(P).length) acts.push([T('btn.attack'), 'danh']);
       this.row(c, acts, bottom, sl, sr, W, pad, d); top = rowTop;
@@ -190,9 +190,10 @@ const HUD = {
     if (line) out.push(line); return out;
   },
   RULE_TEXT: { noSkills: [true, 'rule.noSkills'], noStatus: [true, 'rule.noStatus'], fog: [null, 'rule.fog', 'rule.noFog'], deadZone: [true, 'rule.deadZone'] },
+  FOG_TEXT: { nhe: 'rule.fogLight', toi: 'rule.fogDark' },   // rules.fog = 'nhe' / 'toi' (tuần 8 mục 4)
   rulesText(rules) {
     const out = [];
-    for (const k in this.RULE_TEXT) { const r = this.RULE_TEXT[k], v = (rules || {})[k]; if (v === true) out.push(T(r[1])); else if (v === false && r[2]) out.push(T(r[2])); }
+    for (const k in this.RULE_TEXT) { const r = this.RULE_TEXT[k], v = (rules || {})[k]; if (v === true) out.push(T(r[1])); else if (v === false && r[2]) out.push(T(r[2])); else if (k === 'fog' && this.FOG_TEXT[v]) out.push(T(this.FOG_TEXT[v])); }
     return out.join(' · ');
   },
   speaker(who) { return who ? Txt.unit(who) : null; },
@@ -511,7 +512,7 @@ const HUD = {
   statusMarks(c, P, d) {
     const S = P.S, s = Math.round(13 * d), gap = 2 * d;
     for (const u of S.units) {
-      if (u.hp <= 0 || !u.statuses || !u.statuses.length || !Core.inside(S, u.x, u.y)) continue;
+      if (u.hp <= 0 || !u.statuses || !u.statuses.length || !Core.inside(S, u.x, u.y) || !this.shown(u)) continue;
       const [hx, hy] = this.headOf(u), L = u.statuses.slice(0, 4), w = L.length * (s + gap) - gap;
       L.forEach((st, i) => { const D = this.stDef(st.id); Icons.drawOutlined(c, D.icon, hx - w / 2 + i * (s + gap), hy - s - 2 * d, s, D.color || '#f2e6cc'); });
     }
@@ -522,7 +523,7 @@ const HUD = {
   auraMarks(c, P, d) {
     const S = P.S, s = Math.round(15 * d);
     for (const u of S.units) {
-      if (u.hp <= 0 || !u.aura || !Core.inside(S, u.x, u.y)) continue;
+      if (u.hp <= 0 || !u.aura || !Core.inside(S, u.x, u.y) || !this.shown(u)) continue;
       const sc = ((DATA.units.templates[u.tpl] || {}).look || {}).scale || 1, [hx, hy] = this.headOf(u, 1.4 * sc), n = Math.max(...Object.values(u.aura.stats)), txt = '+' + n, y = hy - s;   // ngay trên đầu quân (thấp hơn hàng icon trạng thái)
       c.font = `900 ${14 * d}px system-ui, sans-serif`; const tw = c.measureText(txt).width, x0 = hx - (s + 3 * d + tw) / 2;
       Icons.drawOutlined(c, 'buff', x0, y, s, '#ffb070');
@@ -534,9 +535,9 @@ const HUD = {
   statusFx(c, P, d) {
     const per = {}, TT = Play.SFX_TIME || 1.4;
     for (const e of P.sfx || []) {
-      const u = P.S.units.find(o => o.uid === e.uid); if (!u || !Core.inside(P.S, u.x, u.y)) continue;
-      const QK = { pull: 'status.pull', dive: 'status.dive', surface: 'status.surface' };   // cơ chế quái (tuần 8 mục 3): bị kéo, lặn, nổi lên
-      if (QK[e.kind]) { this.floatLabel(c, u, T(QK[e.kind]), '#7fc8ff', e.t / TT, per[e.uid] = (per[e.uid] || 0) + 1, d); continue; }
+      const u = P.S.units.find(o => o.uid === e.uid); if (!u || !Core.inside(P.S, u.x, u.y) || !this.shown(u)) continue;
+      const QK = { pull: 'status.pull', dive: 'status.dive', surface: 'status.surface', ambush: 'status.ambush', spot: 'status.spot' };   // cơ chế quái (tuần 8 mục 3): bị kéo, lặn, nổi lên; sương (mục 4): bị chặn, lộ địch
+      if (QK[e.kind]) { this.floatLabel(c, u, T(QK[e.kind]), e.kind === 'ambush' || e.kind === 'spot' ? '#ffcf6a' : '#7fc8ff', e.t / TT, per[e.uid] = (per[e.uid] || 0) + 1, d); continue; }
       const k = per[e.uid] = (per[e.uid] || 0) + 1, D = this.stDef(e.id), name = e.kind === 'bump' || e.kind === 'again' ? '' : Txt.status(e.id);
       // tuần 8 mục 2: 'bump' = va khi bị đẩy vào vật cản, 'again' = Hát Xẩm cho hành động thêm
       const text = e.kind === 'bump' ? T('status.bump', { n: e.amount }) : e.kind === 'again' ? T('status.again') : e.kind === 'off' ? T('status.off', { name }) : e.kind === 'dot' ? T('status.dot', { name, n: e.amount }) : e.kind === 'skip' ? T('status.skip') : e.kind === 'blocked' ? T('status.blocked') : name;
@@ -550,6 +551,8 @@ const HUD = {
       c.globalAlpha = 1; c.textBaseline = 'top';
     }
   },
+  // Sương (tuần 8 mục 4, 59-suong): quân có đang được vẽ không (quân địch trong sương thì không). Không nạp 59-suong (test) → luôn hiện.
+  shown(u) { return typeof fogShow !== 'function' || fogShow(u); },
   // Nhãn nổi chỉ có chữ (cơ chế quái): bay lên rồi tắt như statusFx.
   floatLabel(c, u, text, col, p, k, d) {
     const a = p < .15 ? p / .15 : 1 - Math.max(0, (p - .6) / .4), [sx, hy] = this.headOf(u), y = hy - (30 + 18 * (k - 1)) * d - p * 22 * d;
@@ -727,7 +730,11 @@ const HUD = {
     out.push(T('info.tile', { name: Txt.terrain(TR.id), x, y, h: t.h }));
     out.push(T('info.move', { bo: cost('bo'), nhe: cost('nhe'), bay: cost('bay'), thuy: cost('thuy') }));
     out.push(T('info.avoDef', { avo: sg(TR.avo), def: sg(TR.def) }) + (TR.heal ? T('info.heal', { n: TR.heal }) : ''));
-    const u = Core.unitAt(S, x, y);
+    // Sương (tuần 8 mục 4): ô phe ta không thấy → không lộ quân; ghi "Trong sương" / "Chưa khám phá"; đèn giả của Ma trơi = "Ánh sáng lạ".
+    const fogTile = typeof fogSeesTile === 'function' && !fogSeesTile(x, y);
+    if (fogTile) { out.push({ segs: [['status.uot', T(Core.explored(S, x, y) ? 'info.fog' : 'info.fogNew')]] }); if (Core.fakeLights(S).some(f => Math.abs(f.x - x) + Math.abs(f.y - y) <= f.r)) out.push(T('info.fakeLight')); }
+    else if (Core.fogOn(S) && Core.litAt(S, x, y)) out.push(T('info.light'));
+    const u = fogTile ? null : Core.unitAt(S, x, y);
     if (u) { const s = u.stats, tl = Txt.title(u); out.push(T('info.unit', { name: Txt.unit(u), title: tl ? ' · ' + tl : '', side: T('sideShort.' + u.side), lv: u.lv, hp: u.hp, max: s.hp }) + (u.done ? T('info.done') : ''));
       out.push(['str', 'mag', 'skl', 'spd', 'lck', 'def', 'res', 'mov'].map(k => Txt.stat(k) + ' ' + s[k]).join(' '));
       const rs = Object.keys(u.resMax || {});   // tài nguyên kỹ năng (GDD 2.6): Dầu đèn 6/6 · Nhịp đàn 4/4

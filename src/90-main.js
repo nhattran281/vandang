@@ -38,8 +38,8 @@ function updateCamera(dt) {
 // Nhìn xuyên vật che (tuần 7 mục 4): ô đang chọn và các quân đang hành động (đi, đánh, dùng kỹ năng) — tối đa 4 điểm chân [x, y, z] (toạ độ thế giới).
 // Vách / nhà / sườn cao / cây đứng trước và cao hơn các điểm này được đục lỗ dither trong shader thế giới (cwSee, 10-gfx). Chỉ phần vẽ.
 function seeTargets() {
-  const out = [], P = G.play, seen = new Set(), S = G.map;
-  const add = u => { if (!u || u.hp <= 0 || seen.has(u.uid) || out.length >= 4) return; const v = UNITS.views.find(o => o.u === u); if (!v) return; seen.add(u.uid); out.push([v.x, v.y, v.z]); };
+  const out = [], P = G.play, seen = new Set(), S = G.map;   // quân trong sương (fogShow, 59-suong) không đục lỗ nhìn xuyên — lộ vị trí
+  const add = u => { if (!u || u.hp <= 0 || seen.has(u.uid) || out.length >= 4 || !fogShow(u)) return; const v = UNITS.views.find(o => o.u === u); if (!v) return; seen.add(u.uid); out.push([v.x, v.y, v.z]); };
   if (P) { if (P.battle) { add(P.battle.a); add(P.battle.d); } if (P.cast) { add(P.cast.u); add(P.cast.tg); } if (P.anim) add(P.anim.u); add(P.unit); }
   if (G.sel && out.length < 4) { const u = Core.unitAt(S, G.sel.x, G.sel.y); if (u && UNITS.views.some(o => o.u === u)) add(u); else { const w = tileWorld(S, G.sel.x, G.sel.y); out.push([w.x, standY(S, G.sel.x, G.sel.y), w.z]); } }
   return out;
@@ -244,9 +244,11 @@ function step(dt) {
   if (G.play.over && !G.ended) { G.ended = true; onBattleEnd(G.play.over); }
   if (G.toast && (G.toast.t += dt) >= G.toast.dur) G.toast = null;
   if (G.play.note && !G.play.battle && !G.play.cast && !G.play.levelUp && (G.play.note.t += dt) >= HUD.NOTE_TIME) G.play.note = null;   // thông báo sau khi dùng kỹ năng
+  fogVisibility(G.play);          // sương (59-suong): lưới tầm nhìn phe ta theo vị trí đang vẽ — trước khi vẽ quân
   drawUnits(G.map, G.t, G.play);
   battleFX(G.map, G.play);       // vệt chém / chớp / tia lửa / tiếng trúng ở mốc trúng (55-units)
   skillFX(G.map, G.play, G.t);   // hiệu ứng kỹ năng, đèn lồng của Đăng, đom đóm quanh Linh (57-skillfx)
+  fogDraw(dt, G.play, G.t);      // sương tan / dày dần, đèn trong sương, đuốc của map (59-suong)
   { const sk = Anim.shake(G.play, G.t, G.shakeOn); FX.shakeX += sk[0]; FX.shakeY += sk[1]; }   // rung camera chốt hạ (Timeline trận); tắt rung → 0
   updateOverlay(G.play, G.t);
   const c = G.cursor; if (G.sel) { const w = tileWorld(G.map, G.sel.x, G.sel.y); c.visible = true; c.position.set(w.x, standY(G.map, G.sel.x, G.sel.y) + .04, w.z); c.material.opacity = .6 + .3 * Math.sin(G.t * 5); } else c.visible = false;
@@ -322,7 +324,7 @@ function boot() {
   if (S.goal) { G.play.banner.sub = 'goal'; G.play.banner.dur = 2.6; }
   if (S.mode === 'deadzone') { G.play.banner.sub = 'deadZone'; G.play.banner.dur = 2.6; }
   if (G.title || G.intro) G.play.banner.t = 0;
-  initUnitViews(S); initOverlay(); G.cursor = makeTileCursor(); initInput();
+  initUnitViews(S); initOverlay(); initFogView(S); G.cursor = makeTileCursor(); initInput();
   window.addEventListener('resize', resizeRenderer);
   window.addEventListener('orientationchange', () => setTimeout(resizeRenderer, 120));
   if (window.visualViewport) window.visualViewport.addEventListener('resize', resizeRenderer);
@@ -330,7 +332,7 @@ function boot() {
   R.canvas.addEventListener('webglcontextrestored', () => location.reload());
   document.addEventListener('visibilitychange', () => { if (!document.hidden) _last = performance.now(); });
   // Móc cho công cụ (tools/cdp.js, tools/record.js): __vd, giữ tên cũ __cw để công cụ Cinderwatch vẫn chạy.
-  window.__vd = window.__cw = { G, R, CAM, UNITS, decoHides, LT, FX, AU, Core, Play, Save, OVL, DATA, Anim, step, pickTile, screenOfTile, selectTile, tapTile, hudAction, HUD, seeTargets, tick(dt, render) { R.frameDt = dt; step(dt); R.fade = 1; applyCamera(); updateSee(); if (render) renderFrame(); HUD.draw(); } };
+  window.__vd = window.__cw = { G, R, CAM, UNITS, FOGV, fogShow, fogVisibility, fogDraw, decoHides, LT, FX, AU, Core, Play, Save, OVL, DATA, Anim, step, pickTile, screenOfTile, selectTile, tapTile, hudAction, HUD, seeTargets, tick(dt, render) { R.frameDt = dt; step(dt); R.fade = 1; applyCamera(); updateSee(); if (render) renderFrame(); HUD.draw(); } };
   if (HASH.sel) { const [x, y] = HASH.sel.split(',').map(Number); selectTile({ x, y }); }
   if (HASH.ff) { const n = Math.round(+HASH.ff * 30); for (let i = 0; i < n; i++) step(1 / 30); R.fade = 1; }
   if (HASH.cam) window.__vd.lock = HASH.cam.split(',').map(Number);

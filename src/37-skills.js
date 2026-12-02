@@ -63,8 +63,9 @@ Object.assign(Core, (() => {
     for (const u of S.units) if (u.side === side && u.refreshed) delete u.refreshed;
     if (side === 'ta') for (const k of ['fires', 'lights']) {
       if (!S[k]) continue;
-      for (const f of S[k].filter(f => S.turn >= f.until)) ev.push({ kind: k === 'fires' ? 'fireOut' : 'lightOut', x: f.x, y: f.y });
-      S[k] = S[k].filter(f => S.turn < f.until); if (!S[k].length) delete S[k];
+      const out = f => f.until != null && S.turn >= f.until;   // until null: nguồn sáng cố định của map (đuốc, tháp đã thắp — tuần 8 mục 4)
+      for (const f of S[k].filter(out)) ev.push({ kind: k === 'fires' ? 'fireOut' : 'lightOut', x: f.x, y: f.y });
+      S[k] = S[k].filter(f => !out(f)); if (!S[k].length) delete S[k];
     }
     // Cơ chế quái (tuần 8 mục 3): Ma da phe side lặn lại nếu đứng ô nước; tính lại tiếp sức.
     ev.push(...Core.dive(S, side, data)); Core.refreshAuras(S);
@@ -90,6 +91,8 @@ Object.assign(Core, (() => {
   function skillTargets(S, u, id, data, opts) {
     const k = getSkill(id, data), [fx, fy] = (opts && opts.from) || [u.x, u.y];
     const [lo, hi] = k.range, out = [];
+    // Sương (tuần 8 mục 4): quân địch đứng ô phe u chưa thấy không nhắm được. opts.grid = lưới đã tính (AI: tầm nhìn lúc lập kế hoạch).
+    const g = opts && opts.grid !== undefined ? opts.grid : Core.fogOn && Core.fogOn(S) ? Core.visionGrid(S, u.side, data) : null;
     for (let y = Math.max(0, fy - hi); y <= Math.min(S.h - 1, fy + hi); y++)
       for (let x = Math.max(0, fx - hi); x <= Math.min(S.w - 1, fx + hi); x++) {
         const d = dist(fx, fy, x, y); if (d < lo || d > hi) continue;
@@ -98,7 +101,7 @@ Object.assign(Core, (() => {
         const o = (x === fx && y === fy) ? u : Core.unitAt(S, x, y);
         if (!o || o.hp <= 0 || (o === u && (x !== fx || y !== fy))) continue;
         if (k.target === 'enemy' ? !hostile(u, o) : (o !== u && hostile(u, o))) continue;
-        if (hostile(u, o) && Core.isHidden(S, o)) continue;   // Ma da đang lặn (tuần 8 mục 3): không nhắm được
+        if (hostile(u, o) && (Core.isHidden(S, o) || (g && !g[o.y * S.w + o.x]))) continue;   // Ma da đang lặn (tuần 8 mục 3) / trong sương (mục 4): không nhắm được
         if (isRefresh(k) && (o === u || !canRefresh(o, data))) continue;   // Hát Xẩm: chỉ đồng đội đã đi xong (tuần 8 mục 2)
         out.push({ x, y, unit: o });
       }

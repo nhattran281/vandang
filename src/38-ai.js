@@ -16,10 +16,16 @@
 //   (Core.pullPreview) bị cộng pull vào rủi ro ô đứng (×lordTile với Đăng/Linh) → phe ta tránh mép nước; Ma da được thưởng keo × xác suất
 //   trúng-mà-còn-sống khi kéo được mục tiêu; hạ quân tiếp sức (trành) thưởng tiepSuc × xác suất hạ × tổng chỉ số tiếp sức;
 //   đòn gây Ngủ (Ma đè) thưởng sleep × xác suất trúng-mà-còn-sống; Soi thưởng reveal × số quân địch đang ẩn trong vùng sáng.
+// Tuần 8 mục 4 (sương, 35-suong; chỉ khi S.rules.fog): AI cũng bị giới hạn tầm nhìn — lưới tầm nhìn của phe nó tính MỘT lần lúc lập kế hoạch
+//   (vị trí hiện tại, không "nhìn trước" từ ô định tới). Mục tiêu (đánh / kỹ năng) chỉ là quân thấy rõ; rủi ro ô đứng chỉ từ quân đã biết vị trí
+//   (thấy ô, kể cả Ma da đang lặn); vùng đi không tính quân địch chưa thấy (đụng phải thì bị chặn — Play / Core.walkPath). Không thấy địch nào thì
+//   bị ánh sáng phe kia hút tới (Core.attractors: Soi, đèn lồng; đèn giả Ma trơi → AI phe ta bị nhử). Soi: + scout × số ô chưa thấy trong vùng sáng.
+//   Hành vi nhu_den (Ma trơi): không có nước đánh tốt thì tới ô nhử — đèn giả ở chỗ đồng đội phục sẵn (nhiều đồng đội với tới quanh ô),
+//   ngoài tầm nhìn của quân địch đã biết, không quá xa chúng.
 // Tất định: không dùng RNG; duyệt ô theo chỉ số tăng dần, quân theo thứ tự S.units, vũ khí theo thứ tự túi; hòa điểm giữ nước gặp trước.
 Object.assign(Core, (() => {
   const DEF = { weights: { damage: 1, kill: 15, counter: 1, death: 25, tile: .5, skillCost: 2, heal: 1, low: 2, guard: 1, lordTile: 3, lordDeath: 4, wake: 12, dot: .5, push: 1, stun: 4, shield: 1, debuff: 1, charm: 1, buff: 1, extra: 1,
-    pull: 6, keo: 4, tiepSuc: 2, sleep: 6, reveal: 3 }, minScore: 0 };
+    pull: 6, keo: 4, tiepSuc: 2, sleep: 6, reveal: 3, scout: .25, lure: 3, lureSeen: 4, lureFar: .25 }, minScore: 0 };
   // Hành vi gắn theo đơn vị (GDD 4) và tham số mặc định; data/ai.json → behaviors ghi đè, u.ai (mẫu / roster) ghi đè tiếp.
   const BEHAVIORS = {
     lao_vao: {},                         // Lao vào: chấm điểm đầy đủ, không có nước đánh thì tiến về địch
@@ -29,6 +35,7 @@ Object.assign(Core, (() => {
     ho_ve: { follow: null, radius: 2, protect: 2 },   // Hộ vệ: chỉ đứng trong bán kính quanh đơn vị follow (id mẫu hoặc uid)
     dao_tac: { then: 'lao_vao' },        // Đạo tặc: tới rương chưa mở → mở → chạy tới ô thoát; hết rương thì dùng hành vi 'then'
     chua_tri: { radius: 2 },             // Chữa trị: hồi đồng minh máu thấp; không ai bị thương thì đi theo đội, chọn ô an toàn
+    nhu_den: { far: 4 },                 // Nhử bằng đèn giả (Ma trơi, tuần 8 mục 4): không có nước đánh tốt thì tới ô nhử (xem lureTile)
     toi_dich: {}                         // Tới đích (tuần 5 mục 5, chủ yếu cho AI phe ta / AI vs AI): không có nước đánh tốt thì tiến về vùng đích của chương
   };
   const FOES = { ta: ['dich'], dich: ['ta', 'npc'], npc: ['dich'] };   // giống 36-play.js / 37-skills.js
@@ -118,7 +125,11 @@ Object.assign(Core, (() => {
     const isLord = o => o.side === 'ta' && Core.isLord(o);   // Đăng/Linh chỉ ở phe ta (mẫu 'dang' dựng làm địch trong test thì không tính)
     const lord = isLord(u) && !charm, wTile = W.tile * (lord ? W.lordTile : 1), wDeath = W.death * (lord ? W.lordDeath : 1);
     const mov = B.type === 'dung_yen' ? 0 : opts.mov;
-    const R = Core.reachable(S, u, data, mov !== undefined ? { mov } : undefined);
+    // Sương (tuần 8 mục 4): tầm nhìn của phe u lúc này (null = không sương, thấy hết).
+    const grid = Core.fogOn && Core.fogOn(S) ? Core.visionGrid(S, u.side, data) : null;
+    const known = o => !grid || Core.knownBy(S, u.side, o, data, grid);
+    const ropts = mov !== undefined || grid ? Object.assign({}, mov !== undefined ? { mov } : {}, grid ? { blind: grid } : {}) : undefined;
+    const R = Core.reachable(S, u, data, ropts);
     const plan = (x, y, action, extra) => Object.assign({ uid: u.uid, path: x === u.x && y === u.y ? [[u.x, u.y]] : Core.pathTo(R, x, y), x, y, action: action || null, behavior: B.type }, extra);
     const stops = R.stops.map(i => [i % S.w, (i / S.w) | 0]);
     if (!Core.canAct(u)) return plan(u.x, u.y, null, { score: 0, asleep: true });   // Ngủ: mất lượt (36-play không gọi tới đây; phòng khi bên khác gọi)
@@ -130,10 +141,10 @@ Object.assign(Core, (() => {
       if (B.type === 'dao_tac') B = behaviorOf({ ai: {} }, C);
     }
 
-    let foes = S.units.filter(o => o.hp > 0 && o !== u && (charm ? o.side === u.side : hostile(u, o)) && !Core.isHidden(S, o));   // ẩn nước: không nhắm (tuần 8 mục 3)
+    let foes = S.units.filter(o => o.hp > 0 && o !== u && (charm ? o.side === u.side : hostile(u, o)) && !Core.isHidden(S, o) && known(o));   // ẩn nước: không nhắm (tuần 8 mục 3); sương: chỉ quân thấy (mục 4)
     if (charm && foes.length) { const m = Math.min(...foes.map(o => dist(u.x, u.y, o.x, o.y))); foes = foes.filter(o => dist(u.x, u.y, o.x, o.y) === m); }   // đồng đội gần nhất
     // Quân đang Ngủ mất lượt kế (trạng thái chỉ trừ ở cuối lượt phe nó) → không đe dọa ô đứng. Quân bị Mê hoặc không tính rủi ro.
-    const threats = charm ? [] : S.units.filter(o => o.hp > 0 && o !== u && hostile(o, u) && Core.canAct(o) && usableWeapons(o).length).map(o => threatOf(S, o, data));
+    const threats = charm ? [] : S.units.filter(o => o.hp > 0 && o !== u && hostile(o, u) && Core.canAct(o) && usableWeapons(o).length && known(o)).map(o => threatOf(S, o, data));
     const wpns = usableWeapons(u);
     const skills = charm || (S.rules && S.rules.noSkills) ? [] : (u.skills || []).filter(id => Core.canAfford(u, id, data));   // luật chương noSkills (Ch.1)
     const dmgSkills = skills.filter(id => data.skills.skills[id].effects.some(e => e.type === 'damage'));
@@ -222,8 +233,9 @@ Object.assign(Core, (() => {
             const w = a.weapon, key = w ? (w.atkStat || (w.magic ? 'mag' : 'str')) : null; if (key !== e.stat) continue;
             val += W.buff * Math.max(0, (e.amount | 0) - stAmt(a, 'cong_suc')) * (a.done ? .5 : 1.5);   // còn đi được: ~1 đòn chủ động + phản đòn
           }
-        } else if (e.type === 'light') {   // Soi: lộ quân địch đang ẩn nước trong bán kính (tuần 8 mục 3)
-          val += W.reveal * S.units.filter(o => hostile(u, o) && Core.isHidden(S, o) && dist(o.x, o.y, at.x, at.y) <= (e.radius | 0)).length;
+        } else if (e.type === 'light') {   // Soi: lộ quân địch đang ẩn nước trong bán kính (tuần 8 mục 3) + xua sương: ô chưa thấy (mục 4)
+          val += W.reveal * S.units.filter(o => hostile(u, o) && Core.isHidden(S, o) && known(o) && dist(o.x, o.y, at.x, at.y) <= (e.radius | 0)).length;
+          if (grid) { let n = 0; const r = e.radius | 0; for (let yy = at.y - r; yy <= at.y + r; yy++) for (let xx = at.x - r; xx <= at.x + r; xx++) if (Core.inside(S, xx, yy) && dist(xx, yy, at.x, at.y) <= r && !grid[yy * S.w + xx]) n++; val += W.scout * n; }
         } else if (e.type === 'refresh') {
           if (!extraCache.has(tg.uid)) { const p = planTurn(S, tg, data); extraCache.set(tg.uid, p.action ? Math.max(0, p.score) : 0); }
           val += W.extra * extraCache.get(tg.uid);
@@ -268,7 +280,7 @@ Object.assign(Core, (() => {
       // Kỹ năng: đặt tạm u ở (x,y) để skillTargets / skillForecast tính từ ô đó. Hiệu ứng khác làm thật ở tuần 8.
       for (const id of dmgSkills) withPos(u, x, y, () => {
         const cost = data.skills.skills[id].cost;
-        for (const t of Core.skillTargets(S, u, id, data)) {
+        for (const t of Core.skillTargets(S, u, id, data, { grid })) {
           const fc = Core.skillForecast(S, u, id, t.x, t.y, data).damage;
           if (!fc || !fc.attacker.canAttack) continue;
           const s = score(fc, t.unit, x, y, W.skillCost * cost);
@@ -283,7 +295,7 @@ Object.assign(Core, (() => {
       // Hồi máu: heal × HP hồi thực × (1 + low × tỷ lệ máu đã mất) − rủi ro ô đứng − chi phí. Đăng/Linh ×lordTile.
       for (const id of healSkills) withPos(u, x, y, () => {
         const cost = data.skills.skills[id].cost;
-        for (const t of Core.skillTargets(S, u, id, data)) {
+        for (const t of Core.skillTargets(S, u, id, data, { grid })) {
           const amt = Core.healAmount(u, id, t.unit, data); if (amt <= 0) continue;
           const o = t.unit, risk = tileRisk(x, y, null, 0);
           const val = W.heal * amt * (1 + W.low * (1 - o.hp / o.stats.hp)) * (isLord(o) ? W.lordTile : 1);
@@ -294,7 +306,7 @@ Object.assign(Core, (() => {
       // Kỹ năng hỗ trợ (tuần 8 mục 2): chấm theo kết quả thật (pushPreview, chỉ số tạm đặt thử, planTurn của người được hát) − rủi ro ô đứng − chi phí.
       for (const id of supSkills) withPos(u, x, y, () => {
         const cost = data.skills.skills[id].cost;
-        for (const t of Core.skillTargets(S, u, id, data)) {
+        for (const t of Core.skillTargets(S, u, id, data, { grid })) {
           const val = supportValue(id, t.unit, x, y, t); if (!(val > 0)) continue;
           const risk = tileRisk(x, y, null, 0);
           consider({ type: 'skill', target: t.unit ? t.unit.uid : null, x, y, skill: id, tx: t.x, ty: t.y, score: val - wTile * risk - W.skillCost * cost,
@@ -341,10 +353,36 @@ Object.assign(Core, (() => {
       const goalA = hurtA && hi ? hurtA : allies.slice().sort((a, b) => dist(u.x, u.y, a.x, a.y) - dist(u.x, u.y, b.x, b.y))[0];
       if (goalA) fb = settle(near(goalA, hurtA && hi ? hi : B.radius));
       else if (wpns.length) fb = lunge(S, u, data, wpns, foes, mov) || here;
-    } else {
+    } else if (B.type === 'nhu_den' && !charm) fb = lureTile(B);
+    else {
       fb = lunge(S, u, data, wpns, foes, mov) || here;
+      // Sương (tuần 8 mục 4): không thấy địch nào → bị ánh sáng phe kia hút tới (đèn giả của Ma trơi nhử quân ta).
+      if (grid && !foes.length && wpns.length && !charm) fb = seekLight() || fb;
       // Đăng/Linh: ô tiến tới có rủi ro thì lùi về ô an toàn nhất (hòa thì ô tiến tới, rồi ô hiện tại).
       if (lord && risk0(fb) > 0) fb = safest([fb, ...withHere(stops)]);
+    }
+    // Tiến về ô kề nguồn sáng hút gần nhất (Core.attractors); không có / đã tới → null.
+    // Phe ta (AI vs AI / demo) không còn ánh sáng nào để theo thì đi dò ô chưa khám phá gần nhất (S.explored).
+    function seekLight() {
+      const at = Core.attractors(S, u.side), mv = mov !== undefined ? mov : u.stats.mov;
+      if (at.length) return approach(S, u, data, mv, ([x, y]) => at.some(([ax, ay]) => dist(x, y, ax, ay) <= 1));
+      return u.side === 'ta' && typeof S.explored === 'string' ? approach(S, u, data, mv, ([x, y]) => !Core.explored(S, x, y)) : null;
+    }
+    // Ô nhử của Ma trơi (nhu_den): điểm = lure × số đồng đội với tới ô quanh đèn giả (≤ 1 ô — quân bị nhử sẽ đứng đó)
+    //   − lureSeen nếu quân địch đã biết thấy được ô (trong tầm nhìn gốc) − lureFar × (khoảng cách tới quân địch gần nhất vượt far) − rủi ro ô đứng.
+    //   Chưa biết quân địch nào: tiến về ánh sáng phe kia. Hòa: ô hiện tại, rồi thứ tự ô.
+    function lureTile(Bh) {
+      const foesK = S.units.filter(o => o.hp > 0 && hostile(u, o) && known(o));
+      if (!foesK.length) return seekLight() || here;
+      const mates = S.units.filter(o => o.hp > 0 && o !== u && o.side === u.side && usableWeapons(o).length).map(o => threatOf(S, o, data).cover);
+      const C = Core.fogCfg(S, data), vr = C ? C.vision : 0;
+      const val = ([x, y]) => {
+        let amb = 0;
+        for (const cov of mates) { let hit = false; for (let dy = -1; dy <= 1 && !hit; dy++) for (let dx = -1; dx <= 1 && !hit; dx++) if (Math.abs(dx) + Math.abs(dy) <= 1 && Core.inside(S, x + dx, y + dy) && cov.has((y + dy) * S.w + x + dx)) hit = true; if (hit) amb++; }
+        const near = Math.min(...foesK.map(o => dist(x, y, o.x, o.y))), seen = foesK.some(o => dist(x, y, o.x, o.y) <= vr) ? 1 : 0;
+        return W.lure * amb - W.lureSeen * seen - W.lureFar * Math.max(0, near - (Bh.far | 0)) - wTile * risk0([x, y]);
+      };
+      return withHere(stops).reduce((b, p) => !b || val(p) > val(b) ? p : b, null) || here;
     }
     // Mê hoặc: đánh được thì luôn đánh (kể cả khi thiệt), không thì tiến về đồng đội gần nhất.
     const fbScore = -wTile * risk0(fb), w8 = wake ? { wake: true } : {};

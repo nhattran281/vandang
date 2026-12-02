@@ -41,7 +41,7 @@ t('shader thế giới đục lỗ nhìn xuyên (world + deco), cập nhật m�
   assert.ok(/G\.title \|\| G\.intro \|\| G\.seeOff \? \[\]/.test(m), 'tắt ở màn chính / màn chương');
 });
 t('logic (34–39) không biết camera / nhìn xuyên', () => {
-  for (const f of ['34-core.js', '35-status.js', '36-combat.js', '36-play.js', '37-skills.js', '38-ai.js', '39-level.js', '39-save.js'])
+  for (const f of ['34-core.js', '35-status.js', '35-suong.js', '36-combat.js', '36-play.js', '37-skills.js', '38-ai.js', '39-level.js', '39-save.js'])
     assert.ok(!/camElev|uSee|seeTargets|CAM\./.test(src(f)), f);
 });
 console.log(`${n} bài kiểm thử đạt`);

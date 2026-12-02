@@ -13,7 +13,7 @@ for (const f of fs.readdirSync(path.join(ROOT, 'data/maps'))) if (f.endsWith('.j
 const ctx = { requestAnimationFrame: () => 0, cancelAnimationFrame: () => {}, setTimeout: () => 0, clearTimeout: () => {}, console, performance: { now: () => 0 }, Date };
 ctx.window = ctx; ctx.self = ctx; vm.createContext(ctx);
 vm.runInContext(src('vendor/gsap.min.js'), ctx);
-const game = ['34-core.js', '35-status.js', '36-combat.js', '36-play.js', '37-skills.js', '38-ai.js', '39-level.js', '39-save.js', '54-anim.js'].map(f => src('src/' + f)).join('\n');
+const game = ['34-core.js', '35-status.js', '35-suong.js', '36-combat.js', '36-play.js', '37-skills.js', '38-ai.js', '39-level.js', '39-save.js', '54-anim.js'].map(f => src('src/' + f)).join('\n');
 const { Core, Play, Anim } = vm.runInContext(game + '\n({ Core, Play, Anim })', ctx);
 
 const eq = (a, b, m) => assert.strictEqual(JSON.stringify(a), JSON.stringify(b), m);
@@ -146,7 +146,7 @@ t('quân máy dùng kỹ năng không trận (hồi máu): x1/x2/x4 có hiệu �
 });
 
 t('tầng logic không biết tới phần vẽ kỹ năng: 34–39 không nhắc Anim / skillFX / SKFX; 57-skillfx không ghi vào logic', () => {
-  for (const f of ['34-core.js', '35-status.js', '36-combat.js', '36-play.js', '37-skills.js', '38-ai.js', '39-level.js', '39-save.js'])
+  for (const f of ['34-core.js', '35-status.js', '35-suong.js', '36-combat.js', '36-play.js', '37-skills.js', '38-ai.js', '39-level.js', '39-save.js'])
     assert.ok(!/\bAnim\.|skillFX|SKFX|THREE\./.test(src('src/' + f).replace(/\/\/.*$/gm, '')), f);
   const fx = src('src/57-skillfx.js').replace(/\/\/.*$/gm, '');
   assert.ok(!/\.(hp|x|y|done|res|statuses)\s*=[^=]/.test(fx.replace(/\b(v|L|SKFX\.light|f|vu|vt)\.(x|y|z|lI|lx|ly|lz|lCol|alive|prio|size)\s*=/g, '')), 'không gán trạng thái đơn vị');

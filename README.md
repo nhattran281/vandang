@@ -8,7 +8,7 @@ Nền kỹ thuật fork từ [Cinderwatch](https://github.com/kevintngo/cinderwa
 
 **Chơi ngay:** https://nhattran281.github.io/vandang/ (GitHub Pages, nhánh `main`).
 
-## Trạng thái: Bản 0.2 + tuần 8 mục 1–3 (trạng thái; kỹ năng Đăng/Cuội chạy thật: đẩy lùi, đốt rừng, Soi, Hát Xẩm; cơ chế quái Ch.1–3: Ma da kéo + ẩn nước, trành tiếp sức Hùm tinh, Ma đè gây Ngủ) + hết tuần 7 (tạo hình nhân vật theo nhóm, hiệu ứng kỹ năng, bảng màu + cây Việt, camera nhìn xuyên, ánh sáng & nước theo độ sâu) — hết tuần 6: GSAP Timeline cho di chuyển + trận đánh, tua lượt địch, hit-stop + rung camera; đa ngôn ngữ Việt/Anh, Nhạc khí của Cuội, menu Kỹ năng; UX mobile + checklist phát hành)
+## Trạng thái: Bản 0.2 + tuần 8 mục 1–4 (trạng thái; kỹ năng Đăng/Cuội chạy thật: đẩy lùi, đốt rừng, Soi, Hát Xẩm; cơ chế quái Ch.1–3: Ma da kéo + ẩn nước, trành tiếp sức Hùm tinh, Ma đè gây Ngủ; sương & ánh sáng + Ma trơi) + hết tuần 7 (tạo hình nhân vật theo nhóm, hiệu ứng kỹ năng, bảng màu + cây Việt, camera nhìn xuyên, ánh sáng & nước theo độ sâu) — hết tuần 6: GSAP Timeline cho di chuyển + trận đánh, tua lượt địch, hit-stop + rung camera; đa ngôn ngữ Việt/Anh, Nhạc khí của Cuội, menu Kỹ năng; UX mobile + checklist phát hành)
 
 - Đã gỡ logic tower defense (`60-towers`, `61-monsters`, `62-game`).
 - Dữ liệu dạng JSON trong `data/`, được nhúng vào bản build.
@@ -67,6 +67,12 @@ Nền kỹ thuật fork từ [Cinderwatch](https://github.com/kevintngo/cinderwa
 ![Ma da kéo quân đứng mép nước](media/tuan8-quai-keo.jpg)
 ![Trành tiếp sức Hùm tinh: +8 → +4 → hết](media/tuan8-quai-tiep-suc.jpg)
 
+- Tuần 8 mục 4 (GDD 3.3, 8, 9, 1.1): **sương & ánh sáng**. Luật chương `rules.fog` = `true` (sương, Ch.4) · `"nhe"` (sương nhẹ, Ch.5) · `"toi"` (tối hoàn toàn, Ch.7); mức sương ở `data/terrain.json → fog` (tầm nhìn gốc 3 / 4 / 1). Logic `src/35-suong.js` (thuần dữ liệu, tất định): lưới tầm nhìn theo phe (`Core.visionGrid`: tầm nhìn quân + núi +1; rừng chỉ lộ khi kề; ô được nguồn sáng thật soi thì **mọi phe** đều thấy). Nguồn sáng thật: Soi, **đèn lồng Đăng** (`units.json → light` 2, chỉ khi chương có sương — ban ngày không đổi gì), đuốc cắm / tháp đã thắp của map (`lights` trong map JSON, không tắt). Quân trong sương: không nhắm, không dự báo, không lộ trong bảng thông tin; vùng đi không lộ quân ẩn, đi đụng quân ẩn thì **bị chặn** (`Core.walkPath`, nhãn "Bị chặn trong sương!"); bị chặn hoặc đi xong lộ thêm địch thì **mất Hoàn tác**. Ô đã khám phá (`S.explored`, lưu tạm giữ nguyên). **AI cũng bị giới hạn tầm nhìn**: chỉ nhắm quân thấy rõ, rủi ro ô đứng chỉ từ quân đã biết, không thấy ai thì bị ánh sáng phe kia hút (đèn lồng, Soi; phe ta trong AI vs AI dò ô chưa khám phá). **Ma trơi** (mẫu mới `ma_troi`, Ma + Bay, trait `den_gia`, hành vi `nhu_den`): đèn giả xanh lục **không xua sương**, bị đèn thật xua; nhử AI phe ta; tự tới ô có đồng đội phục, ngoài tầm nhìn quân ta. **Hình** (`src/59-suong.js` + pass hậu kỳ `M.atmo`): sương theo ô (texture w×h, lọc tuyến tính, sợi nhiễu theo gió), đang thấy = trong, đã khám phá = mỏng, chưa khám phá = dày; tan mượt ~0,6 s khi Soi; đèn thật rọi ấm chỗ sương tan, đèn giả làm sương tự sáng xanh lục mà vẫn dày — **0 draw call, 0 tam giác thêm**. Map thử: `#map=thu_suong`. Ảnh: `media/tuan8-suong-*.jpg`.
+
+![Sương: vào trận · đi lên · chạm ô sương · tắt sương](media/tuan8-suong-tong.jpg)
+![Soi xua sương](media/tuan8-suong-soi.jpg)
+![Đèn giả Ma trơi vs đuốc thật](media/tuan8-suong-ma-troi.jpg)
+
 ## Chạy, build, test
 
 ```bash
@@ -83,6 +89,8 @@ node tools/test_data.js     # test dữ liệu class/nhân vật/quái Ch.1–3,
 node tools/test_status.js   # test trạng thái (tuần 8 mục 1): thời hạn, cộng dồn, dự báo khớp kết quả, Ngủ/Choáng/Mê hoặc/Bỏng, noStatus, AI, lưu tạm
 node tools/test_quai.js     # test cơ chế quái (tuần 8 mục 3): tiếp sức, kéo nước mọi trường hợp biên, ẩn nước (Play / kỹ năng / AI / Soi), Ma đè Ngủ, AI hai phe, nhịp kéo, lưu tạm, tất định
 CHROME=/usr/bin/google-chrome node tools/shot_quai.js [index.html]  # ảnh cơ chế quái → tools/shots/q8-*; python3 tools/sheet_quai.py → media/tuan8-quai-*.jpg
+node tools/test_suong.js    # test sương & ánh sáng (tuần 8 mục 4): tầm nhìn, đèn lồng, Soi / đuốc, không nhắm quân trong sương, bị chặn + mất Hoàn tác, AI không nhìn xuyên sương, Ma trơi nhử, ô đã khám phá + lưu tạm, AI vs AI tất định
+CHROME=/usr/bin/google-chrome node tools/shot_suong.js [index.html] # ảnh sương → tools/shots/s8-*; python3 tools/sheet_suong.py → media/tuan8-suong-*.jpg
 node tools/test_ky_nang.js  # test kỹ năng chạy thật (tuần 8 mục 2): đẩy lùi mọi trường hợp biên, đốt rừng, Soi, Hát Xẩm, dự báo khớp kết quả 400 thế trận, AI, lưu tạm, tất định
 CHROME=/usr/bin/google-chrome node tools/shot_kynang8.js [index.html]  # ảnh từng kỹ năng (3 khung + khung sau) → tools/shots/k8-*; python3 tools/sheet_kynang.py → media/tuan8-ky-nang-*.jpg
 node tools/test_anim.js     # test hoạt ảnh GSAP (Timeline đi/trận khớp nhật ký, tất định theo đồng hồ game) + tua lượt địch x1/x2/x4/bỏ qua ra cùng kết quả + hit-stop/rung (độ dài trận, dừng hình, tắt rung, tua)

@@ -13,6 +13,7 @@ function quaiFX(S, P, t, A, SG) {
   for (const v of UNITS.views) {
     const u = v.u;
     if (u.hp <= 0) { v.qHid = undefined; continue; }
+    if (!fogShow(u)) { v.qHid = undefined; continue; }   // trong sương (tuần 8 mục 4): không gợn nước, không bọt
     const hid = Core.isHidden(S, u);
     if (v.qHid !== undefined && v.qHid !== hid) {   // vừa nổi lên / lặn xuống
       const p = tileWorld(S, u.x, u.y), y = ovlY(S, u.x, u.y);
@@ -58,10 +59,10 @@ function quaiFX(S, P, t, A, SG) {
   for (const s of S.units) {
     if (s.hp <= 0) continue;
     const tr = Core.traitOf(s, 'tiep_suc'); if (!tr) continue;
-    const vs = qView(s); if (!vs) continue;
+    const vs = qView(s); if (!vs || !fogShow(s)) continue;
     for (const h of S.units) {
       if (h.hp <= 0 || h.side !== s.side || h.tpl !== tr.to) continue;
-      const vh = qView(h); if (!vh) continue;
+      const vh = qView(h); if (!vh || !fogShow(h)) continue;
       const ax = vs.x, ay = vs.y + .95 * ((vs.look.scale || 1)), az = vs.z, bx = vh.x, by = vh.y + 1.15 * (vh.look.scale || 1), bz = vh.z;
       const N = 14, off = Math.floor(t * 5);
       for (let i = 0; i < N; i++) {

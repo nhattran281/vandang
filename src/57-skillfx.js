@@ -216,6 +216,7 @@ function veMoiTruong(S, P, t, A) {
   }
   // Nguồn sáng Soi: đèn nhỏ lửa xanh trên ô + quầng sáng bán kính (dịu hơn lúc vừa thắp), tắt dần ở lượt cuối.
   for (const l of S.lights || []) {
+    if (l.kind) continue;   // đuốc / tháp của map (tuần 8 mục 4): vẽ ở 59-suong
     const p = tileWorld(S, l.x, l.y), y0 = standY(S, l.x, l.y), sd = 31 + l.x * 5.3 + l.y * 2.9, k = (S.turn >= l.until - 1 ? .6 : 1) * (.92 + .08 * Math.sin(t * 2.3 + sd));
     // đèn Soi lơ lửng trên ô (trên tầm tán cây): lửa xanh + lõi sáng + quầng; nhấp nhô nhẹ
     const hy = y0 + 2.3 + .12 * Math.sin(t * 1.6 + sd);
@@ -231,7 +232,7 @@ function veMoiTruong(S, P, t, A) {
   }
   // Quân đang Bỏng: 2 lưỡi lửa xanh nhỏ bám quanh người (thường trực, cùng màu với Hỏa).
   for (const v of UNITS.views) {
-    const u = v.u; if (u.hp <= 0 || !u.statuses || !u.statuses.some(q => q.id === 'bong')) continue;
+    const u = v.u; if (u.hp <= 0 || !u.statuses || !u.statuses.some(q => q.id === 'bong') || !fogShow(u)) continue;
     const sc = skOf(v);
     for (let i = 0; i < 2; i++) { const a = i * PI + t * 1.1 + v.seed; luaXanh(A, v.x + Math.cos(a) * .32 * sc, v.y + (.35 + .45 * i) * sc, v.z + Math.sin(a) * .32 * sc, .34 * sc, .85, v.seed + i * 4.1, t); }
   }

@@ -54,7 +54,7 @@ const Save = (() => {
       if (!A.length) errs.push(`${p}: roster A trống`);
       for (const id of ch.join || []) if (!A.includes(id)) errs.push(`${p}: join '${id}' không có trong roster A`);
       if (ch.deadzone !== undefined) errs.push(`${p}: deadzone chuyển vào rules.deadZone`);
-      for (const k in ch.rules || {}) { if (!RULES.includes(k)) errs.push(`${p}: luật lạ '${k}' (${RULES.join('/')})`); else if (typeof ch.rules[k] !== 'boolean') errs.push(`${p}: rules.${k} phải là true/false`); }
+      for (const k in ch.rules || {}) { if (!RULES.includes(k)) errs.push(`${p}: luật lạ '${k}' (${RULES.join('/')})`); else if (k === 'fog' ? !Core.FOG_RULES.includes(ch.rules[k]) : typeof ch.rules[k] !== 'boolean') errs.push(`${p}: rules.${k} phải là ${k === 'fog' ? Core.FOG_RULES.join('/') : 'true/false'}`); }
       for (const e of Core.validateGoal(ch.win, ch.lose, m, data, p)) errs.push(e);
       for (const k of ['intro', 'outro']) {
         if (ch[k] === undefined) continue;

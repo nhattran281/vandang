@@ -88,7 +88,7 @@ const Anim = (() => {
 
   // ----- Kỹ năng (tuần 7 mục 2, GDD 1.1 luật "sống" + 2.6) -----
   // Hiệu ứng đã ghi nhận (Core.useSkill → effects) mà không bị bỏ qua (điều kiện không khớp).
-  const fxOn = (effects, type, id) => (effects || []).some(e => e.type === type && !e.skipped && (id === undefined || e.id === id));
+  const fxOn = (effects, type, id) => (effects || []).some(e => e.type === type && !e.skipped && e.applied !== false && (id === undefined || e.id === id));   // bị chặn (noStatus, Ướt…) thì không vẽ
   // Kỹ năng có sát thương (Hỏa) phát như trận: thêm các rãnh vào cùng Timeline trận, không kéo dài trận (mọi tween kết thúc trước b.dur).
   //   SK.stream: luồng lửa xanh bay từ người dùng tới mục tiêu (0 → 1 trong lúc lao tới + vung của đòn đầu), SK.tail: đuôi luồng tắt dần.
   //   SK.burn: dấu hiệu Bỏng trên mục tiêu (trúng + hiệu ứng không bị bỏ qua) · SK.fire: dấu hiệu ô rừng cháy (ignite).
@@ -109,14 +109,15 @@ const Anim = (() => {
   //   V.flare (đèn lồng / nhạc cụ bùng sáng), V.fade (1 → 0 ở cuối, mọi dấu hiệu tắt dần).
   // Rãnh riêng (0 → 1 trừ khi ghi khác):
   //   soi: glow (quầng sáng bán kính 2 trên ô), ring (vòng sáng loang ra, tuổi 0 → 1)
-  //   tran: wave (sóng đẩy đi từ người dùng qua mục tiêu), push (mục tiêu bị đẩy lùi rồi về ô — đẩy thật ở tuần 8), stun (dấu hiệu Choáng, chỉ Ma)
+  //   tran: wave (sóng đẩy đi từ người dùng qua mục tiêu), slide (−1 = không trượt; 0 → 1 mục tiêu trượt từ ô cũ sang ô mới — đẩy thật, tuần 8 mục 2)
+  //         hoặc push (bị chặn: nảy ra rồi về ô — va), stun (dấu hiệu Choáng, chỉ Ma)
   //   hoa: (có trận, xem skillOnBattle) · ho: shield (khiên quanh quân), pulse (vòng sáng lúc dựng khiên)
   //   hat_xam: notes (nốt nhạc bay tới mục tiêu), lift (mục tiêu sáng lên: được hành động thêm — chạy thật ở tuần 8)
   //   noi_phet: words (chữ bay tới mục tiêu), daze (dấu hiệu −Trúng quay trên đầu) · ve_khich: ring (vòng hô hào bán kính 2), up (mũi tên +Sức trên đồng minh)
   //   khác (vd chua — hồi máu): heal (đốm sáng xanh bay lên)
   function buildCast(c) {
     const ti = c.ti, dur = c.dur, fe = Math.max(ti + .1, dur - .28), tl = GS.timeline({ paused: true });
-    const V = { k: 0, imp: 0, cast: -1, flare: 0, fade: 1, glow: 0, ring: 0, wave: 0, push: 0, stun: 0, shield: 0, pulse: 0, notes: 0, lift: 0, words: 0, daze: 0, up: 0, heal: 0, end: 0 };
+    const V = { k: 0, imp: 0, cast: -1, flare: 0, fade: 1, glow: 0, ring: 0, wave: 0, push: 0, slide: -1, stun: 0, shield: 0, pulse: 0, notes: 0, lift: 0, words: 0, daze: 0, up: 0, heal: 0, end: 0 };
     tl.fromTo(V, { k: 0 }, on({ k: 1, duration: dur, ease: 'none' }), 0);
     tl.fromTo(V, { cast: 0 }, on({ cast: .45, duration: ti, ease: 'none' }), 0);
     tl.fromTo(V, { cast: .45 }, on({ cast: 1, duration: Math.min(.4, fe - ti), ease: 'none' }), ti);
@@ -131,8 +132,15 @@ const Anim = (() => {
       tl.fromTo(V, { ring: 0 }, on({ ring: 1, duration: .6, ease: 'power1.out' }), ti);
     } else if (sk === 'tran') {
       tl.fromTo(V, { wave: 0 }, on({ wave: 1, duration: ti + .3 - .12, ease: 'power1.out' }), .12);
-      tl.fromTo(V, { push: 0 }, on({ push: 1, duration: .14, ease: 'power2.out' }), ti);
-      tl.to(V, on({ push: 0, duration: Math.max(.1, fe - ti - .3), ease: 'power1.inOut' }), ti + .3);
+      // Tuần 8 mục 2: đẩy thật. Bị đẩy sang ô mới → slide 0 → 1 (trượt từ ô cũ tới ô mới, logic đã chốt ô mới);
+      // bị chặn (va) → push nảy ra ~0,3 ô rồi về như cũ; Trói → chỉ rung (push nhỏ).
+      const pf = (c.effects || []).find(e => e.type === 'push' && !e.skipped);
+      if (pf && pf.moved) tl.fromTo(V, { slide: 0 }, on({ slide: 1, duration: .26, ease: 'power3.out' }), ti);
+      else {
+        const amp = pf && pf.why === 'rooted' ? .25 : .7;
+        tl.fromTo(V, { push: 0 }, on({ push: amp, duration: .12, ease: 'power2.out' }), ti);
+        tl.to(V, on({ push: 0, duration: .22, ease: 'bounce.out' }), ti + .12);
+      }
       if (fxOn(c.effects, 'status', 'choang')) tl.fromTo(V, { stun: 0 }, on({ stun: 1, duration: .2, ease: 'back.out' }), ti + .08);
     } else if (sk === 'ho') {
       tl.fromTo(V, { shield: 0 }, on({ shield: 1, duration: .22, ease: 'back.out' }), ti);
@@ -174,18 +182,19 @@ const Anim = (() => {
     }
     if (cur.cast) seek(cur.cast.tl, clampT(P.cast.t, P.cast.dur));
   }
-  const SK_KEYS = ['k', 'imp', 'cast', 'flare', 'fade', 'glow', 'ring', 'wave', 'push', 'stun', 'shield', 'pulse', 'notes', 'lift', 'words', 'daze', 'up', 'heal'];
+  const SK_KEYS = ['k', 'imp', 'cast', 'flare', 'fade', 'glow', 'ring', 'wave', 'push', 'slide', 'stun', 'shield', 'pulse', 'notes', 'lift', 'words', 'daze', 'up', 'heal'];
   // Ảnh chụp kỹ năng đang phát (không trận) cho phần vẽ: chép số, không trả đối tượng GSAP. null nếu không có.
   function cast(P) {
     const C = cur.cast, c = P.cast; if (!C || !c || cur.ck !== c) return null;
-    const o = { skill: c.skill, u: c.u, tg: c.tg, x: c.x, y: c.y, ux: c.ux, uy: c.uy, t: c.t, dur: c.dur };
+    const o = { skill: c.skill, u: c.u, tg: c.tg, x: c.x, y: c.y, ux: c.ux, uy: c.uy, t: c.t, dur: c.dur, pushFx: (c.effects || []).find(e => e.type === 'push' && !e.skipped) || null };
     for (const k of SK_KEYS) o[k] = C.V[k];
     return o;
   }
   // Rãnh kỹ năng chồng lên trận đang phát (Hỏa): { skill, stream, tail, burn, fire } hoặc null.
   function battleSkill(P) {
     const B = cur.battle, b = P.battle; if (!B || !b || cur.bk !== b || !B.V.SK) return null;
-    const q = B.V.SK; return { skill: b.skill, stream: q.stream, tail: q.tail, burn: q.burn, fire: q.fire, a: b.a, d: b.d };
+    const q = B.V.SK, ig = (b.effects || []).find(e => e.type === 'ignite' && e.applied);
+    return { skill: b.skill, stream: q.stream, tail: q.tail, burn: q.burn, fire: q.fire, a: b.a, d: b.d, fx: ig ? [ig.x, ig.y] : [b.d.x, b.d.y] };
   }
   // Mốc một lần (âm thanh, hạt bắn ra): [{ kind: 'start' | 'impact', skill }] mới qua kể từ lần gọi trước.
   // Như impacts: kỹ năng bị "Bỏ qua" bắt đầu và xong trong cùng khung, không bao giờ tới đây → không có hiệu ứng.

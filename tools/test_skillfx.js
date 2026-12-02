@@ -8,7 +8,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), assert = r
 const ROOT = path.dirname(__dirname);
 const src = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const rd = p => JSON.parse(src(p));
-const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), ai: rd('data/ai.json'), chapters: rd('data/chapters.json'), maps: {} };
+const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), status: rd('data/status.json'), ai: rd('data/ai.json'), chapters: rd('data/chapters.json'), maps: {} };
 for (const f of fs.readdirSync(path.join(ROOT, 'data/maps'))) if (f.endsWith('.json')) { const m = rd('data/maps/' + f); DATA.maps[m.id] = m; }
 const ctx = { requestAnimationFrame: () => 0, cancelAnimationFrame: () => {}, setTimeout: () => 0, clearTimeout: () => {}, console, performance: { now: () => 0 }, Date };
 ctx.window = ctx; ctx.self = ctx; vm.createContext(ctx);
@@ -59,9 +59,15 @@ t('rãnh riêng từng kỹ năng chạy đúng chỗ: Soi quầng + vòng; Tr�
   const at = (id, tt, effects) => { const B = Play.castBeats(id), C = Anim.buildCast({ skill: id, effects: effects || SK[id].effects.map(e => Object.assign({}, e)), dur: B.dur, ti: B.ti }); C.tl.render(tt, false, true); const v = Object.assign({}, C.V); C.tl.kill(); return v; };
   const ti = TM.CAST_IMPACT;
   let v = at('soi', ti + .2); assert.ok(v.glow > .9 && v.ring > 0 && v.ring < 1);
-  v = at('tran', ti + .15); assert.ok(v.wave > .5 && v.push > .9 && v.stun > 0);
-  v = at('tran', TM.CAST.tran); near(v.push, 0, 1e-6, 'Trấn: về ô');
-  v = at('tran', ti + .3, [{ type: 'push', dist: 1 }, { type: 'status', id: 'choang', skipped: true }]); assert.strictEqual(v.stun, 0, 'không phải Ma: không choáng');
+  // Trấn (tuần 8 mục 2): bị chặn → nảy ra rồi về ô (push); đẩy được → trượt sang ô mới (slide 0 → 1, giữ 1); Trói → nảy nhỏ.
+  const blocked = [{ type: 'push', dist: 1, moved: false, why: 'unit', bump: 2, applied: true }, { type: 'status', id: 'choang', applied: true }];
+  v = at('tran', ti + .1, blocked); assert.ok(v.wave > .5 && v.push > .6 && v.stun > 0 && v.slide === -1);
+  v = at('tran', TM.CAST.tran, blocked); near(v.push, 0, 1e-6, 'Trấn bị chặn: về ô');
+  const moved = [{ type: 'push', dist: 1, moved: true, from: [1, 1], to: [1, 2], applied: true }, { type: 'status', id: 'choang', skipped: true }];
+  v = at('tran', ti - .01, moved); assert.ok(v.slide <= 0); v = at('tran', ti + .13, moved); assert.ok(v.slide > .5 && v.slide < 1 && v.push === 0);
+  v = at('tran', TM.CAST.tran, moved); near(v.slide, 1, 1e-6, 'đã sang ô mới'); assert.strictEqual(v.stun, 0, 'không phải Ma: không choáng');
+  v = at('tran', ti + .1, [{ type: 'push', dist: 1, moved: false, why: 'rooted', bump: 0, applied: false }]); assert.ok(v.push > 0 && v.push <= .25, 'Trói: nảy nhỏ');
+  v = at('tran', ti + .3, [{ type: 'push', dist: 1, moved: false, why: 'unit', bump: 2 }, { type: 'status', id: 'choang', applied: false, blocked: 'noStatus' }]); assert.strictEqual(v.stun, 0, 'noStatus: không vẽ choáng');
   v = at('ho', ti + .3); assert.ok(v.shield > .9 && v.pulse > 0);
   v = at('hat_xam', ti); assert.ok(v.notes > 0 && v.notes < 1); v = at('hat_xam', ti + .5); assert.ok(v.lift > .9);
   v = at('noi_phet', ti + .1); near(v.words, 1, 1e-6); v = at('noi_phet', ti + .4); assert.ok(v.daze > .9);
@@ -76,7 +82,7 @@ t('Hỏa: rãnh kỹ năng nằm trong Timeline trận, độ dài vẫn = P.bat
     Anim.sync(P, place); const tl = Anim.timelines().battle; near(tl.duration(), b.dur, 1e-9, 'Timeline trận');
     const B = Play.beats(b.res), s0 = B.strikes[0];
     b.t = s0.ti - .05; Anim.sync(P, place); let k = Anim.battleSkill(P); assert.ok(k.stream > .5 && k.stream < 1);
-    b.t = s0.ti + s0.stop + .4; Anim.sync(P, place); k = Anim.battleSkill(P); near(k.stream, 1, 1e-6); assert.strictEqual(k.burn > .9, b.res.strikes[0].hit, 'Bỏng ⇔ trúng');
+    b.t = s0.ti + s0.stop + .4; Anim.sync(P, place); k = Anim.battleSkill(P); near(k.stream, 1, 1e-6); assert.strictEqual(k.burn > .9, b.res.strikes[0].hit && b.d.hp > 0, 'Bỏng ⇔ trúng mà còn sống');
     assert.strictEqual(k.fire, 0, 'ô đồng không cháy');
     b.t = b.dur; Anim.sync(P, place); k = Anim.battleSkill(P); near(k.burn, 0, 1e-6); near(k.fire, 0, 1e-6);
     Anim.reset();
@@ -97,7 +103,8 @@ t('qua Play: logic chốt ngay, P.cast = thời gian hiển thị (dur = castBea
     assert.strictEqual(frames, Math.ceil(Play.castBeats(id).dur * 60 - 1e-9), id + ' số khung = dur × 60');
     assert.strictEqual(JSON.stringify(u.res), res, 'phát hiệu ứng không đổi tài nguyên');
     if (rng !== null) eq(P.rng.state(), rng, 'không gọi RNG');
-    assert.strictEqual(P.S.phase, 'dich', id + ': hết quân ta → sang lượt địch sau khi phát');
+    if (id === 'hat_xam') { assert.strictEqual(P.S.phase, 'ta', 'Hát Xẩm: người được hát còn đi được → chưa hết lượt'); assert.ok(Play.ready(P, l)); }   // tuần 8 mục 2
+    else assert.strictEqual(P.S.phase, 'dich', id + ': hết quân ta → sang lượt địch sau khi phát');
     Anim.reset();
   }
 });

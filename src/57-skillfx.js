@@ -10,6 +10,9 @@
 // Hộ: khiên vòm sáng quanh quân + vòng sáng dưới chân. Kỹ năng của Cuội (Hát Xẩm, Nói Phét, Vè Khích): nốt nhạc / chữ bay / vòng hô hào
 // (chữ do HUD vẽ: HUD.skillText). Đèn lồng lửa xanh của Đăng: đèn điểm ưu tiên + quầng sáng dưới chân. Đom đóm quanh Linh (look.fireflies).
 // Tuần 7 mục 5: lửa đèn lồng vẽ bằng shader riêng + đom đóm là THREE.Points (58-anhsang); ngoại lệ "không thêm draw call": đom đóm +1.
+// Tuần 8 mục 2 (GDD 1.1 luật "sống", mục 12 màu lửa): mọi lửa của đèn Trấn — luồng Hỏa, dấu Bỏng, ô rừng cháy, đốm Soi — dùng LỬA XANH shader loại 8
+// như đèn lồng (lửaXanh, độ chập chờn denFlick). Vẽ thường trực theo logic: ô đang cháy (S.fires), nguồn sáng Soi (S.lights), quân đang Bỏng;
+// mượn bể đèn đuốc (UNITS.torch, prio 2) cho ô cháy / nguồn sáng gần tâm nhìn → không thêm đèn, không thêm draw call.
 const SKFX = { light: { lI: 0, lx: 0, ly: 0, lz: 0, lCol: 0xa8dcff, lseed: 7.7, alive: false, prio: 3 } };
 const skView = u => u ? UNITS.views.find(v => v.u === u) : null;
 const skOf = v => (v && v.look.scale) || 1;
@@ -28,6 +31,7 @@ function skillFX(S, P, t) {
   SKFX.light.alive = false;
   if (cv) veCast(S, P, t, cv, A, SG);
   if (bs) veHoa(S, t, bs, A, SG);
+  veMoiTruong(S, P, t, A);
   if (SKFX.light.alive) UNITS.torch.push(SKFX.light);
 }
 
@@ -94,7 +98,7 @@ function veCast(S, P, t, c, A, SG) {
       if (d) A.push(p.x, standY(S, x, y) + 1, p.z, 1.6, 2.6, 0, 0, .25 * k, .45 * k, .85 * k, .6, 2, 0, 0, 0);   // ánh sáng hắt lên (thấy được cả khi ô có cây)
     }
     A.push(w.x, y0 + 1.6, w.z, 4.2, 5.2, 0, 0, .7 * g, 1.1 * g, 2 * g, .7, 2, 0, 0, 0);
-    A.push(w.x, y0 + .5, w.z, .55 + .1 * Math.sin(t * 9), 1.1, 0, 1, 1.15, 2.5, 5.9, g, 1, 3.3, 0, 0);   // đốm lửa xanh trên ô
+    luaXanh(A, w.x, y0 + .35, w.z, .6, g, 3.3, t);   // đốm lửa xanh trên ô (shader loại 8 như đèn lồng — tuần 8 mục 2)
     if (c.ring > 0 && c.ring < 1) A.push(w.x, y0 + .09, w.z, TS * 5.2, TS * 5.2, 0, 0, 1.1 * f, 1.6 * f, 2.6 * f, 1, 4, 0, c.ring, 1);
     if (vu) skBeam(SG, vu.x, vu.y + 1.75 * skOf(vu), vu.z, w.x, y0 + .5, w.z, [.4, .75, 1.6], c.flare * .8);   // đèn lồng → ô
     skLight(w.x, y0 + 1.6, w.z, 16 * g, 0xa8dcff);
@@ -166,21 +170,69 @@ function veHoa(S, t, b, A, SG) {
     const N = 9, at = u => [lerp(ax, bx, u), lerp(ay, by, u) + Math.sin(u * PI) * .45, lerp(az, bz, u)];
     for (let i = 0; i <= N; i++) {
       const u = tail + (head - tail) * i / N, [x, y, z] = at(u), j = Math.sin(t * 23 + i * 1.7) * .06, s = .28 + .22 * (i / N);
-      A.push(x + j, y, z - j, s, s * 1.35, 0, 1, 1.1, 2.4, 6.2, 1 - tail, 1, 7.1 + i, 0, 0);
+      A.push(x + j, y, z - j, s, s * 1.35, 0, 1, 1.9, 1.9, 1.9, 1 - tail, 8, 7.1 + i, denFlick(t, i), 0);   // lửa xanh loại 8 (tuần 8 mục 2)
     }
     for (let i = 0; i < 6; i++) { const u0 = tail + (head - tail) * i / 6, u1 = tail + (head - tail) * (i + 1) / 6, p = at(u0), q = at(u1); SG.push(p[0], p[1], p[2], .08, q[0], q[1], q[2], .08, .8, 1.4, 2.6, 1 - tail); }
     const [hx, hy, hz] = at(head); skLight(hx, hy, hz, 12 * (1 - tail), 0x5aa8ff);
   }
   if (b.burn > 0) {   // dấu hiệu Bỏng: 3 lưỡi lửa xanh nhỏ quanh người + quầng
     const g = b.burn, sc = skOf(vt);
-    for (let i = 0; i < 3; i++) { const a = i / 3 * TAU + t * 1.3; A.push(vt.x + Math.cos(a) * .38 * sc, vt.y + (.45 + .4 * i) * sc, vt.z + Math.sin(a) * .38 * sc, .5 * g, .75 * g, 0, 1, 1, 2.3, 5.9, g, 1, 2.1 + i, 0, 0); }
+    for (let i = 0; i < 3; i++) { const a = i / 3 * TAU + t * 1.3; luaXanh(A, vt.x + Math.cos(a) * .38 * sc, vt.y + (.45 + .4 * i) * sc, vt.z + Math.sin(a) * .38 * sc, .5 * g * sc, g, 2.1 + i, t); }
     A.push(vt.x, vt.y + 1 * sc, vt.z, 2 * sc, 2.4 * sc, 0, 0, .2 * g, .45 * g, 1.1 * g, .7, 2, 0, 0, 0);
   }
-  if (b.fire > 0) {   // dấu hiệu ô rừng cháy: lửa thường (cam) trên ô mục tiêu
-    const g = b.fire, d = b.d, y0 = standY(S, d.x, d.y), p = tileWorld(S, d.x, d.y);
-    for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + .6, r = i ? .65 : 0; A.push(p.x + Math.cos(a) * r, y0 + .15, p.z + Math.sin(a) * r, (i ? .75 : 1.1) * g, (i ? 1.2 : 1.8) * g, 0, 1, 3.3, 3.3, 3.3, g, 1, 5.3 + i, 0, 0); }
-    A.push(p.x, y0 + .08, p.z, TS * 1.3, TS * 1.3, 0, 0, 1.2 * g, .45 * g, .12 * g, .7, 2, 0, 0, 1);
-    if (!SKFX.light.alive) skLight(p.x, y0 + 1, p.z, 8 * g, 0xff8a40);
+  if (b.fire > 0) {   // ô rừng bắt lửa: lửa xanh bùng lên trên ô (rồi veMoiTruong vẽ tiếp theo S.fires) — cùng màu đèn lồng (tuần 8 mục 2)
+    const g = b.fire, f = b.fx, y0 = standY(S, f[0], f[1]), p = tileWorld(S, f[0], f[1]);
+    for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + .6, r = i ? .65 : 0; luaXanh(A, p.x + Math.cos(a) * r, y0 + .15, p.z + Math.sin(a) * r, (i ? .8 : 1.3) * g, g, 5.3 + i, t); }
+    A.push(p.x, y0 + .08, p.z, TS * 1.3, TS * 1.3, 0, 0, .35 * g, .7 * g, 1.6 * g, .7, 2, 0, 0, 1);
+    if (!SKFX.light.alive) skLight(p.x, y0 + 1, p.z, 8 * g, 0x5aa8ff);
+  }
+}
+
+// ----- Lửa xanh của đèn Trấn (tuần 8 mục 2): cùng shader loại 8 với đèn lồng (40-fx / 58-anhsang) -----
+// (x, y, z) = chân ngọn lửa; s = cỡ; k = độ sáng 0–1; seed: lệch nhiễu cho từng ngọn. Không thêm draw call (lô sprite cộng màu).
+function luaXanh(A, x, y, z, s, k, seed, t) {
+  if (!(k > .01)) return;
+  const fl = denFlick(t, seed);
+  A.push(x, y - s * .08, z, s * (.9 + .1 * fl), s * 1.6 * (.8 + .25 * fl), 0, 1, 1.9, 1.9, 1.9, k, 8, seed, fl, 0);
+}
+// Môi trường thường trực theo logic (S.fires, S.lights, quân đang Bỏng). Chỉ đọc, không ghi gì vào logic.
+const MT = { lights: [] };
+function veMoiTruong(S, P, t, A) {
+  let li = 0;
+  const pool = (x, y, z, I, col, seed) => { const L = MT.lights[li] || (MT.lights[li] = { lI: 0, lx: 0, ly: 0, lz: 0, lCol: col, lseed: seed, alive: true, prio: 2 }); li++;
+    L.lx = x; L.ly = y; L.lz = z; L.lI = I; L.lCol = col; L.lseed = seed; L.alive = true; UNITS.torch.push(L); };
+  // Ô rừng đang cháy: cụm lửa xanh (1 lớn + 4 nhỏ quanh), quầng xanh trên đất, khói mỏng; đèn điểm xanh (ưu tiên sau đèn lồng).
+  for (const f of S.fires || []) {
+    const p = tileWorld(S, f.x, f.y), y0 = standY(S, f.x, f.y), sd = f.x * 7.1 + f.y * 3.3, left = Math.max(0, Math.min(1, (f.until - S.turn) / 2));
+    const g = .7 + .3 * left;   // lượt cuối: lửa thấp hơn
+    luaXanh(A, p.x, y0 + .1, p.z, 1.35 * g, 1, sd, t);
+    for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + .7, r = .62; luaXanh(A, p.x + Math.cos(a) * r, y0 + .08, p.z + Math.sin(a) * r, .85 * g, .95, sd + i * 1.9, t); }
+    // tán cây bốc cháy: 3 lưỡi lửa ở độ cao tán (thấy được cả khi cây che ô)
+    for (let i = 0; i < 3; i++) { const a = i / 3 * TAU + t * .4, r = .45; luaXanh(A, p.x + Math.cos(a) * r, y0 + 1.3 + .3 * i, p.z + Math.sin(a) * r, 1.05 * g, .95, sd + 11 + i * 2.3, t); }
+    A.push(p.x, y0 + .08, p.z, TS * 1.6, TS * 1.6, 0, 0, .35, .75, 1.9, .85 * g, 2, 0, 0, 1);
+    A.push(p.x, y0 + 1.4, p.z, 3, 3.8, 0, 0, .2, .45, 1.2, .75 * g, 2, 0, 0, 0);
+    pool(p.x, y0 + 1.2, p.z, 9 * g * denFlick(t, sd), 0x5aa8ff, sd);
+  }
+  // Nguồn sáng Soi: đèn nhỏ lửa xanh trên ô + quầng sáng bán kính (dịu hơn lúc vừa thắp), tắt dần ở lượt cuối.
+  for (const l of S.lights || []) {
+    const p = tileWorld(S, l.x, l.y), y0 = standY(S, l.x, l.y), sd = 31 + l.x * 5.3 + l.y * 2.9, k = (S.turn >= l.until - 1 ? .6 : 1) * (.92 + .08 * Math.sin(t * 2.3 + sd));
+    // đèn Soi lơ lửng trên ô (trên tầm tán cây): lửa xanh + lõi sáng + quầng; nhấp nhô nhẹ
+    const hy = y0 + 2.3 + .12 * Math.sin(t * 1.6 + sd);
+    luaXanh(A, p.x, hy - .25, p.z, .55, k, sd, t);
+    A.push(p.x, hy, p.z, .22, .22, 0, 0, 2.4, 2.8, 3.4, k, 0, 0, 0, 0);
+    A.push(p.x, hy, p.z, 2.2, 2.2, 0, 0, .35 * k, .6 * k, 1.2 * k, .7, 2, 0, 0, 0);
+    for (let dy = -l.r; dy <= l.r; dy++) for (let dx = -l.r; dx <= l.r; dx++) {
+      const d = Math.abs(dx) + Math.abs(dy), x = l.x + dx, y = l.y + dy; if (d > l.r || !Core.inside(S, x, y)) continue;
+      const q = tileWorld(S, x, y), kk = k * (1 - d / (l.r + 1) * .6);
+      A.push(q.x, standY(S, x, y) + .06, q.z, TS * 1.5, TS * 1.5, 0, 0, .5 * kk, .85 * kk, 1.6 * kk, .7, 2, 0, 0, 1);
+    }
+    pool(p.x, hy, p.z, 9 * k, 0xa8dcff, sd);
+  }
+  // Quân đang Bỏng: 2 lưỡi lửa xanh nhỏ bám quanh người (thường trực, cùng màu với Hỏa).
+  for (const v of UNITS.views) {
+    const u = v.u; if (u.hp <= 0 || !u.statuses || !u.statuses.some(q => q.id === 'bong')) continue;
+    const sc = skOf(v);
+    for (let i = 0; i < 2; i++) { const a = i * PI + t * 1.1 + v.seed; luaXanh(A, v.x + Math.cos(a) * .32 * sc, v.y + (.35 + .45 * i) * sc, v.z + Math.sin(a) * .32 * sc, .34 * sc, .85, v.seed + i * 4.1, t); }
   }
 }
 

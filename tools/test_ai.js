@@ -69,7 +69,8 @@ t('ưu tiên hạ gục: chọn mục tiêu yếu máu dù sát thương danh ng
 t('tránh phản đòn: đứng cách 2 đánh lửa đèn khi đối phương cầm kiếm tầm 1', () => {
   const S = mk(['.....']); put(S, 'dang', 'ta', 0, 0); const foe = put(S, 'dang', 'dich', 4, 0, { mov: 9 });
   const p = Core.planTurn(S, foe, DATA);
-  eq([p.x, p.y], [2, 0]); assert.strictEqual(p.action.weapon, 'lua_den'); assert.strictEqual(p.action.parts.taken, 0);
+  // Lửa đèn từ xa: đánh bằng vũ khí lửa đèn hoặc Hỏa (tuần 8 mục 2: Hỏa có thêm điểm Bỏng) — cả hai tầm 2, không bị phản đòn.
+  eq([p.x, p.y], [2, 0]); assert.ok(p.action.weapon === 'lua_den' || p.action.skill === 'hoa', JSON.stringify(p.action)); assert.strictEqual(p.action.parts.taken, 0);
   eq(p.path, [[4, 0], [3, 0], [2, 0]]);
 });
 t('rủi ro ô đứng: ô rừng tốt nhất nhưng nằm trong tầm quân địch thứ hai thì bỏ', () => {
@@ -100,7 +101,9 @@ t('kỹ năng sát thương: chấm như đánh (không phản đòn), trừ đi
   const r = Core.useSkill(S, Object.assign(u, { x: p.x, y: p.y }), 'hoa', p.action.tx, p.action.ty, DATA, { seed: 1 });
   assert.ok(r.ok);
   u.x = 6; u.res.dau_den = 1; p = Core.planTurn(S, u, DATA);
-  assert.strictEqual(p.action, null);                                           // không vũ khí, không đủ Dầu → đứng yên
+  assert.ok(!p.action || p.action.skill === 'ho', JSON.stringify(p.action));   // không đủ Dầu cho Hỏa; 1 Dầu chỉ còn Hộ (tuần 8 mục 2: tự che khiên khi bị đe dọa)
+  u.res.dau_den = 0; p = Core.planTurn(S, u, DATA);
+  assert.strictEqual(p.action, null);                                           // không vũ khí, hết Dầu → đứng yên
   eq(p.path, [[6, 0]]);
 });
 t('không có nước đánh: tiến về ô gần nhất đánh được, đi xa nhất trong tầm; dân làng (không vũ khí) đứng yên', () => {
@@ -130,7 +133,7 @@ t('trọng số đọc từ data.ai; thiếu thì dùng mặc định', () => {
   const S = mk(['.....']); put(S, 'dang', 'ta', 0, 0); const foe = put(S, 'dang', 'dich', 4, 0, { mov: 9 });
   const D = Object.assign({}, DATA); delete D.ai;
   eq(Core.planTurn(S, foe, D), Core.planTurn(S, foe, DATA));                     // data/ai.json = giá trị mặc định
-  D.ai = { weights: { damage: 0, kill: 0 }, minScore: 0 };                       // không thưởng gì → không đánh
+  D.ai = { weights: { damage: 0, kill: 0, dot: 0, push: 0, stun: 0, shield: 0, debuff: 0, charm: 0, buff: 0, extra: 0 }, minScore: 0 };   // không thưởng gì → không đánh, không dùng kỹ năng hỗ trợ
   assert.strictEqual(Core.planTurn(S, foe, D).action, null);
 });
 

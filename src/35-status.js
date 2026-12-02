@@ -1,14 +1,14 @@
 // ===== Vân Đăng · Trạng thái (tuần 8 mục 1, GDD 2.7) =====
 // Logic thuần: không THREE, không DOM, chạy được trong Node. Gắn thêm hàm vào Core (cần 34-core.js).
 // Dữ liệu: data/status.json. Đơn vị mang u.statuses = [{ id, turns, amount?, fresh?, ...cờ hiệu ứng }] (không có thì không có khóa).
-//   Cờ hiệu ứng (noAct, noMove, noCounter, wakeOnHit, charm, avo, dot, lethal, stat, shield, color?) CHÉP từ status.json lúc gắn,
+//   Cờ hiệu ứng (noAct, noMove, noPush, noCounter, wakeOnHit, charm, avo, dot, lethal, stat, shield, color?) CHÉP từ status.json lúc gắn,
 //   nên Core.forecast / Core.fight không cần data và bản lưu tạm giữ nguyên nghĩa của trạng thái.
 // Đếm lượt (chốt tuần 8): trừ 1 ở CUỐI lượt phe quân mang (statusPhaseEnd); gắn trong chính lượt phe đó (fresh) thì lượt ấy không tính.
 //   Đầu lượt phe quân mang (statusPhaseStart): Bỏng trừ HP (không hạ gục), Ngủ → đánh dấu đã đi (mất lượt).
 // Không gọi RNG ở đây: xác suất (chance) do bên gây hiệu ứng quay (36-combat, 37-skills) theo thứ tự cố định.
 Object.assign(Core, (() => {
   const GROUPS = ['status', 'mod'], STACKS = ['refresh', 'strongest', 'add'];
-  const FX_KEYS = ['noAct', 'noMove', 'noCounter', 'wakeOnHit', 'charm', 'avo', 'dot', 'lethal', 'stat', 'shield'];
+  const FX_KEYS = ['noAct', 'noMove', 'noPush', 'noCounter', 'wakeOnHit', 'charm', 'avo', 'dot', 'lethal', 'stat', 'shield'];
   const list = u => (u && u.statuses) || [];
   const getStatus = (u, id) => list(u).find(s => s.id === id) || null;
   const hasStatus = (u, id) => !!getStatus(u, id);

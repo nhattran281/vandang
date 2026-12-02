@@ -64,10 +64,16 @@ function drawUnits(S, t, P) {
       v.y -= ko * 1.6;
     }
     // Kỹ năng không trận (tuần 7 mục 2, 57-skillfx): người dùng quay về ô mục tiêu + vung (V.cast như rig.atk); mục tiêu chớp sáng lúc tác động,
-    // Trấn: bị đẩy lùi tới ~0,45 ô rồi về ô (logic đẩy thật ở tuần 8 — khi đó đơn vị sẽ đứng ở ô mới).
+    // Trấn (đẩy thật từ tuần 8 mục 2): bị đẩy → trượt sang ô mới; bị chặn → nảy ra ~0,3 ô rồi về ô (va).
     if (cv && !inFight) {
       if (cv.u === u && cv.cast >= 0) { atk = cv.cast; if (cv.x !== u.x || cv.y !== u.y) v.yaw = Math.atan2(cv.x - u.x, cv.y - u.y); }
       if (cv.tg === u && cv.u !== u) {
+        // Tuần 8 mục 2: bị đẩy sang ô mới (logic đã chốt) → trượt từ ô cũ (pushFx.from) tới ô hiện tại theo slide; chưa tới mốc tác động thì đứng ô cũ.
+        const pf = cv.pushFx;
+        if (pf && pf.moved && cv.slide < 1) {
+          const k = Math.max(0, cv.slide), a0 = tileWorld(S, pf.from[0], pf.from[1]), y0 = standY(S, pf.from[0], pf.from[1]);
+          v.x = a0.x + (v.x - a0.x) * k; v.z = a0.z + (v.z - a0.z) * k; v.y = y0 + (v.y - y0) * k + Math.sin(k * PI) * .25; flinch = Math.max(flinch, 1 - k);
+        }
         if (cv.push > 0) { const pu = tileWorld(S, cv.ux, cv.uy), dx = v.x - pu.x, dz = v.z - pu.z, L = Math.hypot(dx, dz) || 1; v.x += dx / L * cv.push * .45 * TS; v.z += dz / L * cv.push * .45 * TS; flinch = cv.push; }
         if (cv.imp) flash = Math.max(flash, (1 - cv.k) * .5);
       }

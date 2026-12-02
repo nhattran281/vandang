@@ -101,13 +101,12 @@ t('cơ chế quái ghi trong dữ liệu, chưa chạy (live: false, tuần 8): 
   put(S, 'ma_tranh', 'dich', 1, 0); put(S, 'ma_tranh', 'dich', 2, 0);
   assert.strictEqual(h.stats.str, str0); eq(S.units[1].traits, T.ma_tranh.traits);
 });
-t('kỹ năng Cuội: dữ liệu đủ; Hát Xẩm (refresh) còn ghi nhận, buff/debuff/trạng thái chạy thật từ tuần 8 mục 1', () => {
-  assert.strictEqual(DATA.skills.effects.refresh.live, false);
-  for (const ty of ['buff', 'debuff', 'status', 'shield']) assert.strictEqual(DATA.skills.effects[ty].live, true);
+t('kỹ năng Cuội: dữ liệu đủ; Hát Xẩm (refresh) chạy thật từ tuần 8 mục 2, buff/debuff/trạng thái từ tuần 8 mục 1', () => {
+  for (const ty of ['buff', 'debuff', 'status', 'shield', 'refresh']) assert.strictEqual(DATA.skills.effects[ty].live, true);
   const S = mk(['.....']), c = put(S, 'cuoi', 'ta', 1, 0), d = put(S, 'dang', 'ta', 2, 0), e = put(S, 'vien_kiem', 'dich', 4, 0);
   d.done = true;
-  const r1 = Core.useSkill(S, c, 'hat_xam', 2, 0, DATA, { seed: 1 }); assert.ok(r1.ok); eq(r1.effects.map(x => [x.type, x.applied]), [['refresh', false]]);
-  assert.ok(d.done);                                                  // chưa làm thật
+  const r1 = Core.useSkill(S, c, 'hat_xam', 2, 0, DATA, { seed: 1 }); assert.ok(r1.ok); eq(r1.effects.map(x => [x.type, x.applied]), [['refresh', true]]);
+  assert.ok(!d.done && d.refreshed);                                  // được hành động thêm
   const r2 = Core.useSkill(S, c, 'noi_phet', 4, 0, DATA, { seed: 1 }); assert.ok(r2.ok); eq(r2.effects.map(x => x.type), ['debuff', 'status']);
   assert.strictEqual(r2.effects[1].chance, 25);
   const r3 = Core.useSkill(S, c, 've_khich', 1, 0, DATA, { seed: 1 }); assert.ok(r3.ok); eq([r3.effects[0].radius, r3.effects[0].stat], [2, 'str']);
@@ -180,8 +179,8 @@ t('AI: cung thủ trên cao bắn mục tiêu cách 3 (planTurn + aiAct), tính 
   assert.strictEqual(Core.planTurn(flat, a2, DATA, { mov: 0 }).action, null);
   // Đăng đứng cách 3 dưới chân dốc bị tính rủi ro từ cung thủ trên cao (vùng đe dọa có +1 tầm).
   const S3 = hill('1000'), b3 = put(S3, 'vien_cung', 'dich', 0, 0), d3 = put(S3, 'dang', 'ta', 3, 0);
-  b3.stats.mov = 0; d3.stats.mov = 0;
-  const S4 = hill('0000'), b4 = put(S4, 'vien_cung', 'dich', 0, 0), d4 = put(S4, 'dang', 'ta', 3, 0); b4.stats.mov = 0; d4.stats.mov = 0;
+  b3.stats.mov = 0; d3.stats.mov = 0; d3.res.dau_den = 0;   // hết Dầu: không tự che khiên (Hộ, tuần 8 mục 2) để so đúng rủi ro ô đứng
+  const S4 = hill('0000'), b4 = put(S4, 'vien_cung', 'dich', 0, 0), d4 = put(S4, 'dang', 'ta', 3, 0); b4.stats.mov = 0; d4.stats.mov = 0; d4.res.dau_den = 0;
   assert.ok(Core.planTurn(S3, d3, DATA).score < Core.planTurn(S4, d4, DATA).score);
 });
 

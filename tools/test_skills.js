@@ -119,21 +119,26 @@ t('Hỏa: trúng thì ghi Bỏng; trượt thì bỏ qua; ô rừng thì ghi đ�
   r = Core.useSkill(S, dang, 'hoa', 3, 1, DATA, { seed: 1 });          // (3,1) là đồng → không đốt
   assert.ok(by(r, 'ignite').skipped);
 });
-t('Trấn: ghi đẩy lùi; choáng chỉ khi mục tiêu là Ma; không đổi HP', () => {
-  let { S, dang, near } = battle();
+t('Trấn: đẩy thật (tuần 8 mục 2) — sau lưng có quân thì va −2 HP, đứng yên; choáng chỉ khi mục tiêu là Ma', () => {
+  let { S, dang, near, mid } = battle();
   let r = Core.useSkill(S, dang, 'tran', 3, 2, DATA);
-  assert.ok(r.ok); assert.strictEqual(r.combat, null); assert.strictEqual(near.hp, near.stats.hp); assert.strictEqual(dang.res.dau_den, 4);
+  assert.ok(r.ok); assert.strictEqual(r.combat, null); assert.strictEqual(dang.res.dau_den, 4);
   eq(r.effects.map(e => [e.type, !!e.skipped]), [['push', false], ['status', true]]);
-  eq([near.x, near.y], [3, 2]);                                        // đẩy chưa làm thật
+  eq([near.x, near.y, near.hp, r.effects[0].why, r.effects[0].bump], [3, 2, near.stats.hp - 2, 'unit', 2]);   // (3,1) có quân → va
+  assert.strictEqual(mid.hp, mid.stats.hp);                            // quân bị va vào không sao
+  ({ S, dang, near, mid } = battle()); mid.x = 0; mid.y = 0;
+  r = Core.useSkill(S, dang, 'tran', 3, 2, DATA);
+  eq([near.x, near.y, near.hp, r.effects[0].moved], [3, 1, near.stats.hp, true]);   // ô trống → bị đẩy 1 ô, không mất máu
   ({ S, dang, near } = battle()); near.tags = ['Ma'];
   r = Core.useSkill(S, dang, 'tran', 3, 2, DATA);
   eq(r.effects.map(e => [e.type, !!e.skipped]), [['push', false], ['status', false]]);
   assert.strictEqual(r.effects[1].id, 'choang'); eq(near.statuses.map(s => [s.id, s.turns]), [['choang', 1]]);   // tuần 8 mục 1: gắn Choáng thật
 });
-t('Soi lên ô trống, Hộ lên đồng đội: ghi nhận, trừ 1 Dầu', () => {
+t('Soi lên ô trống (nguồn sáng thật, tuần 8 mục 2), Hộ lên đồng đội: trừ 1 Dầu', () => {
   const { S, dang, tran } = battle();
   let r = Core.useSkill(S, dang, 'soi', 4, 4, DATA);
-  assert.ok(r.ok); assert.strictEqual(r.target, null); eq([r.effects[0].type, r.effects[0].radius], ['light', 2]);
+  assert.ok(r.ok); assert.strictEqual(r.target, null); eq([r.effects[0].type, r.effects[0].radius, r.effects[0].applied], ['light', 2, true]);
+  eq(S.lights, [{ x: 4, y: 4, r: 2, until: S.turn + 3, uid: dang.uid }]); assert.ok(Core.litAt(S, 4, 6) && !Core.litAt(S, 4, 7));
   r = Core.useSkill(S, dang, 'ho', 2, 3, DATA);
   assert.ok(r.ok); assert.strictEqual(r.target, tran.uid); assert.strictEqual(r.effects[0].amount, 5);
   assert.strictEqual(dang.res.dau_den, 4);

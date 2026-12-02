@@ -4,13 +4,74 @@
 // Kỹ năng thay cho hành động Đánh: phần chơi gọi Core.useSkill rồi đặt u.done = true như khi đánh.
 // Hiệu ứng: 'damage' và 'heal' (tuần 4) chạy thật (dùng Core.fight: công thức + khắc chế 36-combat, 1 đòn, không phản đòn).
 // Tuần 8 mục 1: status / buff / debuff / shield gắn trạng thái thật (35-status, data/status.json); luật chương noStatus chặn 6 trạng thái GDD 2.7.
-// Các loại còn lại (push, light, ignite, refresh) vẫn chỉ ghi nhận (applied: false) — làm ở các mục sau của tuần 8.
+// Tuần 8 mục 2 (GDD 2.6, 2.8, 7): mọi hiệu ứng chạy thật —
+//   push (Trấn): đẩy mục tiêu ra xa người dùng dist ô (pushPreview); ô sau lưng không vào được (mép map, quân, rương, ô cháy, địa hình
+//     mục tiêu không đi được, cao hơn) → đứng yên, mất `bump` HP do va (không hạ gục); quân có cờ noPush (Trói) không nhúc nhích, không mất máu;
+//     đẩy vào ô nước (cờ địa hình 'nuoc') → trạng thái `water` (Ướt), trừ quân bay / nhãn Thủy. Đẩy trước, các hiệu ứng sau áp ở ô mới.
+//   ignite (Hỏa): ô đích có cờ dotDuoc cháy `turns` lượt (S.fires, không lan, chặn đường — 34-core moveCost); quân đứng trên ô cháy
+//     đầu lượt phe nó bị `burn` (Bỏng). Cháy cả khi đòn trượt.
+//   light (Soi): nguồn sáng S.lights bán kính `radius` trong `turns` lượt (Core.litAt — móc nối cho sương, tuần 8 mục 4).
+//   refresh (Hát Xẩm): đồng đội kề đã đi xong được hành động thêm (u.done = false, u.refreshed); không cho người có kỹ năng refresh
+//     (không dây chuyền), không cho quân Ngủ / Mê hoặc, mỗi quân tối đa 1 lần mỗi lượt (u.refreshed xoá ở đầu lượt phe nó).
+// Thời hạn ô cháy / nguồn sáng: until = S.turn + turns, tắt ở ĐẦU lượt ta có S.turn ≥ until (envPhaseStart) → "2 lượt" = lượt đang dùng + 1 lượt ta nữa.
 Object.assign(Core, (() => {
   const FOES = { ta: ['dich'], dich: ['ta', 'npc'], npc: ['dich'] };   // giống 36-play.js
   const TARGETS = ['enemy', 'ally', 'tile'];
   const hostile = (a, b) => (FOES[a.side] || []).includes(b.side);
   const dist = (ax, ay, bx, by) => Math.abs(ax - bx) + Math.abs(ay - by);
   const getSkill = (id, data) => { const k = data.skills && data.skills.skills[id]; if (!k) throw new Error('không có kỹ năng ' + id); return k; };
+
+  const isRefresh = (k) => k.effects.some(e => e.type === 'refresh');
+  // Đồng đội o nhận được Hát Xẩm không: đã đi xong, còn sống, hành động được, không bị Mê hoặc, chưa được hát lượt này, không có kỹ năng refresh.
+  function canRefresh(o, data) {
+    if (!o || o.hp <= 0 || !o.done || o.refreshed) return false;
+    if (Core.canAct && (!Core.canAct(o) || Core.charmed(o))) return false;
+    return !(o.skills || []).some(id => data.skills.skills[id] && isRefresh(data.skills.skills[id]));
+  }
+
+  // Xem trước một cú đẩy (hiệu ứng push e) của u lên tg — dùng chung cho useSkill, dự báo, AI (opts.from = ô đứng thử của u).
+  // Trả về { from:[x,y], to:[x,y], moved, bump, wet, why } — why: null | 'rooted' | 'edge' | 'unit' | 'chest' | 'fire' | 'up' | 'terrain'.
+  function pushPreview(S, u, tg, e, data, opts) {
+    const [ux, uy] = (opts && opts.from) || [u.x, u.y], from = [tg.x, tg.y];
+    const out = { from, to: from.slice(), moved: false, bump: 0, wet: false, why: null };
+    if ((tg.statuses || []).some(s => s.noPush)) { out.why = 'rooted'; return out; }
+    let dx = Math.sign(tg.x - ux), dy = Math.sign(tg.y - uy);
+    if (dx && dy) { if (Math.abs(tg.x - ux) >= Math.abs(tg.y - uy)) dy = 0; else dx = 0; }
+    if (!dx && !dy) { out.why = 'edge'; return out; }
+    // Ô có quân chặn: u coi như đứng ở ô (ux,uy) (AI thử ô khác), tg không tự chặn mình.
+    const occupied = (x, y) => { if (x === ux && y === uy) return true; const o = Core.unitAt(S, x, y); return !!o && o !== tg && o !== u; };
+    let [cx, cy] = from;
+    for (let k = 0; k < (e.dist || 1); k++) {
+      const nx = cx + dx, ny = cy + dy;
+      const why = !Core.inside(S, nx, ny) ? 'edge' : occupied(nx, ny) ? 'unit' : Core.chestAt(S, nx, ny) ? 'chest' : Core.fireAt(S, nx, ny) ? 'fire'
+        : Core.heightAt(S, nx, ny) > Core.heightAt(S, cx, cy) ? 'up' : Core.stepCost(S, cx, cy, nx, ny, tg.moveType, data) === null ? 'terrain' : null;
+      if (why) { out.why = why; break; }
+      cx = nx; cy = ny;
+    }
+    out.to = [cx, cy]; out.moved = cx !== from[0] || cy !== from[1];
+    if (out.why && out.why !== 'rooted') out.bump = Math.max(0, Math.min(e.bump | 0, tg.hp - 1));   // va: không hạ gục (như Bỏng)
+    const T = Core.terrainOf(S, cx, cy, data);
+    out.wet = !!(out.moved && e.water && T && (T.flags || []).includes('nuoc') && tg.moveType !== 'bay' && !(tg.tags || []).includes('Thuy'));
+    return out;
+  }
+
+  // Đầu lượt phe side (36-play startPhase, sau khi tăng S.turn, trước Core.statusPhaseStart):
+  //   xoá cờ u.refreshed của phe đó; đầu lượt ta: tắt ô cháy / nguồn sáng hết hạn; quân phe side đứng trên ô cháy bị Bỏng (fresh → statusPhaseStart trừ HP luôn).
+  // opts: { noStatus }. Trả về sự kiện cho phần vẽ: { kind: 'fireOut' | 'lightOut', x, y } và sự kiện applyStatus.
+  function envPhaseStart(S, side, data, opts) {
+    const ev = [], noStatus = !!((opts && opts.noStatus) || (S.rules && S.rules.noStatus));
+    for (const u of S.units) if (u.side === side && u.refreshed) delete u.refreshed;
+    if (side === 'ta') for (const k of ['fires', 'lights']) {
+      if (!S[k]) continue;
+      for (const f of S[k].filter(f => S.turn >= f.until)) ev.push({ kind: k === 'fires' ? 'fireOut' : 'lightOut', x: f.x, y: f.y });
+      S[k] = S[k].filter(f => S.turn < f.until); if (!S[k].length) delete S[k];
+    }
+    for (const f of S.fires || []) {
+      const u = Core.unitAt(S, f.x, f.y);
+      if (u && u.side === side && f.burn && data.status) { const v = Core.applyStatus(u, { id: f.burn }, data, { phase: side, noStatus }); if (v && v.kind !== 'up') ev.push(v); }   // đang Bỏng thì chỉ làm mới thời hạn, không báo lại
+    }
+    return ev;
+  }
 
   // Hồi đầy tài nguyên cho mọi đơn vị (đầu trận; loadMap đã tạo đơn vị đầy sẵn, gọi lại khi mang đội sang trận mới).
   function refillResources(S) { for (const u of S.units) u.res = Object.assign({}, u.resMax); }
@@ -34,7 +95,9 @@ Object.assign(Core, (() => {
         // Đơn vị chính mình được tính ở ô xuất phát (trường hợp AI thử ô khác).
         const o = (x === fx && y === fy) ? u : Core.unitAt(S, x, y);
         if (!o || o.hp <= 0 || (o === u && (x !== fx || y !== fy))) continue;
-        if (k.target === 'enemy' ? hostile(u, o) : (o === u || !hostile(u, o))) out.push({ x, y, unit: o });
+        if (k.target === 'enemy' ? !hostile(u, o) : (o !== u && hostile(u, o))) continue;
+        if (isRefresh(k) && (o === u || !canRefresh(o, data))) continue;   // Hát Xẩm: chỉ đồng đội đã đi xong (tuần 8 mục 2)
+        out.push({ x, y, unit: o });
       }
     return out;
   }
@@ -75,8 +138,17 @@ Object.assign(Core, (() => {
   // heal: số HP hồi thực nếu kỹ năng có hồi máu, ngược lại null.
   function skillForecast(S, u, id, x, y, data, ctx) {
     const k = getSkill(id, data), e = k.effects.find(f => f.type === 'damage'), tg = Core.unitAt(S, x, y);
-    return { skill: id, cost: k.cost, resource: k.resource, damage: e && tg ? withWeapon(u, skillWeapon(k, e, data, id), () => Core.forecast(u, tg, ctxOf(S, u, tg, data, ctx))) : null,
+    const out = { skill: id, cost: k.cost, resource: k.resource, damage: e && tg ? withWeapon(u, skillWeapon(k, e, data, id), () => Core.forecast(u, tg, ctxOf(S, u, tg, data, ctx))) : null,
       heal: k.effects.some(f => f.type === 'heal') ? healAmount(u, id, tg, data) : null };
+    // Tuần 8 mục 2: hiệu ứng tất định xem trước được (khớp useSkill): đẩy, đốt ô, soi, hành động thêm.
+    const tileT = Core.terrainOf(S, x, y, data);
+    for (const f of k.effects) {
+      if (f.type === 'push' && tg) out.push = pushPreview(S, u, tg, f, data);
+      if (f.type === 'ignite') out.ignite = passes(f.if, tg, tileT, true) ? { turns: f.turns } : null;
+      if (f.type === 'light') out.light = { radius: f.radius, turns: f.turns };
+      if (f.type === 'refresh') out.refresh = !!(tg && canRefresh(tg, data));
+    }
+    return out;
   }
 
   // Dùng kỹ năng id của u lên ô (x,y). ctx: { rng | seed, mode } như Core.fight.
@@ -113,6 +185,28 @@ Object.assign(Core, (() => {
       }
       const rec = Object.assign({}, e, { target: tg ? tg.uid : null, x, y, applied: live }); delete rec.if;
       if (!passes(e.if, tg, tileT, hit) || (tg && tg.hp <= 0 && e.type !== 'ignite' && e.type !== 'light')) { rec.skipped = true; rec.applied = false; effects.push(rec); continue; }
+      if (e.type === 'push') {   // đẩy (tuần 8 mục 2): logic chốt ngay, phần vẽ trượt quân từ rec.from tới rec.to
+        const pv = pushPreview(S, u, tg, e, data);
+        tg.x = pv.to[0]; tg.y = pv.to[1]; tg.hp -= pv.bump;
+        Object.assign(rec, { from: pv.from, to: pv.to, moved: pv.moved, bump: pv.bump, why: pv.why, applied: pv.moved || pv.bump > 0 });
+        if (pv.wet && data.status) { rec.wet = true; rec.statuses = [Core.applyStatus(tg, { id: e.water, turns: e.waterTurns }, data, sOpts)].filter(Boolean); }
+        effects.push(rec); continue;
+      }
+      if (e.type === 'ignite') {   // đốt ô: chặn đường, quân đứng trên bị Bỏng ở đầu lượt phe nó (envPhaseStart); làm mới nếu đang cháy
+        const f = (S.fires = S.fires || []).find(f => f.x === x && f.y === y), until = (S.turn | 0) + (e.turns | 0);
+        if (f) f.until = Math.max(f.until, until); else S.fires.push({ x, y, until, burn: e.burn || null });
+        rec.until = until; rec.applied = true; effects.push(rec); continue;
+      }
+      if (e.type === 'light') {   // nguồn sáng (Soi): móc nối cho sương (Core.litAt)
+        const until = (S.turn | 0) + (e.turns | 0);
+        (S.lights = S.lights || []).push({ x, y, r: e.radius | 0, until, uid: u.uid });
+        rec.until = until; rec.applied = true; effects.push(rec); continue;
+      }
+      if (e.type === 'refresh') {   // Hát Xẩm: hành động thêm (skillTargets đã lọc canRefresh)
+        rec.applied = !!(tg && canRefresh(tg, data));
+        if (rec.applied) { tg.done = false; tg.refreshed = true; }
+        effects.push(rec); continue;
+      }
       const spec = data.status && Core.effectToStatus(e, data);
       if (spec) {   // trạng thái / chỉ số tạm (tuần 8): buff có radius → mọi đồng minh còn sống của u trong bán kính quanh ô đích
         const who = e.radius ? S.units.filter(o => o.hp > 0 && !hostile(u, o) && dist(o.x, o.y, x, y) <= e.radius) : tg ? [tg] : [];
@@ -146,6 +240,10 @@ Object.assign(Core, (() => {
         if (e.type === 'damage' && (k.target !== 'enemy' || !data.weapons || !data.weapons.types[e.dmgType])) errs.push(`${p}: damage cần target enemy và dmgType là loại vũ khí`);
         if (e.type === 'status' && !Core.STATUS_IDS.includes(e.id)) errs.push(`${p}: trạng thái lạ '${e.id}'`);
         if (e.chance !== undefined && !(e.chance >= 0 && e.chance <= 100)) errs.push(`${p}: chance phải là 0–100`);
+        if (e.type === 'push' && (k.target !== 'enemy' || !(e.dist >= 1) || (e.water && data.status && !data.status.statuses[e.water]))) errs.push(`${p}: push cần target enemy, dist ≥ 1, water là trạng thái`);
+        if (e.type === 'ignite' && (!(e.turns >= 1) || (e.burn && data.status && !data.status.statuses[e.burn]))) errs.push(`${p}: ignite cần turns ≥ 1, burn là trạng thái`);
+        if (e.type === 'light' && !(e.radius >= 0 && e.turns >= 1)) errs.push(`${p}: light cần radius ≥ 0, turns ≥ 1`);
+        if (e.type === 'refresh' && (k.target !== 'ally' || k.range[0] < 1)) errs.push(`${p}: refresh cần target ally, range min ≥ 1 (không tự dùng)`);
         if ((e.type === 'buff' || e.type === 'debuff') && !(['hit', 'avo', 'crit'].includes(e.stat) || Core.STAT_KEYS.includes(e.stat))) errs.push(`${p}: ${e.type} cần stat là chỉ số hoặc hit/avo/crit`);
       }
     }
@@ -161,5 +259,5 @@ Object.assign(Core, (() => {
     return errs;
   }
 
-  return { refillResources, canAfford, skillTargets, healAmount, skillForecast, useSkill, validateSkills };
+  return { refillResources, canAfford, canRefresh, pushPreview, envPhaseStart, skillTargets, healAmount, skillForecast, useSkill, validateSkills };
 })());

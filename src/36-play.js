@@ -24,6 +24,8 @@
 // P.levelUp (tuần 5): { list: growth.levels + growth.ranks, t } — bảng "Lên cấp" sau trận; chạm (Play.tap / dismissLevel) hoặc hết LEVEL_TIME thì đóng.
 //   Trong lúc hiện bảng, mọi thứ khác tạm dừng (busy). P.lastGrowth = growth log gần nhất (39-level).
 // S.phase: 'ta' | 'dich' | 'npc'. Hết lượt NPC thì sang lượt ta mới (S.turn + 1).
+// Môi trường + kỹ năng (tuần 8 mục 2): startPhase gọi Core.envPhaseStart (37-skills: tắt ô cháy / nguồn sáng hết hạn, Bỏng khi đứng trên ô cháy,
+//   xoá cờ u.refreshed) trước Core.statusPhaseStart. Hát Xẩm của quân máy: người được hát vào đầu P.queue (endCast).
 // Trạng thái (tuần 8 mục 1, 35-status): startPhase gọi Core.statusPhaseEnd (phe vừa xong) rồi Core.statusPhaseStart (phe mới: Bỏng trừ HP,
 //   Ngủ mất lượt). Quân bị Mê hoặc: đầu lượt phe nó, máy điều khiển (planTurn đánh đồng đội gần nhất); phe ta thì chạy trước khi người chơi
 //   điều khiển (P.auto = true, P.mode 'may'). P.sfx = [{ uid, id, kind: 'on'|'up'|'off'|'dot'|'skip'|'blocked', amount?, t }]: sự kiện trạng thái
@@ -85,7 +87,11 @@ const Play = (() => {
       for (const id of s.woke || []) out.push({ uid: s.to, id, kind: 'off' });
       for (const e of s.effects || []) if (e.status) out.push(e.status);
     }
-    for (const e of effects || []) for (const v of e.statuses || []) out.push(v);
+    for (const e of effects || []) {
+      for (const v of e.statuses || []) out.push(v);
+      if (e.type === 'push' && e.bump > 0) out.push({ uid: e.target, id: 'bump', kind: 'bump', amount: e.bump });   // va (tuần 8 mục 2)
+      if (e.type === 'refresh' && e.applied) out.push({ uid: e.target, id: 'again', kind: 'again' });                // Hát Xẩm: hành động thêm
+    }
     return out;
   }
 
@@ -314,6 +320,9 @@ const Play = (() => {
     pushSfx(P, statusEvents(null, c.effects));
     showGrowth(P, c.growth);
     if (checkWin(P)) return;
+    // Hát Xẩm của quân máy (tuần 8 mục 2): người được hát đi tiếp ngay sau (đầu hàng đợi). Quân ta thì người chơi tự chọn lại (ready).
+    const again = (c.effects || []).find(e => e.type === 'refresh' && e.applied);
+    if (again && machine(P) && !P.queue.includes(again.target)) P.queue.unshift(again.target);
     if (machine(P)) { P.mode = 'may'; P.gap = GAP_TIME; return; }   // kỹ năng của quân máy: đi tiếp quân sau
     if (!left(P)) endTurn(P);
   }
@@ -329,6 +338,7 @@ const Play = (() => {
     if (side === 'ta') { S.turn++; for (const u of S.units) u.done = false; }
     else for (const u of S.units) if (u.side === side) u.done = false;
     S.phase = side; P.ver++; P.auto = false;
+    if (Core.envPhaseStart) pushSfx(P, Core.envPhaseStart(S, side, P.data).filter(e => e.uid != null));   // tuần 8 mục 2: tắt ô cháy / nguồn sáng hết hạn, đứng trên ô cháy → Bỏng
     pushSfx(P, Core.statusPhaseStart(S, side));   // đầu lượt: Bỏng trừ HP, Ngủ mất lượt (u.done)
     // Sang phe khác = mọi quân ta đã xong lượt: xét thắng/thua ngay (tuần 6 mục 3). Không có bước này thì khi địch + NPC đã hết,
     // phe trống bị bỏ qua và lượt ta mới xoá cờ done trước khi kịp xét → 'area' / 'reach' không bao giờ thoả (bot kẹt Ch.2).

@@ -266,7 +266,13 @@ const Core = (() => {
   const tile = (S, x, y) => inside(S, x, y) ? S.tiles[y * S.w + x] : null;
   const terrainOf = (S, x, y, data) => { const t = tile(S, x, y); return t ? data.terrain.tiles[t.c] : null; };
   // Chi phí bước vào ô (x,y) với loại quân; null = không vào được.
-  function moveCost(S, x, y, moveType, data) { const t = terrainOf(S, x, y, data); if (!t) return null; const c = t.cost[moveType]; return c === undefined ? null : c; }
+  // Ô đang cháy (Hỏa đốt rừng, tuần 8 mục 2) chặn mọi loại quân; quân đang đứng trên đó vẫn đi ra được (ô xuất phát không tính chi phí).
+  function moveCost(S, x, y, moveType, data) { const t = terrainOf(S, x, y, data); if (!t || fireAt(S, x, y)) return null; const c = t.cost[moveType]; return c === undefined ? null : c; }
+  // Môi trường trong trận (tuần 8 mục 2, GDD 2.8, 3.3): S.fires = [{ x, y, until }] ô đang cháy · S.lights = [{ x, y, r, until, uid }] nguồn sáng (Soi).
+  //   until = số lượt (S.turn) mà ở ĐẦU lượt ta đó thì tắt (Core.envPhaseStart, 37-skills). Lưu tạm giữ nguyên (S là dữ liệu thuần).
+  const fireAt = (S, x, y) => !!(S.fires && S.fires.some(f => f.x === x && f.y === y));
+  // Ô (x,y) có được nguồn sáng nào soi không (khoảng cách ô ≤ bán kính). Móc nối cho sương (tuần 8 mục 4): ô sáng = nhìn thấy.
+  const litAt = (S, x, y) => !!(S.lights && S.lights.some(l => Math.abs(l.x - x) + Math.abs(l.y - y) <= l.r));
   const unitAt = (S, x, y) => S.units.find(u => u.x === x && u.y === y && u.hp > 0) || null;
   const chestAt = (S, x, y) => S.chests.find(c => c.x === x && c.y === y) || null;
 
@@ -473,5 +479,5 @@ const Core = (() => {
   }
 
   return { WIN_TYPES, LOSE_TYPES, normalizeGoal, goalTiles, inZone, outcome, validateGoal, rosterTpl,
-    rangeBonus, heightAt, validateUnits, TAGS, STATUS_IDS, LOOK_RIGS, rng, validateMap, loadMap, makeUnit, validateClasses, statsOf, growthOf, classOf, maxLv, rankExp, makeWeapon, canWield, usable, equipFirst, validateWeapons, RANKS, inside, tile, terrainOf, moveCost, unitAt, chestAt, openChest, isExit, escape, toAscii, STAT_KEYS, heightRule, canStep, stepCost, reachable, pathTo, canStopAt };
+    rangeBonus, heightAt, validateUnits, TAGS, STATUS_IDS, LOOK_RIGS, rng, validateMap, loadMap, makeUnit, validateClasses, statsOf, growthOf, classOf, maxLv, rankExp, makeWeapon, canWield, usable, equipFirst, validateWeapons, RANKS, inside, tile, terrainOf, moveCost, fireAt, litAt, unitAt, chestAt, openChest, isExit, escape, toAscii, STAT_KEYS, heightRule, canStep, stepCost, reachable, pathTo, canStopAt };
 })();

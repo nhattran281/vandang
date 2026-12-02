@@ -168,13 +168,16 @@ function sim(seed, mode, opts) {
   const C = Save.newCampaign(DATA, { mode: mode || 'casual', seed }); C.chapter = opts.chapter || 0;
   const r = Save.startChapter(C, DATA), S = r.S, rng = Core.rng(r.seed), log = [], kills = {}, hits = {}, noSkills = !!(S.rules && S.rules.noSkills);
   if (opts.ai) for (const u of S.units) if (u.side === 'ta') u.ai = { type: opts.ai };
-  let out = null; const stat = { slept: 0, dot: 0, on: {} };
+  let out = null; const stat = { slept: 0, dot: 0, on: {}, skill: {}, again: 0 };
   const fallen = () => S.units.filter(u => u.hp <= 0 && !u.escaped).map(u => u.tpl + ':' + u.side);
   loop: for (S.turn = 1; S.turn <= 30; S.turn++) for (const side of ['ta', 'dich', 'npc']) {
     S.phase = side; for (const u of S.units) if (u.side === side) u.done = false;
+    Core.envPhaseStart(S, side, DATA);   // tuần 8 mục 2: ô cháy / nguồn sáng hết hạn, Bỏng khi đứng trên ô cháy, xoá cờ refreshed — như Play.startPhase
     for (const e of Core.statusPhaseStart(S, side)) if (e.kind === 'dot') stat.dot += e.amount;   // trạng thái (tuần 8): Bỏng trừ HP, Ngủ mất lượt — như Play.startPhase
     if ((out = Core.outcome(S))) break loop;
-    for (const u of S.units.filter(o => o.side === side)) {
+    const queue = S.units.filter(o => o.side === side);
+    while (queue.length) {
+      const u = queue.shift();
       if (u.hp <= 0) continue;
       if (u.done) { stat.slept++; continue; }   // Ngủ: mất lượt
       const p = Core.planTurn(S, u, DATA);
@@ -184,6 +187,10 @@ function sim(seed, mode, opts) {
       u.x = p.x; u.y = p.y; u.done = true;
       const a = p.action, res = a ? Core.aiAct(S, u, a, DATA, { rng, mode: S.mode }) : null;
       if (a) assert.ok(res.ok, `seed ${seed}: ${a.type} lỗi ${res.error}`);
+      if (a && a.type === 'skill') stat.skill[a.skill] = (stat.skill[a.skill] || 0) + 1;
+      // Hát Xẩm (tuần 8 mục 2): người được hát hành động thêm ngay sau (như Play: đầu hàng đợi).
+      const again = res && (res.effects || []).find(e => e.type === 'refresh' && e.applied);
+      if (again) { const g = S.units.find(o => o.uid === again.target); assert.ok(g && !g.done && g.refreshed, `seed ${seed}: Hát Xẩm không cho hành động thêm`); queue.unshift(g); stat.again++; }
       const o = res && res.combat && res.combat.outcome;
       if (o) { const k = (o.uid === u.uid ? S.units.find(x => x.uid === a.target) : u).tpl; kills[k] = (kills[k] || 0) + 1; }
       if (res && res.combat) for (const st of res.combat.strikes) if (st.hit && st.damage > 0) { const f = S.units.find(x => x.uid === st.from); hits[f.side] = (hits[f.side] || 0) + st.damage; }
@@ -239,7 +246,8 @@ t('Ch.2: luật mở kỹ năng (Đăng, Cuội dùng được), trạng thái c
   Object.assign(d, { x: e.x, y: e.y + 2 }); const r = Core.useSkill(S, d, 'hoa', e.x, e.y, DATA, { seed: 1 }); assert.ok(r.ok, r.error);
   Object.assign(c, { x: d.x + 1, y: d.y }); d.done = true;
   const h = Core.useSkill(S, c, 'hat_xam', d.x, d.y, DATA, { seed: 1 }); assert.ok(h.ok, h.error);
-  eq(h.effects.map(x => [x.type, x.applied]), [['refresh', false]], 'Hát Xẩm: chỉ ghi nhận, hành động thêm làm ở tuần 8');
+  eq(h.effects.map(x => [x.type, x.applied]), [['refresh', true]], 'Hát Xẩm: hành động thêm chạy thật (tuần 8 mục 2)');
+  eq([d.done, d.refreshed], [false, true]);
 });
 t('Ch.2 map B: sông chia đôi, chỉ qua bằng 1 cầu hẹp hoặc bãi nước nông; bờ bắc = dòng 0–4', () => {
   const m = DATA.maps.ben_do, from = [3, 13], to = [4, 2];
@@ -356,9 +364,9 @@ t('AI Tới đích (toi_dich): quân ta tiến về vùng đích; Đăng/Linh kh
 
 // AI vs AI Ch.2 / Ch.3: quân ta dùng toi_dich (biết sang vùng đích). In tỷ lệ thắng, số lượt, ai hay ngã.
 function report(name, opts) {
-  const tally = { ta: 0, dich: 0, hoa: 0 }, types = {}, fall = {}, turns = [], kills = {}, dmg = {};
+  const tally = { ta: 0, dich: 0, hoa: 0 }, types = {}, fall = {}, turns = [], kills = {}, dmg = {}, sk = {}; let again = 0;
   for (let s = 1; s <= 100; s++) {
-    const r = sim(s, 'casual', opts); tally[r.result]++; types[r.type] = (types[r.type] || 0) + 1; turns.push(r.turns);
+    const r = sim(s, 'casual', opts); tally[r.result]++; for (const k in r.stat.skill) sk[k] = (sk[k] || 0) + r.stat.skill[k]; again += r.stat.again; types[r.type] = (types[r.type] || 0) + 1; turns.push(r.turns);
     for (const f of r.fallen) fall[f] = (fall[f] || 0) + 1; for (const k in r.kills) kills[k] = (kills[k] || 0) + r.kills[k];
   }
   const done = turns.filter((x, i) => x < 30), avg = done.reduce((a, b) => a + b, 0) / Math.max(1, done.length);
@@ -367,7 +375,8 @@ function report(name, opts) {
   console.log('   số lượt trung bình (trận có kết quả):', avg.toFixed(2), '· ít nhất', Math.min(...turns), '· nhiều nhất', Math.max(...turns));
   console.log('   quân ta ngã (số trận):', JSON.stringify(side('ta')), '· địch ngã:', JSON.stringify(side('dich')));
   console.log('   hạ gục theo quân:', JSON.stringify(kills));
-  return tally;
+  console.log('   kỹ năng đã dùng (lần):', JSON.stringify(sk), '· Hát Xẩm cho hành động thêm:', again);
+  return Object.assign(tally, { skills: sk, again });
 }
 t('AI vs AI 100 trận trên Ch.2 (quân ta Tới đích): không lỗi, tất định; in tỷ lệ thắng, số lượt, ai hay ngã', () => {
   const T = report('Ch.2', { chapter: 1, ai: 'toi_dich' });

@@ -149,6 +149,7 @@ t('kỹ năng gắn thật: Hỏa → Bỏng khi trúng; Trấn → Choáng Ma; 
   r = Core.useSkill(S, c, 've_khich', 3, 1, DATA, { seed: 3 }); eq(r.effects[0].statuses.map(v => v.uid).sort(), [c.uid, d.uid, l.uid].sort());   // Trấn ở (6,1) cách 3: ngoài bán kính
   assert.ok(!Core.getStatus(far, 'cong_suc')); eq(Core.effStats(d).str, d.stats.str + 2);
   ma.stats.spd = 0; ma.stats.lck = 0; ma.stats.res = 0; d.stats.mag = 30; d.res.dau_den = 6; ma.statuses = undefined;
+  eq([ma.x, ma.y], [5, 0]); ma.x = 4; ma.y = 0;   // Trấn đẩy thật (tuần 8 mục 2): đưa về ô kề để thử Hỏa
   r = Core.useSkill(S, d, 'hoa', 4, 0, DATA, { seed: 3 }); assert.ok(r.effects[0].hit); eq(ids(ma), ['bong']);
   let charm = 0;
   for (let s = 1; s <= 200; s++) {
@@ -240,12 +241,14 @@ t('AI vs AI Ch.3 (mở trạng thái): Ma đè gây Ngủ thật, quân ngủ b�
     for (const u of S.units) if (u.side === 'ta') u.ai = { type: 'toi_dich' };
     let out = null;
     loop: for (S.turn = 1; S.turn <= 30; S.turn++) for (const side of ['ta', 'dich', 'npc']) {
-      S.phase = side; for (const u of S.units) if (u.side === side) u.done = false; Core.statusPhaseStart(S, side);
-      for (const u of S.units.filter(o => o.side === side)) {
+      S.phase = side; for (const u of S.units) if (u.side === side) u.done = false; Core.envPhaseStart(S, side, DATA); Core.statusPhaseStart(S, side);
+      const queue = S.units.filter(o => o.side === side);
+      while (queue.length) { const u = queue.shift();
         if (u.hp <= 0) continue; if (u.done) { st.slept++; continue; }
         const p = Core.planTurn(S, u, DATA); if (p.wake) u.awake = true; u.x = p.x; u.y = p.y; u.done = true;
         const res = p.action ? Core.aiAct(S, u, p.action, DATA, { rng, mode: S.mode }) : null;
         if (res && res.combat) for (const s of res.combat.strikes) for (const e of s.effects || []) if (e.status && e.status.id === 'ngu' && e.status.kind !== 'blocked') st.ngu++;
+        const again = res && (res.effects || []).find(e => e.type === 'refresh' && e.applied); if (again) queue.unshift(S.units.find(o => o.uid === again.target));
         log.push([u.uid, p.x, p.y, (u.statuses || []).map(s => s.id + s.turns)]);
         if ((out = Core.outcome(S))) break loop;
       }

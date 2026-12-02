@@ -335,6 +335,12 @@ const HUD = {
     // Hiệu ứng khi trúng của vũ khí (vd Sáo trúc −2 Thủ): ghi cạnh dòng khắc chế (chạy thật từ tuần 8 mục 1).
     const onHit = (w, s) => w && w.onHit && s ? T('fc.onHit', { fx: w.onHit.map(e => this.fxText(e)).join(', ') }) : '';
     [[wA, A.canAttack], [wB, D.canCounter]].forEach(([w, ok], i) => { const o = onHit(w, ok); if (o) effs[i] = effs[i] ? effs[i] + ' · ' + o : o; });
+    // Kỹ năng sát thương (Hỏa, tuần 8 mục 2): ghi hiệu ứng khi trúng (Bỏng) + đốt ô (chỉ khi ô đích cháy được) dưới tên bên dùng.
+    if (wa && wa.skill && DATA.skills.skills[wa.skill]) {
+      const E = DATA.skills.skills[wa.skill].effects, hitFx = E.filter(e => e.type === 'status' && e.if && e.if.onHit).map(e => this.fxText(e));
+      const parts = (hitFx.length ? [T('fc.onHit', { fx: hitFx.join(', ') })] : []).concat(wa.sfc && wa.sfc.ignite ? [T('fx.ignite', { t: wa.sfc.ignite.turns })] : []);
+      if (parts.length) effs[0] = (effs[0] ? effs[0] + ' · ' : '') + parts.join(' · ');
+    }
     // Khiên của mỗi bên (tuần 8): ghi dưới tên bên đang có khiên.
     [[D.absorb, 0], [A.absorb, 1]].forEach(([n, i]) => { if (n) { const o = T('fx.shield', { n }); effs[i] = effs[i] ? effs[i] + ' · ' + o : o; } });
     const effH = effs.some(e => e) ? fs * 1.25 : 0;
@@ -440,8 +446,8 @@ const HUD = {
       }
     }
   },
-  // Chữ đi kèm hiệu ứng kỹ năng (tuần 7 mục 2). Số liệu từ Timeline (Anim.cast / Anim.battleSkill); chữ lấy từ i18n, chỉ là dấu hiệu
-  // (trạng thái / buff / debuff chạy thật ở tuần 8). Nốt nhạc vẽ bằng đường (không phụ thuộc phông có ký tự ♪).
+  // Chữ đi kèm hiệu ứng kỹ năng (tuần 7 mục 2). Số liệu từ Timeline (Anim.cast / Anim.battleSkill); chữ lấy từ i18n
+  // (trạng thái / buff / debuff chạy thật từ tuần 8 mục 1; đẩy, đốt, Soi, hành động thêm từ tuần 8 mục 2). Nốt nhạc vẽ bằng đường (không phụ thuộc phông có ký tự ♪).
   skillText(c, P, d) {
     const cv = Anim.cast(P), bs = Anim.battleSkill(P);
     // Nhãn nổi trên đầu quân: icon trạng thái/hiệu ứng (tuần 7 mục 6, viền tối) + chữ.
@@ -509,9 +515,10 @@ const HUD = {
     const per = {}, TT = Play.SFX_TIME || 1.4;
     for (const e of P.sfx || []) {
       const u = P.S.units.find(o => o.uid === e.uid); if (!u || !Core.inside(P.S, u.x, u.y)) continue;
-      const k = per[e.uid] = (per[e.uid] || 0) + 1, D = this.stDef(e.id), name = Txt.status(e.id);
-      const text = e.kind === 'off' ? T('status.off', { name }) : e.kind === 'dot' ? T('status.dot', { name, n: e.amount }) : e.kind === 'skip' ? T('status.skip') : e.kind === 'blocked' ? T('status.blocked') : name;
-      const col = e.kind === 'off' || e.kind === 'blocked' ? 'rgba(220,210,190,.9)' : e.kind === 'dot' ? '#ff7a3a' : D.color || '#f2e6cc';
+      const k = per[e.uid] = (per[e.uid] || 0) + 1, D = this.stDef(e.id), name = e.kind === 'bump' || e.kind === 'again' ? '' : Txt.status(e.id);
+      // tuần 8 mục 2: 'bump' = va khi bị đẩy vào vật cản, 'again' = Hát Xẩm cho hành động thêm
+      const text = e.kind === 'bump' ? T('status.bump', { n: e.amount }) : e.kind === 'again' ? T('status.again') : e.kind === 'off' ? T('status.off', { name }) : e.kind === 'dot' ? T('status.dot', { name, n: e.amount }) : e.kind === 'skip' ? T('status.skip') : e.kind === 'blocked' ? T('status.blocked') : name;
+      const col = e.kind === 'bump' ? '#ff9a7a' : e.kind === 'again' ? '#ffd86a' : e.kind === 'off' || e.kind === 'blocked' ? 'rgba(220,210,190,.9)' : e.kind === 'dot' ? '#ff7a3a' : D.color || '#f2e6cc';
       const p = e.t / TT, a = p < .15 ? p / .15 : 1 - Math.max(0, (p - .6) / .4), [sx, hy] = this.headOf(u), y = hy - (30 + 18 * (k - 1)) * d - p * 22 * d;
       c.globalAlpha = Math.max(0, Math.min(1, a)); c.font = `800 ${13 * d}px system-ui, sans-serif`; c.lineWidth = 4 * d; c.strokeStyle = 'rgba(0,0,0,.85)';
       const is = 16 * d, has = D.icon && Icons.has(D.icon) && e.kind !== 'skip', tw = c.measureText(text).width, x0 = sx - (tw + (has ? is + 4 * d : 0)) / 2;
@@ -573,8 +580,14 @@ const HUD = {
   // Dòng "đã lưu" ở màn kết quả (90-main gắn O.saved = { ok, done, lanterns, next }).
   savedText(v) { return !v.ok ? T('save.err.write') : v.done ? T('save.done', { n: v.lanterns }) : T('save.next', { ch: Txt.chapter(v.next) }); },
   // Một hiệu ứng (kỹ năng / vũ khí, dạng dữ liệu skills.json) thành chữ ngắn.
-  fxText(e) {
+  fxText(e, f) {
     const sg = v => (v > 0 ? '+' : '') + v;
+    if (e.type === 'push' && f && f.push) {   // dự báo đẩy (Core.pushPreview)
+      const q = f.push;
+      if (q.why === 'rooted') return T('fx.pushStuck');
+      if (!q.moved) return T('fx.pushBump', { n: q.bump });
+      return T('fx.push', { n: Math.abs(q.to[0] - q.from[0]) + Math.abs(q.to[1] - q.from[1]) }) + (q.wet ? ' · ' + T('fx.pushWet', { t: e.waterTurns || 2 }) : '');
+    }
     if (e.type === 'debuff' || e.type === 'buff') return T('fx.statMod', { stat: Txt.stat(e.stat), n: sg(e.amount), t: e.turns });
     if (e.type === 'status') return e.chance != null ? T('fx.statusChance', { p: e.chance, status: Txt.status(e.id), t: e.turns }) : T('fx.status', { status: Txt.status(e.id), t: e.turns });
     if (e.type === 'push') return T('fx.push', { n: e.dist });
@@ -618,11 +631,12 @@ const HUD = {
   // Dự báo kỹ năng: có sát thương → bảng dọc như đánh thường (1 đòn, không phản đòn); còn lại → tên kỹ năng, mục tiêu, giá, các hiệu ứng.
   skillForecast(c, P, x, bottom, w, d) {
     const u = P.unit, f = P.sfc, k = DATA.skills.skills[P.skill], tg = Core.unitAt(P.S, P.sAim.x, P.sAim.y);
-    if (f.damage && tg) return this.forecast(c, u, tg, f.damage, x, bottom, w, d, false, { skill: P.skill });   // vũ khí tạm của kỹ năng: Txt.weapon ra tên kỹ năng
+    if (f.damage && tg) return this.forecast(c, u, tg, f.damage, x, bottom, w, d, false, { skill: P.skill, sfc: f });   // vũ khí tạm của kỹ năng: Txt.weapon ra tên kỹ năng
     const fs = 15 * d, pad = 10 * d, lines = [];
     lines.push([T('fc.cost'), T('skill.cost', { n: k.cost, res: Txt.res(k.resource) }) + `  (${(u.res[k.resource] | 0)} → ${(u.res[k.resource] | 0) - k.cost})`, null, 'res.' + k.resource]);
     if (f.heal != null) lines.push([T('fc.heal'), '+' + f.heal + ' HP']);
-    const fxE = k.effects.filter(e => e.type !== 'damage' && e.type !== 'heal'), fx = fxE.map(e => this.fxText(e));
+    // Tuần 8 mục 2: hiệu ứng tất định ghi theo dự báo thật (Core.skillForecast): đẩy được / va / xuống nước / bị Trói; đốt ô chỉ khi ô cháy được.
+    const fxE = k.effects.filter(e => e.type !== 'damage' && e.type !== 'heal' && !(e.type === 'ignite' && !f.ignite)), fx = fxE.map(e => this.fxText(e, f));
     const pend = e => !((DATA.skills.effects[e.type] || {}).live), fxP = fxE.map((e, i) => fx[i] + (pend(e) ? ' ' + T('fc.pending') : ''));   // "(bản sau)" chỉ cho hiệu ứng chưa chạy thật
     if (fx.length) lines.push(['', fxP.join(' · '), fxE.map((e, i) => [Icons.fx(e), fxP[i]])]);
     c.font = `400 ${fs * .9}px system-ui, sans-serif`;
@@ -642,11 +656,13 @@ const HUD = {
     }
     return h;
   },
-  // Thông báo sau khi dùng kỹ năng không có trận (P.note): hồi máu / hiệu ứng chờ bản sau.
+  // Thông báo sau khi dùng kỹ năng không có trận (P.note): hồi máu / hành động thêm (Hát Xẩm) / đã dùng.
   noteText(P, n) {
     const u = P.S.units.find(o => o.uid === n.uid), who = u ? Txt.unit(u) : '', heal = (n.effects || []).find(e => e.type === 'heal');
     if (heal) { const t = P.S.units.find(o => o.uid === heal.target); return T('skill.healed', { who: t ? Txt.unit(t) : who, n: heal.amount }); }
-    const pending = (n.effects || []).some(e => !e.skipped && !((DATA.skills.effects[e.type] || {}).live));   // còn hiệu ứng chưa chạy thật (đẩy, soi, đốt, Hát Xẩm)
+    const again = (n.effects || []).find(e => e.type === 'refresh' && e.applied);   // Hát Xẩm (tuần 8 mục 2)
+    if (again) { const t = P.S.units.find(o => o.uid === again.target); if (t) return T('skill.again', { who: Txt.unit(t) }); }
+    const pending = (n.effects || []).some(e => !e.skipped && !((DATA.skills.effects[e.type] || {}).live));   // còn hiệu ứng chưa chạy thật (loại hiệu ứng mới, live: false)
     return T(pending ? 'skill.pending' : 'skill.used', { who, skill: Txt.skill(n.skill) });
   },
   speedLabel(P) { return P.ff === 0 ? T('speed.skip') : T('speed.x', { n: P.ff }); },

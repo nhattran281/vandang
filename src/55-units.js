@@ -29,7 +29,8 @@ function initUnitViews(S) {
       v.flame = addFlame({ x: 0, y: 0, z: 0, size: .07, r: .45, g: 1.5, b: 1.2, embers: .15, glow: .45 });
       v.light = { lI: 3, lx: 0, ly: 0, lz: 0, lCol: 0x7fffd0, lseed: u.uid, alive: true };
     } else if (look.lantern) {
-      v.flame = addFlame({ x: 0, y: 0, z: 0, size: .16, r: .35, g: .75, b: 1.8, embers: .4, glow: .7 });
+      // lửa xanh bằng shader riêng (loại 8, 40-fx; tuần 7 mục 5): I = cường độ, gc = màu quầng, ec = màu tàn lửa; fl do 57-skillfx đặt mỗi khung (denFlick)
+      v.flame = addFlame({ x: 0, y: 0, z: 0, size: .17, type: 8, I: 1.9, gc: [.12, .3, .95], ec: [.45, 1.1, 2.6], embers: .3, glow: .8, seed: u.uid * 2.3 });
       v.light = { lI: 9, lx: 0, ly: 0, lz: 0, lCol: 0x5aa8ff, lseed: u.uid, alive: true };
     } else if (look.torch) {
       v.flame = addFlame({ x: 0, y: 0, z: 0, size: .14, embers: .5, glow: .6 });

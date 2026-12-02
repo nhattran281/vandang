@@ -125,6 +125,9 @@ const SH = {
   // Vân Đăng tuần 7 mục 4 — nhìn xuyên vật che: tối đa 4 mục tiêu (ô đang chọn, quân đang đi/đánh). uSee[i] = (x, y, z trong không gian camera, cao độ thế giới);
   // uSeeUp = vector "lên trên" (chiều cao một quân) trong không gian camera; uSeeN = số mục tiêu. Đất / vách / nhà / cây (world, deco) cao hơn mục tiêu
   // và gần camera hơn nó, nằm trong dải bao quanh mục tiêu trên màn hình thì bị đục lỗ theo mẫu dither (giữ vật liệu đục, không cần sắp xếp trong suốt, giữ bóng đổ).
+  // Vân Đăng tuần 7 mục 5 — nước theo độ sâu (58-anhsang): uWD = (bật, độ đậm bọt, độ lấp lánh nước nông, phản chiếu nước nông);
+  // uWDMap = (x0, z0, 1/rộng, 1/sâu): toạ độ thế giới → bản đồ độ sâu uWDTex (R = độ sâu, G = bờ/vật cản); uWatS = màu nước nông, uFoamC = màu bọt.
+  uWD: { value: new THREE.Vector4(0, 0, 0, 0) }, uWDMap: { value: new THREE.Vector4(0, 0, 1, 1) }, uWDTex: { value: null }, uWatS: { value: new THREE.Vector3(0.1, 0.2, 0.2) }, uFoamC: { value: new THREE.Vector3(0.8, 0.85, 0.85) },
   uSee: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] }, uSeeUp: { value: new THREE.Vector3(0, 1.9, 0) }, uSeeN: { value: 0 },
 };
 
@@ -135,14 +138,15 @@ function litMaterial(kind, params = {}) {
   mat.onBeforeCompile = sh => {
     sh.uniforms.uTime = SH.uTime; sh.uniforms.uTexA = SH.uTexA; sh.uniforms.uTexH = SH.uTexH; sh.uniforms.uBump = SH.uBump; sh.uniforms.uSky = SH.uSky; sh.uniforms.uWind = SH.uWind;
     if (world) { sh.uniforms.uSee = SH.uSee; sh.uniforms.uSeeUp = SH.uSeeUp; sh.uniforms.uSeeN = SH.uSeeN; }
+    if (water) { sh.uniforms.uWD = SH.uWD; sh.uniforms.uWDMap = SH.uWDMap; sh.uniforms.uWDTex = SH.uWDTex; sh.uniforms.uWatS = SH.uWatS; sh.uniforms.uFoamC = SH.uFoamC; }
     sh.uniforms.uCover = SH.uCover; sh.uniforms.uCoverCol = SH.uCoverCol; sh.uniforms.uCoverP = SH.uCoverP; sh.uniforms.uWat = SH.uWat; sh.uniforms.uWatA = SH.uWatA; sh.uniforms.uWatB = SH.uWatB;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
 attribute vec4 aSurf; varying vec4 vSurf; varying vec2 vTuv; uniform float uTime; uniform float uWind;
-${world ? 'varying vec3 vWpos;' : ''}
+${world ? 'varying vec3 vWpos;' : ''}${water ? 'varying vec3 vWw;' : ''}
 ${inst ? 'attribute float aFlash; varying float vFlash;' : ''}`)
       .replace('#include <project_vertex>', `#include <project_vertex>
-${world ? `vWpos = (modelMatrix * ${deco ? 'instanceMatrix * ' : ''}vec4(transformed, 1.0)).xyz;` : ''}`)
+${world ? `vWpos = (modelMatrix * ${deco ? 'instanceMatrix * ' : ''}vec4(transformed, 1.0)).xyz;` : ''}${water ? 'vWw = (modelMatrix * vec4(transformed, 1.0)).xyz;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 vSurf = aSurf; vTuv = uv;
 ${inst ? 'vFlash = aFlash;' : ''}
@@ -174,6 +178,7 @@ float cwSee(vec3 fv, float wy) {
   return a;
 }` : ''}
 ${inst ? 'varying float vFlash;' : ''}
+${water ? 'varying vec3 vWw; uniform vec4 uWD; uniform vec4 uWDMap; uniform sampler2D uWDTex; uniform vec3 uWatS; uniform vec3 uFoamC;' : ''}
 vec3 cwBump(vec3 P, vec3 N, float dBx, float dBy, float sc) {
   vec3 dPdx = dFdx(P), dPdy = dFdy(P);
   vec3 R1 = cross(dPdy, N), R2 = cross(N, dPdx);
@@ -212,12 +217,27 @@ if (uWat.x > 0.5 && uWat.x < 1.5) {
 } else if (uWat.x > 2.5) {
   wMask = smoothstep(0.56, 0.68, wn1 * 0.55 + wn2 * 0.45 + 0.12 * (1.0 - min(vSurf.z, 1.0))) * step(0.01, vSurf.z);
   diffuseColor.rgb = mix(uWatA, uWatB * (0.75 + 0.5 * wn2), wMask);
+}
+// week 7 item 5: water by depth (58-anhsang) - shallow bright + shimmer, deep dark; foam on shore / bridge posts / boats + waves running ashore.
+float wDep = 1.0, wFoam = 0.0;
+if (uWD.x > 0.5) {
+  vec4 dm = texture(uWDTex, (vWw.xz - uWDMap.xy) * uWDMap.zw);
+  wDep = dm.r; float shore = dm.g;
+  float cau = cwN(vWw.xz * 1.7 + vec2(uTime * 0.23, -uTime * 0.17)) * 0.6 + cwN(vWw.xz * 3.9 - vec2(uTime * 0.31, uTime * 0.12)) * 0.4;
+  vec3 shal = uWatS * (0.88 + uWD.z * smoothstep(0.5, 0.85, cau) * (1.0 - wDep));
+  diffuseColor.rgb = mix(shal, uWatA, smoothstep(0.08, 0.9, wDep));
+  float fn = cwN(vWw.xz * 3.1 + vec2(uTime * 0.35, uTime * 0.12));
+  float wav = 0.5 + 0.5 * sin(shore * 24.0 - uTime * 1.8 + cwN(vWw.xz * 1.1 + 5.0) * 5.0);
+  wFoam = smoothstep(0.5, 0.66, shore + (fn - 0.5) * 0.3) + smoothstep(0.08, 0.34, shore) * smoothstep(0.74, 0.92, wav) * (0.45 + 0.55 * fn);
+  wFoam = floor(clamp(wFoam, 0.0, 1.0) * uWD.y * 3.0 + 0.5) / 3.0;
+  diffuseColor.rgb = mix(diffuseColor.rgb, uFoamC, wFoam);
 }` : 'vec4 cwT = texture(uTexA, vec3(vTuv, cwL)); diffuseColor.rgb *= cwT.rgb * 2.0;'}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 roughnessFactor = clamp(vSurf.y * (1.15 - 0.3 * cwT.a), 0.045, 1.0);
 ${water ? `if (uWat.x > 0.5 && uWat.x < 1.5) roughnessFactor = mix(0.09, 0.62, wMask);
 else if (uWat.x > 1.5 && uWat.x < 2.5) roughnessFactor = mix(0.55, 0.96, wMask);
-else if (uWat.x > 2.5) roughnessFactor = mix(roughnessFactor, 0.9, wMask);` : ''}`)
+else if (uWat.x > 2.5) roughnessFactor = mix(roughnessFactor, 0.9, wMask);
+if (uWD.x > 0.5) roughnessFactor = mix(roughnessFactor, 0.9, wFoam);` : ''}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 ${water ? `{
   float h0 = cwRipple(vTuv, wFlow, vSurf.z) + wMask * uWat.w;
@@ -245,7 +265,7 @@ ${world ? `if (uCover.x > 0.001) {
 totalEmissiveRadiance += diffuseColor.rgb * vSurf.w * 6.0;
 ${water ? 'if (uWat.x > 1.5 && uWat.x < 2.5) totalEmissiveRadiance += mix(vec3(0.7, 0.07, 0.008), vec3(1.45, 0.42, 0.05), wHeat * wHeat) * (1.0 - wMask) + vec3(0.1, 0.012, 0.0) * wMask * (0.3 + wn2);' : ''}
 ${inst ? 'totalEmissiveRadiance += vec3(1.0, 0.8, 0.55) * vFlash * 0.55;' : ''}`)
-      .replace('#include <opaque_fragment>', `${water ? 'outgoingLight += uSky * (0.4 + 4.0 * pow(1.0 - clamp(normal.z, 0.0, 1.0), 2.0)) * (1.5 - 0.6 * min(vSurf.z, 1.0)) * (1.0 - wMask * 0.8);' : ''}
+      .replace('#include <opaque_fragment>', `${water ? 'outgoingLight += uSky * (0.4 + 4.0 * pow(1.0 - clamp(normal.z, 0.0, 1.0), 2.0)) * (1.5 - 0.6 * min(vSurf.z, 1.0)) * (1.0 - wMask * 0.8) * (uWD.x > 0.5 ? mix(uWD.w, 0.62, wDep) * (1.0 - wFoam) : 1.0);' : ''}
 #include <opaque_fragment>`);
   };
   return mat;

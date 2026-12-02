@@ -141,7 +141,7 @@ function buildGridBoard(S, seed) {
   group.add(deco.group);
 
   const B = {
-    S, bio, group, fires, env, deco, beacon: beacon || { x: 0, y: 6, z: 0 }, mirrored: false,
+    S, bio, group, fires, env, deco, wdepth: buildWaterDepth(S), beacon: beacon || { x: 0, y: 6, z: 0 }, mirrored: false,
     heightAt(wx, wz) { const p = worldTile(S, wx, wz), t = Core.tile(S, p.x, p.y); if (!t) return -2.6; return '~WB'.includes(t.c) ? WATER_Y : standY(S, p.x, p.y); },
   };
   return B;
@@ -166,7 +166,7 @@ function activateGridBoard(B) {
   for (const f of B.fires) B.flames.push(addFlame({ x: f.x, y: f.y, z: f.z, size: f.size, embers: .6, glow: .9, smoke: f.size > .3 ? 2 : 0, on: 1 }));
   LT.beaconPos = B.beacon; LT.beaconOn = 1; LT.beaconLevel = 1; LT.beaconMul = (B.bio.beacon ?? 1) * .08;   // ban ngày: beacon 0 → tắt quầng cam giữa map (và bóng đổ của nó)
   LT.envSrc = B.env.slice(0, LT.env.length); LT.envK = 1;
-  setBiomeLook(B, true);
+  setBiomeLook(B, true); applyWaterDepth(B);   // nước theo độ sâu (58-anhsang)
   FX.groundAt = B.heightAt;
 }
 

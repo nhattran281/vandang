@@ -9,8 +9,7 @@
 // Hỏa (phát như trận): luồng lửa xanh tới mục tiêu; trúng → dấu hiệu Bỏng (lửa xanh nhỏ trên người); ô rừng → dấu hiệu ô cháy.
 // Hộ: khiên vòm sáng quanh quân + vòng sáng dưới chân. Kỹ năng của Cuội (Hát Xẩm, Nói Phét, Vè Khích): nốt nhạc / chữ bay / vòng hô hào
 // (chữ do HUD vẽ: HUD.skillText). Đèn lồng lửa xanh của Đăng: đèn điểm ưu tiên + quầng sáng dưới chân. Đom đóm quanh Linh (look.fireflies).
-// Đom đóm và ngọn lửa tham khảo ý tưởng của 1391819/interactive-low-poly-environment (MIT: Points nhấp nháy theo sin, đèn dịu);
-// mã ở đây viết lại cho lô sprite của Cinderwatch, không chép mã.
+// Tuần 7 mục 5: lửa đèn lồng vẽ bằng shader riêng + đom đóm là THREE.Points (58-anhsang); ngoại lệ "không thêm draw call": đom đóm +1.
 const SKFX = { light: { lI: 0, lx: 0, ly: 0, lz: 0, lCol: 0xa8dcff, lseed: 7.7, alive: false, prio: 3 } };
 const skView = u => u ? UNITS.views.find(v => v.u === u) : null;
 const skOf = v => (v && v.look.scale) || 1;
@@ -35,31 +34,30 @@ function skillFX(S, P, t) {
 // ----- Đèn lồng của Đăng + đom đóm quanh Linh -----
 function quanSang(S, P, t, cv) {
   const A = FX.add, bv = Anim.battle(P);
+  domDomBegin();
   for (const v of UNITS.views) {
     const u = v.u, look = v.look, fighting = bv && (bv.a === u || bv.d === u);
     if (u.hp <= 0 && !fighting) continue;
-    const casting = cv && cv.u === u ? cv.flare : 0;
+    const casting = cv && cv.u === u ? cv.flare : 0, done = u.done && !fighting;
     if (look.lantern && v.light) {
+      // Tuần 7 mục 5 (58-anhsang): một độ chập chờn denFlick(t) cho lửa shader, đèn điểm và quầng sáng; quân đã đi thì đèn dịu xuống.
+      const fl = denFlick(t, v.seed), dk = done ? DEN.done : 1;
       // Đèn điểm thật của đèn lồng: ưu tiên giữ một đèn trong bể đuốc, bùng sáng khi dùng kỹ năng (V.flare).
-      v.light.prio = 3; v.light.lI = 10 * (1 + 1.6 * casting); v.light.lCol = 0x6cb4ff;
-      if (v.flame) v.flame.size = .16 * (1 + .5 * casting);
-      // Quầng sáng xanh dịu dưới chân (ánh đèn hắt xuống đất) — thấy được cả ban ngày, nhấp nháy theo ngọn lửa.
-      const fl = .85 + .15 * n1(t * 5.3 + v.seed, 3), g = (u.done ? .45 : 1) * fl * (1 + casting);
-      A.push(v.x, v.y + .12, v.z, 3.2, 3.2, 0, 0, .2 * g, .45 * g, 1.05 * g, .7, 2, 0, 0, 1);
+      v.light.prio = 3; v.light.lI = 10 * fl * dk * (1 + 1.6 * casting); v.light.lCol = 0x6cb4ff;
+      if (v.flame) { v.flame.size = .22 * (1 + .5 * casting); v.flame.fl = fl; v.flame.on = done ? DEN.doneFlame : 1; }
+      // Quầng sáng xanh dịu trên đất (ánh đèn hắt xuống) — thấy được cả ban ngày: vòng ngoài rộng mờ + lõi nhỏ sáng hơn, nhấp nháy theo ngọn lửa.
+      const g = dk * fl * (1 + casting);
+      A.push(v.x, v.y + .12, v.z, 3.6, 3.6, 0, 0, .16 * g, .36 * g, .9 * g, .7, 2, 0, 0, 1);
+      A.push(v.x, v.y + .13, v.z, 1.6, 1.6, 0, 0, .2 * g, .44 * g, 1.05 * g, .55, 2, 0, 0, 1);
     }
-    if (look.fireflies) domDom(v, t, look.fireflies | 0, u.done ? .6 : 1);
+    // Đom đóm vàng ấm luôn bay quanh Linh (chốt 02/12): THREE.Points (58-anhsang); quân đã đi thì dịu. Hắt sáng rất nhẹ xuống đất.
+    if (look.fireflies) {
+      const k = done ? .55 : 1; domDomAdd(v, look.fireflies | 0, k);
+      const b = k * (.85 + .15 * Math.sin(t * 1.7 + v.seed));
+      A.push(v.x, v.y + .11, v.z, 2.2, 2.2, 0, 0, .3 * b, .22 * b, .06 * b, .5, 2, 0, 0, 1);
+    }
   }
-}
-// Đom đóm: mỗi con bay vòng chậm quanh quân (quỹ đạo tất định theo t), nhấp nháy theo sin bậc cao (sáng ngắn, tối dài).
-function domDom(v, t, n, k) {
-  const A = FX.add, sc = skOf(v);
-  for (let i = 0; i < n; i++) {
-    const ph = v.seed * 3.1 + i * 2.399, sp = .5 + .13 * (i % 3), r = (.75 + .25 * Math.sin(t * .37 + ph)) * sc;
-    const x = v.x + Math.cos(t * sp + ph) * r, z = v.z + Math.sin(t * sp * .83 + ph * 1.7) * r, y = v.y + (1.05 + .45 * Math.sin(t * .9 + ph * 1.3)) * sc;
-    const b = Math.max(0, Math.sin(t * (1.6 + .35 * (i % 4)) + ph * 2.7)), blink = (.25 + .75 * b * b * b) * k;
-    A.push(x, y, z, .11, .11, 0, 0, 2.6 * blink, 3.4 * blink, 1 * blink, 1, 0, 0, 0, 0);
-    A.push(x, y, z, .6, .6, 0, 0, .7 * blink, 1.15 * blink, .3 * blink, .5, 2, 0, 0, 0);
-  }
+  domDomEnd();
 }
 
 // ----- Mốc một lần: âm thanh + hạt bắn ra (rnd của phần vẽ, tất định theo chuỗi khung) -----

@@ -74,7 +74,9 @@ const BIOMES = [
     hemi: [0x8aa8cc, 0x5a4a36, 1.15], moon: [0xffd6a0, 2.5], fill: [0x5f90b8, .3], moonPos: [24, 40, 20],
     clear: [.05, .045, .042], mistAmb: [.42, .42, .42], mist: [-.3, .35, .22, .9], sky: [.05, .13, .2], lift: [.026, .018, .01], sat: .93, expo: .92, sprAmb: [.42, .4, .36],
     cover: [0, .55, .3, .5], coverCol: [1, 1, 1], coverP: [.7, .6, 0, 0],
-    wat: [0, .7, 1.1, 0], watA: [.012, .06, .1], watB: [.3, .45, .5], fall: [0, 1, 1, 0], fallA: [.02, .06, .08], fallB: [.24, .36, .4], spray: 'water',
+    wat: [0, .7, 1.1, 0], watA: [.012, .06, .1], watB: [.3, .45, .5],
+    depth: { shal: [.1, .32, .3], foam: [.8, .84, .82], k: [1, 1, .6, .4] },   // nước theo độ sâu (tuần 7 mục 5, 58-anhsang): biển nông xanh ngọc, sâu xanh thẫm
+    fall: [0, 1, 1, 0], fallA: [.02, .06, .08], fallB: [.24, .36, .4], spray: 'water',
     relief: [1.4, .25, .8, .4], puddles: 0, ponds: 1, sway: 1.1, wind: 1.1, beacon: 0,
     wx: { n: [.03, 0], velA: [.35, -.04, .2], swayA: [.6, .5], sizeA: [.02, .035], colA: [1, .95, .85, 1], alA: [.35, 0, 0], yA: [-1, 7], velB: [0, 0, 0], swayB: [0, 0], sizeB: [.03, .03], colB: [1, 1, 1, 1], alB: [0, 0, 0], yB: [0, 1], amb: [.5, .48, .44] },
     mobs: {}, early: {}, boss: [], tints: {}, wispHex: 0xffd080,
@@ -87,7 +89,9 @@ const BIOMES = [
     hemi: [0xb0bcd4, 0x4c5040, 1.15], moon: [0xffc49a, 2.0], fill: [0x8898bc, .32], moonPos: [34, 20, -6],
     clear: [.07, .07, .078], mistAmb: [.58, .58, .6], mist: [-.25, .55, .5, .7], sky: [.14, .17, .2], lift: [.024, .024, .03], sat: .86, expo: .96, sprAmb: [.38, .38, .4],
     cover: [0, .55, .3, .5], coverCol: [1, 1, 1], coverP: [.7, .6, 0, 0],
-    wat: [0, .5, .9, 0], watA: [.02, .045, .045], watB: [.16, .22, .2], fall: [0, .8, .9, 0], fallA: [.03, .05, .05], fallB: [.2, .26, .24], spray: 'water',
+    wat: [0, .5, .9, 0], watA: [.02, .045, .045], watB: [.16, .22, .2],
+    depth: { shal: [.15, .25, .19], foam: [.76, .78, .74], k: [1, .9, .45, .5] },   // sông: bãi nông xanh rêu sáng, lòng sông sâu xám lục
+    fall: [0, .8, .9, 0], fallA: [.03, .05, .05], fallB: [.2, .26, .24], spray: 'water',
     relief: [1.0, .3, .7, 0], puddles: 6, ponds: 2, sway: .7, wind: .6, beacon: 0,
     wx: { n: [.04, 0], velA: [.12, .02, .08], swayA: [1.1, .4], sizeA: [.03, .05], colA: [1, 1, 1, 1], alA: [.3, 0, 0], yA: [-.5, 3], velB: [0, 0, 0], swayB: [0, 0], sizeB: [.03, .03], colB: [1, 1, 1, 1], alB: [0, 0, 0], yB: [0, 1], amb: [.5, .5, .52] },
     mobs: {}, early: {}, boss: [], tints: {}, wispHex: 0x80ffc0,

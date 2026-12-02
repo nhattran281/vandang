@@ -164,6 +164,20 @@ void main(){
     float trail = smoothstep(front - 1.5, front, th) * step(th, front) * step(-1.6, th);
     a = band * trail * (1.0 - smoothstep(0.45, 1.0, age));
   }
+  else if (type == 8) {
+    // week 7 item 5: blue lantern flame (58-anhsang). Noise scrolls with uTime (game clock); vCol = intensity, age = flicker (denFlick).
+    float y = p.y * 0.5 + 0.5, t = uTime * 1.9 + seed * 13.0;
+    float n1 = noise(vec2(p.x * 2.2 + seed * 5.0, y * 2.8 - t * 2.6)), n2 = noise(vec2(p.x * 5.0 - seed * 2.0, y * 5.5 - t * 4.3));
+    float x = p.x + (n1 - 0.5) * 0.45 * y + sin(t * 1.3 + seed) * 0.12 * y;
+    float w = mix(0.62, 0.03, pow(y, 0.8)) * (0.85 + 0.3 * age);
+    float body = 1.0 - smoothstep(w * 0.3, w, abs(x));
+    float d = body * (1.1 - y) + (n1 * 0.6 + n2 * 0.4 - 0.5) * (0.22 + 0.5 * y) - smoothstep(0.0, 0.08, 0.08 - y) * 0.5;
+    a = smoothstep(0.1, 0.16, d);
+    vec3 cc = mix(vec3(0.07, 0.22, 1.0), vec3(0.22, 0.62, 1.0), smoothstep(0.24, 0.3, d));
+    cc = mix(cc, vec3(0.7, 0.93, 1.0), smoothstep(0.5, 0.56, d));
+    cc = mix(cc, vec3(1.05, 1.05, 1.05), smoothstep(0.76, 0.82, d));
+    col = cc * vCol.rgb;
+  }
   gl_FragColor = vec4(col * a * vCol.a, 1.0);
 }`;
 const SPR_FRAG_ALPHA = `
@@ -191,7 +205,9 @@ class SpriteBatch {
     if (lit) { uniforms.uLightPos = { value: R.lightPos }; uniforms.uLightCol = { value: R.lightCol }; uniforms.uAmb = { value: new THREE.Vector3(.05, .065, .1) }; }
     const m = new THREE.ShaderMaterial({
       vertexShader: SPR_VERT, fragmentShader: lit ? SPR_FRAG_ALPHA : SPR_FRAG_ADD, uniforms, defines: lit ? { LIT: 1 } : {},
-      transparent: true, depthWrite: false, depthTest: true,
+      // DoubleSide (tuần 7 mục 5): sprite nằm trên đất (ground = 1) quay mặt xuống dưới nên trước đây bị cull, không bao giờ hiện
+      // (quầng sáng đèn lồng, ô sáng Soi, vòng loang kỹ năng). Billboard không đổi.
+      transparent: true, depthWrite: false, depthTest: true, side: THREE.DoubleSide,
       blending: lit ? THREE.NormalBlending : THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation,
     });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = lit ? 3 : 4; this.geo = g;
@@ -343,7 +359,14 @@ function updateFX(dt, t) {
   const rx = Math.cos(CAM.yaw), rz = -Math.sin(CAM.yaw), se = Math.sin(CAM.elev), ce = Math.cos(CAM.elev), ux = -se * Math.sin(CAM.yaw), uy = ce, uz = -se * Math.cos(CAM.yaw);
   for (const f of FX.flames) {
     const on = f.on; if (on <= .01) continue;
-    const s = f.size * (.9 + .1 * on), fl = .88 + .12 * n1(t * 8 + f.seed * 3, f.seed);
+    const s = f.size * (.9 + .1 * on), fl = f.fl || (.88 + .12 * n1(t * 8 + f.seed * 3, f.seed));
+    if (f.type === 8) {   // lửa xanh đèn lồng (58-anhsang): shader riêng, độ chập chờn f.fl dùng chung với đèn điểm + quầng sáng
+      A.push(f.x, f.y - s * .08, f.z, s * (.9 + .1 * fl), s * 1.6 * (.62 + .38 * on) * (.8 + .25 * fl), 0, 1, f.I, f.I, f.I, on, 8, f.seed, fl, 0);
+      const gc = f.gc; A.push(f.x, f.y + s * .5, f.z, s * 4.6, s * 4.6, 0, 0, gc[0], gc[1], gc[2], .22 * f.glow * on * fl, 2, 0, 0, 0);
+      f.acc += dt * (1.6 + 4 * s) * f.embers * on;
+      while (f.acc >= 1) { f.acc -= 1; const ec = f.ec; fxPart(f.x + rr(-.2, .2) * s, f.y + s * rr(.4, 1.1), f.z + rr(-.2, .2) * s, rr(-.2, .2), rr(.6, 1.4), rr(-.2, .2), rr(.5, 1.1), rr(.035, .06), ec[0], ec[1], ec[2], { drag: .4, wob: 1, rise: .2 }); }
+      continue;
+    }
     for (let k = 0; k < f.layers; k++) {
       const kk = k / Math.max(1, f.layers), w = s * (1 - kk * .28) * (.92 + .08 * fl), h = s * (1.55 - kk * .2) * (.75 + .25 * on);
       A.push(f.x + (k ? Math.sin(f.seed * 9 + k * 2.1) * s * .16 : 0), f.y - s * .08, f.z + (k ? Math.cos(f.seed * 5 + k * 1.7) * s * .16 : 0), w, h, 0, 1, f.r * 3.3, f.g * 3.3, f.b * 3.3, on, 1, f.seed + k * 3.7, 0, 0);

@@ -107,10 +107,10 @@ const MEASURE = `(() => { const V = __vd, R = V.R, HUD = V.HUD, k = R.cssW / R.d
     await page.goto('file://' + ROOT + '/index.html#ch=' + ch + '&skip=1&seed=3'); await page.waitForFunction(() => window.__vd && window.__vd.G.play); await page.waitForTimeout(1500);
     const bad = await page.evaluate(() => { const V = window.__vd, S = V.G.map, out = []; for (let y = 0; y < S.h; y++) for (let x = 0; x < S.w; x++) { const [sx, sy] = V.screenOfTile(x, y);
       if (sx < 0 || sy < 0 || sx > V.R.cssW || sy > V.R.cssH) continue; const q = V.pickTile(sx, sy); if (q && q.x === x && q.y === y) continue;
-      if (q && V.Core.tile(S, q.x, q.y).h > V.Core.tile(S, x, y).h) { V.__hidden = (V.__hidden || 0) + 1; continue; }   // ô thấp bị vách cao phía trước che kín ở góc nhìn này: ghi nhận, không tính lỗi chạm
-      out.push([x, y]); } return { out, hidden: V.__hidden || 0 }; });
+      if (q && V.Core.tile(S, q.x, q.y).h > V.Core.tile(S, x, y).h) V.__hidden = (V.__hidden || 0) + 1;   // ô thấp bị sườn cao phía trước che kín: từ tuần 7 mục 4 tính là lỗi (camera tự ngẩng, camElevNeed)
+      out.push([x, y]); } return { out, hidden: V.__hidden || 0, elev: Math.round(V.CAM.elev * 1800 / Math.PI) / 10 }; });
     await ctx.close(); report.push({ view: V.id, state: 'chamo-' + ch, hidden: bad.hidden, bad: bad.out.map(b => 'không chạm được ô ' + b) });
-    console.log(`${bad.out.length ? 'FAIL' : 'ok  '} ${V.id}/chạm mọi ô ${ch}${bad.hidden ? `  (${bad.hidden} ô bị vách che ở góc nhìn này)` : ''}${bad.out.length ? '  ' + JSON.stringify(bad.out.slice(0, 6)) : ''}`);
+    console.log(`${bad.out.length ? 'FAIL' : 'ok  '} ${V.id}/chạm mọi ô ${ch}  camera ${bad.elev}°  ${bad.hidden} ô bị che${bad.out.length ? '  ' + JSON.stringify(bad.out.slice(0, 6)) : ''}`);
   }
   await browser.close();
   fs.writeFileSync(path.join(OUT, 'qa-mobile.json'), JSON.stringify({ lang: LANG, report, errors }, null, 1));

@@ -28,8 +28,27 @@ function updateCamera(dt) {
   else { CAM.x = CAM.sx; CAM.z = CAM.sz; CAM.zoom = damp(CAM.zoom, 1, .7, dt); }
   CAM.y = damp(CAM.y, .4, 1, dt);
   // Màn hình dọc: xoay gần thẳng để chiều dài map (16 ô) chạy theo chiều dọc; màn hình ngang: góc isometric 45° như Cinderwatch.
-  const portrait = R.dw < R.dh; CAM.yaw = portrait ? .22 : PI / 4; CAM.elev = (portrait ? 50 : 38) * PI / 180;
+  // Tuần 7 mục 4: nếu ở góc mặc định có ô bị sườn cao che kín (không chạm được) thì ngẩng camera thêm vừa đủ (camElevNeed, 35-board; tính một lần mỗi map).
+  const portrait = R.dw < R.dh, S = G.map; CAM.yaw = portrait ? .22 : PI / 4;
+  const ek = portrait ? '_elevP' : '_elevL'; if (S && S[ek] === undefined) S[ek] = camElevNeed(S, CAM.yaw, (portrait ? 50 : 38) * PI / 180);
+  CAM.elev = S ? S[ek] : (portrait ? 50 : 38) * PI / 180;
   const lk = window.__vd && window.__vd.lock; if (lk) { CAM.x = lk[0]; CAM.z = lk[1]; CAM.zoom = lk[2] || 1; }
+}
+
+// Nhìn xuyên vật che (tuần 7 mục 4): ô đang chọn và các quân đang hành động (đi, đánh, dùng kỹ năng) — tối đa 4 điểm chân [x, y, z] (toạ độ thế giới).
+// Vách / nhà / sườn cao / cây đứng trước và cao hơn các điểm này được đục lỗ dither trong shader thế giới (cwSee, 10-gfx). Chỉ phần vẽ.
+function seeTargets() {
+  const out = [], P = G.play, seen = new Set(), S = G.map;
+  const add = u => { if (!u || u.hp <= 0 || seen.has(u.uid) || out.length >= 4) return; const v = UNITS.views.find(o => o.u === u); if (!v) return; seen.add(u.uid); out.push([v.x, v.y, v.z]); };
+  if (P) { if (P.battle) { add(P.battle.a); add(P.battle.d); } if (P.cast) { add(P.cast.u); add(P.cast.tg); } if (P.anim) add(P.anim.u); add(P.unit); }
+  if (G.sel && out.length < 4) { const u = Core.unitAt(S, G.sel.x, G.sel.y); if (u && UNITS.views.some(o => o.u === u)) add(u); else { const w = tileWorld(S, G.sel.x, G.sel.y); out.push([w.x, standY(S, G.sel.x, G.sel.y), w.z]); } }
+  return out;
+}
+const _seeV = new THREE.Vector3();
+function updateSee() {
+  const t = G.title || G.intro || G.seeOff ? [] : seeTargets(), m = R.cam.matrixWorldInverse;   // G.seeOff: công cụ chụp so sánh (shot_camera)
+  for (let i = 0; i < t.length; i++) { _seeV.set(t[i][0], t[i][1], t[i][2]).applyMatrix4(m); SH.uSee.value[i].set(_seeV.x, _seeV.y, _seeV.z, t[i][1]); }
+  SH.uSeeN.value = t.length; SH.uSeeUp.value.set(0, 1.9, 0).transformDirection(m).multiplyScalar(1.9);
 }
 
 function camGrab() { if (!CAM.man) { CAM.man = true; CAM.mx = CAM.x; CAM.mz = CAM.z; CAM.mzoom = CAM.zoom; } }
@@ -249,7 +268,7 @@ function frame(now) {
   const raw = (now - _last) / 1000, rdt = Math.min(.05, Math.max(.001, raw)); _last = now; R.frameDt = rdt;
   if (G.paused) updateCamera(rdt); else for (let i = 0; i < G.speed; i++) step(rdt);
   R.fade = Math.min(1, R.fade + rdt * 1.6);
-  applyCamera(); renderFrame(); HUD.draw();
+  applyCamera(); updateSee(); renderFrame(); HUD.draw();
   if (document.hidden || raw > .25) { _acc = 0; _frames = 0; return; }
   _acc += raw; _frames++;
   if (_acc >= 2) { // tự hạ độ phân giải khi máy chậm (giữ từ Cinderwatch)
@@ -310,7 +329,7 @@ function boot() {
   R.canvas.addEventListener('webglcontextrestored', () => location.reload());
   document.addEventListener('visibilitychange', () => { if (!document.hidden) _last = performance.now(); });
   // Móc cho công cụ (tools/cdp.js, tools/record.js): __vd, giữ tên cũ __cw để công cụ Cinderwatch vẫn chạy.
-  window.__vd = window.__cw = { G, R, CAM, UNITS, decoHides, LT, FX, AU, Core, Play, Save, OVL, DATA, Anim, step, pickTile, screenOfTile, selectTile, tapTile, hudAction, HUD, tick(dt, render) { R.frameDt = dt; step(dt); R.fade = 1; applyCamera(); if (render) renderFrame(); HUD.draw(); } };
+  window.__vd = window.__cw = { G, R, CAM, UNITS, decoHides, LT, FX, AU, Core, Play, Save, OVL, DATA, Anim, step, pickTile, screenOfTile, selectTile, tapTile, hudAction, HUD, seeTargets, tick(dt, render) { R.frameDt = dt; step(dt); R.fade = 1; applyCamera(); updateSee(); if (render) renderFrame(); HUD.draw(); } };
   if (HASH.sel) { const [x, y] = HASH.sel.split(',').map(Number); selectTile({ x, y }); }
   if (HASH.ff) { const n = Math.round(+HASH.ff * 30); for (let i = 0; i < n; i++) step(1 / 30); R.fade = 1; }
   if (HASH.cam) window.__vd.lock = HASH.cam.split(',').map(Number);

@@ -24,6 +24,27 @@ function standY(S, x, y) {
   }
 }
 
+// Góc ngẩng camera nhỏ nhất (radian, từ e0 tới tối đa eMax) để MỌI ô chạm được ở hướng nhìn yaw (tuần 7 mục 4):
+// mô phỏng đúng pickTile (90-main) — tia song song (camera trực giao) cắt mặt ô từ cao xuống thấp, mặt đầu tiên rơi đúng ô có cao độ đó là ô được chạm.
+// Ô thấp nằm sau sườn cao (vd Ch.3 cột 8 sau sườn 2 bậc cột 9 ở màn ngang) bị che thì nghiêng camera thêm từng 0,5°.
+function camElevNeed(S, yaw, e0, eMax = 56 * PI / 180) {
+  const lv = [...new Set(S.tiles.map(t => standY(S, t.x, t.y)))].sort((a, b) => b - a), sy = Math.sin(yaw), cy = Math.cos(yaw);
+  const ok = e => {
+    const dx = Math.cos(e) * sy, dz = Math.cos(e) * cy, dy = Math.sin(e);
+    for (const t of S.tiles) {
+      const w = tileWorld(S, t.x, t.y), y0 = standY(S, t.x, t.y);
+      for (const y of lv) {
+        if (y < y0 - 1e-4) break;
+        const k = (y - y0) / dy, p = worldTile(S, w.x + dx * k, w.z + dz * k);
+        if (Core.inside(S, p.x, p.y) && Math.abs(standY(S, p.x, p.y) - y) < 1e-4) { if (p.x !== t.x || p.y !== t.y) return false; break; }
+      }
+    }
+    return true;
+  };
+  for (let e = e0; e < eMax; e += .5 * PI / 180) if (ok(e)) return e;
+  return eMax;
+}
+
 function buildGridBoard(S, seed) {
   const bio = BIOMES.find(b => b.key === S.biome) || BIOMES[0]; applyBiomePalette(bio);
   soupRng = makeRng(seed * 131 + 5); const rng = makeRng(seed * 9176 + 11);

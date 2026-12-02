@@ -122,6 +122,10 @@ const SH = {
   uSky: { value: new THREE.Color(0.012, 0.022, 0.045) }, uWind: { value: 1 },
   uCover: { value: new THREE.Vector4(0, 0.55, 0.3, 0.5) }, uCoverCol: { value: new THREE.Vector3(1, 1, 1) }, uCoverP: { value: new THREE.Vector4(0.7, 0.6, 0.0, 0.0) },
   uWat: { value: new THREE.Vector4(0, 1, 1, 0) }, uWatA: { value: new THREE.Vector3(0.012, 0.02, 0.03) }, uWatB: { value: new THREE.Vector3(0.3, 0.4, 0.5) },
+  // Vân Đăng tuần 7 mục 4 — nhìn xuyên vật che: tối đa 4 mục tiêu (ô đang chọn, quân đang đi/đánh). uSee[i] = (x, y, z trong không gian camera, cao độ thế giới);
+  // uSeeUp = vector "lên trên" (chiều cao một quân) trong không gian camera; uSeeN = số mục tiêu. Đất / vách / nhà / cây (world, deco) cao hơn mục tiêu
+  // và gần camera hơn nó, nằm trong dải bao quanh mục tiêu trên màn hình thì bị đục lỗ theo mẫu dither (giữ vật liệu đục, không cần sắp xếp trong suốt, giữ bóng đổ).
+  uSee: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] }, uSeeUp: { value: new THREE.Vector3(0, 1.9, 0) }, uSeeN: { value: 0 },
 };
 
 function litMaterial(kind, params = {}) {
@@ -130,6 +134,7 @@ function litMaterial(kind, params = {}) {
   mat.customProgramCacheKey = () => 'cw-' + kind;
   mat.onBeforeCompile = sh => {
     sh.uniforms.uTime = SH.uTime; sh.uniforms.uTexA = SH.uTexA; sh.uniforms.uTexH = SH.uTexH; sh.uniforms.uBump = SH.uBump; sh.uniforms.uSky = SH.uSky; sh.uniforms.uWind = SH.uWind;
+    if (world) { sh.uniforms.uSee = SH.uSee; sh.uniforms.uSeeUp = SH.uSeeUp; sh.uniforms.uSeeN = SH.uSeeN; }
     sh.uniforms.uCover = SH.uCover; sh.uniforms.uCoverCol = SH.uCoverCol; sh.uniforms.uCoverP = SH.uCoverP; sh.uniforms.uWat = SH.uWat; sh.uniforms.uWatA = SH.uWatA; sh.uniforms.uWatB = SH.uWatB;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
@@ -153,7 +158,21 @@ precision highp sampler2DArray;
 uniform sampler2DArray uTexA; uniform sampler2DArray uTexH; uniform float uBump; uniform float uTime; uniform vec3 uSky;
 uniform vec4 uCover; uniform vec3 uCoverCol; uniform vec4 uCoverP; uniform vec4 uWat; uniform vec3 uWatA; uniform vec3 uWatB;
 varying vec4 vSurf; varying vec2 vTuv;
-${world ? 'varying vec3 vWpos;' : ''}
+${world ? `varying vec3 vWpos; uniform vec4 uSee[4]; uniform vec3 uSeeUp; uniform float uSeeN;
+const float cwBay[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+// Độ "trong suốt" 0–1 của mảnh tại điểm camera fv (cao độ thế giới wy) so với các mục tiêu nhìn xuyên.
+float cwSee(vec3 fv, float wy) {
+  float a = 0.0;
+  for (int i = 0; i < 4; i++) {
+    if (float(i) >= uSeeN) break;
+    vec4 t = uSee[i];
+    if (fv.z < t.z + 0.5 || wy < t.w + 0.3) continue;   // chỉ vật ở trước mục tiêu (gần camera hơn) và cao hơn chân mục tiêu
+    vec2 ab = uSeeUp.xy, ap = fv.xy - t.xy; float h = clamp(dot(ap, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0);
+    float d = length(ap - ab * h);
+    a = max(a, smoothstep(1.55, 0.95, d));
+  }
+  return a;
+}` : ''}
 ${inst ? 'varying float vFlash;' : ''}
 vec3 cwBump(vec3 P, vec3 N, float dBx, float dBy, float sc) {
   vec3 dPdx = dFdx(P), dPdy = dFdy(P);
@@ -172,6 +191,7 @@ float cwRipple(vec2 p, float t, float flow) {
   return a * 1.0 + b * 0.9 + c * 0.15;
 }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
+${world ? `if (uSeeN > 0.5) { float sa = cwSee(-vViewPosition, vWpos.y) * 0.82; ivec2 bq = ivec2(mod(gl_FragCoord.xy, 4.0)); if (sa > (cwBay[bq.y * 4 + bq.x] + 0.5) / 16.0) discard; }` : ''}
 float cwL = floor(vSurf.x + 0.5);
 ${water ? `vec4 cwT = vec4(0.5);
 float wMask = 0.0, wHeat = 0.0, wFlow = uTime * uWat.y;

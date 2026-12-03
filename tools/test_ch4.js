@@ -157,7 +157,8 @@ t('Ngạ quỷ viện binh từ miếu: lượt 2, 4, 6 (cuối lượt địch)
 
 // ---------- AI vs AI ----------
 // Như test_chapter.js (sim) + viện binh cuối lượt mỗi phe (như Play.startPhase) + Nói chuyện. Quân ta: Mèo mo_ruong, Sư Không chữa trị (mẫu), còn lại Tới đích.
-function sim(seed) {
+function sim(seed, lordsLast) {   // lordsLast (tuần 10 mục 0): thứ tự như bot_play — quân thường trước, Đăng/Linh sau cùng
+  const coh = [];
   const C = Save.newCampaign(DATA, { mode: 'casual', seed }); C.chapter = CH4;
   const r = Save.startChapter(C, DATA), S = r.S, rng = Core.rng(r.seed), log = [], st = { recruit: 0, reinf: 0, rblock: 0, open: { ta: 0, dich: 0 }, escape: 0, skill: {}, cured: 0 };
   for (const u of S.units) if (u.side === 'ta' && !DATA.units.templates[u.tpl].ai) u.ai = { type: 'toi_dich' };
@@ -167,6 +168,7 @@ function sim(seed) {
     Core.envPhaseStart(S, side, DATA); Core.statusPhaseStart(S, side); Core.fogExplore(S, DATA);
     if ((out = Core.outcome(S))) break loop;
     const queue = S.units.filter(o => o.side === side);
+    if (lordsLast && side === 'ta') queue.sort((a, b) => (Core.isLord(a) - Core.isLord(b)) || a.uid - b.uid);
     while (queue.length) {
       const u = queue.shift();
       if (u.hp <= 0 || u.done || u.side !== side) continue;
@@ -174,6 +176,10 @@ function sim(seed) {
       if (p.wake) u.awake = true;
       // Sương (như Play): đi đụng quân chưa thấy thì dừng ô trống trước đó và bỏ hành động.
       const w = Core.walkPath(S, u, p.path), end = w.path[w.path.length - 1]; if (w.ambush != null) { p.action = null; st.ambush = (st.ambush || 0) + 1; }
+      // Giữ đội hình (tuần 10 mục 0): Đăng/Linh đi khỏi ô thì ô mới phải cách một đồng đội thường ≤ 2 ô, trừ khi lùi xa mọi địch.
+      if (u.side === 'ta' && Core.isLord(u) && (end[0] !== u.x || end[1] !== u.y)) { const mates = S.units.filter(o => o.hp > 0 && o.side === 'ta' && !Core.isLord(o));
+        const foe = (x, y) => Math.min(...S.units.filter(o => o.hp > 0 && o.side === 'dich').map(o => Math.abs(o.x - x) + Math.abs(o.y - y)));
+        if (mates.length && !mates.some(o => Math.abs(o.x - end[0]) + Math.abs(o.y - end[1]) <= 2) && foe(end[0], end[1]) <= foe(u.x, u.y)) coh.push([S.turn, u.tpl, end]); }   // ra khỏi đội hình chỉ để lùi xa địch
       u.x = end[0]; u.y = end[1]; u.done = true;
       const a = p.action, res = a ? Core.aiAct(S, u, a, DATA, { rng, mode: S.mode }) : null;
       if (a) assert.ok(res.ok, `seed ${seed}: ${a.type} lỗi ${res.error}`);
@@ -191,7 +197,7 @@ function sim(seed) {
     for (const e of Core.reinforce(S, side, DATA)) { if (e.kind === 'reinforce') st.reinf++; if (e.kind === 'rblock') st.rblock++; }
   }
   const stolen = S.chests.filter(c => c.takenBy && c.takenBy.side !== 'ta' && S.units.some(u => u.uid === c.takenBy.uid && u.escaped && (u.loot || []).includes(c.item))).length;
-  return { result: out ? (out.win ? 'ta' : 'dich') : 'hoa', type: out && out.type, turns: Math.min(S.turn, 30), kept: S.chests.length - stolen, st, log,
+  return { result: out ? (out.win ? 'ta' : 'dich') : 'hoa', type: out && out.type, turns: Math.min(S.turn, 30), kept: S.chests.length - stolen, st, log, coh,
     fallen: S.units.filter(u => u.hp <= 0 && !u.escaped).map(u => u.tpl + ':' + u.side) };
 }
 t('AI vs AI Ch.4: tất định theo seed (cùng seed → cùng nhật ký)', () => { eq(sim(7).log, sim(7).log); eq(sim(11).st, sim(11).st); });
@@ -212,6 +218,36 @@ t('AI vs AI 100 trận trên Ch.4: không lỗi; in tỷ lệ thắng, số lư�
   console.log('   chiêu mộ Sư Không:', rec, '/ 100 · Ngạ quỷ viện binh tới:', reinf, '· đợt bị chặn ở miếu:', rblock, '· trạng thái được giải:', cured);
   console.log('   kỹ năng đã dùng:', JSON.stringify(sk), '· bị chặn trong sương:', amb);
   assert.ok(T.ta + T.dich + T.hoa === 100);
+});
+
+// ---------- Tuần 10 mục 0: bot Ch.4 thua lượt 2 (Đăng bị đèn giả Ma trơi dụ đi một mình trong sương) ----------
+t('Đăng/Linh trong sương giữ đội hình: lượt 1 Ch.4 seed 42 (thứ tự bot) Đăng không vượt lên một mình; ô dừng cách đồng đội thường ≤ 2', () => {
+  const C = Save.newCampaign(DATA, { seed: 42 }); C.chapter = CH4; const st = Save.begin(Save.envChapter(C), DATA), S = st.S;
+  Core.fogExplore(S, DATA); S.phase = 'ta';
+  for (const u of S.units.filter(o => o.side === 'ta' && !Core.isLord(o))) u.done = true;   // đồng đội đứng yên ở ô xuất phát
+  const d = byTpl(S, 'dang'); d.ai = { type: 'toi_dich' };
+  const p = Core.planTurn(S, d, DATA);
+  assert.ok(S.units.some(o => o.side === 'ta' && !Core.isLord(o) && Math.abs(o.x - p.x) + Math.abs(o.y - p.y) <= 2), `Đăng tới (${p.x},${p.y}) xa đội`);
+  // Không sương (Ch.3): luật không áp — Đăng vẫn đi xa được như cũ.
+  const S3 = clone(S); S3.rules = Object.assign({}, S3.rules, { fog: false });
+  const p3 = Core.planTurn(S3, S3.units.find(o => o.tpl === 'dang'), DATA);
+  assert.ok(Math.abs(p3.x - d.x) + Math.abs(p3.y - d.y) >= Math.abs(p.x - d.x) + Math.abs(p.y - d.y), 'không sương: không bị bó');
+});
+t('Đăng/Linh trong sương không đánh từ ô mà phản đòn tối đa + các địch đã biết cùng trúng đủ hạ', () => {
+  const { S } = ch4(); only(S, ['dang', 'tran', 'vien_chi_huy']); Core.fogExplore(S, DATA); S.phase = 'ta';
+  const d = byTpl(S, 'dang'), tr = byTpl(S, 'tran'), b = byTpl(S, 'vien_chi_huy');
+  Object.assign(d, { x: 5, y: 6, hp: 8 }); Object.assign(tr, { x: 5, y: 7, done: true }); Object.assign(b, { x: 5, y: 3, home: [5, 3] });
+  d.ai = { type: 'toi_dich' };
+  const p = Core.planTurn(S, d, DATA);
+  assert.ok(!(p.action && p.action.type === 'attack' && p.action.target === b.uid), 'Đăng 8 HP không lao vào đánh chỉ huy');
+  // Máu thấp, có ô lùi an toàn (xa chỉ huy, ngoài tầm): Đăng được rời đội hình để lùi, không đứng chờ chết.
+  const back = Core.planTurn(S, d, DATA);
+  assert.ok(Math.abs(back.x - b.x) + Math.abs(back.y - b.y) >= Math.abs(d.x - b.x) + Math.abs(d.y - b.y), `Đăng 8 HP không tiến lại gần chỉ huy (${back.x},${back.y})`);
+});
+t('AI vs AI Ch.4 theo thứ tự bot (Đăng/Linh đi sau cùng), seed 1–30 + 42: thắng hết, Đăng/Linh chỉ rời đội hình để lùi xa địch', () => {
+  const lost = [], bad = [];
+  for (const s of [...Array(30).keys()].map(i => i + 1).concat(42)) { const r = sim(s, true); if (r.result !== 'ta') lost.push(s + ':' + r.type); if (r.coh.length) bad.push(s + ':' + JSON.stringify(r.coh[0])); }
+  eq(bad, [], 'ra khỏi đội hình'); eq(lost, [], 'thua');
 });
 
 console.log(n + ' bài kiểm thử đạt');

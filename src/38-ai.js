@@ -25,7 +25,7 @@
 // Tất định: không dùng RNG; duyệt ô theo chỉ số tăng dần, quân theo thứ tự S.units, vũ khí theo thứ tự túi; hòa điểm giữ nước gặp trước.
 Object.assign(Core, (() => {
   const DEF = { weights: { flood: 3, chain: 1, damage: 1, kill: 15, counter: 1, death: 25, tile: .5, skillCost: 2, heal: 1, low: 2, guard: 1, lordTile: 3, lordDeath: 4, wake: 12, dot: .5, push: 1, stun: 4, shield: 1, debuff: 1, charm: 1, buff: 1, extra: 1,
-    pull: 6, keo: 4, tiepSuc: 2, sleep: 6, reveal: 3, scout: .25, lure: 3, lureSeen: 4, lureFar: .25, cure: 8 }, minScore: 0 };
+    pull: 6, keo: 4, tiepSuc: 2, sleep: 6, reveal: 3, scout: .25, lure: 3, lureSeen: 4, lureFar: .25, cure: 8, cohesion: 2 }, minScore: 0 };
   // Hành vi gắn theo đơn vị (GDD 4) và tham số mặc định; data/ai.json → behaviors ghi đè, u.ai (mẫu / roster) ghi đè tiếp.
   const BEHAVIORS = {
     lao_vao: {},                         // Lao vào: chấm điểm đầy đủ, không có nước đánh thì tiến về địch
@@ -286,7 +286,26 @@ Object.assign(Core, (() => {
     // Tuần 9 mục 4 (Ch.5): còn tháp chưa thắp thì người thắp GIỮ MÌNH — chỉ đánh / dùng kỹ năng từ ô không bị đe dọa (rủi ro ô đứng 0).
     //   Đăng (lord không thắp) chỉ đánh từ ô có rủi ro dưới nửa HP hiện có — hộ tống thay vì xông lên (AI vs AI Ch.5: Đăng ngã 27/100 khi chưa có luật này).
     const escort = u.side === 'ta' && !charm && Core.towersOpen && Core.towersOpen(S).length > 0 && S.goal && S.goal.win.some(c => c.type === 'light');
-    const keeper = escort && !!u.thap, lordCap = escort && !u.thap && isLord(u) ? u.hp / 2 : Infinity;
+    const keeper = escort && !!u.thap;
+    // Tuần 10 mục 0 (sương): Đăng/Linh không biết quân ẩn trong sương → rủi ro ô đứng tính thiếu. GIỮ ĐỘI HÌNH: chỉ dừng ở ô cách
+    //   một đồng đội không phải Đăng/Linh ≤ cohesion ô (vị trí hiện tại của đồng đội), và chỉ đánh từ ô rủi ro < ½ HP như hộ tống tháp.
+    //   Chương thắp tháp (escort) không áp — đã có luật hộ tống riêng (áp vào Ch.5 thì Linh ngã 19 → 45/100). Không còn đồng đội nào thì không áp. (Bot Ch.4 seed 42: Đăng bị đèn giả hút lên (3,4) một mình, ngã lượt 2.)
+    //   Thêm: không dừng ở ô mà các địch đã biết với tới, nếu CÙNG TRÚNG hết (không chí mạng, kể cả đánh đôi), đủ hạ Đăng/Linh (rủi ro kỳ vọng
+    //   che mất ca xấu: bot Ch.4 seed 2, Đăng 14 HP đứng ô rủi ro kỳ vọng 4,1 → chỉ huy 12 + cung 6 = ngã).
+    const pack = grid && lord && !escort ? allies.filter(o => !isLord(o)) : [];
+    const worstCache = new Map();
+    const worst = (x, y) => { const k = y * S.w + x; if (worstCache.has(k)) return worstCache.get(k);
+      let s = 0; for (const t of threats) { const c = t.cover.get(k); if (!c) continue;
+        const fc = withWeapon(t.o, c[0], () => Core.forecast(t.o, u, { distance: c[1], defTerrain: Core.terrainOf(S, x, y, data), atkH: c[2], defH: Core.heightAt(S, x, y), noCounter: true }));
+        if (fc.attacker.canAttack && fc.attacker.trueHit > 0) s += fc.attacker.dmg * (fc.attacker.doubles ? 2 : 1); }
+      worstCache.set(k, s); return s; };
+    //   Ngoại lệ: ô LÙI (xa mọi địch đã biết hơn ô đang đứng, không lại gần nguồn sáng hút nào) mà ca xấu = 0 → Đăng/Linh máu thấp rút được về sau.
+    const knownFoes = pack.length ? S.units.filter(o => o.hp > 0 && hostile(u, o) && known(o)) : [], lures = pack.length ? Core.attractors(S, u.side) : [];
+    const nearFoe = (x, y) => Math.min(...knownFoes.map(o => dist(x, y, o.x, o.y)));
+    const retreat = (x, y) => knownFoes.length > 0 && nearFoe(x, y) > nearFoe(u.x, u.y) && worst(x, y) === 0 && lures.every(([lx, ly]) => dist(x, y, lx, ly) >= dist(u.x, u.y, lx, ly));
+    const cohesive = ([x, y]) => !pack.length || (x === u.x && y === u.y) || (pack.some(o => dist(x, y, o.x, o.y) <= (W.cohesion || 2)) && worst(x, y) < u.hp) || retreat(x, y);
+    if (pack.length) stops = stops.filter(cohesive);
+    const lordCap = (escort && !u.thap && isLord(u)) || pack.length ? u.hp / 2 : Infinity;
     if (keeper) {
       const p = lighter(S, u, R, stops, plan, (x, y) => tileRisk(x, y, null, 0) < u.hp * .6);   // tuần 9 mục 4: rủi ro < 60% HP (trước: < HP) — Ch.5 Linh ngã 25/100
       if (p) return p;
@@ -304,6 +323,8 @@ Object.assign(Core, (() => {
         wpns.forEach(w => {
           const fc = withWeapon(u, w, () => Core.forecast(u, tg, { distance: d, atkTerrain: tT, defTerrain: gT, atkH: tH, defH: gH }));
           if (!fc.attacker.canAttack) return;
+          // Đăng/Linh trong sương (tuần 10 mục 0): phản đòn tối đa + ca xấu của ô đứng đủ hạ thì không đánh từ ô này.
+          if (pack.length && worst(x, y) + (fc.defender.canCounter ? fc.defender.dmg * (fc.defender.doubles ? 2 : 1) : 0) >= u.hp) return;
           const s = score(fc, tg, x, y, 0, true);
           consider({ type: 'attack', target: tg.uid, x, y, weapon: w.id, slot: u.inventory ? u.inventory.indexOf(w) : -1, score: s.score, parts: s.parts });
         });
@@ -410,6 +431,13 @@ Object.assign(Core, (() => {
       if (grid && !foes.length && wpns.length && !charm) fb = seekLight() || fb;
       // Đăng/Linh: ô tiến tới có rủi ro thì lùi về ô an toàn nhất (hòa thì ô tiến tới, rồi ô hiện tại).
       if (lord && risk0(fb) > 0) fb = safest([fb, ...withHere(stops)]);
+    }
+    // Giữ đội hình trong sương (tuần 10 mục 0): ô dự phòng của Đăng/Linh ngoài đội hình (đèn hút, tiến về đích…) → ô trong đội hình
+    //   gần ô đó nhất (hòa thì ô rủi ro thấp hơn, rồi ô gặp trước), không tệ hơn ô đang đứng về rủi ro thì mới đi.
+    if (pack.length && !cohesive(fb)) {
+      const ok = withHere(stops), d = p => dist(p[0], p[1], fb[0], fb[1]);
+      const pick = ok.reduce((b, p) => d(p) < d(b) || (d(p) === d(b) && risk0(p) < risk0(b)) ? p : b);
+      fb = risk0(pick) <= risk0(here) ? pick : safest(ok);
     }
     // Tiến về ô kề nguồn sáng hút gần nhất (Core.attractors); không có / đã tới → null.
     // Phe ta (AI vs AI / demo) không còn ánh sáng nào để theo thì đi dò ô chưa khám phá gần nhất (S.explored).

@@ -3,10 +3,10 @@
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const ROOT = path.dirname(__dirname);
 const src = f => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8');
-const { Core, Play, Save } = vm.runInNewContext(['34-core.js', '35-status.js', '35-suong.js', '35-thap.js', '35-thap.js', '36-combat.js', '36-play.js', '37-skills.js', '38-ai.js', '39-level.js', '39-save.js'].map(src).join('\n') + '\n({ Core, Play, Save })', {});
+const { Core, Play, Save } = vm.runInNewContext(['34-core.js', '35-status.js', '35-suong.js', '35-thap.js', '35-thap.js', '36-combat.js', '36-play.js', '37-skills.js', '37-items.js', '38-ai.js', '39-level.js', '39-save.js'].map(src).join('\n') + '\n({ Core, Play, Save })', {});
 const eq = (a, b, m) => assert.strictEqual(JSON.stringify(a), JSON.stringify(b), m);
 const rd = p => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
-const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), status: rd('data/status.json'), ai: rd('data/ai.json'), maps: {} };
+const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), status: rd('data/status.json'), ai: rd('data/ai.json'), items: rd('data/items.json'), maps: {} };
 // Chiến dịch thử 2 chương trên map thử (chapters.json thật bắt đầu từ Ch.1, kiểm ở test_chapter.js).
 DATA.chapters = { chapters: [{ id: 'thu', map: 'thu', win: 'rout' }, { id: 'hanhvi', map: 'hanhvi', win: 'rout' }] };
 for (const f of fs.readdirSync(path.join(ROOT, 'data/maps'))) if (f.endsWith('.json')) { const m = rd('data/maps/' + f); DATA.maps[m.id] = m; }
@@ -79,10 +79,10 @@ t('qua chương giữ cấp, EXP, chỉ số, hạng, điểm vũ khí, túi (đ
   d.lv = 4; d.exp = 37; d.stats.str += 3; d.hp = 2; d.ranks.kiem = 'A'; d.wexp.kiem = 85; d.res = {};
   const w = Core.makeWeapon(Object.keys(DATA.weapons.items).find(id => DATA.weapons.items[id].uses), DATA); w.uses = 3; d.inventory.push(w);
   tr.hp = 0; tr.retreated = true;   // Casual: rút lui
-  li.loot = ['thuoc_nho'];
+  li.loot = ['thuoc'];
   const C2 = Save.finishChapter(C, S, DATA);
   assert.strictEqual(C.chapter, 0, 'không sửa C cũ'); eq([C2.chapter, C2.done, C2.party.length], [1, false, 3]);
-  eq(C2.convoy, ['thuoc_nho']);
+  eq(C2.convoy, ['thuoc']);
   const { S: S2 } = Save.startChapter(C2, DATA), d2 = byTpl(S2, 'dang');
   eq([d2.lv, d2.exp, d2.stats, d2.ranks.kiem, d2.wexp.kiem], [4, 37, d.stats, 'A', 85]);
   assert.strictEqual(d2.hp, d2.stats.hp); eq(d2.res, d2.resMax);
@@ -99,7 +99,7 @@ t('Classic: quân chết không ra trận chương sau, vẫn ghi trong đội (
 t('rương giữ được = không bị đạo tặc mang thoát; số đèn lồng = tổng qua các chương; hết chương cuối thì done', () => {
   let { C, S } = fresh('casual');
   C = Save.finishChapter(C, S, DATA);                                   // map thu: 1 rương, còn nguyên → giữ 1
-  eq(C.record[0], { chapter: 'thu', turns: 1, chests: 1, kept: 1, villages: 0 });
+  eq(C.record[0], { chapter: 'thu', turns: 1, chests: 1, kept: 1, villages: 0, money: 0 });
   S = Save.startChapter(C, DATA).S;                                     // map hanhvi: 2 rương, đạo tặc lấy 1 và thoát
   const th = byTpl(S, 'vien_tac'); S.chests[0].open = true; S.chests[0].takenBy = { uid: th.uid, side: 'dich' }; th.escaped = true; th.hp = 0;
   C = Save.finishChapter(C, S, DATA);

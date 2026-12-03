@@ -110,6 +110,7 @@ Object.assign(Core, (() => {
   //   action: null (chỉ đi / chờ) hoặc
   //     { type:'attack', target, x, y, weapon (id), slot (chỉ số trong túi), score, parts }
   //     { type:'skill',  target, x, y, skill, tx, ty, score, parts }    (tx,ty = ô mục tiêu kỹ năng; gồm cả kỹ năng hồi máu)
+  //     { type:'item', target, x, y, item, tx, ty, score, parts }  (dùng vật phẩm — Thuốc / Nước gừng, tuần 9 mục 3, 37-items; Đuốc AI chưa dùng)
   //     { type:'open', x, y }  (mở rương ở ô x,y — Core.openChest)   { type:'escape' }  (rời map ở ô thoát — Core.escape)
   //   parts: { dealt, kill, taken, die, risk, guard?, heal? } để soi / chỉnh trọng số.
   //   wake: true khi quân 'cho_tam' bị đánh thức lượt này — bên chạy kế hoạch đặt u.awake = true (từ đó như Lao vào).
@@ -283,7 +284,10 @@ Object.assign(Core, (() => {
       if (p) return p;
     }
     let best = null, canHit = false;
-    const consider = o => { if (o.type !== 'skill' || (o.parts.heal == null && o.parts.support == null)) canHit = true; if (!best || o.score > best.score) best = o; };
+    const consider = o => { if (o.type !== 'item' && (o.type !== 'skill' || (o.parts.heal == null && o.parts.support == null))) canHit = true; if (!best || o.score > best.score) best = o; };
+    // Vật phẩm (tuần 9 mục 3): Thuốc (heal) / Nước gừng (cure) trong túi u.items; mỗi loại một lần. Không dùng khi bị Mê hoặc.
+    const ITEM_ST = (data.status && data.status.statuses) || {};
+    const useItems = charm || !Core.itemTargets ? [] : (u.items || []).filter((id, i, L) => L.indexOf(id) === i && Core.itemDef(id, data) && Core.itemDef(id, data).target === 'ally');
     for (const [x, y] of stops) {
       if (!allowed([x, y])) continue;
       const tT = Core.terrainOf(S, x, y, data), tH = Core.heightAt(S, x, y);
@@ -320,6 +324,19 @@ Object.assign(Core, (() => {
           const val = W.heal * amt * (1 + W.low * (1 - o.hp / o.stats.hp)) * (isLord(o) ? W.lordTile : 1);
           consider({ type: 'skill', target: o.uid, x, y, skill: id, tx: t.x, ty: t.y, score: val - wTile * risk - W.skillCost * cost,
             parts: { heal: amt, risk, dealt: 0, kill: 0, taken: 0, die: 0 } });
+        }
+      });
+      // Vật phẩm (tuần 9 mục 3): Thuốc = heal × HP hồi × (1 + low × tỷ lệ máu đã mất) (Đăng/Linh ×lordTile) · Nước gừng = cure × trạng thái giải được
+      //   (Ngủ / Mê hoặc / Trói như Tịnh Tâm; còn lại ×0,3) — trừ tile × rủi ro ô đứng + item (món dùng 1 lần, không phí vào vết xước).
+      for (const id of useItems) withPos(u, x, y, () => {
+        for (const t of Core.itemTargets(S, u, id, data)) {
+          const f = Core.itemForecast(S, u, id, t.x, t.y, data), o = t.unit, risk = tileRisk(x, y, null, 0);
+          let val = 0;
+          if (f.heal) val += W.heal * f.heal * (1 + W.low * (1 - o.hp / o.stats.hp)) * mult(o);
+          for (const c of f.cure || []) val += W.cure * (ITEM_ST[c] && (ITEM_ST[c].noAct || ITEM_ST[c].charm) ? 1 : ITEM_ST[c] && ITEM_ST[c].noMove ? .5 : .3) * mult(o);
+          if (!(val > 0)) continue;
+          consider({ type: 'item', target: o.uid, x, y, item: id, tx: t.x, ty: t.y, score: val - wTile * risk - (W.item | 0),
+            parts: { heal: f.heal || 0, cure: (f.cure || []).length, risk, dealt: 0, kill: 0, taken: 0, die: 0 } });
         }
       });
       // Kỹ năng hỗ trợ (tuần 8 mục 2): chấm theo kết quả thật (pushPreview, chỉ số tạm đặt thử, planTurn của người được hát) − rủi ro ô đứng − chi phí.
@@ -506,7 +523,8 @@ Object.assign(Core, (() => {
   // ctx: { rng | seed, mode }. Trả về { ok, combat?, effects?, growth?, item?, loot?, error? } — combat là kết quả Core.fight để phát lại; growth: EXP/lên cấp/hạng vũ khí (39-level).
   function aiAct(S, u, a, data, ctx) {
     if (!a || u.hp <= 0) return { ok: false, error: 'không có hành động' };
-    if (a.type === 'open') return Core.openChest(S, u, a.x, a.y);
+    if (a.type === 'open') return Core.openChest(S, u, a.x, a.y, data);   // Mèo (phe ta) cất vật phẩm vào túi (tuần 9 mục 3)
+    if (a.type === 'item') return Core.useItem(S, u, a.item, a.tx, a.ty, data);   // Thuốc / Nước gừng (tuần 9 mục 3)
     if (a.type === 'escape') return Core.escape(S, u);
     if (a.type === 'talk') return Core.talk(S, u, a.x, a.y, data);   // chiêu mộ (tuần 9)
     if (a.type === 'light') return Core.lightTower(S, u);              // Thắp tháp (tuần 9 mục 2)

@@ -6,7 +6,7 @@
 const fs = require('fs'), path = require('path'), assert = require('assert'), vm = require('vm');
 const ROOT = path.dirname(__dirname), src = f => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8');
 const rd = p => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
-const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), ai: rd('data/ai.json'), maps: {} };
+const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), ai: rd('data/ai.json'), items: rd('data/items.json'), maps: {} };
 for (const f of fs.readdirSync(path.join(ROOT, 'data/maps'))) if (f.endsWith('.json')) { const m = rd('data/maps/' + f); DATA.maps[m.id] = m; }
 let n = 0; const t = (name, f) => { f(); n++; console.log('ok', name); };
 const AS = src('58-anhsang.js'), FXS = src('40-fx.js'), SK = src('57-skillfx.js'), UN = src('55-units.js'), BIO = src('29-biome.js'), GFX = src('10-gfx.js');
@@ -67,7 +67,7 @@ t('đom đóm của Linh: Points vàng ấm, luôn bay quanh (không phụ thu�
 });
 t('sprite nằm trên đất (ground) không bị cull: lô sprite DoubleSide', () => { assert.ok(/side: THREE\.DoubleSide/.test(FXS.slice(FXS.indexOf('class SpriteBatch')))); });
 t('logic (34–39) không đụng ánh sáng / nước / đom đóm', () => {
-  for (const f of ['34-core.js', '35-status.js', '35-suong.js', '35-thap.js', '35-thap.js', '36-combat.js', '36-play.js', '37-skills.js', '38-ai.js', '39-level.js', '39-save.js'])
+  for (const f of ['34-core.js', '35-status.js', '35-suong.js', '35-thap.js', '35-thap.js', '36-combat.js', '36-play.js', '37-skills.js', '37-items.js', '38-ai.js', '39-level.js', '39-save.js'])
     for (const w of ['denFlick', 'DOMDOM', 'waterDepth', 'uWD', 'domDom']) assert.ok(!src(f).includes(w), f + ' ' + w);
 });
 console.log(n + ' bài kiểm thử đạt');

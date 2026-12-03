@@ -2,10 +2,10 @@
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const ROOT = path.dirname(__dirname);
 const rd = p => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
-const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), status: rd('data/status.json'), ai: rd('data/ai.json'), maps: {} };
+const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), status: rd('data/status.json'), ai: rd('data/ai.json'), items: rd('data/items.json'), maps: {} };
 for (const f of fs.readdirSync(path.join(ROOT, 'data/maps'))) if (f.endsWith('.json')) { const m = rd('data/maps/' + f); DATA.maps[m.id] = m; }
 const src = f => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8');
-const { Core, Play } = vm.runInNewContext(src('34-core.js') + '\n' + src('35-status.js') + '\n' + src('35-suong.js') + '\n' + src('36-combat.js') + '\n' + src('36-play.js') + '\n' + src('37-skills.js') + '\n' + src('38-ai.js') + '\n' + src('39-level.js') + '\n({ Core, Play })', {});
+const { Core, Play } = vm.runInNewContext(src('34-core.js') + '\n' + src('35-status.js') + '\n' + src('35-suong.js') + '\n' + src('36-combat.js') + '\n' + src('36-play.js') + '\n' + src('37-skills.js') + '\n' + src('37-items.js') + '\n' + src('38-ai.js') + '\n' + src('39-level.js') + '\n({ Core, Play })', {});
 const eq = (a, b) => assert.strictEqual(JSON.stringify(a), JSON.stringify(b)); // mảng từ vm khác realm nên so qua JSON
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
 
@@ -76,7 +76,7 @@ t('NPC chặn cả ta lẫn địch; rương chặn quân đi đất, quân bay 
   const M = mk(['.....']); const me = put(M, 0, 0, { mov: 4 }); put(M, 2, 0, { side: 'npc' });
   assert.ok(!has(Core.reachable(M, me, DATA), 3, 0));
   M.units[0].side = 'dich'; assert.ok(!has(Core.reachable(M, me, DATA), 3, 0));
-  M.units.length = 0; M.chests.push({ x: 2, y: 0, item: 'thuoc_nho', open: false });
+  M.units.length = 0; M.chests.push({ x: 2, y: 0, item: 'thuoc', open: false });
   assert.ok(!has(Core.reachable(M, put(M, 0, 0, { mov: 4 }), DATA), 2, 0));
   M.units.length = 0; const R = Core.reachable(M, put(M, 0, 0, { mov: 4, mt: 'bay' }), DATA);
   assert.ok(has(R, 3, 0) && has(R, 2, 0)); assert.ok(!Core.canStopAt(R, 2, 0));

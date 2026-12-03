@@ -5,7 +5,11 @@
 //   { v, kind:'campaign', mode:'casual'|'classic', seed, chapter (chỉ số chương sắp chơi), done,
 //     party: [{ tpl, lv, exp, stats, ranks, wexp, inventory:[{id, uses?}], slot, status:'ok'|'dead', cls?, tier? }],   cls/tier: đã thăng class (tuần 8 mục 5)
 //     convoy: [id món đồ quân ta lấy từ rương], record: [{ chapter, turns, chests, kept, villages }],
-//     story?: ['<chương>:thap:x,y' | '<chương>:promote:<tpl>:<class>'] — mốc cốt truyện trong trận (tuần 9 mục 2: thắp tháp, Linh thăng Đèn Thiêng) }
+//     story?: ['<chương>:thap:x,y' | '<chương>:promote:<tpl>:<class>'] — mốc cốt truyện trong trận (tuần 9 mục 2: thắp tháp, Linh thăng Đèn Thiêng),
+//     money?: quan tiền (tuần 9 mục 3, GDD 5.5; thiếu = 0 — bản lưu cũ) }
+//   party[].items?: túi vật phẩm dùng trong trận [id] (≤ items.bagMax; thiếu = rỗng). record[].money?: quan tiền nhận ở chương đó (rương + thưởng).
+//   Quan tiền: rương { tien: N } (đồ quân ta còn giữ cuối trận) + thưởng chương (chapters.json → reward { tien, items? }) cộng ở finishChapter;
+//   mua / bán (Save.buy / Save.sell, bán = giá × items.sellRate) ở cửa hàng (items.json → shops; màn Nghỉ chân tuần 10).
 //   Số đèn lồng trận cuối = Save.lanterns(C) = tổng rương + làng giữ được qua các chương (GDD 9).
 // Hai ô lưu:
 //   'chapter' — lưu sau mỗi chương (và lúc Chơi mới): { v, kind:'chapter', at, campaign }
@@ -59,6 +63,7 @@ const Save = (() => {
       if (ch.deadzone !== undefined) errs.push(`${p}: deadzone chuyển vào rules.deadZone`);
       for (const k in ch.rules || {}) { if (!RULES.includes(k)) errs.push(`${p}: luật lạ '${k}' (${RULES.join('/')})`); else if (k === 'fog' ? !Core.FOG_RULES.includes(ch.rules[k]) : typeof ch.rules[k] !== 'boolean') errs.push(`${p}: rules.${k} phải là ${k === 'fog' ? Core.FOG_RULES.join('/') : 'true/false'}`); }
       for (const e of Core.validateGoal(ch.win, ch.lose, m, data, p)) errs.push(e);
+      if (ch.reward !== undefined && !(ch.reward && typeof ch.reward === 'object' && (ch.reward.tien === undefined || (Number.isInteger(ch.reward.tien) && ch.reward.tien >= 0)))) errs.push(`${p}: reward phải là { tien: số nguyên ≥ 0, items? }`);   // tuần 9 mục 3
       for (const k of ['intro', 'outro']) {
         if (ch[k] === undefined) continue;
         if (!Array.isArray(ch[k])) { errs.push(`${p}: ${k} phải là mảng`); continue; }
@@ -83,7 +88,7 @@ const Save = (() => {
   function newCampaign(data, opts) {
     opts = opts || {};
     const mode = MODES.includes(opts.mode) ? opts.mode : 'casual';
-    return { v: VERSION, kind: 'campaign', mode, seed: (opts.seed != null ? opts.seed : 1) >>> 0, chapter: 0, done: false, party: [], convoy: [], record: [] };
+    return { v: VERSION, kind: 'campaign', mode, seed: (opts.seed != null ? opts.seed : 1) >>> 0, chapter: 0, done: false, party: [], convoy: [], record: [], money: 0 };
   }
   const chapterOf = (C, data) => chapters(data)[C.chapter] || null;
   const lanterns = C => (C.record || []).reduce((a, r) => a + (r.kept | 0) + (r.villages | 0), 0);
@@ -93,6 +98,7 @@ const Save = (() => {
     const inv = u.inventory || [];
     return { tpl: u.tpl, lv: u.lv, exp: u.exp | 0, stats: Object.assign({}, u.stats), ranks: Object.assign({}, u.ranks), wexp: Object.assign({}, u.wexp),
       inventory: inv.map(w => w.maxUses ? { id: w.id, uses: w.uses } : { id: w.id }), slot: Math.max(0, inv.indexOf(u.weapon)), status: u.dead ? 'dead' : 'ok',
+      items: (u.items || []).slice(),   // túi vật phẩm (tuần 9 mục 3)
       ...((u.tier | 0) > 1 ? { cls: u.cls, tier: u.tier } : {}) };
   }
   // Áp bản ghi đội hình lên đơn vị vừa dựng từ mẫu: cấp, EXP, chỉ số, hạng, túi đồ (độ bền giữ nguyên). HP đầy.
@@ -107,6 +113,7 @@ const Save = (() => {
     const w = u.inventory[m.slot];
     if (w && Core.usable(u, w)) { u.inventory.splice(m.slot, 1); u.inventory.unshift(w); }
     Core.equipFirst(u);
+    if (Array.isArray(m.items)) { if (m.items.length) u.items = m.items.slice(); else delete u.items; }   // túi vật phẩm (tuần 9 mục 3); bản lưu cũ thiếu → giữ của mẫu
   }
 
   // Dựng trạng thái trận đầu chương từ chiến dịch. Trả về { S, seed, chapter }.
@@ -136,15 +143,20 @@ const Save = (() => {
   // Rương giữ được = rương không bị đạo tặc mang thoát khỏi map. Làng: chưa có cơ chế (tuần 8) → 0.
   function finishChapter(C, S, data) {
     const N = clone(C), ch = chapterOf(C, data);
+    let money = 0;
     for (const u of S.units) {
       if (u.side !== 'ta') continue;
       const m = memberOf(u), i = N.party.findIndex(p => p.tpl === u.tpl);
       if (i >= 0) N.party[i] = m; else N.party.push(m);
-      if (!u.dead) for (const it of u.loot || []) N.convoy.push(it);
+      if (!u.dead) for (const it of u.loot || []) { if (it && typeof it === 'object') money += it.tien | 0; else N.convoy.push(it); }   // rương quan tiền (tuần 9 mục 3)
     }
+    // Thưởng hết chương (tuần 9 mục 3, GDD 5.5): reward { tien?, items? } — tiền cộng vào quan tiền, vật phẩm vào kho đồ.
+    const R = (ch && ch.reward) || {};
+    money += R.tien | 0; for (const it of R.items || []) N.convoy.push(it);
+    N.money = (C.money | 0) + money;
     const escaped = new Set(S.units.filter(u => u.escaped).map(u => u.uid));
     const stolen = S.chests.filter(c => c.takenBy && c.takenBy.side !== 'ta' && escaped.has(c.takenBy.uid)).length;
-    N.record.push({ chapter: ch ? ch.id : S.chapter, turns: S.turn, chests: S.chests.length, kept: S.chests.length - stolen, villages: 0 });
+    N.record.push({ chapter: ch ? ch.id : S.chapter, turns: S.turn, chests: S.chests.length, kept: S.chests.length - stolen, villages: 0, money });
     // Cốt truyện trong trận (tuần 9 mục 2): tháp đã thắp, thăng class theo cốt truyện (Linh → Đèn Thiêng) — S.story của 35-thap.
     if (S.story && S.story.length) N.story = (C.story || []).concat(S.story.map(k => (ch ? ch.id : S.chapter) + ':' + k));
     N.chapter = C.chapter + 1; N.done = N.chapter >= chapters(data).length;
@@ -202,6 +214,104 @@ const Save = (() => {
     return { ok: true, C: N, log };
   }
 
+  // ----- Quan tiền & cửa hàng (GDD 5.5, tuần 9 mục 3; màn Nghỉ chân / Chợ ở tuần 10) -----
+  // Mọi hàm trả { ok:true, C (chiến dịch mới — không sửa C cũ), ... } | { ok:false, code, error }. Không gọi RNG.
+  // Nơi để đồ: 'convoy' (kho đồ chiến dịch, mặc định) hoặc id mẫu một quân trong đội:
+  //   vật phẩm (items.json) → túi vật phẩm (tối đa items.bagMax) · vũ khí có price (weapons.json) → túi vũ khí (tối đa items.weaponMax,
+  //   loại vũ khí phải thuộc class của quân; hạng chưa đủ vẫn mang được, chưa dùng được). Kho đồ chỉ giữ id → vũ khí trong kho luôn đầy độ bền.
+  const itemData = data => (data.items && data.items.items) || {};
+  const wpnOf = (id, data) => { const w = data.weapons && data.weapons.items[id]; return w && w.price > 0 ? w : null; };
+  const shopOf = (id, data) => ((data.items && data.items.shops) || {})[id] || null;
+  const priceOf = (id, data) => ((itemData(data)[id] || wpnOf(id, data) || {}).price) | 0;
+  const rate = data => (data.items && data.items.sellRate) != null ? data.items.sellRate : .5;
+  // Giá bán: price × sellRate; vũ khí có độ bền × uses / maxUses (uses thiếu = đầy). Làm tròn xuống.
+  function sellPrice(id, data, uses) {
+    const w = wpnOf(id, data), full = w && w.uses ? w.uses : 0, k = full && uses != null ? Math.max(0, Math.min(1, uses / full)) : 1;
+    return Math.floor(priceOf(id, data) * rate(data) * k);
+  }
+  const memberAt = (N, to) => N.party.find(p => p.tpl === to && p.status !== 'dead') || null;
+  const weaponMax = data => (data.items && data.items.weaponMax) || 5;
+  const clsOf = (m, data) => m.cls || (data.units.templates[m.tpl] || {}).class;
+  // Quân m mang thêm được vũ khí id không: null = được, hoặc { code, error }.
+  function canCarry(m, id, data) {
+    const w = data.weapons.items[id], C = data.classes.classes[clsOf(m, data)] || {};
+    if (!(C.weaponTypes || []).includes(w.type)) return { code: 'type', error: `${m.tpl} không dùng được loại ${w.type}` };
+    if ((m.inventory || []).length >= weaponMax(data)) return { code: 'full', error: `túi vũ khí của ${m.tpl} đã đầy` };
+    return null;
+  }
+  const newWpn = (id, data) => { const w = data.weapons.items[id]; return w.uses ? { id, uses: w.uses } : { id }; };
+  // Bỏ món thứ i khỏi túi vũ khí của m, giữ đúng món đang cầm (slot).
+  const dropWpn = (m, i) => { m.inventory.splice(i, 1); m.slot = (m.slot | 0) > i ? m.slot - 1 : (m.slot | 0) === i ? 0 : m.slot | 0; };
+  // Cất món id vào `to` (đã clone): lỗi thì trả { code, error }.
+  function putTo(N, id, data, to) {
+    if (!to || to === 'convoy') { N.convoy.push(id); return null; }
+    const m = memberAt(N, to); if (!m) return { code: 'who', error: `không có '${to}' trong đội` };
+    if (wpnOf(id, data)) { const e = canCarry(m, id, data); if (e) return e; (m.inventory = m.inventory || []).push(newWpn(id, data)); return null; }
+    if ((m.items || []).length >= Core.bagMax(data)) return { code: 'full', error: `túi của ${to} đã đầy` };
+    (m.items = m.items || []).push(id); return null;
+  }
+  // Danh sách hàng của cửa hàng shopId: [{ id, kind: 'item' | 'weapon', price, sell, afford }] (afford: đủ tiền mua 1 món).
+  function shopList(C, shopId, data) {
+    const sh = shopOf(shopId, data); if (!sh) return [];
+    return sh.items.map(id => ({ id, kind: wpnOf(id, data) ? 'weapon' : 'item', price: priceOf(id, data), sell: sellPrice(id, data), afford: (C.money | 0) >= priceOf(id, data) }));
+  }
+  // Mua 1 món id (vật phẩm hoặc vũ khí) ở cửa hàng shopId, cất vào `to` ('convoy' | tpl).
+  function buy(C, shopId, id, data, to) {
+    const sh = shopOf(shopId, data); if (!sh) return { ok: false, code: 'shop', error: `không có cửa hàng '${shopId}'` };
+    if (!sh.items.includes(id) || !priceOf(id, data)) return { ok: false, code: 'notSold', error: `cửa hàng ${shopId} không bán '${id}'` };
+    const price = priceOf(id, data); if ((C.money | 0) < price) return { ok: false, code: 'money', error: `thiếu tiền (${C.money | 0} < ${price})` };
+    const N = clone(C); N.money = (C.money | 0) - price;
+    const e = putTo(N, id, data, to); if (e) return Object.assign({ ok: false }, e);
+    return { ok: true, C: N, price, money: N.money };
+  }
+  // Bán 1 món id lấy từ `from` ('convoy' | tpl): vật phẩm (items.json) hoặc vũ khí có price; giá = sellPrice. Vật phẩm thăng class, vũ khí bẩm sinh /
+  // hạng S không bán. Không bán vũ khí cuối cùng của một quân (túi vũ khí trống thì lần sau quân đó lấy lại túi của mẫu).
+  function sell(C, id, data, from) {
+    if (!itemData(data)[id] && !wpnOf(id, data)) return { ok: false, code: 'notForSale', error: `'${id}' không bán được` };
+    const N = clone(C), m = from && from !== 'convoy' ? memberAt(N, from) : null;
+    if (from && from !== 'convoy' && !m) return { ok: false, code: 'who', error: `không có '${from}' trong đội` };
+    let gain;
+    if (m && wpnOf(id, data)) {
+      const inv = m.inventory || [], i = inv.findIndex(it => it.id === id);
+      if (i < 0) return { ok: false, code: 'none', error: `${from} không mang '${id}'` };
+      if (inv.length <= 1) return { ok: false, code: 'last', error: `không bán vũ khí cuối cùng của ${from}` };
+      gain = sellPrice(id, data, inv[i].uses); dropWpn(m, i);
+    } else {
+      const list = m ? m.items : N.convoy, i = list ? list.indexOf(id) : -1;
+      if (i < 0) return { ok: false, code: 'none', error: `không có '${id}' ở ${from || 'convoy'}` };
+      list.splice(i, 1); gain = sellPrice(id, data);
+    }
+    N.money = (C.money | 0) + gain;
+    return { ok: true, C: N, gain, money: N.money };
+  }
+  // Chuyển đồ giữa kho đồ và một quân (sắp túi đồ trước trận — màn Nghỉ chân tuần 10): vật phẩm dùng trong trận hoặc vũ khí.
+  function give(C, tpl, id, data) {
+    const N = clone(C), m = memberAt(N, tpl), i = N.convoy.indexOf(id);
+    if (!m) return { ok: false, code: 'who', error: `không có '${tpl}' trong đội` };
+    if (!Core.isItem(id, data) && !(data.weapons && data.weapons.items[id])) return { ok: false, code: 'notItem', error: `'${id}' không phải vật phẩm dùng trong trận / vũ khí` };
+    if (i < 0) return { ok: false, code: 'none', error: `kho đồ không có '${id}'` };
+    if (data.weapons && data.weapons.items[id]) { const e = canCarry(m, id, data); if (e) return Object.assign({ ok: false }, e); N.convoy.splice(i, 1); (m.inventory = m.inventory || []).push(newWpn(id, data)); return { ok: true, C: N }; }
+    if ((m.items || []).length >= Core.bagMax(data)) return { ok: false, code: 'full', error: `túi của ${tpl} đã đầy` };
+    N.convoy.splice(i, 1); (m.items = m.items || []).push(id);
+    return { ok: true, C: N };
+  }
+  // Cất 1 món từ quân tpl vào kho đồ. Vũ khí: không cất vũ khí cuối cùng, không cất vũ khí đã mòn (kho chỉ giữ id = đầy độ bền).
+  function stash(C, tpl, id, data) {
+    const N = clone(C), m = memberAt(N, tpl);
+    if (!m) return { ok: false, code: 'who', error: `không có '${tpl}' trong đội` };
+    const wi = (m.inventory || []).findIndex(it => it.id === id);
+    if (data && data.weapons && data.weapons.items[id] && wi >= 0) {
+      const w = data.weapons.items[id], it = m.inventory[wi];
+      if (m.inventory.length <= 1) return { ok: false, code: 'last', error: `không cất vũ khí cuối cùng của ${tpl}` };
+      if (w.uses && it.uses != null && it.uses < w.uses) return { ok: false, code: 'worn', error: `${id} đã mòn, không cất vào kho được` };
+      dropWpn(m, wi); N.convoy.push(id); return { ok: true, C: N };
+    }
+    const i = m.items ? m.items.indexOf(id) : -1;
+    if (i < 0) return { ok: false, code: 'none', error: `túi của ${tpl} không có '${id}'` };
+    m.items.splice(i, 1); N.convoy.push(id);
+    return { ok: true, C: N };
+  }
+
   // ----- Phong bì + kiểm tra -----
   const envChapter = (C, at) => ({ v: VERSION, kind: 'chapter', at: at || 0, campaign: clone(C) });
   // P: trạng thái Play (36-play). Chỉ lưu tạm khi Play.canSuspend(P).
@@ -210,11 +320,13 @@ const Save = (() => {
   function checkCampaign(C, data) {
     if (!C || C.kind !== 'campaign' || !MODES.includes(C.mode) || !Number.isInteger(C.chapter) || C.chapter < 0 || !Array.isArray(C.party) || !Array.isArray(C.convoy) || !Array.isArray(C.record)) return 'trạng thái chiến dịch không hợp lệ';   // [dev] lỗi dữ liệu cho người làm game, không hiện cho người chơi
     if (C.story !== undefined && !(Array.isArray(C.story) && C.story.every(k => typeof k === 'string'))) return 'story phải là mảng chuỗi';   // [dev] tuần 9 mục 2
+    if (C.money !== undefined && !(Number.isInteger(C.money) && C.money >= 0)) return 'money phải là số nguyên ≥ 0';   // [dev] tuần 9 mục 3
     if (C.chapter > chapters(data).length) return 'chương không tồn tại';   // [dev] lỗi dữ liệu cho người làm game, không hiện cho người chơi
     for (const m of C.party) {
       if (!m || !data.units.templates[m.tpl] || !m.stats || !Array.isArray(m.inventory)) return 'bản ghi đội hình không hợp lệ';   // [dev] lỗi dữ liệu cho người làm game, không hiện cho người chơi
       for (const it of m.inventory) if (!it || !data.weapons.items[it.id]) return `vũ khí lạ '${it && it.id}'`;   // [dev] lỗi dữ liệu cho người làm game, không hiện cho người chơi
       if (m.cls != null && !(data.classes.classes[m.cls] && data.classes.classes[m.cls].tier)) return `class thăng lạ '${m.cls}'`;   // [dev]
+      if (m.items !== undefined && !(Array.isArray(m.items) && m.items.every(id => !data.items || (Core.isItem && Core.isItem(id, data))) && m.items.length <= (Core.bagMax ? Core.bagMax(data) : 4))) return 'túi vật phẩm không hợp lệ';   // [dev] tuần 9 mục 3
     }
     return null;
   }
@@ -236,10 +348,12 @@ const Save = (() => {
   function begin(env, data) {
     try {
       const C = clone(env.campaign);
+      if (C.money === undefined) C.money = 0;   // bản lưu cũ (trước tuần 9 mục 3) thiếu quan tiền
       if (C.done) return { ok: true, C, done: true };
       if (env.kind === 'suspend') {
         const S = unpackBattle(env.battle);
         for (const u of S.units) if (!data.units.templates[u.tpl]) throw new Error(`mẫu đơn vị lạ '${u.tpl}'`);
+        for (const u of S.units) for (const id of u.items || []) if (data.items && !(Core.isItem && Core.isItem(id, data))) throw new Error(`vật phẩm lạ '${id}'`);   // tuần 9 mục 3
         for (const u of S.units) for (const x of u.statuses || []) if (!(x && data.status && data.status.statuses[x.id] && Number.isInteger(x.turns))) throw new Error(`trạng thái lạ '${x && x.id}'`);   // tuần 8
         return { ok: true, C, S, rng: env.rng >>> 0, chapter: chapterOf(C, data), resumed: true };
       }
@@ -281,5 +395,5 @@ const Save = (() => {
     };
   }
 
-  return { promotable, promote, VERSION, KEYS, MODES, RULES, HINT_KEYS, validateCampaign, validateChapters: validateCampaign, chapterMap, chapters, newCampaign, chapterOf, chapterSeed, lanterns, memberOf, applyMember, startChapter, finishChapter, packBattle, unpackBattle, parse, begin, envChapter, envSuspend, memory, local, store };
+  return { shopList, buy, sell, give, stash, sellPrice, promotable, promote, VERSION, KEYS, MODES, RULES, HINT_KEYS, validateCampaign, validateChapters: validateCampaign, chapterMap, chapters, newCampaign, chapterOf, chapterSeed, lanterns, memberOf, applyMember, startChapter, finishChapter, packBattle, unpackBattle, parse, begin, envChapter, envSuspend, memory, local, store };
 })();

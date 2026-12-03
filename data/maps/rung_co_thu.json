@@ -77,11 +77,17 @@
      "radius": 1
     }
    },
-   "ma_tranh",
+   {
+    "tpl": "ma_tranh",
+    "items": ["nuoc_gung"]
+   },
    "ma_tranh",
    "ma_tranh",
    "ma_de",
-   "ma_tranh"
+   {
+    "tpl": "ma_tranh",
+    "items": ["thuoc"]
+   }
   ]
  }
 }

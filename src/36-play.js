@@ -12,6 +12,10 @@
 //            Đổi vũ khí tự do (GDD 2.5): xác nhận đánh thì món đã chọn thành món đang cầm (lên đầu túi) và quyết định phản đòn lượt địch.
 //   'danh'  đang phát lại trận (P.battle: nhật ký Core.fight + đồng hồ phát lại; phần vẽ đọc qua battleView)
 //   'kynang' (tuần 6 mục 2) menu Kỹ năng: P.skills = skillList (mỗi kỹ năng: giá, còn đủ tài nguyên không, có mục tiêu không)
+//   'vatpham' (tuần 9 mục 3) menu Vật phẩm: P.bag = itemList (mỗi loại trong túi u.items: số lượng, có mục tiêu không).
+//   'muctieu_vp' chọn mục tiêu của vật phẩm P.item: P.iTargets = Core.itemTargets; P.iAim + P.ifc = ô đang xem + Core.itemForecast.
+//            Chạm lại / Dùng = xác nhận (Core.useItem, 37-items: không gọi RNG) → P.cast phát hiệu ứng hình của kỹ năng items.json → fx.
+//            Dùng rồi không Hoàn tác. Quân máy dùng Thuốc qua Core.aiAct (type 'item').
 //   'muctieu_kn' chọn ô mục tiêu của kỹ năng P.skill: P.sTargets = Core.skillTargets; P.sAim + P.sfc = ô đang xem + Core.skillForecast.
 //            Chạm lại ô đang xem / Dùng = xác nhận (Core.useSkill). Kỹ năng có sát thương phát lại như trận (P.battle.skill);
 //            còn lại: logic chạy xong ngay, rồi P.cast phát hiệu ứng (tuần 7 mục 2; P.cast.t tăng bằng dt như trận, bận trong lúc phát);
@@ -102,6 +106,7 @@ const Play = (() => {
     if (res && res.pull) { out.push({ uid: res.pull.uid, id: 'keo', kind: 'pull' }); for (const v of res.pull.statuses || []) out.push(v); }
     if (res && res.surfaced != null) out.push({ uid: res.surfaced, id: 'an_nuoc', kind: 'surface' });
     if (res && res.loot) out.push({ uid: res.loot.uid, id: 'loot', kind: 'loot', item: res.loot.items[0] });   // hạ đạo tặc: thu hồi đồ (tuần 8 mục 5)
+    if (res && res.drop) out.push({ uid: res.drop.uid, id: 'drop', kind: 'drop', item: res.drop.items[0], n: res.drop.items.length });   // địch rơi vật phẩm (tuần 9 mục 3)
     for (const e of effects || []) {
       for (const v of e.statuses || []) out.push(v);
       if (e.type === 'push' && e.bump > 0) out.push({ uid: e.target, id: 'bump', kind: 'bump', amount: e.bump });   // va (tuần 8 mục 2)
@@ -111,7 +116,7 @@ const Play = (() => {
   }
 
   function clearSel(P) { P.mode = 'cho'; P.unit = null; P.R = null; P.target = null; P.path = null; P.undo = null; P.targets = []; P.foe = null; P.fc = null; P.wpns = []; P.wpn = null; clearSkill(P); P.ver++; }
-  function clearSkill(P) { P.skills = []; P.skill = null; P.sTargets = []; P.sAim = null; P.sfc = null; }
+  function clearSkill(P) { P.skills = []; P.skill = null; P.sTargets = []; P.sAim = null; P.sfc = null; P.bag = []; P.item = null; P.iTargets = []; P.iAim = null; P.ifc = null; }
   function select(P, u) { P.mode = 'chon'; P.unit = u; P.R = Core.reachable(P.S, u, P.data, blindOf(P.S, u.side, P.data)); P.target = null; P.path = null; P.ver++; }
   // ----- Sương (tuần 8 mục 4) -----
   const fogOn = S => !!(Core.fogOn && Core.fogOn(S));
@@ -150,7 +155,16 @@ const Play = (() => {
     if (P.cut) { skipCut(P); return 'cut'; }        // tháp sáng (tuần 9 mục 2): chạm để bỏ qua
     if (busy(P) || P.mode === 'menu' || P.S.phase !== 'ta') return 'ban';
     const S = P.S, onMap = x !== null && x !== undefined && Core.inside(S, x, y), u = onMap ? Core.unitAt(S, x, y) : null;
-    if (P.mode === 'kynang') return 'ban';
+    if (P.mode === 'kynang' || P.mode === 'vatpham') return 'ban';
+    if (P.mode === 'muctieu_vp') {   // vật phẩm (tuần 9 mục 3): như chọn mục tiêu kỹ năng
+      const ok = onMap && P.iTargets.some(t => t.x === x && t.y === y);
+      if (ok) {
+        if (P.iAim && P.iAim.x === x && P.iAim.y === y) { confirmItem(P); return 'dungvp'; }
+        aimItem(P, x, y); return 'dubaovp';
+      }
+      if (P.iAim) { P.iAim = null; P.ifc = null; P.ver++; return 'bodubao'; }
+      back(P); return 'vatpham';
+    }
     if (P.mode === 'muctieu_kn') {
       const ok = onMap && P.sTargets.some(t => t.x === x && t.y === y);
       if (ok) {
@@ -198,7 +212,7 @@ const Play = (() => {
   }
   function openChest(P) {
     const c = chestsOf(P)[0]; if (!c) return false;
-    const u = P.unit, r = Core.openChest(P.S, u, c.x, c.y); if (!r.ok) return false;
+    const u = P.unit, r = Core.openChest(P.S, u, c.x, c.y, P.data); if (!r.ok) return false;   // vật phẩm dùng trong trận vào túi nếu còn chỗ (tuần 9 mục 3)
     pushSfx(P, [{ uid: u.uid, id: 'open', kind: 'open', item: r.item }]);
     u.done = true; clearSel(P); if (checkWin(P)) return true;
     if (!left(P)) endTurn(P);
@@ -295,6 +309,8 @@ const Play = (() => {
   function equip(u, w) { u.weapon = w; if (u.inventory) { const i = u.inventory.indexOf(w); if (i > 0) { u.inventory.splice(i, 1); u.inventory.unshift(w); } } }
   // Quay lại menu hành động (vẫn ở ô vừa đi tới, vẫn Hoàn tác được).
   function back(P) {
+    if (P.mode === 'muctieu_vp') { P.mode = 'vatpham'; P.item = null; P.iTargets = []; P.iAim = null; P.ifc = null; P.bag = itemList(P); P.ver++; return true; }
+    if (P.mode === 'vatpham') { P.mode = 'menu'; clearSkill(P); P.ver++; return true; }
     if (P.mode === 'muctieu_kn') { P.mode = 'kynang'; P.skill = null; P.sTargets = []; P.sAim = null; P.sfc = null; P.skills = skillList(P); P.ver++; return true; }
     if (P.mode === 'kynang') { P.mode = 'menu'; clearSkill(P); P.ver++; return true; }
     if (P.mode !== 'muctieu') return false;
@@ -394,14 +410,53 @@ const Play = (() => {
     clearSel(P); startCast(P, u, r, growth);
     return true;
   }
+  // ----- Vật phẩm (tuần 9 mục 3, GDD 2.1, 5.5; logic 37-items) -----
+  const canItem = P => !!(P.unit && (P.unit.items || []).length && Core.itemTargets);
+  // Danh sách vật phẩm của quân đang chọn (mỗi loại một dòng, theo thứ tự trong túi): { id, count, targets, ok }.
+  function itemList(P) {
+    const u = P.unit, L = u.items || [], ids = L.filter((id, i) => L.indexOf(id) === i);
+    return ids.map(id => { const n = Core.itemTargets(P.S, u, id, P.data).length; return { id, count: L.filter(x => x === id).length, targets: n, ok: n > 0 }; });
+  }
+  function itemMenu(P) {
+    if (P.mode !== 'menu' || !canItem(P)) return false;
+    P.mode = 'vatpham'; P.bag = itemList(P); P.ver++;
+    return true;
+  }
+  function pickItem(P, id) {
+    if (P.mode !== 'vatpham') return false;
+    const e = P.bag.find(s => s.id === id); if (!e || !e.ok) return false;
+    P.mode = 'muctieu_vp'; P.item = id; P.iTargets = Core.itemTargets(P.S, P.unit, id, P.data); P.iAim = null; P.ifc = null; P.ver++;
+    // Chỉ một mục tiêu (vd chỉ mình thiếu máu): xem dự báo ngay, chạm lại / Dùng để xác nhận.
+    if (P.iTargets.length === 1) aimItem(P, P.iTargets[0].x, P.iTargets[0].y);
+    return true;
+  }
+  function aimItem(P, x, y) {
+    if (P.mode !== 'muctieu_vp' || !P.iTargets.some(t => t.x === x && t.y === y)) return false;
+    P.iAim = { x, y }; P.ifc = Core.itemForecast(P.S, P.unit, P.item, x, y, P.data); P.ver++;
+    return true;
+  }
+  function confirmItem(P) {
+    if (P.mode !== 'muctieu_vp' || !P.iAim) return false;
+    const u = P.unit, { x, y } = P.iAim, r = Core.useItem(P.S, u, P.item, x, y, P.data);
+    if (!r.ok) return false;
+    u.done = true; P.undo = null; P.lastItem = r;
+    P.note = { uid: u.uid, item: r.item, target: r.target, effects: r.effects, t: 0 };
+    pushSfx(P, [{ uid: u.uid, id: 'item', kind: 'item', item: r.item }]);
+    clearSel(P); startCast(P, u, castOfItem(P, r), null);
+    return true;
+  }
+  // Kết quả useItem → dữ liệu P.cast: hiệu ứng hình dùng lại của kỹ năng items.json → fx (Thuốc ~ Tụng Kinh, Nước gừng ~ Tịnh Tâm, Đuốc ~ Soi).
+  const castOfItem = (P, r) => ({ skill: (Core.itemDef(r.item, P.data) || {}).fx || '_', item: r.item, x: r.x, y: r.y, target: r.target, effects: r.effects });
   // P.cast = { u, tg, skill, x, y, effects, growth, t, dur, ti }: phần vẽ đọc qua Anim.cast (54-anim); không chứa đối tượng THREE/GSAP.
   function startCast(P, u, r, growth) {
     const B = castBeats(r.skill), tg = r.target != null ? P.S.units.find(o => o.uid === r.target) || null : null;
     P.cast = { u, tg, skill: r.skill, x: r.x, y: r.y, ux: u.x, uy: u.y, effects: r.effects, growth, t: 0, dur: B.dur, ti: B.ti }; P.ver++;
+    if (r.item) P.cast.item = r.item;   // vật phẩm (tuần 9 mục 3): phần vẽ dùng hiệu ứng của kỹ năng r.skill
   }
   function endCast(P) {
     const c = P.cast; P.cast = null; P.ver++; fogTick(P);
     pushSfx(P, statusEvents(null, c.effects));
+    if (c.item) pushSfx(P, (c.effects || []).filter(e => e.applied && (e.type === 'heal' || e.type === 'light')).map(e => e.type === 'heal' ? { uid: e.target, id: 'heal', kind: 'heal', amount: e.amount } : { uid: c.u.uid, id: 'duoc', kind: 'torch' }));   // vật phẩm: "+N HP" / "Cắm đuốc"
     showGrowth(P, c.growth);
     if (checkWin(P)) return;
     // Hát Xẩm của quân máy (tuần 8 mục 2): người được hát đi tiếp ngay sau (đầu hàng đợi). Quân ta thì người chơi tự chọn lại (ready).
@@ -451,6 +506,7 @@ const Play = (() => {
     if (r.ok && a.type === 'escape') pushSfx(P, [{ uid: u.uid, id: 'escape', kind: 'escape' }]);              // mang đồ thoát khỏi map
     if (r.ok && a.type === 'light') pushSfx(P, [{ uid: u.uid, id: 'thap', kind: 'thap', amount: r.prog, need: r.need }]);   // Linh do máy chạy Thắp (tuần 9 mục 2)
     if (r.ok && a.type === 'talk') startTalk(P, r);                                                           // quân ta do máy chạy (demo) chiêu mộ (tuần 9)
+    if (r.ok && a.type === 'item') { pushSfx(P, [{ uid: u.uid, id: 'item', kind: 'item', item: a.item }]); startCast(P, u, castOfItem(P, Object.assign({}, r, { item: a.item, x: a.tx, y: a.ty, target: a.target })), null); return true; }   // quân máy dùng Thuốc (tuần 9 mục 3)
     const sk = a.type === 'skill' ? a.skill : null;
     if (r.ok && sk && (!r.combat || !r.combat.strikes.length)) { startCast(P, u, { skill: sk, x: a.tx, y: a.ty, target: a.target, effects: r.effects }, r.growth); return true; }   // kỹ năng không trận (hồi máu…): có hiệu ứng như quân ta
     if (!r.ok || !r.combat || !r.combat.strikes.length) { if (r.ok) showGrowth(P, r.growth); return false; }
@@ -551,5 +607,5 @@ const Play = (() => {
   // Quân đang mang trạng thái (cho phần vẽ / bảng thông tin): [{ id, turns, amount? }].
   const statusesOf = u => (u && u.statuses || []).map(s => ({ id: s.id, turns: s.turns, amount: s.amount }));
 
-  return { towerOf, light, skipCut, CUT_TIME, create, chestsOf, openChest, talksOf, talk, nextTalk, TALK_LINE, statusesOf, PULL_TIME, SFX_TIME, machine, canSkill, skillList, skillMenu, pickSkill, aimSkill, confirmSkill, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, beats, castBeats, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
+  return { canItem, itemList, itemMenu, pickItem, aimItem, confirmItem, towerOf, light, skipCut, CUT_TIME, create, chestsOf, openChest, talksOf, talk, nextTalk, TALK_LINE, statusesOf, PULL_TIME, SFX_TIME, machine, canSkill, skillList, skillMenu, pickSkill, aimSkill, confirmSkill, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, beats, castBeats, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
 })();

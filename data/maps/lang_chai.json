@@ -101,11 +101,15 @@
      "radius": 1
     }
    },
-   "vien_kiem",
+   {
+    "tpl": "vien_kiem",
+    "items": ["thuoc"]
+   },
    "vien_giao",
    "vien_kiem",
    {
     "tpl": "vien_kiem",
+    "items": ["thuoc"],
     "ai": {
      "type": "cho_tam"
     }

@@ -4,10 +4,10 @@
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const ROOT = path.dirname(__dirname);
 const src = f => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8');
-const { Core, Play, Save, I18N, Txt } = vm.runInNewContext(['05-i18n.js', '34-core.js', '35-status.js', '35-suong.js', '35-thap.js', '35-thap.js', '36-combat.js', '36-play.js', '37-skills.js', '38-ai.js', '39-level.js', '39-save.js'].map(src).join('\n') + '\n({ Core, Play, Save, I18N, Txt })', {});
+const { Core, Play, Save, I18N, Txt } = vm.runInNewContext(['05-i18n.js', '34-core.js', '35-status.js', '35-suong.js', '35-thap.js', '35-thap.js', '36-combat.js', '36-play.js', '37-skills.js', '37-items.js', '38-ai.js', '39-level.js', '39-save.js'].map(src).join('\n') + '\n({ Core, Play, Save, I18N, Txt })', {});
 const eq = (a, b, m) => assert.strictEqual(JSON.stringify(a), JSON.stringify(b), m);
 const rd = p => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
-const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), status: rd('data/status.json'), ai: rd('data/ai.json'), chapters: rd('data/chapters.json'), maps: {}, i18n: { vi: rd('data/i18n/vi.json'), en: rd('data/i18n/en.json') } };
+const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), status: rd('data/status.json'), ai: rd('data/ai.json'), items: rd('data/items.json'), chapters: rd('data/chapters.json'), maps: {}, i18n: { vi: rd('data/i18n/vi.json'), en: rd('data/i18n/en.json') } };
 I18N.load(DATA.i18n); I18N.setLang('vi');
 for (const f of fs.readdirSync(path.join(ROOT, 'data/maps'))) if (f.endsWith('.json')) { const m = rd('data/maps/' + f); DATA.maps[m.id] = m; }
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
@@ -388,7 +388,7 @@ t('AI vs AI 100 trận trên Ch.2 (quân ta Tới đích): không lỗi, tất �
 });
 t('AI vs AI 100 trận trên Ch.3 (quân ta Tới đích = Lao vào): không lỗi, tất định; in tỷ lệ thắng, số lượt, ai hay ngã', () => {
   const T = report('Ch.3', { chapter: 2, ai: 'toi_dich' });
-  assert.ok(T.ta >= 80, 'phe ta thắng ≥ 80/100'); assert.strictEqual(T.dich, 0); assert.ok(T.hoa <= 10, 'hòa = AI phe ta kẹt khi chỉ còn Đăng/Linh (GDD 12)');
+  assert.ok(T.ta >= 80, 'phe ta thắng ≥ 80/100'); assert.ok(T.dich <= 2, 'thua ≤ 2/100 (tuần 9 mục 3: địch có Thuốc → 1 trận Linh ngã)'); assert.ok(T.hoa <= 10, 'hòa = AI phe ta kẹt khi chỉ còn Đăng/Linh (GDD 12)');
   eq(sim(7, 'casual', { chapter: 2, ai: 'toi_dich' }).log, sim(7, 'casual', { chapter: 2, ai: 'toi_dich' }).log);
 });
 

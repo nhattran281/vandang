@@ -237,6 +237,8 @@ Object.assign(Core, (() => {
     }
     // Đạo tặc (tuần 8 mục 5): bên ngã đang mang đồ (chưa thoát) → bên hạ nhận luôn (kiểu FE). Không gọi RNG.
     for (const [k, v] of [[att, def], [def, att]]) if (v.hp <= 0 && k.hp > 0 && v.loot && v.loot.length && !v.escaped) out.loot = Core.takeLoot(S, k, v);
+    // Rơi đồ (tuần 9 mục 3, 37-items): quân ta hạ quân phe khác đang mang vật phẩm → nhận vật phẩm còn lại (vào túi nếu còn chỗ).
+    for (const [k, v] of [[att, def], [def, att]]) if (v.hp <= 0 && k.hp > 0 && Core.dropItems && (v.items || []).length) { const dr = Core.dropItems(S, k, v, data); if (dr) out.drop = dr; }
     refreshAuras(S);
     return out;
   }

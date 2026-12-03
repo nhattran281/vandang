@@ -39,6 +39,11 @@ function buildOverlay(P) {
     const aim = P.sAim && P.sAim.x === t.x && P.sAim.y === t.y, o = t.unit;
     sq(t.x, t.y, aim ? (o && o.side !== P.unit.side ? OVL.COL.aim : OVL.COL.skillAim) : o ? (o.side !== P.unit.side ? OVL.COL.foe : OVL.COL.ally) : OVL.COL.skillTile);
   }
+  // Vật phẩm (tuần 9 mục 3): đồng minh dùng được = xanh lam · ô cắm đuốc = vàng nhạt · đang xem = sáng.
+  if (P.mode === 'muctieu_vp') for (const t of P.iTargets) {
+    const aim = P.iAim && P.iAim.x === t.x && P.iAim.y === t.y;
+    sq(t.x, t.y, aim ? OVL.COL.skillAim : t.unit ? OVL.COL.ally : OVL.COL.skillTile);
+  }
   // Viện binh sắp tới (tuần 8 mục 5): ô xuất hiện tô tím suốt lượt trước khi tới; đợt đang bị chặn (quân ta đứng miếu) tô xám.
   if (Core.reinforceDue && !P.over) for (const w of Core.reinforceDue(S)) for (const [x, y] of w.tiles) sq(x, y, w.blocked.length ? OVL.COL.reinfOff : OVL.COL.reinf, .8);
   // Ô đích của chương: reach (tiles hoặc exits) / area (rect hoặc tiles). Vẽ nhỏ hơn để vùng đi được vẫn đọc rõ khi chồng lên.

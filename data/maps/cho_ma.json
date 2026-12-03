@@ -1,5 +1,5 @@
 {
- "_doc": "Map D — Chợ ma (GDD 9.1, 9.2; Ch.4 có sương, Ch.7 dùng lại ban đêm rằm tháng Bảy). Phiên chợ ma nửa đêm giữa dãy nhà phố mái ngói (ô '#', decor.wall 'pho'): phố chợ chính 2 ô ở giữa (cột 5–6) và các ngõ hẹp 1–2 ô hai bên. Mái nhà đi được ở hai góc (decor.roofs, cao 2 bậc, lên bằng dốc/thang tre '^'): mái Đông có rương và cung thủ Viện (+1 tầm khi bắn xuống), mái Tây có rương. Miếu hoang (1,4) phía Tây: Sư Không (NPC) đang bị Ngạ quỷ vây — nói chuyện để chiêu mộ (recruit); viện binh Ngạ quỷ ra ở 2 ô cạnh miếu, quân ta đứng trên miếu thì chặn. 2 đạo tặc từ hai góc Bắc đua tới 3 rương rồi chạy về ô thoát (exits). Chỉ huy Viện giữ quảng trường Bắc. Sạp chợ (decor.stalls) và cột đèn lồng giấy (decor.lanterns) chỉ để vẽ — đèn lồng giấy KHÔNG xua sương; đuốc (lights) mới là nguồn sáng thật. Ma trơi đứng lẫn giữa các sạp: đèn giả nhử quân.",
+ "_doc": "Map D — Chợ ma (GDD 9.1, 9.2; Ch.4 có sương, Ch.7 dùng lại ban đêm rằm tháng Bảy). Phiên chợ ma nửa đêm giữa dãy nhà phố mái ngói (ô '#', decor.wall 'pho'): phố chợ chính 2 ô ở giữa (cột 5–6) và các ngõ hẹp 1–2 ô hai bên. Mái nhà đi được ở hai góc (decor.roofs, cao 2 bậc, lên bằng dốc/thang tre '^'): mái Đông có rương và cung thủ Viện (+1 tầm khi bắn xuống), mái Tây có rương. Miếu hoang (1,4) phía Tây: Sư Không (NPC) đang bị Ngạ quỷ vây — nói chuyện để chiêu mộ (recruit); viện binh Ngạ quỷ ra ở 2 ô cạnh miếu, quân ta đứng trên miếu thì chặn. 2 đạo tặc từ hai góc Bắc đua tới 3 rương rồi chạy về ô thoát (exits). Chỉ huy Viện giữ quảng trường Bắc. Sạp chợ (decor.stalls) và cột đèn lồng giấy (decor.lanterns) chỉ để vẽ — đèn lồng giấy KHÔNG xua sương; đuốc (lights) mới là nguồn sáng thật. Ma trơi đứng lẫn giữa các sạp: đèn giả nhử quân. Tuần 9 mục 3: thêm 2 rương — quan tiền 200 ở góc Tây (0,11) dưới mái Tây, Đuốc ở (2,13) cạnh chỗ xuất phát (Mèo mở lượt đầu, cắm đuốc xua sương ngay trong chương).",
  "id": "cho_ma",
  "biome": "cho_ma",
  "rules": {
@@ -53,9 +53,9 @@
   "..C.........",
   "............",
   "............",
-  ".........E..",
+  "C........E..",
   "............",
-  "....A..A....",
+  "..C.A..A....",
   "....AA.AA...",
   "............"
  ],
@@ -111,7 +111,11 @@
   "C": [
    "vuot_kim_quy",
    "phach_tre",
-   "an_den"
+   "an_den",
+   {
+    "tien": 200
+   },
+   "duoc"
   ]
  },
  "exits": [

@@ -6,9 +6,9 @@
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const ROOT = path.dirname(__dirname);
 const src = f => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8');
-const { Core, Play, Save } = vm.runInNewContext(['34-core.js', '35-status.js', '35-suong.js', '35-thap.js', '35-thap.js', '36-combat.js', '36-play.js', '37-skills.js', '38-ai.js', '39-level.js', '39-save.js'].map(src).join('\n') + '\n({ Core, Play, Save })', {});
+const { Core, Play, Save } = vm.runInNewContext(['34-core.js', '35-status.js', '35-suong.js', '35-thap.js', '35-thap.js', '36-combat.js', '36-play.js', '37-skills.js', '37-items.js', '38-ai.js', '39-level.js', '39-save.js'].map(src).join('\n') + '\n({ Core, Play, Save })', {});
 const rd = p => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
-const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), status: rd('data/status.json'), icons: rd('data/icons.json'), ai: rd('data/ai.json'), chapters: rd('data/chapters.json'), maps: {} };
+const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), status: rd('data/status.json'), icons: rd('data/icons.json'), ai: rd('data/ai.json'), items: rd('data/items.json'), chapters: rd('data/chapters.json'), maps: {} };
 for (const f of fs.readdirSync(path.join(ROOT, 'data/maps'))) if (f.endsWith('.json')) { const m = rd('data/maps/' + f); DATA.maps[m.id] = m; }
 const I18N = { vi: rd('data/i18n/vi.json'), en: rd('data/i18n/en.json') };
 const eq = (a, b, m) => assert.strictEqual(JSON.stringify(a), JSON.stringify(b), m);
@@ -120,7 +120,7 @@ t('Play: vùng đi không lộ quân ẩn; đi đụng quân ẩn → bị chặ
 t('walkPath: lùi qua ô có quân cùng phe / rương; ô xuất phát luôn dừng được', () => {
   const S = mk(plain(6, 1)); const u = put(S, 'tran', 'ta', 0, 0); put(S, 'linh', 'ta', 2, 0); put(S, 'vien_kiem', 'dich', 3, 0);
   eq(Core.walkPath(S, u, [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0]]), { path: [[0, 0], [1, 0]], ambush: 3 });
-  S.chests.push({ x: 1, y: 0, item: 'thuoc_nho', open: false });
+  S.chests.push({ x: 1, y: 0, item: 'thuoc', open: false });
   eq(Core.walkPath(S, u, [[0, 0], [1, 0], [2, 0], [3, 0]]).path, [[0, 0]]);
 });
 

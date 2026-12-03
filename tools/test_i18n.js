@@ -7,8 +7,8 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), assert = r
 const ROOT = path.dirname(__dirname);
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const rd = p => JSON.parse(read(p));
-const { I18N, T, Txt, Core, Save } = vm.runInNewContext(['05-i18n.js', '34-core.js', '35-status.js', '35-suong.js', '35-thap.js', '35-thap.js', '36-combat.js', '36-play.js', '37-skills.js', '38-ai.js', '39-level.js', '39-save.js'].map(f => read('src/' + f)).join('\n') + '\n({ I18N, T, Txt, Core, Save })', {});
-const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), status: rd('data/status.json'), ai: rd('data/ai.json'), chapters: rd('data/chapters.json'), maps: {} };
+const { I18N, T, Txt, Core, Save } = vm.runInNewContext(['05-i18n.js', '34-core.js', '35-status.js', '35-suong.js', '35-thap.js', '35-thap.js', '36-combat.js', '36-play.js', '37-skills.js', '37-items.js', '38-ai.js', '39-level.js', '39-save.js'].map(f => read('src/' + f)).join('\n') + '\n({ I18N, T, Txt, Core, Save })', {});
+const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), status: rd('data/status.json'), ai: rd('data/ai.json'), items: rd('data/items.json'), chapters: rd('data/chapters.json'), maps: {} };
 for (const f of fs.readdirSync(path.join(ROOT, 'data/maps'))) if (f.endsWith('.json')) { const m = rd('data/maps/' + f); DATA.maps[m.id] = m; }
 const LANGS = fs.readdirSync(path.join(ROOT, 'data/i18n')).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)).sort();
 const DICT = {}; for (const l of LANGS) DICT[l] = rd(`data/i18n/${l}.json`);
@@ -51,7 +51,7 @@ function dataKeys() {
     const G = Core.normalizeGoal(ch.win, ch.lose);
     for (const c of G.win.concat(G.lose)) if (c.textKey) K.push(`goal.custom.${c.textKey}`);
   }
-  for (const m of Object.values(DATA.maps)) for (const e of (m.roster || {}).C || []) { const id = Core.rosterTpl(e); K.push(DATA.weapons.items[id] ? `weapon.${id}` : `item.${id}`); }   // đồ trong rương
+  for (const m of Object.values(DATA.maps)) for (const e of (m.roster || {}).C || []) { if (e && typeof e === 'object' && e.tien) { K.push('money.n'); continue; } const id = Core.rosterTpl(e); K.push(DATA.weapons.items[id] ? `weapon.${id}` : `item.${id}`); }   // đồ trong rương ({ tien } = quan tiền, tuần 9 mục 3)
   return K;
 }
 t('mọi id trong dữ liệu có chữ ở cả 2 ngôn ngữ (quân, class, vũ khí, kỹ năng, địa hình, map, trạng thái, chương…)', () => {

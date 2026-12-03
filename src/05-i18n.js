@@ -37,7 +37,9 @@ const Txt = (() => {
   const title = u => { const k = 'unit.' + tplOf(u) + '.title'; return I18N.has(k) || I18N.has(k, I18N.BASE) ? T(k) : ''; };
   const weapon = w => !w ? '' : w.skill ? skill(w.skill) : T('weapon.' + (w.id || w));
   // Đồ trong rương: vũ khí (weapon.<id>) hoặc vật phẩm khác (item.<id>).
-  const item = id => I18N.has('weapon.' + id) || I18N.has('weapon.' + id, I18N.BASE) ? T('weapon.' + id) : T('item.' + id);
+  // Tuần 9 mục 3: rương quan tiền { tien: N } → "N quan".
+  const item = id => id && typeof id === 'object' ? T('money.n', { n: id.tien | 0 }) : I18N.has('weapon.' + id) || I18N.has('weapon.' + id, I18N.BASE) ? T('weapon.' + id) : T('item.' + id);
+  const itemDesc = id => T('item.' + id + '.desc');
   const wtype = ty => T('wtype.' + ty);
   const eff = id => T('eff.' + id);
   const cls = id => T('class.' + id);
@@ -72,5 +74,5 @@ const Txt = (() => {
     if (!o.win && o.type === 'turns') return T('outcome.turns', { n: o.limit != null ? o.limit : '' });
     return T((o.win ? 'outcome.win.' : 'outcome.lose.') + o.type);
   }
-  return { cap, unit, title, weapon, item, wtype, eff, cls, terrain, skill, skillDesc, res, status, stat, map, chapter, side, names, line, hint, goal, outcome };
+  return { cap, unit, title, weapon, item, itemDesc, wtype, eff, cls, terrain, skill, skillDesc, res, status, stat, map, chapter, side, names, line, hint, goal, outcome };
 })();

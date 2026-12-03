@@ -242,6 +242,7 @@ const Core = (() => {
     const RE = rankExp(data); u.wexp = {}; for (const ty in u.ranks) u.wexp[ty] = RE[u.ranks[ty]] | 0;
     u.inventory = (tpl.weapons || []).map(id => makeWeapon(id, data));
     equipFirst(u);
+    if (tpl.items && tpl.items.length) u.items = tpl.items.slice();   // túi vật phẩm (tuần 9 mục 3, 37-items): id, mỗi món dùng 1 lần
     // Kỹ năng + tài nguyên mỗi trận (GDD 2.6): resMax lấy từ mẫu, res hồi đầy khi tạo đơn vị / đầu trận.
     u.skills = (tpl.skills || []).slice();
     u.resMax = Object.assign({}, tpl.resources); u.res = Object.assign({}, u.resMax);
@@ -277,8 +278,8 @@ const Core = (() => {
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
         const c = m.units[y][x]; if (c === '.') continue;
         const e = m.roster[c][next[c]++], id = rosterTpl(e), lv = e && typeof e === 'object' ? e.lv : undefined;
-        if (c === 'C') S.chests.push({ x, y, item: id, open: false });
-        else { const u = makeUnit(id, data, SIDES[c], x, y, uid++, { lv }); if (e && e.ai) Object.assign(u.ai, e.ai); S.units.push(u); }
+        if (c === 'C') S.chests.push(e && typeof e === 'object' && Number.isInteger(e.tien) ? { x, y, item: null, money: e.tien, open: false } : { x, y, item: id, open: false });   // { tien: N } = rương quan tiền (tuần 9 mục 3)
+        else { const u = makeUnit(id, data, SIDES[c], x, y, uid++, { lv }); if (e && e.ai) Object.assign(u.ai, e.ai); if (e && e.items && e.items.length) u.items = e.items.slice(); S.units.push(u); }   // items: vật phẩm mang sẵn, địch bị hạ thì rơi (tuần 9 mục 3)
       }
     }
     if (Core.initTowers) Core.initTowers(S, m);   // tháp đèn cần thắp (tuần 9 mục 2, 35-thap)
@@ -306,15 +307,19 @@ const Core = (() => {
   // ----- Rương & ô thoát (bản tối thiểu, chốt tuần 4) -----
   // Mở rương: hành động thay Đánh, đứng ô kề (Manhattan 1), chỉ đơn vị có moRuong. Không chìa khóa.
   // Rương đã mở vẫn chặn đường. Món đồ chưa vào túi (tuần 5/8): ghi vào chest.takenBy và u.loot.
-  function openChest(S, u, x, y) {
+  // Tuần 9 mục 3: rương quan tiền (chest.money) → u.loot nhận { tien: N }; có data và quân phe ta mở rương có vật phẩm dùng trong trận
+  // (items.json) → vào túi vật phẩm u.items nếu còn chỗ (Core.stowItem), dùng được ngay trong trận; đầy thì vào u.loot như cũ. res.to = 'bag' | 'loot'.
+  function openChest(S, u, x, y, data) {
     const c = chestAt(S, x, y);
     if (!c) return { ok: false, error: `không có rương ở (${x},${y})` };
     if (c.open) return { ok: false, error: 'rương đã mở' };
     if (!u.moRuong) return { ok: false, error: `${u.tpl} không mở được rương` };
     if (u.hp <= 0 || !reachChest(S, u.x, u.y, x, y)) return { ok: false, error: 'phải đứng kề rương (chênh không quá 1 bậc)' };
     c.open = true; c.takenBy = { uid: u.uid, side: u.side };
-    (u.loot = u.loot || []).push(c.item);
-    return { ok: true, item: c.item, chest: c };
+    const it = c.money ? { tien: c.money } : c.item;
+    if (data && u.side === 'ta' && Core.stowItem && Core.stowItem(u, it, data)) return { ok: true, item: it, chest: c, to: 'bag' };
+    (u.loot = u.loot || []).push(it);
+    return { ok: true, item: it, chest: c, to: 'loot' };
   }
   // Đứng ở (ux,uy) có mở được rương ở (x,y) không: kề bên (Manhattan 1) và chênh độ cao ≤ 1 bậc (tuần 9: rương trên mái nhà cao 2 bậc
   // phải trèo lên mái mới mở được — đứng dưới đất với không tới).

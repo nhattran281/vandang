@@ -84,9 +84,13 @@
     }
    },
    "vien_cung",
-   "vien_cung",
+   {
+    "tpl": "vien_cung",
+    "items": ["nuoc_gung"]
+   },
    {
     "tpl": "vien_giao",
+    "items": ["thuoc"],
     "ai": {
      "type": "giu_vi_tri",
      "radius": 1

@@ -1,5 +1,5 @@
 {
-  "_doc": "Vũ khí (GDD 2.4, 2.5). Số liệu TẠM, chỉnh ở tuần 11. rank: hạng cần để cầm (E→C→A→S). uses: độ bền, CHỈ vũ khí mạnh (bạc, cổ vật, huyền thoại) mới có; trừ 1 mỗi đòn trúng. range: [min, max]. effective: khóa trong 'effectiveness', gắn theo loại vũ khí. highGround (ở types): cộng tầm tối đa khi đứng cao hơn mục tiêu (GDD 3.2: cung/nỏ +1), áp cả khi phản đòn. natural (ở types): vũ khí bẩm sinh của quái (nanh vuốt, âm khí), không rơi, không trao đổi. atk / vs (ở types; vs ghi đè được ở món): chỉ số cộng vào Công và chỉ số phòng thủ của mục tiêu — mặc định Phép/Kháng nếu magic, Sức/Thủ nếu không (Nhạc khí: Công = Kỹ + Uy lực, đánh vào Kháng, không khắc chế; Ống thổi ghi đè vs: def). minRange (ở types): mọi món của loại có tầm tối thiểu ≥ số này (Nhạc khí 2: Cuội không cận chiến, không phản đòn khi bị áp sát). onHit (ở món): hiệu ứng khi đòn trúng, gắn trạng thái thật từ tuần 8 mục 1 (data/status.json → fromEffect) và ghi vào nhật ký đòn. Tên vũ khí / loại / khắc chế: data/i18n (weapon.<id>, wtype.<loại>, eff.<id>).",
+  "_doc": "price (tuần 9 mục 3, GDD 5.5): giá ở chợ (quan tiền, số TẠM); không có price = không mua / bán được (vũ khí bẩm sinh của quái, vũ khí hạng S). Bán = price × items.sellRate × (uses / maxUses nếu có độ bền), làm tròn xuống. Vũ khí (GDD 2.4, 2.5). Số liệu TẠM, chỉnh ở tuần 11. rank: hạng cần để cầm (E→C→A→S). uses: độ bền, CHỈ vũ khí mạnh (bạc, cổ vật, huyền thoại) mới có; trừ 1 mỗi đòn trúng. range: [min, max]. effective: khóa trong 'effectiveness', gắn theo loại vũ khí. highGround (ở types): cộng tầm tối đa khi đứng cao hơn mục tiêu (GDD 3.2: cung/nỏ +1), áp cả khi phản đòn. natural (ở types): vũ khí bẩm sinh của quái (nanh vuốt, âm khí), không rơi, không trao đổi. atk / vs (ở types; vs ghi đè được ở món): chỉ số cộng vào Công và chỉ số phòng thủ của mục tiêu — mặc định Phép/Kháng nếu magic, Sức/Thủ nếu không (Nhạc khí: Công = Kỹ + Uy lực, đánh vào Kháng, không khắc chế; Ống thổi ghi đè vs: def). minRange (ở types): mọi món của loại có tầm tối thiểu ≥ số này (Nhạc khí 2: Cuội không cận chiến, không phản đòn khi bị áp sát). onHit (ở món): hiệu ứng khi đòn trúng, gắn trạng thái thật từ tuần 8 mục 1 (data/status.json → fromEffect) và ghi vào nhật ký đòn. Tên vũ khí / loại / khắc chế: data/i18n (weapon.<id>, wtype.<loại>, eff.<id>).",
   "ranks": ["E", "C", "A", "S"],
   "weaponExp": {
     "_doc": "Điểm kinh nghiệm vũ khí (GDD 2.5, chốt tuần 5). Mỗi trận mà đơn vị phe ta đánh trúng ít nhất 1 đòn bằng vũ khí (kể cả phản đòn; không tính kỹ năng) → +perBattle điểm cho loại vũ khí đó (vũ khí ghi wexp riêng thì dùng số đó). rank: điểm tích lũy cần để đạt hạng. Đơn vị bắt đầu ở hạng X thì có sẵn điểm của hạng X.",
@@ -27,27 +27,27 @@
     "nhac_khi": { "atk": "skl", "vs": "res", "minRange": 2, "effective": [] }
   },
   "items": {
-    "kiem_sat":   { "type": "kiem",    "rank": "E", "mt": 5,  "hit": 90, "crit": 0,  "wt": 5,  "range": [1, 1] },
-    "kiem_thep":  { "type": "kiem",    "rank": "C", "mt": 8,  "hit": 75, "crit": 0,  "wt": 10, "range": [1, 1] },
-    "kiem_bac":   { "type": "kiem",    "rank": "A", "mt": 13, "hit": 80, "crit": 0,  "wt": 8,  "range": [1, 1], "uses": 20 },
-    "dao_sat":    { "type": "dao",     "rank": "E", "mt": 8,  "hit": 75, "crit": 0,  "wt": 10, "range": [1, 1] },
-    "dao_sat_thu": { "type": "dao",     "rank": "C", "mt": 9,  "hit": 75, "crit": 30, "wt": 7,  "range": [1, 1], "uses": 20 },
-    "giao_sat":   { "type": "giao",    "rank": "E", "mt": 7,  "hit": 80, "crit": 0,  "wt": 8,  "range": [1, 1] },
-    "giao_nem":   { "type": "giao",    "rank": "C", "mt": 6,  "hit": 65, "crit": 0,  "wt": 11, "range": [1, 2] },
-    "giao_bac":   { "type": "giao",    "rank": "A", "mt": 14, "hit": 75, "crit": 0,  "wt": 10, "range": [1, 1], "uses": 20 },
-    "cung_go":    { "type": "cung",    "rank": "E", "mt": 6,  "hit": 85, "crit": 0,  "wt": 5,  "range": [2, 2] },
-    "cung_bac":   { "type": "cung",    "rank": "A", "mt": 12, "hit": 75, "crit": 0,  "wt": 6,  "range": [2, 2], "uses": 20 },
-    "no_tay":     { "type": "no",      "rank": "E", "mt": 8,  "hit": 80, "crit": 0,  "wt": 7,  "range": [2, 2] },
+    "kiem_sat":   { "price": 80, "type": "kiem",    "rank": "E", "mt": 5,  "hit": 90, "crit": 0,  "wt": 5,  "range": [1, 1] },
+    "kiem_thep":  { "price": 180, "type": "kiem",    "rank": "C", "mt": 8,  "hit": 75, "crit": 0,  "wt": 10, "range": [1, 1] },
+    "kiem_bac":   { "price": 500, "type": "kiem",    "rank": "A", "mt": 13, "hit": 80, "crit": 0,  "wt": 8,  "range": [1, 1], "uses": 20 },
+    "dao_sat":    { "price": 100, "type": "dao",     "rank": "E", "mt": 8,  "hit": 75, "crit": 0,  "wt": 10, "range": [1, 1] },
+    "dao_sat_thu": { "price": 450, "type": "dao",     "rank": "C", "mt": 9,  "hit": 75, "crit": 30, "wt": 7,  "range": [1, 1], "uses": 20 },
+    "giao_sat":   { "price": 80, "type": "giao",    "rank": "E", "mt": 7,  "hit": 80, "crit": 0,  "wt": 8,  "range": [1, 1] },
+    "giao_nem":   { "price": 160, "type": "giao",    "rank": "C", "mt": 6,  "hit": 65, "crit": 0,  "wt": 11, "range": [1, 2] },
+    "giao_bac":   { "price": 520, "type": "giao",    "rank": "A", "mt": 14, "hit": 75, "crit": 0,  "wt": 10, "range": [1, 1], "uses": 20 },
+    "cung_go":    { "price": 90, "type": "cung",    "rank": "E", "mt": 6,  "hit": 85, "crit": 0,  "wt": 5,  "range": [2, 2] },
+    "cung_bac":   { "price": 480, "type": "cung",    "rank": "A", "mt": 12, "hit": 75, "crit": 0,  "wt": 6,  "range": [2, 2], "uses": 20 },
+    "no_tay":     { "price": 110, "type": "no",      "rank": "E", "mt": 8,  "hit": 80, "crit": 0,  "wt": 7,  "range": [2, 2] },
     "no_than":    { "type": "no",      "rank": "S", "mt": 15, "hit": 85, "crit": 10, "wt": 8,  "range": [2, 3], "uses": 10 },
-    "lua_den":    { "type": "lua_den", "rank": "E", "mt": 5,  "hit": 90, "crit": 0,  "wt": 4,  "range": [1, 2] },
+    "lua_den":    { "price": 120, "type": "lua_den", "rank": "E", "mt": 5,  "hit": 90, "crit": 0,  "wt": 4,  "range": [1, 2] },
     "lua_xanh":   { "type": "lua_den", "rank": "S", "mt": 14, "hit": 90, "crit": 5,  "wt": 6,  "range": [1, 2], "uses": 15 },
-    "kinh_tru_ta": { "type": "tru_ta",  "rank": "E", "mt": 4,  "hit": 95, "crit": 0,  "wt": 2,  "range": [1, 2] },
-    "an_tru_ta":  { "type": "tru_ta",  "rank": "C", "mt": 7,  "hit": 85, "crit": 0,  "wt": 4,  "range": [1, 2] },
+    "kinh_tru_ta": { "price": 100, "type": "tru_ta",  "rank": "E", "mt": 4,  "hit": 95, "crit": 0,  "wt": 2,  "range": [1, 2] },
+    "an_tru_ta":  { "price": 220, "type": "tru_ta",  "rank": "C", "mt": 7,  "hit": 85, "crit": 0,  "wt": 4,  "range": [1, 2] },
     "tay_ma":     { "type": "vuot",    "rank": "E", "mt": 5,  "hit": 80, "crit": 0,  "wt": 3,  "range": [1, 1] },
     "nanh_hum":   { "type": "vuot",    "rank": "E", "mt": 9,  "hit": 80, "crit": 10, "wt": 6,  "range": [1, 1] },
     "bong_de":    { "type": "am_khi",  "rank": "E", "mt": 4,  "hit": 75, "crit": 0,  "wt": 2,  "range": [1, 1] },
     "lua_troi":   { "type": "am_khi",  "rank": "E", "mt": 3,  "hit": 80, "crit": 0,  "wt": 1,  "range": [1, 2] },
-    "sao_truc":   { "type": "nhac_khi", "rank": "E", "mt": 1, "hit": 85,  "crit": 0, "wt": 2, "range": [2, 3], "onHit": [{ "type": "debuff", "stat": "def", "amount": -2, "turns": 1 }] },
-    "ong_thoi":   { "type": "nhac_khi", "rank": "E", "vs": "def", "mt": 3, "hit": 100, "crit": 0, "wt": 2, "range": [2, 2] }
+    "sao_truc":   { "price": 70, "type": "nhac_khi", "rank": "E", "mt": 1, "hit": 85,  "crit": 0, "wt": 2, "range": [2, 3], "onHit": [{ "type": "debuff", "stat": "def", "amount": -2, "turns": 1 }] },
+    "ong_thoi":   { "price": 90, "type": "nhac_khi", "rank": "E", "vs": "def", "mt": 3, "hit": 100, "crit": 0, "wt": 2, "range": [2, 2] }
   }
 }

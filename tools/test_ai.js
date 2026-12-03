@@ -2,10 +2,10 @@
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const ROOT = path.dirname(__dirname);
 const src = f => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8');
-const Core = vm.runInNewContext(['34-core.js', '35-status.js', '35-suong.js', '35-thap.js', '35-thap.js', '36-combat.js', '37-skills.js', '38-ai.js', '39-level.js'].map(src).join('\n') + '\nCore', {});
+const Core = vm.runInNewContext(['34-core.js', '35-status.js', '35-suong.js', '35-thap.js', '35-thap.js', '36-combat.js', '37-skills.js', '37-items.js', '38-ai.js', '39-level.js'].map(src).join('\n') + '\nCore', {});
 const eq = (a, b) => assert.strictEqual(JSON.stringify(a), JSON.stringify(b)); // mảng từ vm khác realm nên so qua JSON
 const rd = p => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
-const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), status: rd('data/status.json'), ai: rd('data/ai.json'), maps: {} };
+const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), status: rd('data/status.json'), ai: rd('data/ai.json'), items: rd('data/items.json'), maps: {} };
 for (const f of fs.readdirSync(path.join(ROOT, 'data/maps'))) if (f.endsWith('.json')) { const m = rd('data/maps/' + f); DATA.maps[m.id] = m; }
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
 
@@ -186,12 +186,12 @@ t('Hộ vệ: chỉ đánh trong bán kính quanh người được hộ vệ, �
 });
 t('Đạo tặc: tới ô kề rương → mở (Core.openChest) → chạy tới ô thoát → rời trận; hết rương thì Lao vào', () => {
   const S = mk(['..........', '..........']); S.exits = [[1, 1]];
-  const u = put(S, 'vien_tac', 'dich', 9, 0); S.chests.push({ x: 5, y: 0, item: 'thuoc_nho', open: false });
+  const u = put(S, 'vien_tac', 'dich', 9, 0); S.chests.push({ x: 5, y: 0, item: 'thuoc', open: false });
   const f = put(S, 'linh', 'ta', 9, 1);                                         // có mục tiêu ngay cạnh nhưng không đánh
   let p = Core.planTurn(S, u, DATA);
   eq(p.action, { type: 'open', x: 5, y: 0 }); assert.strictEqual(Math.abs(p.x - 5) + Math.abs(p.y), 1);
   u.x = p.x; u.y = p.y; const r = Core.aiAct(S, u, p.action, DATA, { seed: 1 });
-  assert.ok(r.ok); assert.ok(S.chests[0].open); eq(S.chests[0].takenBy, { uid: u.uid, side: 'dich' }); eq(u.loot, ['thuoc_nho']);
+  assert.ok(r.ok); assert.ok(S.chests[0].open); eq(S.chests[0].takenBy, { uid: u.uid, side: 'dich' }); eq(u.loot, ['thuoc']);
   assert.ok(!Core.openChest(S, u, 5, 0).ok);                                    // mở lại → lỗi
   p = Core.planTurn(S, u, DATA); assert.strictEqual(p.action && p.action.type, 'escape'); eq([p.x, p.y], [1, 1]);
   S.exits = [[0, 0]]; assert.strictEqual(Core.planTurn(S, u, DATA).action, null);   // ô thoát ngoài tầm: chỉ chạy về phía đó

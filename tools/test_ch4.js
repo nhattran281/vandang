@@ -7,9 +7,9 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), assert = r
 setTimeout(() => { console.error('test_ch4: quá 280 s, dừng'); process.exit(2); }, 280000).unref();
 const ROOT = path.dirname(__dirname);
 const src = f => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8');
-const { Core, Play, Save, I18N } = vm.runInNewContext(['05-i18n.js', '34-core.js', '35-status.js', '35-suong.js', '35-thap.js', '35-thap.js', '36-combat.js', '36-play.js', '37-skills.js', '38-ai.js', '39-level.js', '39-save.js'].map(src).join('\n') + '\n({ Core, Play, Save, I18N })', {});
+const { Core, Play, Save, I18N } = vm.runInNewContext(['05-i18n.js', '34-core.js', '35-status.js', '35-suong.js', '35-thap.js', '35-thap.js', '36-combat.js', '36-play.js', '37-skills.js', '37-items.js', '38-ai.js', '39-level.js', '39-save.js'].map(src).join('\n') + '\n({ Core, Play, Save, I18N })', {});
 const rd = p => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
-const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), status: rd('data/status.json'), icons: rd('data/icons.json'), ai: rd('data/ai.json'), chapters: rd('data/chapters.json'), maps: {}, i18n: { vi: rd('data/i18n/vi.json'), en: rd('data/i18n/en.json') } };
+const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), status: rd('data/status.json'), icons: rd('data/icons.json'), ai: rd('data/ai.json'), items: rd('data/items.json'), chapters: rd('data/chapters.json'), maps: {}, i18n: { vi: rd('data/i18n/vi.json'), en: rd('data/i18n/en.json') } };
 for (const f of fs.readdirSync(path.join(ROOT, 'data/maps'))) if (f.endsWith('.json')) { const m = rd('data/maps/' + f); DATA.maps[m.id] = m; }
 I18N.load(DATA.i18n); I18N.setLang('vi');
 const eq = (a, b, m) => assert.strictEqual(JSON.stringify(a), JSON.stringify(b), m);
@@ -34,13 +34,13 @@ t('Ch.4 trong chapters.json: map D cho_ma, Mèo + Sư Không gia nhập, thắng
   for (const id of ['tung_kinh', 'tinh_tam', 'tru_ta']) for (const L of ['vi', 'en']) assert.ok(DATA.i18n[L][`skill.${id}.name`] && DATA.i18n[L][`skill.${id}.desc`], L + ' ' + id);
   eq(Core.validateSkills(DATA), []); eq(Core.validateAi(DATA), []); eq(Core.validateStatus(DATA), []);
 });
-t('map D: 12×16, ngõ hẹp 1–2 ô quanh phố chợ, 2 mái nhà cao 2 bậc lên bằng dốc, miếu (1,4); 3 rương có vật phẩm thăng class; sương; quân đứng đúng phe', () => {
+t('map D: 12×16, ngõ hẹp 1–2 ô quanh phố chợ, 2 mái nhà cao 2 bậc lên bằng dốc, miếu (1,4); 3 rương có vật phẩm thăng class + rương Đuốc + rương quan tiền; sương; quân đứng đúng phe', () => {
   const { S } = ch4(); const m = DATA.maps.cho_ma;
   eq([S.w, S.h, S.rules.fog, S.biome, m.decor.wall], [12, 16, true, 'cho_ma', 'pho']);
   eq(Core.tile(S, 1, 4).c, 'P');
   for (const [x, y] of m.decor.roofs) { eq(Core.heightAt(S, x, y), 2, `mái (${x},${y}) cao 2`); assert.ok(Core.terrainOf(S, x, y, DATA).cost.bo, 'mái đi được'); }
   eq([Core.tile(S, 10, 4).c, Core.tile(S, 1, 10).c], ['^', '^']);
-  eq(S.chests.map(c => c.item).sort(), ['an_den', 'phach_tre', 'vuot_kim_quy']);
+  eq(S.chests.map(c => c.item || 'tien:' + c.money).sort(), ['an_den', 'duoc', 'phach_tre', 'tien:200', 'vuot_kim_quy']);   // + Đuốc, quan tiền (tuần 9 mục 3)
   eq(S.chests.filter(c => m.decor.roofs.some(([x, y]) => x === c.x && y === c.y)).length, 2, '2 rương trên mái');
   // Quân bộ đi tới được mọi ô đi được (không có túi kín); mái chỉ lên qua dốc.
   const d = byTpl(S, 'dang'), R = Core.reachable(only(clone(S), ['dang']), d, DATA, { mov: 999 });
@@ -208,7 +208,7 @@ t('AI vs AI 100 trận trên Ch.4: không lỗi; in tỷ lệ thắng, số lư�
   console.log('   Ch.4 · 100 trận:', JSON.stringify(T), '· kiểu kết thúc:', JSON.stringify(types));
   console.log('   số lượt trung bình (trận có kết quả):', avg.toFixed(2), '· ít nhất', Math.min(...turns), '· nhiều nhất', Math.max(...turns));
   console.log('   quân ta ngã (số trận):', JSON.stringify(side('ta')), '· địch ngã:', JSON.stringify(side('dich')));
-  console.log('   rương giữ được:', kept, '/ 300 · Mèo/ta mở:', openTa, '· đạo tặc mở:', openDich, '· đạo tặc thoát:', esc);
+  console.log('   rương giữ được:', kept, '/ 500 · Mèo/ta mở:', openTa, '· đạo tặc mở:', openDich, '· đạo tặc thoát:', esc);
   console.log('   chiêu mộ Sư Không:', rec, '/ 100 · Ngạ quỷ viện binh tới:', reinf, '· đợt bị chặn ở miếu:', rblock, '· trạng thái được giải:', cured);
   console.log('   kỹ năng đã dùng:', JSON.stringify(sk), '· bị chặn trong sương:', amb);
   assert.ok(T.ta + T.dich + T.hoa === 100);

@@ -7,7 +7,7 @@ const ROOT = path.dirname(__dirname), src = f => fs.readFileSync(path.join(ROOT,
 const rd = p => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
 const board = src('35-board.js'), board0 = board.slice(0, board.indexOf('function buildGridBoard'));
 const X = vm.runInNewContext(['05-i18n.js', '34-core.js'].map(src).join('\n') + '\nconst PI = Math.PI;\n' + board0 + '\n({ Core, camElevNeed, standY, tileWorld, worldTile })', {});
-const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), ai: rd('data/ai.json'), maps: {} };
+const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), ai: rd('data/ai.json'), items: rd('data/items.json'), maps: {} };
 const deg = r => Math.round(r * 1800 / Math.PI) / 10, R = d => d * Math.PI / 180;
 let n = 0; const t = (name, f) => { f(); n++; console.log('ok', name); };
 const maps = { ch1: 'lang_chai', ch2: 'ben_do', ch3: 'rung_co_thu' }, S = {};
@@ -41,7 +41,7 @@ t('shader thế giới đục lỗ nhìn xuyên (world + deco), cập nhật m�
   assert.ok(/G\.title \|\| G\.intro \|\| G\.seeOff \? \[\]/.test(m), 'tắt ở màn chính / màn chương');
 });
 t('logic (34–39) không biết camera / nhìn xuyên', () => {
-  for (const f of ['34-core.js', '35-status.js', '35-suong.js', '35-thap.js', '35-thap.js', '36-combat.js', '36-play.js', '37-skills.js', '38-ai.js', '39-level.js', '39-save.js'])
+  for (const f of ['34-core.js', '35-status.js', '35-suong.js', '35-thap.js', '35-thap.js', '36-combat.js', '36-play.js', '37-skills.js', '37-items.js', '38-ai.js', '39-level.js', '39-save.js'])
     assert.ok(!/camElev|uSee|seeTargets|CAM\./.test(src(f)), f);
 });
 console.log(`${n} bài kiểm thử đạt`);

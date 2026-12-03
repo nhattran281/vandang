@@ -1,0 +1,94 @@
+{
+  "_doc": "Vật phẩm dùng trong trận + quan tiền + cửa hàng (GDD 5.5, 2.1, 2.7, 3.3; tuần 9 mục 3). Số liệu TẠM, cân bằng ở tuần 11. Tên / mô tả ở data/i18n: item.<id> · item.<id>.desc. Vật phẩm thăng class (Ấn Đèn, Phách tre, Vuốt Kim Quy) nằm ở classes.json → promotion.items, không dùng trong trận, không mua / bán.",
+  "bagMax": 4,
+  "_bagMax": "Mỗi quân mang tối đa bagMax vật phẩm (u.items: mảng id, mỗi món dùng 1 lần) ngoài túi vũ khí. Rương có vật phẩm: quân ta mở → vào túi nếu còn chỗ, đầy thì vào kho đồ chiến dịch (convoy) cuối chương.",
+  "sellRate": 0.5,
+  "_sellRate": "Bán = giá × sellRate, làm tròn xuống; vũ khí có độ bền nhân thêm uses / maxUses. Vật phẩm thăng class, vũ khí không có price không bán được.",
+  "weaponMax": 5,
+  "_weaponMax": "Túi vũ khí tối đa weaponMax món (mua / nhận từ kho đồ). Vũ khí mua có độ bền đầy.",
+  "_items": "Mỗi món: price (quan tiền), target (ally = đồng minh còn sống, gồm chính mình nếu range min = 0 · tile = ô), range [min, max] (ô, Manhattan), effects (cùng khung effects của skills.json): heal { amount } hồi cố định (kẹp HP tối đa) · cure { count, order } giải tối đa count trạng thái (nhóm status của data/status.json) theo thứ tự order · light { radius, turns } cắm nguồn sáng tại ô (S.lights kind 'duoc', xua sương — Core.litAt). fx: id kỹ năng có hiệu ứng hình dùng lại khi phát (57-skillfx, 54-anim). Tile: ô phải đi được với quân bộ, không có rương, chưa có đuốc.",
+  "items": {
+    "thuoc": {
+      "price": 60,
+      "target": "ally",
+      "range": [
+        0,
+        1
+      ],
+      "effects": [
+        {
+          "type": "heal",
+          "amount": 10
+        }
+      ],
+      "fx": "tung_kinh"
+    },
+    "nuoc_gung": {
+      "price": 90,
+      "target": "ally",
+      "range": [
+        0,
+        1
+      ],
+      "effects": [
+        {
+          "type": "cure",
+          "count": 1,
+          "order": [
+            "me_hoac",
+            "ngu",
+            "troi",
+            "choang",
+            "bong",
+            "uot"
+          ]
+        }
+      ],
+      "fx": "tinh_tam"
+    },
+    "duoc": {
+      "price": 120,
+      "target": "tile",
+      "range": [
+        0,
+        1
+      ],
+      "effects": [
+        {
+          "type": "light",
+          "radius": 2,
+          "turns": 4
+        }
+      ],
+      "fx": "soi"
+    }
+  },
+  "_shops": "Hàng bán theo cửa hàng (dùng ở màn Nghỉ chân loại Chợ / Làng, tuần 10 — nghi_chan.json → shop trỏ tới id ở đây). items: id vật phẩm (items) hoặc vũ khí (weapons.json, phải có price) — mua để nâng cấp.",
+  "shops": {
+    "cho_ven_song": {
+      "items": [
+        "thuoc",
+        "nuoc_gung",
+        "kiem_sat",
+        "giao_sat",
+        "cung_go",
+        "kiem_thep",
+        "sao_truc"
+      ]
+    },
+    "cho_chua_lang": {
+      "items": [
+        "thuoc",
+        "nuoc_gung",
+        "duoc",
+        "kiem_thep",
+        "dao_sat",
+        "giao_nem",
+        "no_tay",
+        "kinh_tru_ta",
+        "ong_thoi"
+      ]
+    }
+  },
+  "_drops": "Rơi đồ (tuần 9 mục 3): quân không phải phe ta mang vật phẩm (roster { tpl, items } hoặc mẫu items) — AI có thể tự dùng; bị quân ta hạ thì vật phẩm còn lại rơi cho người hạ (vào túi nếu còn chỗ, đầy thì u.loot → kho đồ cuối chương). Icon rương xanh trên đầu + bảng thông tin."
+}

@@ -66,10 +66,17 @@ const SETUP = {
   dubaovp: `(() => { const V = __vd, P = V.G.play, S = P.S; V.hudAction('vaotran'); P.banner = null; const u = S.units.find(o => o.tpl === 'tran'), l = S.units.find(o => o.tpl === 'linh');
     u.items = ['thuoc']; u.hp -= 3; l.x = u.x + 1; l.y = u.y; l.hp -= 5; P.ver++; V.tapTile(u); V.tapTile(u); V.tapTile(u); for (let i = 0; i < 60 && P.anim; i++) V.step(1 / 30);
     V.hudAction('vatpham'); V.hudAction('vp:thuoc'); V.tapTile(l); return { ok: P.mode === 'muctieu_vp' && !!P.ifc && P.iAim.x === l.x, focus: [[u.x, u.y], [l.x, l.y]] }; })()`,
+  // Ch.5 (tuần 9 mục 4): danh sách 4 kỹ năng của Lam Thủy; dự báo Sét Ướt lên Ma da ở ao (dòng "Trúng: sét lan tới N địch")
+  kynang5: `(() => { const V = __vd, P = V.G.play, S = P.S; V.hudAction('vaotran'); P.banner = null; const u = S.units.find(o => o.tpl === 'lam_thuy');
+    V.tapTile(u); V.tapTile(u); V.tapTile(u); for (let i = 0; i < 60 && P.anim; i++) V.step(1 / 30); V.hudAction('kynang'); return { ok: P.mode === 'kynang' && P.skills.length === 4, focus: [[u.x, u.y]] }; })()`,
+  dubao5: `(() => { const V = __vd, P = V.G.play, S = P.S; V.hudAction('vaotran'); P.banner = null; const u = S.units.find(o => o.tpl === 'lam_thuy');
+    const md = S.units.filter(o => o.tpl === 'ma_da'); md[0].x = 3; md[0].y = 11; md[1].x = 4; md[1].y = 12; md.forEach(o => { delete o.sub; });
+    u.x = 3; u.y = 13; P.ver++; V.tapTile(u); V.tapTile(u); V.tapTile(u); for (let i = 0; i < 60 && P.anim; i++) V.step(1 / 30);
+    V.hudAction('kynang'); V.hudAction('kn:set_uot'); V.tapTile(md[0]); return { ok: P.mode === 'muctieu_kn' && !!P.sfc && !!P.sfc.chain && P.sfc.chain.length === 1, focus: [[u.x, u.y], [md[0].x, md[0].y]] }; })()`,
   caidat: `(() => { const V = __vd; V.hudAction('vaotran'); V.G.play.banner = null; V.hudAction('caidat'); return { ok: V.G.settings }; })()`,
   ketqua: `(() => { const V = __vd, P = V.G.play; V.hudAction('vaotran'); P.banner = null; P.over = { win: true, type: 'rout', turns: 7 }; V.G.ended = true; return { ok: true }; })()`,
 };
-const PAGES = { title: '', intro: 'ch=ch1', chon: 'ch=ch1', menu: 'ch=ch1', dubao: 'ch=ch1', kynang: 'ch=ch2', tran: 'ch=ch1', noichuyen: 'ch=ch4', thoai: 'ch=ch4', thap: 'map=thu_thap', thapsang: 'map=thu_thap', vatpham: 'ch=ch1', dubaovp: 'ch=ch1', caidat: 'ch=ch1', ketqua: 'ch=ch1' };
+const PAGES = { title: '', intro: 'ch=ch1', chon: 'ch=ch1', menu: 'ch=ch1', dubao: 'ch=ch1', kynang: 'ch=ch2', tran: 'ch=ch1', noichuyen: 'ch=ch4', thoai: 'ch=ch4', thap: 'map=thu_thap', thapsang: 'map=thu_thap', kynang5: 'ch=ch5', dubao5: 'ch=ch5', vatpham: 'ch=ch1', dubaovp: 'ch=ch1', caidat: 'ch=ch1', ketqua: 'ch=ch1' };
 
 // Ghi lại mọi cỡ chữ vẽ lên #hud trong một khung hình.
 const INIT = `(() => { const d = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'font');
@@ -118,16 +125,16 @@ const MEASURE = `(() => { const V = __vd, R = V.R, HUD = V.HUD, k = R.cssW / R.d
       const portrait = m.H > m.W;
       if (portrait && ['menu', 'dubao', 'chon', 'noichuyen', 'thap', 'dubaovp'].includes(st)) for (const b of m.btns.filter(b => !['luutam', 'tua', 'caidat'].includes(b.act)))   // Hết lượt cũng ở vùng ngón cái (GDD 1.1)
         if (b.y < m.H * 2 / 3) bad.push(`nút ${b.act} không ở 1/3 dưới (y=${b.y.toFixed(0)})`);
-      if (['dubao', 'tran', 'chon', 'menu', 'noichuyen', 'thap', 'thapsang', 'dubaovp'].includes(st)) for   // danh sách kỹ năng / vật phẩm là bảng chọn tạm thời: chỉ ghi nhận, không tính lỗi
+      if (['dubao', 'tran', 'chon', 'menu', 'noichuyen', 'thap', 'thapsang', 'dubaovp', 'dubao5'].includes(st)) for   // danh sách kỹ năng / vật phẩm là bảng chọn tạm thời: chỉ ghi nhận, không tính lỗi
          (const [fx, fy] of m.focus) for (const p of m.panels)
         if (fx >= p[0] && fx <= p[0] + p[2] && fy >= p[1] - 8 && fy <= p[1] + p[3]) bad.push(`bảng che ô (${fx},${fy}) bảng [${p.map(v => v.toFixed(0))}]`);
-      if (st !== 'kynang' && st !== 'vatpham') for (const [fx, fy] of m.focus) for (const b of m.btns) if (fx >= b.x && fx <= b.x + b.w && fy >= b.y - 8 && fy <= b.y + b.h) bad.push(`nút ${b.act} che ô (${fx},${fy})`);
+      if (st !== 'kynang' && st !== 'kynang5' && st !== 'vatpham') for (const [fx, fy] of m.focus) for (const b of m.btns) if (fx >= b.x && fx <= b.x + b.w && fy >= b.y - 8 && fy <= b.y + b.h) bad.push(`nút ${b.act} che ô (${fx},${fy})`);
       report.push({ view: V.id, state: st, fontMin: +fmin.toFixed(1), btns: m.btns.length, bad });
       console.log(`${bad.length ? 'FAIL' : 'ok  '} ${V.id}/${st}  chữ≥${fmin.toFixed(1)}px  nút ${m.btns.length}${bad.length ? '\n       - ' + [...new Set(bad)].join('\n       - ') : ''}`);
     }
   }
-  // Mọi ô của Ch.1–4 chạm trúng được (pickTile từ toạ độ màn hình của chính ô đó), màn dọc và ngang — ô cao sát mép cũng vậy.
-  for (const V of VIEWS.slice(0, 2)) for (const ch of ['ch1', 'ch2', 'ch3', 'ch4']) {
+  // Mọi ô của Ch.1–5 chạm trúng được (pickTile từ toạ độ màn hình của chính ô đó), màn dọc và ngang — ô cao sát mép cũng vậy.
+  for (const V of VIEWS.slice(0, 2)) for (const ch of ['ch1', 'ch2', 'ch3', 'ch4', 'ch5']) {
     const ctx = await browser.newContext({ viewport: { width: V.w, height: V.h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }), page = await ctx.newPage();
     await page.goto('file://' + ROOT + '/index.html#ch=' + ch + '&skip=1&seed=3'); await page.waitForFunction(() => window.__vd && window.__vd.G.play); await page.waitForTimeout(1500);
     const bad = await page.evaluate(() => { const V = window.__vd, S = V.G.map, out = []; for (let y = 0; y < S.h; y++) for (let x = 0; x < S.w; x++) { const [sx, sy] = V.screenOfTile(x, y);

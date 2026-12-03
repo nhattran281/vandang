@@ -13,14 +13,16 @@
     "_doc": "Loại hiệu ứng. Mọi loại chạy thật từ tuần 8 mục 2 (live: true; live: false = chỉ ghi nhận vào kết quả, applied: false — để dành cho loại mới chưa làm). status/shield/buff/debuff gắn trạng thái thật (data/status.json, khóa fromEffect). if: điều kiện (vs: nhãn mục tiêu, vsStatus: trạng thái mục tiêu, tileFlag: cờ địa hình ô đích, onHit: chỉ khi đòn sát thương trúng).",
     "damage": { "live": true,  "_doc": "Một đòn theo công thức 36-combat (Công = Phép/Sức + mt, trúng, chí mạng, khắc chế theo dmgType = loại vũ khí trong weapons.json). Không phản đòn, không đánh đôi." },
     "status": { "live": true, "_doc": "Gây trạng thái id (GDD 2.7) trong turns lượt. chance (0–100, tùy chọn): xác suất gây (1RN), thiếu = luôn gây." },
-    "push":   { "live": true, "_doc": "Đẩy mục tiêu ra xa người dùng dist ô (tuần 8 mục 2). Ô sau lưng không vào được (mép map, quân khác, rương, ô cháy, địa hình mục tiêu không đi được, ô cao hơn) → đứng yên, mất bump HP do va (không hạ gục). Quân có cờ noPush (Trói) không nhúc nhích, không mất máu. Đẩy vào ô nước (cờ nuoc) → trạng thái water trong waterTurns lượt (không áp cho quân bay / nhãn Thủy)." },
+    "push":   { "live": true, "_doc": "Đẩy mục tiêu ra xa người dùng dist ô (tuần 8 mục 2); pull: true = KÉO về phía người dùng (Cuốn của Lam Thủy, tuần 9 mục 4; không kéo vào ô người dùng). Ô sau lưng không vào được (mép map, quân khác, rương, ô cháy, địa hình mục tiêu không đi được, ô cao hơn) → đứng yên, mất bump HP do va (không hạ gục). Quân có cờ noPush (Trói) không nhúc nhích, không mất máu. Đẩy vào ô nước (cờ nuoc) → trạng thái water trong waterTurns lượt (không áp cho quân bay / nhãn Thủy)." },
     "light":  { "live": true, "_doc": "Nguồn sáng tại ô đích (S.lights, Core.litAt): xua sương bán kính radius trong turns lượt (sương làm ở tuần 8 mục 4). Tắt ở đầu lượt ta thứ turns kể từ lượt dùng." },
     "ignite": { "live": true, "_doc": "Đốt ô đích trong turns lượt (S.fires): chặn đường mọi loại quân (quân đang đứng trên vẫn đi ra được), quân đứng trên ô cháy đầu lượt phe nó bị trạng thái burn. Không lan. Cháy cả khi đòn trượt. Tắt ở đầu lượt ta thứ turns kể từ lượt đốt; ô vẫn là rừng." },
     "shield": { "live": true, "_doc": "Khiên hấp thụ amount sát thương trong turns lượt." },
     "refresh": { "live": true, "_doc": "Hành động thêm (Hát Xẩm, GDD 7): đồng đội đã đi xong được đi + hành động lại trong lượt này. Không dùng lên chính mình, không lên người cũng có kỹ năng refresh (không dây chuyền), không lên quân Ngủ / Mê hoặc; mỗi quân tối đa 1 lần mỗi lượt." },
     "buff":   { "live": true, "_doc": "Cộng stat (khóa chỉ số GDD 2.2) thêm amount trong turns lượt cho mục tiêu; radius > 0 = mọi đồng minh trong bán kính quanh ô đích (gồm cả mục tiêu)." },
     "debuff": { "live": true, "_doc": "Trừ vào chỉ số trận stat (hit = Trúng, avo = Né, hoặc khóa chỉ số) amount (số âm) trong turns lượt." },
-    "heal":   { "live": true,  "_doc": "Hồi máu (chốt tuần 4, bản tối thiểu): hồi Phép + mt HP, không trượt, kẹp HP tối đa. Cần target ally." }
+    "heal":   { "live": true,  "_doc": "Hồi máu (chốt tuần 4, bản tối thiểu): hồi Phép + mt HP, không trượt, kẹp HP tối đa. Cần target ally." },
+    "flood":  { "live": true,  "_doc": "Triều (Lam Thủy, tuần 9 mục 4): ô đích (đồng / đường / đầm lầy, không có rương / lửa / tháp) thành nước nông '~' trong turns lượt (S.floods, tắt ở đầu lượt ta như ô cháy rồi trả lại địa hình cũ). Quân đứng trên ô (trừ quân bay / nhãn Thủy) bị trạng thái water trong waterTurns lượt. Cần target tile." },
+    "chain":  { "live": true,  "_doc": "Sét lan theo nước (Sét Ướt, tuần 9 mục 4): sau đòn chính, lan từ ô mục tiêu qua các ô liền nhau có cờ địa hình dan (nước, đầm lầy) hoặc có quân đang Ướt, trong bán kính radius quanh mục tiêu; mỗi quân thù địch trên vùng lan (trừ mục tiêu chính, kể cả quân đang lặn) nhận 1 đòn dmgType (mt, hit) — không phản đòn, không đánh đôi, không cho EXP. Mục tiêu chính không đứng ô dẫn và không Ướt thì không lan. Thứ tự đọc (trên→dưới, trái→phải), một RNG → tất định." }
   },
   "skills": {
     "soi": {
@@ -84,6 +86,29 @@
       "effects": [
         { "type": "damage", "dmgType": "tru_ta", "mt": 7, "hit": 85, "crit": 0 },
         { "type": "status", "id": "choang", "turns": 1, "if": { "vs": ["Ma"], "onHit": true } }
+      ]
+    },
+    "trieu": {
+      "owner": "lam_thuy", "resource": "linh_luc", "cost": 1,
+      "target": "tile", "range": [1, 3],
+      "effects": [ { "type": "flood", "turns": 3, "water": "uot", "waterTurns": 2 } ]
+    },
+    "cuon": {
+      "owner": "lam_thuy", "resource": "linh_luc", "cost": 1,
+      "target": "enemy", "range": [2, 3],
+      "effects": [ { "type": "push", "dist": 1, "pull": true, "bump": 0, "water": "uot", "waterTurns": 2 } ]
+    },
+    "suong_mat": {
+      "owner": "lam_thuy", "resource": "linh_luc", "cost": 1,
+      "target": "ally", "range": [0, 2],
+      "effects": [ { "type": "heal", "mt": 1 }, { "type": "status", "id": "uot", "turns": 1 } ]
+    },
+    "set_uot": {
+      "owner": "lam_thuy", "resource": "linh_luc", "cost": 2,
+      "target": "enemy", "range": [1, 3],
+      "effects": [
+        { "type": "damage", "dmgType": "set", "mt": 5, "hit": 80, "crit": 0 },
+        { "type": "chain", "dmgType": "set", "mt": 3, "hit": 75, "radius": 2, "if": { "onHit": true } }
       ]
     },
     "chua": {

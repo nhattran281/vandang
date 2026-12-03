@@ -223,6 +223,37 @@
         { "who": "linh" },
         { "who": "dang" }
       ]
+    },
+    {
+      "id": "ch5",
+      "map": "dam_ho",
+      "join": [
+        "lam_thuy"
+      ],
+      "win": { "type": "light", "textKey": "ch5_thap" },
+      "reward": { "tien": 300 },
+      "rules": {
+        "noSkills": false,
+        "noStatus": false,
+        "fog": "nhe",
+        "deadZone": false
+      },
+      "towers": { "turns": 1, "radius": "map" },
+      "intro": [
+        { "who": null },
+        { "who": "lam_thuy" },
+        { "who": "dang" },
+        { "who": "lam_thuy" },
+        { "who": "linh" },
+        { "who": "cuoi" }
+      ],
+      "outro": [
+        { "who": null },
+        { "who": "linh" },
+        { "who": "lam_thuy" },
+        { "who": "dang" },
+        { "who": "su_khong" }
+      ]
     }
   ]
 }

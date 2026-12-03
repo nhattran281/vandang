@@ -244,6 +244,45 @@
       "base": {},
       "look": { "rig": "wraith", "form": "quy", "scale": 0.9 }
     },
+    "lam_thuy": {
+      "unique": true,
+      "tags": ["Nguoi"],
+      "moveType": "bo",
+      "lv": 5,
+      "weapons": ["giot_set"],
+      "ranks": { "set": "C" },
+      "skills": ["trieu", "cuon", "suong_mat", "set_uot"],
+      "resources": { "linh_luc": 6 },
+      "class": "phap_thuy",
+      "base": { "hp": 2, "mag": 2, "skl": 1, "spd": 1, "lck": 1, "res": 1 },
+      "growth": { "mag": 10, "spd": 5 },
+      "look": { "rig": "foot", "tint": [0.16, 0.42, 0.58], "tint2": [0.82, 0.84, 0.82], "scale": 0.9, "coat": "ao_dai", "hat": "tram", "wet": true }
+    },
+    "ho_tinh": {
+      "unique": true,
+      "boss": true,
+      "tags": ["Yeu"],
+      "moveType": "nhe",
+      "lv": 7,
+      "ai": { "type": "giu_vi_tri", "radius": 3 },
+      "weapons": ["mi_ho"],
+      "ranks": { "am_khi": "E" },
+      "class": "yeu_ho",
+      "base": { "hp": 6, "mag": 2, "skl": 1, "spd": 1, "res": 2 },
+      "traits": [{ "type": "gay_trang_thai", "status": "me_hoac", "turns": 1, "chance": 50 }],
+      "look": { "rig": "wolf", "form": "ho", "scale": 1.4 }
+    },
+    "vien_phap": {
+      "tags": ["Nguoi"],
+      "moveType": "bo",
+      "lv": 3,
+      "ai": { "type": "giu_vi_tri", "radius": 2 },
+      "weapons": ["lua_den"],
+      "ranks": { "lua_den": "E" },
+      "class": "phap_su",
+      "base": {},
+      "look": { "rig": "foot", "tint": [0.5, 0.12, 0.1], "tint2": [0.14, 0.1, 0.1], "hat": "khan", "coat": "ao_vien", "torch": true, "weapon": "staff" }
+    },
     "dan_lang": {
       "tags": ["Nguoi"],
       "moveType": "bo",

@@ -89,7 +89,8 @@ function buildGridBoard(S, seed) {
       case 'B': block(cx, cz, -1.3, mulC(COL.mud, .6), L_DIRT); waterQuad(cx, cz, TS / 2);
         for (let k = 0; k < 6; k++) land.box(TS * .78, .08, .3, cx, .18, cz - .83 + k * .33, jc(COL.wood, .18), { l: L_WOOD });
         for (const sx of [-1, 1]) { land.box(.07, .07, TS, cx + sx * .8, .55, cz, COL.woodD, { l: L_WOOD }); for (const sz of [-.8, 0, .8]) land.box(.1, 1.6, .1, cx + sx * .8, -.25, cz + sz, COL.woodD, { l: L_WOOD }); } break;
-      case 'S': block(cx, cz, g - .14, jc(mulC(COL.mud, .9)), L_DIRT);
+      case 'S': { const wet = S.decor && S.decor.swamp && !t.h;   // đầm có nước đọng (map E, tuần 9 mục 4): bùn thấp hơn, phủ một lớp nước nông
+        block(cx, cz, g - (wet ? .24 : .14), jc(mulC(COL.mud, .9)), L_DIRT); if (wet) waterQuad(cx, cz, TS / 2); }
         for (let k = 0; k < 5; k++) land.box(.04, rr(.3, .6), .04, cx + rr(-.85, .85), g, cz + rr(-.85, .85), COL.tuftB, { l: L_PLAIN, r: [rr(-.2, .2), 0, rr(-.2, .2)] }); break;
       case 'T': {
         block(cx, cz, g + .3, jc(COL.stoneD), L_MASON);

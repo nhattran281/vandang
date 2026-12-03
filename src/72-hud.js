@@ -407,7 +407,8 @@ const HUD = {
     // Kỹ năng sát thương (Hỏa, tuần 8 mục 2): ghi hiệu ứng khi trúng (Bỏng) + đốt ô (chỉ khi ô đích cháy được) dưới tên bên dùng.
     if (wa && wa.skill && DATA.skills.skills[wa.skill]) {
       const E = DATA.skills.skills[wa.skill].effects, hitFx = E.filter(e => e.type === 'status' && e.if && e.if.onHit).map(e => this.fxText(e));
-      const parts = (hitFx.length ? [T('fc.onHit', { fx: hitFx.join(', ') })] : []).concat(wa.sfc && wa.sfc.ignite ? [T('fx.ignite', { t: wa.sfc.ignite.turns })] : []);
+      const parts = (hitFx.length ? [T('fc.onHit', { fx: hitFx.join(', ') })] : []).concat(wa.sfc && wa.sfc.ignite ? [T('fx.ignite', { t: wa.sfc.ignite.turns })] : [])
+        .concat(wa.sfc && wa.sfc.chain ? [T('fc.onHit', { fx: T('fx.chainN', { n: wa.sfc.chain.length }) })] : []);   // Sét Ướt: trúng thì sét lan tới N địch (tuần 9 mục 4)
       if (parts.length) effs[0] = (effs[0] ? effs[0] + ' · ' : '') + parts.join(' · ');
     }
     // Khiên của mỗi bên (tuần 8): ghi dưới tên bên đang có khiên.
@@ -617,8 +618,8 @@ const HUD = {
       const QK = { pull: 'status.pull', dive: 'status.dive', surface: 'status.surface', ambush: 'status.ambush', spot: 'status.spot',   // cơ chế quái (tuần 8 mục 3): bị kéo, lặn, nổi lên; sương (mục 4): bị chặn, lộ địch
         open: 'status.open', escape: 'status.escape', loot: 'status.loot', reinforce: 'status.reinforce', rblock: 'status.rblock', recruit: 'status.recruit',
         thap: 'status.thap', thapBreak: 'status.thapBreak', thapLit: 'status.thapLit', promote: 'status.promoteStory',
-        item: 'status.item', heal: 'status.heal', torch: 'status.torch', drop: 'status.drop' };   // vật phẩm (tuần 9 mục 3)   // Thắp tháp + thăng theo cốt truyện (tuần 9 mục 2)   // + chiêu mộ (tuần 9)   // đạo tặc, viện binh (mục 5)
-      const QC = { drop: '#9fe08a', item: '#ffd27a', heal: '#9fe08a', torch: '#ffb070', ambush: '#ffcf6a', spot: '#ffcf6a', open: '#ffd86a', escape: '#ff8f74', loot: '#9fe08a', reinforce: '#d79bff', rblock: '#9fe08a', recruit: '#8fc4ff', thap: '#ffd27a', thapBreak: '#ff8f74', thapLit: '#ffe08a', promote: '#ffe08a' };
+        item: 'status.item', heal: 'status.heal', torch: 'status.torch', drop: 'status.drop', chain: 'status.chain', chainMiss: 'status.chainMiss' };   // Sét Ướt lan (tuần 9 mục 4)   // vật phẩm (tuần 9 mục 3)   // Thắp tháp + thăng theo cốt truyện (tuần 9 mục 2)   // + chiêu mộ (tuần 9)   // đạo tặc, viện binh (mục 5)
+      const QC = { chain: '#9fd8ff', chainMiss: 'rgba(220,210,190,.9)', drop: '#9fe08a', item: '#ffd27a', heal: '#9fe08a', torch: '#ffb070', ambush: '#ffcf6a', spot: '#ffcf6a', open: '#ffd86a', escape: '#ff8f74', loot: '#9fe08a', reinforce: '#d79bff', rblock: '#9fe08a', recruit: '#8fc4ff', thap: '#ffd27a', thapBreak: '#ff8f74', thapLit: '#ffe08a', promote: '#ffe08a' };
       if (QK[e.kind]) { this.floatLabel(c, u, T(QK[e.kind], { item: e.item ? Txt.item(e.item) : '', n: e.amount, m: e.need, cls: e.cls ? Txt.cls(e.cls) : '' }), QC[e.kind] || '#7fc8ff', e.t / TT, per[e.uid] = (per[e.uid] || 0) + 1, d); continue; }
       const k = per[e.uid] = (per[e.uid] || 0) + 1, D = this.stDef(e.id), name = e.kind === 'bump' || e.kind === 'again' ? '' : Txt.status(e.id);
       // tuần 8 mục 2: 'bump' = va khi bị đẩy vào vật cản, 'again' = Hát Xẩm cho hành động thêm
@@ -719,11 +720,13 @@ const HUD = {
       const q = f.push;
       if (q.why === 'rooted') return T('fx.pushStuck');
       if (!q.moved) return T('fx.pushBump', { n: q.bump });
-      return T('fx.push', { n: Math.abs(q.to[0] - q.from[0]) + Math.abs(q.to[1] - q.from[1]) }) + (q.wet ? ' · ' + T('fx.pushWet', { t: e.waterTurns || 2 }) : '');
+      return T(e.pull ? 'fx.pull1' : 'fx.push', { n: Math.abs(q.to[0] - q.from[0]) + Math.abs(q.to[1] - q.from[1]) }) + (q.wet ? ' · ' + T('fx.pushWet', { t: e.waterTurns || 2 }) : '');
     }
+    if (e.type === 'flood') return T('fx.flood', { t: e.turns }) + (f && f.flood && f.flood.wet ? ' · ' + T('fx.status', { status: Txt.status(e.water || 'uot'), t: e.waterTurns || 2 }) : '');   // Triều (tuần 9 mục 4)
+    if (e.type === 'chain') return f && f.chain ? T('fx.chainN', { n: f.chain.length }) : T('fx.chain', { n: e.radius });   // Sét Ướt
     if (e.type === 'debuff' || e.type === 'buff') return T('fx.statMod', { stat: Txt.stat(e.stat), n: sg(e.amount), t: e.turns });
     if (e.type === 'status') return e.chance != null ? T('fx.statusChance', { p: e.chance, status: Txt.status(e.id), t: e.turns }) : T('fx.status', { status: Txt.status(e.id), t: e.turns });
-    if (e.type === 'push') return T('fx.push', { n: e.dist });
+    if (e.type === 'push') return T(e.pull ? 'fx.pull1' : 'fx.push', { n: e.dist });
     if (e.type === 'light') return T('fx.light', { n: e.radius });
     if (e.type === 'ignite') return T('fx.ignite', { t: e.turns });
     if (e.type === 'shield') return T('fx.shield', { n: e.amount });

@@ -1,0 +1,134 @@
+{
+ "_doc": "Map E — Đầm Hồ Tinh (tuần 9 mục 4, GDD 9.1, 9.2 Ch.5, 3.1): đầm lầy (S, chi phí đi 3 với quân bộ) ở mức 0, hai lối đất nổi hẹp cao 1 bậc (= ) từ bờ nam lên đảo giữa có tháp đèn (6,7); lối bắc (6,3–5) lên gò của Hồ tinh (rương Ấn Đèn ở (4,1)). Ao nước nông / sâu kề lối đi cho Ma da kéo quân. Ma da đi đầm lầy chi phí 1 (quái Thủy đi nhanh). Sương nhẹ, tháp khai báo ở chapters.json (Ch.5: thắp 1 lượt, xua sương toàn map). #map=dam_ho chạy thử không điều kiện thắng. Lính giữ lối: kiếm (4,9) / giáo (8,10) giữ vị trí bán kính 1, kiếm đảo (5,6) bán kính 2, cung (7,6) bán kính 1, pháp sư bán kính 2, Hồ tinh bán kính 3 (với tới tháp); Ma da chỉ phản ứng khi vào tầm.",
+ "id": "dam_ho",
+ "biome": "dam_ho",
+ "rules": {
+  "fog": "nhe"
+ },
+ "terrain": [
+  "MMSS~~~~SSMM",
+  "MSS~..F.~SSM",
+  "SS~~....~~SS",
+  "SFS~~.=.~SFS",
+  "SSSS~S=SS~SS",
+  "~~SSSS=SSS~~",
+  "W~SSS...~S~W",
+  "W~SS~.T.SS~W",
+  "~~SS=...SS~~",
+  "SS===SS==SSS",
+  "SS=~S~~S==SS",
+  "SF=SS~W~~=FS",
+  "SS=SS~~SS=SS",
+  "..=.SSSS.=..",
+  ".F..........",
+  ".....FF....."
+ ],
+ "height": [
+  "220000000022",
+  "200011110002",
+  "000011110000",
+  "000001110000",
+  "000000100000",
+  "000000100000",
+  "000001110000",
+  "000001110000",
+  "000011110000",
+  "001110011000",
+  "001000001100",
+  "001000000100",
+  "001000000100",
+  "111100001111",
+  "111111111111",
+  "111111111111"
+ ],
+ "units": [
+  "............",
+  "....C.......",
+  "....E.E.....",
+  ".......E....",
+  "............",
+  "............",
+  ".....E.E....",
+  "..........E.",
+  "............",
+  "....E.......",
+  "...E....E...",
+  "......E.....",
+  "............",
+  "............",
+  "..AAAAAAAA..",
+  "............"
+ ],
+ "roster": {
+  "A": [
+   "dang",
+   "linh",
+   "lam_thuy",
+   "tran",
+   "cuoi",
+   "hung_no",
+   "meo",
+   "su_khong"
+  ],
+  "E": [
+   "vien_phap",
+   {
+    "tpl": "ho_tinh",
+    "items": [
+     "nuoc_gung"
+    ]
+   },
+   "vien_phap",
+   {
+    "tpl": "vien_kiem",
+    "ai": {
+     "type": "giu_vi_tri",
+     "radius": 2
+    }
+   },
+   {
+    "tpl": "vien_cung",
+    "ai": {
+     "type": "giu_vi_tri",
+     "radius": 1
+    }
+   },
+   "ma_da",
+   {
+    "tpl": "vien_kiem",
+    "ai": {
+     "type": "giu_vi_tri",
+     "radius": 1
+    }
+   },
+   "ma_da",
+   {
+    "tpl": "vien_giao",
+    "ai": {
+     "type": "giu_vi_tri",
+     "radius": 1
+    }
+   },
+   "ma_da"
+  ],
+  "C": [
+   "an_den"
+  ]
+ },
+ "decor": {
+  "forest": {
+   "co_thu": 2,
+   "tre": 2,
+   "chuoi": 1
+  },
+  "water": {
+   "beo": 0.35,
+   "sen": 0.25
+  },
+  "swamp": {
+   "beo": 0.2,
+   "sen": 0.12,
+   "lau": 0.35
+  }
+ }
+}

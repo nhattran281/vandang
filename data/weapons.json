@@ -46,6 +46,8 @@
     "tay_ma":     { "type": "vuot",    "rank": "E", "mt": 5,  "hit": 80, "crit": 0,  "wt": 3,  "range": [1, 1] },
     "nanh_hum":   { "type": "vuot",    "rank": "E", "mt": 9,  "hit": 80, "crit": 10, "wt": 6,  "range": [1, 1] },
     "bong_de":    { "type": "am_khi",  "rank": "E", "mt": 4,  "hit": 75, "crit": 0,  "wt": 2,  "range": [1, 1] },
+    "giot_set":   { "price": 140, "type": "set", "rank": "E", "mt": 4, "hit": 85, "crit": 0, "wt": 3, "range": [1, 2] },
+    "mi_ho":      { "type": "am_khi", "rank": "E", "mt": 5, "hit": 85, "crit": 5, "wt": 2, "range": [1, 2] },
     "lua_troi":   { "type": "am_khi",  "rank": "E", "mt": 3,  "hit": 80, "crit": 0,  "wt": 1,  "range": [1, 2] },
     "sao_truc":   { "price": 70, "type": "nhac_khi", "rank": "E", "mt": 1, "hit": 85,  "crit": 0, "wt": 2, "range": [2, 3], "onHit": [{ "type": "debuff", "stat": "def", "amount": -2, "turns": 1 }] },
     "ong_thoi":   { "price": 90, "type": "nhac_khi", "rank": "E", "vs": "def", "mt": 3, "hit": 100, "crit": 0, "wt": 2, "range": [2, 2] }

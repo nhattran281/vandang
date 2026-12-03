@@ -1,6 +1,8 @@
 // ===== Vân Đăng · Tạo hình nhóm YÊU THÚ (tuần 7 mục 1, GDD 7 + 8) =====
 // Chỉ là phần vẽ. Yêu thú / boss to hẳn quân thường, dáng thú bốn chân, màu và hoa văn rõ từ xa; u ám, không máu me.
-// Dạng theo look.form (data/units.json): hum (Hùm tinh — hổ già vằn sẫm như than, mắt lân tinh, khói đen bốc từ vằn).
+// Dạng theo look.form (data/units.json): hum (Hùm tinh — hổ già vằn sẫm như than, mắt lân tinh, khói đen bốc từ vằn) ·
+// ho (Hồ tinh, tuần 9 mục 4 — cáo trắng bạc ánh tím, mõm dài tai nhọn, mắt hồng tím phát sáng, 5 đuôi xòe như quạt, đầu đuôi tan thành
+// khói ma; 3 đốm hồ hỏa hồng tím bay quanh). Thiết kế gốc theo truyền thuyết Hồ tinh Hồ Tây; không theo nhân vật cáo chín đuôi nào có bản quyền.
 const HY = {};
 
 function initHinhYeu() {
@@ -31,6 +33,32 @@ function initHinhYeu() {
     // khói đen bốc từ vằn (bán trong suốt, dùng vật liệu ma)
     smoke: B(S => { S.ico(.07, 0, 0, 0, C(0x0e0c10), { d: 0, jit: 0 }); }, 12, .08, { mat: MAT.ma, shadow: false }),
   };
+  // Hồ tinh: cáo trắng bạc ánh tím — thân thon dài, ngực trắng, chân mảnh sẫm dần, đuôi to xù; mắt + đầu đuôi + hồ hỏa phát sáng hồng tím.
+  const bac = C(0xd8d4e4), bacD = C(0xa49cba), tim = C(0x6c5a8e), nguc = C(0xf4f0f6), mat = C(0xff70d0), ho = C(0xff8ae0);
+  HY.ho = {
+    tails: 5,
+    body: B(S => {
+      S.ico(.22, 0, .02, -.04, bac, { sc: [.8, .78, 1.75], d: 1, c2: [nguc[0], nguc[1], nguc[2], v => smooth(-.04, -.2, v.y)] });
+      S.ico(.2, 0, .08, .28, bac, { sc: [.85, .95, .85], d: 1, c2: [nguc[0], nguc[1], nguc[2], v => smooth(.0, -.18, v.y)] });
+      S.ico(.12, 0, .2, .36, nguc, { sc: [1.1, .9, .8], d: 1 });   // lông cổ xù
+      for (const z of [-.3, -.12, .06]) S.box(.04, .02, .08, 0, .23, z, tim, { jit: 0 });   // dải lông tím dọc sống lưng
+    }, 2, .36),
+    head: B(S => {
+      S.ico(.16, 0, 0, 0, bac, { sc: [1, .85, 1], d: 1 });
+      S.cone(.09, .22, 0, -.04, .17, bac, { n: 6, r: [HPI, 0, 0] }); S.ico(.03, 0, -.04, .29, C(0x1a1420), { d: 0, jit: 0 });   // mõm dài + mũi
+      for (const s of [-1, 1]) { S.cone(.055, .2, s * .085, .17, -.02, bac, { n: 4, r: [-.15, 0, s * -.2] }); S.cone(.03, .12, s * .085, .16, .0, tim, { n: 4, r: [-.15, 0, s * -.2] });   // tai nhọn, lòng tai tím
+        S.box(.05, .022, .02, s * .065, .045, .12, mat, { emis: 1.8, jit: 0, r: [0, 0, s * .35] }); S.ico(.07, s * .1, -.06, .05, nguc, { sc: [.7, .9, .9], d: 0 }); }   // mắt xếch phát sáng · má trắng
+    }, 2, .22),
+    leg: B(S => {
+      S.seg([0, 0, 0], [0, -.24, -.03], .06, .045, bac, { n: 6 }); S.seg([0, -.24, -.03], [0, -.44, .01], .04, .032, bacD, { n: 6 });
+      S.box(.07, .04, .1, 0, -.46, .03, tim, { jit: 0 });
+    }, 8, .1, { shadow: true }),
+    tail: B(S => {   // đuôi to xù: các khối cầu nối nhau, to dần rồi thon lại; đầu đuôi trắng
+      let p = [0, 0, 0]; for (let i = 1; i <= 5; i++) { const q = [0, .08 * i + Math.sin(i * .8) * .04, -.11 * i], r = .07 + .025 * Math.sin(i / 5 * PI) * 2; S.ico(r, q[0], q[1], q[2], i < 4 ? bac : nguc, { d: 1, sc: [1, 1, 1.25] }); p = q; }
+      void p;
+    }, 10, .25, { shadow: false }),
+    wisp: B(S => { S.ico(.06, 0, 0, 0, ho, { d: 0, jit: 0, emis: 2.4 }); }, 12, .07, { mat: MAT.ma, shadow: false }),   // hồ hỏa + khói đầu đuôi
+  };
 }
 
 // Đi bốn chân (chéo nhau), đuôi quất; đánh = chồm lên vồ (thân ngửa, hai chân trước vươn); trúng đòn = giật đầu.
@@ -44,6 +72,16 @@ function veYeu(e, look) {
   for (let i = 0; i < 4; i++) {
     const fr = i < 2, sd = (i & 1) ? -1 : 1, a = Math.sin(ph * 2 + (fr ? 0 : 2.6) + (sd > 0 ? 0 : PI)) * .8 * mv - (fr ? at * 1.2 : -at * .3);
     K.leg.put(xf(_M[4 + i], M0, sd * .16, -.08, fr ? .3 : -.36, a, 0, 0), fl, d);
+  }
+  if (K.tails) {   // Hồ tinh: nhiều đuôi xòe như quạt sau lưng, đung đưa lệch pha; đầu đuôi tan thành khói ma, 3 đốm hồ hỏa bay quanh
+    for (let i = 0; i < K.tails; i++) {
+      const fan = (i - (K.tails - 1) / 2) * .38, sw = Math.sin(t * 1.3 + i * .9) * .18;
+      const MT_ = xf(_M[10 + i], M0, 0, .1, -.42, .55 + Math.cos(fan) * .1 + g * .1 * mv, fan + sw, fan * .35);
+      K.tail.put(MT_, fl, d);
+      const u = (t * .4 + i * .23) % 1, sc = (1 - u) * .7; K.wisp.put(xf(_M[16 + i], MT_, 0, .45 + u * .35, -.6 - u * .1, 0, 0, 0, sc, sc, sc), 0, d);
+    }
+    for (let k = 0; k < 3; k++) { const a = t * 1.1 + k / 3 * TAU, r = .75 + .08 * Math.sin(t * 2 + k); K.wisp.put(xf(_M[22 + k], M0, Math.cos(a) * r, .55 + .2 * Math.sin(t * 1.7 + k * 2), Math.sin(a) * r, 0, 0, 0, 1.2, 1.2, 1.2), 0, d); }
+    return M0;
   }
   K.tail.put(xf(_M[8], M0, 0, .08, -.5, .4 + g * .15 * mv, Math.sin(t * 1.4) * .5, 0), fl, d);
   for (let k = 0; k < 4; k++) {   // 4 cụm khói bay lên rồi tan, lệch pha

@@ -60,7 +60,7 @@ const Play = (() => {
   const FOES = { ta: ['dich'], dich: ['ta', 'npc'], npc: ['dich'] };   // ai đánh được ai
   // Hiệu ứng kỹ năng không có trận (tuần 7 mục 2, GDD 1.1 luật "sống"): P.cast phát trong CAST[id] giây (thiếu → CAST._), mốc tác động
   // ở CAST_IMPACT. Kỹ năng có sát thương (Hỏa) vẫn phát như trận (P.battle.skill), hiệu ứng vẽ chồng lên Timeline trận, độ dài trận không đổi.
-  const CAST = { soi: 1.1, tran: .95, ho: .9, hat_xam: 1.1, noi_phet: 1.1, ve_khich: 1.1, _: .8 }, CAST_IMPACT = .32;
+  const CAST = { soi: 1.1, tran: .95, ho: .9, hat_xam: 1.1, noi_phet: 1.1, ve_khich: 1.1, trieu: 1.1, cuon: .95, suong_mat: 1.0, _: .8 }, CAST_IMPACT = .32;   // + Lam Thủy (tuần 9 mục 4)
   const TIMING = { STEP_TIME, STRIKE_TIME, IMPACT, DRAIN, POPUP, KO_TIME, END_TIME, PULL_TIME, HITSTOP_CRIT, HITSTOP_KO, SHAKE_CRIT, SHAKE_KO, SHAKE_TIME, CAST, CAST_IMPACT };
   // Nhịp của một lần dùng kỹ năng không có trận: { ti: lúc tác động, dur }. Play (P.cast.dur) và Timeline (54-anim) cùng đọc hàm này.
   const castBeats = id => ({ ti: CAST_IMPACT, dur: CAST[id] || CAST._ });   // dùng chung với Timeline (54-anim)
@@ -111,6 +111,8 @@ const Play = (() => {
       for (const v of e.statuses || []) out.push(v);
       if (e.type === 'push' && e.bump > 0) out.push({ uid: e.target, id: 'bump', kind: 'bump', amount: e.bump });   // va (tuần 8 mục 2)
       if (e.type === 'refresh' && e.applied) out.push({ uid: e.target, id: 'again', kind: 'again' });                // Hát Xẩm: hành động thêm
+      for (const h of e.type === 'chain' ? e.hits || [] : []) out.push({ uid: h.target, id: 'chain', kind: h.hit ? 'chain' : 'chainMiss', amount: h.damage });   // Sét Ướt: sét lan (tuần 9 mục 4)
+      for (const h of e.type === 'chain' ? e.hits || [] : []) { const r = h.combat; if (r && r.loot) out.push({ uid: r.loot.uid, id: 'loot', kind: 'loot', item: r.loot.items[0] }); if (r && r.drop) out.push({ uid: r.drop.uid, id: 'drop', kind: 'drop', item: r.drop.items[0], n: r.drop.items.length }); }
     }
     return out;
   }

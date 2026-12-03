@@ -97,13 +97,14 @@ const Anim = (() => {
   //   SK.burn: dấu hiệu Bỏng trên mục tiêu (trúng + hiệu ứng không bị bỏ qua) · SK.fire: dấu hiệu ô rừng cháy (ignite).
   //   Logic thật của Bỏng / ô cháy ở tuần 8; ở đây chỉ là dấu hiệu trong lúc phát.
   function skillOnBattle(tl, V, b, B) {
-    const SK = V.SK = { stream: 0, tail: 0, burn: 0, fire: 0 }, s0 = B.strikes[0];
+    const SK = V.SK = { stream: 0, tail: 0, burn: 0, fire: 0, arc: 0 }, s0 = B.strikes[0];
     if (!s0) return;
     const { t0, ti, stop } = s0, tr = ti + stop, end = Math.max(tr + .05, b.dur - .3);
     tl.fromTo(SK, { stream: 0 }, on({ stream: 1, duration: ti - t0, ease: 'power1.in' }), t0);
     tl.fromTo(SK, { tail: 0 }, on({ tail: 1, duration: .3, ease: 'power1.out' }), tr);
     const hit = b.res.strikes[0].hit;
     if (hit && fxOn(b.effects, 'status', 'bong')) { tl.fromTo(SK, { burn: 0 }, on({ burn: 1, duration: .25, ease: 'power2.out' }), tr); tl.to(SK, on({ burn: 0, duration: .3 }), end); }
+    if (fxOn(b.effects, 'chain')) { tl.fromTo(SK, { arc: 0 }, on({ arc: 1, duration: .3, ease: 'power2.out' }), tr); tl.to(SK, on({ arc: 0, duration: .25 }), end); }   // Sét Ướt lan (tuần 9 mục 4)
     if (fxOn(b.effects, 'ignite')) { tl.fromTo(SK, { fire: 0 }, on({ fire: 1, duration: .35, ease: 'power2.out' }), tr); tl.to(SK, on({ fire: 0, duration: .3 }), end); }
   }
 
@@ -130,10 +131,10 @@ const Anim = (() => {
     tl.set(V, on({ imp: 1 }), ti);
     tl.fromTo(V, { fade: 1 }, on({ fade: 0, duration: dur - fe, ease: 'power1.in' }), fe);
     const sk = c.skill;
-    if (sk === 'soi') {
+    if (sk === 'soi' || sk === 'trieu') {   // Triều (tuần 9 mục 4): nước dâng trên ô = glow + vòng loang như Soi
       tl.fromTo(V, { glow: 0 }, on({ glow: 1, duration: ti + .15, ease: 'power2.out' }), 0);
       tl.fromTo(V, { ring: 0 }, on({ ring: 1, duration: .6, ease: 'power1.out' }), ti);
-    } else if (sk === 'tran') {
+    } else if (sk === 'tran' || sk === 'cuon') {   // Cuốn (tuần 9 mục 4): dòng nước kéo = sóng + trượt như Trấn (pushFx.pull)
       tl.fromTo(V, { wave: 0 }, on({ wave: 1, duration: ti + .3 - .12, ease: 'power1.out' }), .12);
       // Tuần 8 mục 2: đẩy thật. Bị đẩy sang ô mới → slide 0 → 1 (trượt từ ô cũ tới ô mới, logic đã chốt ô mới);
       // bị chặn (va) → push nảy ra ~0,3 ô rồi về như cũ; Trói → chỉ rung (push nhỏ).
@@ -157,7 +158,10 @@ const Anim = (() => {
     } else if (sk === 've_khich') {
       tl.fromTo(V, { ring: 0 }, on({ ring: 1, duration: .55, ease: 'power1.out' }), ti - .05);
       tl.fromTo(V, { up: 0 }, on({ up: 1, duration: .5, ease: 'power2.out' }), ti + .1);
-    } else tl.fromTo(V, { heal: 0 }, on({ heal: 1, duration: fe - ti, ease: 'none' }), ti);
+    } else {
+      tl.fromTo(V, { heal: 0 }, on({ heal: 1, duration: fe - ti, ease: 'none' }), ti);
+      if (sk === 'suong_mat') tl.fromTo(V, { pulse: 0 }, on({ pulse: 1, duration: .5, ease: 'power1.out' }), ti);   // Sương Mát: vòng sương loang dưới chân
+    }
     tl.set(V, on({ end: 1 }), dur);   // ghim độ dài Timeline = P.cast.dur
     return { tl, V };
   }
@@ -197,7 +201,8 @@ const Anim = (() => {
   function battleSkill(P) {
     const B = cur.battle, b = P.battle; if (!B || !b || cur.bk !== b || !B.V.SK) return null;
     const q = B.V.SK, ig = (b.effects || []).find(e => e.type === 'ignite' && e.applied);
-    return { skill: b.skill, stream: q.stream, tail: q.tail, burn: q.burn, fire: q.fire, a: b.a, d: b.d, fx: ig ? [ig.x, ig.y] : [b.d.x, b.d.y] };
+    const ch = (b.effects || []).find(e => e.type === 'chain' && e.hits);   // Sét Ướt: ô các quân bị sét lan (tuần 9 mục 4)
+    return { skill: b.skill, stream: q.stream, tail: q.tail, burn: q.burn, fire: q.fire, arc: q.arc, a: b.a, d: b.d, fx: ig ? [ig.x, ig.y] : [b.d.x, b.d.y], chain: ch ? ch.hits.map(h => [h.x, h.y, h.hit]) : null };
   }
   // Mốc một lần (âm thanh, hạt bắn ra): [{ kind: 'start' | 'impact', skill }] mới qua kể từ lần gọi trước.
   // Như impacts: kỹ năng bị "Bỏ qua" bắt đầu và xong trong cùng khung, không bao giờ tới đây → không có hiệu ứng.

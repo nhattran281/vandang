@@ -13,6 +13,13 @@
 //   light (Soi): nguồn sáng S.lights bán kính `radius` trong `turns` lượt (Core.litAt — móc nối cho sương, tuần 8 mục 4).
 //   refresh (Hát Xẩm): đồng đội kề đã đi xong được hành động thêm (u.done = false, u.refreshed); không cho người có kỹ năng refresh
 //     (không dây chuyền), không cho quân Ngủ / Mê hoặc, mỗi quân tối đa 1 lần mỗi lượt (u.refreshed xoá ở đầu lượt phe nó).
+// Tuần 9 mục 4 (Lam Thủy, GDD 2.8, 7):
+//   flood (Triều): ô đích (FLOODABLE: đồng / đường / đầm lầy; không rương / lửa / tháp / ô đã ngập) thành nước nông '~' trong `turns` lượt —
+//     đổi thẳng S.tiles[i].c (mọi luật địa hình tự theo: chi phí đi, cờ nuoc / dan, Ma da lặn / kéo), lưu ô cũ ở S.floods [{ x, y, until, was }],
+//     hết hạn ở đầu lượt ta thì trả lại. Quân đứng trên ô bị `water` (Ướt), trừ quân bay / nhãn Thủy.
+//   push + pull (Cuốn): kéo mục tiêu VỀ PHÍA người dùng dist ô (cùng luật chặn như đẩy; không kéo vào ô người dùng).
+//   chain (Sét Ướt): sau đòn chính trúng, sét lan qua ô dẫn (cờ địa hình dan: nước, đầm lầy) hoặc ô có quân đang Ướt, trong bán kính radius quanh
+//     mục tiêu; mỗi quân thù địch trên vùng lan nhận 1 đòn (chainTargets, cùng RNG, thứ tự đọc) — không phản đòn / đánh đôi / EXP.
 // Thời hạn ô cháy / nguồn sáng: until = S.turn + turns, tắt ở ĐẦU lượt ta có S.turn ≥ until (envPhaseStart) → "2 lượt" = lượt đang dùng + 1 lượt ta nữa.
 Object.assign(Core, (() => {
   const FOES = { ta: ['dich'], dich: ['ta', 'npc'], npc: ['dich'] };   // giống 36-play.js
@@ -37,6 +44,7 @@ Object.assign(Core, (() => {
     if ((tg.statuses || []).some(s => s.noPush)) { out.why = 'rooted'; return out; }
     let dx = Math.sign(tg.x - ux), dy = Math.sign(tg.y - uy);
     if (dx && dy) { if (Math.abs(tg.x - ux) >= Math.abs(tg.y - uy)) dy = 0; else dx = 0; }
+    if (e.pull) { dx = -dx; dy = -dy; }   // Cuốn (tuần 9 mục 4): kéo về phía người dùng — ô người dùng tính là có quân (occupied) nên không kéo chồng lên
     if (!dx && !dy) { out.why = 'edge'; return out; }
     // Ô có quân chặn: u coi như đứng ở ô (ux,uy) (AI thử ô khác), tg không tự chặn mình.
     const occupied = (x, y) => { if (x === ux && y === uy) return true; const o = Core.unitAt(S, x, y); return !!o && o !== tg && o !== u; };
@@ -61,6 +69,10 @@ Object.assign(Core, (() => {
   function envPhaseStart(S, side, data, opts) {
     const ev = Core.towerPhaseStart ? Core.towerPhaseStart(S, side, data) : [], noStatus = !!((opts && opts.noStatus) || (S.rules && S.rules.noStatus));   // tháp đèn (tuần 9 mục 2): gián đoạn / sáng — trước Bỏng
     for (const u of S.units) if (u.side === side && u.refreshed) delete u.refreshed;
+    if (side === 'ta' && S.floods) {   // Triều hết hạn (tuần 9 mục 4): trả lại địa hình cũ
+      for (const f of S.floods.filter(f => S.turn >= f.until)) { const t = Core.tile(S, f.x, f.y); if (t) t.c = f.was; ev.push({ kind: 'floodOut', x: f.x, y: f.y }); }
+      S.floods = S.floods.filter(f => S.turn < f.until); if (!S.floods.length) delete S.floods;
+    }
     if (side === 'ta') for (const k of ['fires', 'lights']) {
       if (!S[k]) continue;
       const out = f => f.until != null && S.turn >= f.until;   // until null: nguồn sáng cố định của map (đuốc, tháp đã thắp — tuần 8 mục 4)
@@ -74,6 +86,32 @@ Object.assign(Core, (() => {
       if (u && u.side === side && f.burn && data.status) { const v = Core.applyStatus(u, { id: f.burn }, data, { phase: side, noStatus }); if (v && v.kind !== 'up') ev.push(v); }   // đang Bỏng thì chỉ làm mới thời hạn, không báo lại
     }
     return ev;
+  }
+
+  // ----- Triều + Sét Ướt (tuần 9 mục 4) -----
+  const FLOODABLE = ['.', '=', 'S'];
+  const floodAt = (S, x, y) => !!(S.floods && S.floods.some(f => f.x === x && f.y === y));
+  // Ô (x,y) biến thành nước được không: đồng / đường / đầm lầy, không rương, không cháy, chưa ngập.
+  function canFlood(S, x, y) { const t = Core.tile(S, x, y); return !!t && FLOODABLE.includes(t.c) && !Core.chestAt(S, x, y) && !Core.fireAt(S, x, y) && !floodAt(S, x, y); }
+  const isFlood = k => k.effects.some(e => e.type === 'flood');
+  const wetOf = o => !!(o && (o.statuses || []).some(s => s.id === 'uot'));
+  // Vùng lan của Sét Ướt từ mục tiêu tg (hiệu ứng chain e): BFS qua ô dẫn (cờ dan) / ô có quân Ướt, bán kính e.radius quanh tg.
+  // wet0: tg có đang Ướt (tính trước đòn chính). Trả về quân thù địch của u trên vùng lan (trừ tg), thứ tự đọc.
+  function chainTargets(S, u, tg, e, data, wet0) {
+    if (!tg) return [];
+    const R = e.radius | 0, conduct = (x, y) => { const T = Core.terrainOf(S, x, y, data); if (T && (T.flags || []).includes('dan')) return true; const o = Core.unitAt(S, x, y); return !!(o && o.hp > 0 && wetOf(o)); };
+    const wet = wet0 != null ? wet0 : wetOf(tg);
+    if (!conduct(tg.x, tg.y) && !wet) return [];
+    const seen = new Set([tg.y * S.w + tg.x]), q = [[tg.x, tg.y]];
+    while (q.length) {
+      const [cx, cy] = q.shift();
+      for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+        const x = cx + dx, y = cy + dy, i = y * S.w + x;
+        if (!Core.inside(S, x, y) || seen.has(i) || dist(x, y, tg.x, tg.y) > R || !conduct(x, y)) continue;
+        seen.add(i); q.push([x, y]);
+      }
+    }
+    return S.units.filter(o => o !== tg && o.hp > 0 && hostile(u, o) && Core.inside(S, o.x, o.y) && seen.has(o.y * S.w + o.x)).sort((a, b) => a.y - b.y || a.x - b.x);
   }
 
   // Hồi đầy tài nguyên cho mọi đơn vị (đầu trận; loadMap đã tạo đơn vị đầy sẵn, gọi lại khi mang đội sang trận mới).
@@ -96,7 +134,7 @@ Object.assign(Core, (() => {
     for (let y = Math.max(0, fy - hi); y <= Math.min(S.h - 1, fy + hi); y++)
       for (let x = Math.max(0, fx - hi); x <= Math.min(S.w - 1, fx + hi); x++) {
         const d = dist(fx, fy, x, y); if (d < lo || d > hi) continue;
-        if (k.target === 'tile') { out.push({ x, y }); continue; }
+        if (k.target === 'tile') { if (!isFlood(k) || canFlood(S, x, y)) out.push({ x, y }); continue; }   // Triều: chỉ ô biến thành nước được
         // Đơn vị chính mình được tính ở ô xuất phát (trường hợp AI thử ô khác).
         const o = (x === fx && y === fy) ? u : Core.unitAt(S, x, y);
         if (!o || o.hp <= 0 || (o === u && (x !== fx || y !== fy))) continue;
@@ -122,11 +160,11 @@ Object.assign(Core, (() => {
   }
 
   // Vũ khí tạm dựng từ hiệu ứng damage: loại = dmgType trong weapons.json (lấy magic + khắc chế), tầm = tầm kỹ năng.
-  function skillWeapon(k, e, data, id) {
+  function skillWeapon(k, e, data, id, range) {
     const W = data.weapons, ty = W.types[e.dmgType];
     if (!ty) throw new Error(`kỹ năng: dmgType lạ '${e.dmgType}'`);
     return { id: 'skill', skill: id, type: e.dmgType, rank: 'E', magic: !!ty.magic, mt: e.mt | 0, hit: e.hit | 0, crit: e.crit | 0, wt: 0,
-      minRange: k.range[0], maxRange: k.range[1], effective: (ty.effective || []).map(x => Object.assign({ id: x }, W.effectiveness[x])) };
+      minRange: (range || k.range)[0], maxRange: (range || k.range)[1], effective: (ty.effective || []).map(x => Object.assign({ id: x }, W.effectiveness[x])) };
   }
   function withWeapon(u, w, fn) { const o = u.weapon; u.weapon = w; try { return fn(); } finally { u.weapon = o; } }
   // Ngữ cảnh trận cho đòn kỹ năng: 1 đòn, không phản đòn.
@@ -153,6 +191,11 @@ Object.assign(Core, (() => {
       if (f.type === 'ignite') out.ignite = passes(f.if, tg, tileT, true) ? { turns: f.turns } : null;
       if (f.type === 'light') out.light = { radius: f.radius, turns: f.turns };
       if (f.type === 'refresh') out.refresh = !!(tg && canRefresh(tg, data));
+      if (f.type === 'flood') out.flood = { turns: f.turns, wet: !!(tg && tg.moveType !== 'bay' && !(tg.tags || []).includes('Thuy')) };
+      if (f.type === 'chain' && tg) {   // Sét Ướt: ai bị sét lan (nếu đòn chính trúng) + dự báo từng đòn lan (AI chấm điểm)
+        const w = skillWeapon(k, f, data, id, [0, 99]);
+        out.chain = chainTargets(S, u, tg, f, data).map(o => ({ uid: o.uid, x: o.x, y: o.y, fc: withWeapon(u, w, () => Core.forecast(u, o, ctxOf(S, u, o, data, ctx))) }));
+      }
     }
     return out;
   }
@@ -172,7 +215,7 @@ Object.assign(Core, (() => {
     if (u.sub) delete u.sub;   // dùng kỹ năng = lộ mình (ẩn nước, tuần 8 mục 3)
     // Một RNG cho cả lần dùng: đòn sát thương (Core.fight) rồi xác suất trạng thái (1RN) theo thứ tự hiệu ứng → tất định theo seed.
     ctx = Object.assign({}, ctx); if (!ctx.rng) ctx.rng = Core.rng(ctx.seed != null ? ctx.seed : 1);
-    const tg = Core.unitAt(S, x, y), tileT = Core.terrainOf(S, x, y, data), sOpts = { phase: S.phase, noStatus: !!(S.rules && S.rules.noStatus) };
+    const tg = Core.unitAt(S, x, y), tileT = Core.terrainOf(S, x, y, data), sOpts = { phase: S.phase, noStatus: !!(S.rules && S.rules.noStatus) }, wet0 = wetOf(tg);
     let combat = null, hit = true;
     const effects = [];
     for (const e of k.effects) {
@@ -191,7 +234,22 @@ Object.assign(Core, (() => {
         continue;
       }
       const rec = Object.assign({}, e, { target: tg ? tg.uid : null, x, y, applied: live }); delete rec.if;
-      if (!passes(e.if, tg, tileT, hit) || (tg && tg.hp <= 0 && e.type !== 'ignite' && e.type !== 'light')) { rec.skipped = true; rec.applied = false; effects.push(rec); continue; }
+      if (!passes(e.if, tg, tileT, hit) || (tg && tg.hp <= 0 && e.type !== 'ignite' && e.type !== 'light' && e.type !== 'chain')) { rec.skipped = true; rec.applied = false; effects.push(rec); continue; }
+      if (e.type === 'flood') {   // Triều (tuần 9 mục 4): ô thành nước nông `turns` lượt; quân trên ô bị Ướt
+        const t = Core.tile(S, x, y), until = (S.turn | 0) + (e.turns | 0);
+        (S.floods = S.floods || []).push({ x, y, until, was: t.c }); t.c = '~';
+        rec.until = until; rec.applied = true;
+        if (tg && tg.hp > 0 && e.water && data.status && tg.moveType !== 'bay' && !(tg.tags || []).includes('Thuy')) { rec.wet = true; rec.statuses = [Core.applyStatus(tg, { id: e.water, turns: e.waterTurns }, data, sOpts)].filter(Boolean); }
+        effects.push(rec); continue;
+      }
+      if (e.type === 'chain') {   // Sét Ướt (tuần 9 mục 4): đòn lan — cùng RNG, thứ tự đọc, không phản đòn / đánh đôi
+        const w = skillWeapon(k, e, data, id, [0, 99]);
+        rec.hits = chainTargets(S, u, tg, e, data, wet0).map(o => {
+          const c = withWeapon(u, w, () => Core.fight(u, o, ctxOf(S, u, o, data, ctx)));
+          return { target: o.uid, x: o.x, y: o.y, hit: c.strikes.some(s => s.hit), damage: c.strikes.reduce((a, s) => a + s.damage, 0), hp: o.hp, fell: !!c.outcome, outcome: c.outcome, combat: c };
+        });
+        rec.applied = rec.hits.length > 0; effects.push(rec); continue;
+      }
       if (e.type === 'push') {   // đẩy (tuần 8 mục 2): logic chốt ngay, phần vẽ trượt quân từ rec.from tới rec.to
         const pv = pushPreview(S, u, tg, e, data);
         tg.x = pv.to[0]; tg.y = pv.to[1]; tg.hp -= pv.bump;
@@ -252,6 +310,9 @@ Object.assign(Core, (() => {
         if (e.type === 'ignite' && (!(e.turns >= 1) || (e.burn && data.status && !data.status.statuses[e.burn]))) errs.push(`${p}: ignite cần turns ≥ 1, burn là trạng thái`);
         if (e.type === 'light' && !(e.radius >= 0 && e.turns >= 1)) errs.push(`${p}: light cần radius ≥ 0, turns ≥ 1`);
         if (e.type === 'refresh' && (k.target !== 'ally' || k.range[0] < 1)) errs.push(`${p}: refresh cần target ally, range min ≥ 1 (không tự dùng)`);
+        if (e.type === 'flood' && (k.target !== 'tile' || !(e.turns >= 1) || (e.water && data.status && !data.status.statuses[e.water]))) errs.push(`${p}: flood cần target tile, turns ≥ 1, water là trạng thái`);
+        if (e.type === 'chain' && (k.target !== 'enemy' || !(e.radius >= 1) || !data.weapons || !data.weapons.types[e.dmgType] || !k.effects.some(f => f.type === 'damage'))) errs.push(`${p}: chain cần target enemy, radius ≥ 1, dmgType là loại vũ khí, và một hiệu ứng damage trước`);
+        if (e.type === 'push' && e.pull && k.range[0] < 2) errs.push(`${p}: push kéo (pull) cần range min ≥ 2`);
         if ((e.type === 'buff' || e.type === 'debuff') && !(['hit', 'avo', 'crit'].includes(e.stat) || Core.STAT_KEYS.includes(e.stat))) errs.push(`${p}: ${e.type} cần stat là chỉ số hoặc hit/avo/crit`);
       }
     }
@@ -267,5 +328,5 @@ Object.assign(Core, (() => {
     return errs;
   }
 
-  return { refillResources, canAfford, canRefresh, pushPreview, envPhaseStart, skillTargets, healAmount, skillForecast, useSkill, validateSkills };
+  return { FLOODABLE, canFlood, floodAt, chainTargets, refillResources, canAfford, canRefresh, pushPreview, envPhaseStart, skillTargets, healAmount, skillForecast, useSkill, validateSkills };
 })());

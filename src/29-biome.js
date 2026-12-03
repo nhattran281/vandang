@@ -125,6 +125,23 @@ const BIOMES = [
     mobs: {}, early: {}, boss: [], tints: {}, wispHex: 0x80ffb0,
     trees: [], stumps: 0, rocks: 0, tufts: 0, webs: 0,
   },
+  // Tuần 9 mục 4 (GDD 9.1, 3.3, 6): Map E — đầm Hồ tinh lúc chạng vạng sau mưa (Ch.5, sương nhẹ). Trời xám lục nhạt, nước đầm xanh rêu sẫm,
+  // bùn nâu tím, lau sậy vàng úa, sen hồng điểm xuyết — u ám nhưng ấm nhờ ánh hoàng hôn cam nhạt xiên thấp. Hạt bay: đom đóm lục nhạt lơ lửng thấp.
+  {
+    key: 'dam_ho', name: 'Fox Spirit Marsh (wet dusk)',
+    col: { stone: 0x6c7068, stoneD: 0x4c504a, stoneL: 0x8c9086, earth: 0x584a3c, earthD: 0x3c3229, grass: 0x4c6234, grassD: 0x3a4e2a, moss: 0x48602e, road: 0x7a6a50, roadD: 0x5a4e3c, mud: 0x3a3028, bark: 0x403428, tuftA: 0x6a7a3a, tuftB: 0xa09a5a, leaf: 0x2e5028, leafL: 0x4a7232, thatch: 0x7a6a46 },
+    strata: [0x584a3c, 0x44382e, 0x6a5a48, 0x3a3028, 0x5e4e3e, 0x4a3e32, 0x726252, 0x40362c],
+    hemi: [0x98a8a8, 0x2c3024, 1.05], moon: [0xffb888, 1.45], fill: [0x6a7aa0, .34], moonPos: [30, 16, 18],
+    clear: [.035, .04, .04], mistAmb: [.2, .24, .22], mist: [-.3, .45, .5, .45], sky: [.08, .1, .1], lift: [.018, .022, .02], sat: .84, expo: 1.0, sprAmb: [.26, .3, .28],
+    cover: [0, .55, .3, .5], coverCol: [1, 1, 1], coverP: [.7, .6, 0, 0],
+    wat: [0, .5, .9, 0], watA: [.016, .03, .022], watB: [.12, .18, .13],
+    depth: { shal: [.1, .17, .11], foam: [.3, .36, .28], k: [1, .9, .45, .5] },   // đầm: nước nông xanh rêu, chỗ sâu xám lục sẫm, bọt mờ (không trắng)
+    fall: [0, .8, .9, 0], fallA: [.02, .04, .03], fallB: [.16, .22, .18], spray: 'water',
+    relief: [1.1, .3, .7, 0], puddles: 10, ponds: 2, sway: .6, wind: .5, beacon: 0,
+    wx: { n: [.035, 0], velA: [.05, .03, .04], swayA: [1.6, .6], sizeA: [.025, .04], colA: [.7, 1.3, .6, 1], alA: [.55, .5, 0], yA: [-.3, 2.5], velB: [0, 0, 0], swayB: [0, 0], sizeB: [.03, .03], colB: [1, 1, 1, 1], alB: [0, 0, 0], yB: [0, 1], amb: [.3, .34, .3] },
+    mobs: {}, early: {}, boss: [], tints: {}, wispHex: 0xff90e0,
+    trees: [], stumps: 0, rocks: 0, tufts: 0, webs: 0,
+  },
 ];
 const BIOME = { start: 0 };
 function biomeFor(index) { return BIOMES[((BIOME.start + index) % BIOMES.length + BIOMES.length) % BIOMES.length]; }

@@ -13,6 +13,10 @@
 // Tuần 8 mục 2 (GDD 1.1 luật "sống", mục 12 màu lửa): mọi lửa của đèn Trấn — luồng Hỏa, dấu Bỏng, ô rừng cháy, đốm Soi — dùng LỬA XANH shader loại 8
 // như đèn lồng (lửaXanh, độ chập chờn denFlick). Vẽ thường trực theo logic: ô đang cháy (S.fires), nguồn sáng Soi (S.lights), quân đang Bỏng;
 // mượn bể đèn đuốc (UNITS.torch, prio 2) cho ô cháy / nguồn sáng gần tâm nhìn → không thêm đèn, không thêm draw call.
+// Tuần 9 mục 4 (Lam Thủy, nước xanh lam + sét trắng xanh): Triều = cột nước dâng + vòng sóng trên ô, rồi ô ngập vẽ thường trực (S.floods:
+// mặt nước mờ + gợn tròn); Cuốn = xoáy nước dưới chân mục tiêu + vệt sóng kéo về phía Lam Thủy (trượt như Trấn); Sương Mát = màn sương lam
+// mát trên đồng minh + giọt nước rơi; Sét Ướt = tia sét gấp khúc từ tay tới mục tiêu, sét lan là các tia nhỏ chạy sang quân bị lan (b.chain).
+// Lam Thủy (look.wet): vệt nước loang dưới chân.
 const SKFX = { light: { lI: 0, lx: 0, ly: 0, lz: 0, lCol: 0xa8dcff, lseed: 7.7, alive: false, prio: 3 } };
 const skView = u => u ? UNITS.views.find(v => v.u === u) : null;
 const skOf = v => (v && v.look.scale) || 1;
@@ -69,11 +73,11 @@ function quanSang(S, P, t, cv) {
 // ----- Mốc một lần: âm thanh + hạt bắn ra (rnd của phần vẽ, tất định theo chuỗi khung) -----
 function skillBurst(S, P, ev, cv) {
   const c = ev.battle ? null : cv, pan = x => clamp((x - CAM.x) / 14, -1, 1);
-  if (ev.battle) { const b = P.battle, vf = skView(b && b.a); if (vf) AU.play('ignite', pan(vf.x), .8); return; }   // Hỏa: tiếng lửa lúc phóng
+  if (ev.battle) { const b = P.battle, vf = skView(b && b.a); if (vf) AU.play(b.skill === 'set_uot' ? 'zap' : 'ignite', pan(vf.x), .8); return; }   // Hỏa: tiếng lửa lúc phóng · Sét Ướt: tiếng sét
   if (!c) return;
   const vu = skView(c.u), vt = skView(c.tg), w = tileWorld(S, c.x, c.y), y0 = standY(S, c.x, c.y), px = vu ? vu.x : w.x;
   if (ev.kind === 'start') {
-    const snd = { soi: 'ignite', tran: 'charge', ho: 'charge', hat_xam: 'coin', noi_phet: 'uiClick', ve_khich: 'horn' }[c.skill] || 'charge';
+    const snd = { soi: 'ignite', tran: 'charge', ho: 'charge', hat_xam: 'coin', noi_phet: 'uiClick', ve_khich: 'horn', trieu: 'splash', cuon: 'splash', suong_mat: 'splash' }[c.skill] || 'charge';
     AU.play(snd, pan(px), snd === 'horn' ? .35 : .6);
     return;
   }
@@ -83,6 +87,9 @@ function skillBurst(S, P, ev, cv) {
   else if (c.skill === 'ho' && vt) { fxSparks(vt.x, vt.y + 1, vt.z, 10, 2.2, 1.2, 1.6, 2.2, { size: .045, grav: 2 }); }
   else if (c.skill === 'hat_xam' && vt) { fxEmbers(vt.x, vt.y + .3, vt.z, 10, .5, 1.6, 1.25, .4); }
   else if (c.skill === 'noi_phet' && vt) { fxSparks(vt.x, vt.y + 1.9 * skOf(vt), vt.z, 6, 1.6, 1.4, .8, 1.7, { size: .045, grav: 1 }); }
+  else if (c.skill === 'trieu') { fxSparks(w.x, y0 + .3, w.z, 16, 3, .45, .85, 1.6, { size: .05, grav: 6 }); AU.play('splash', pan(w.x), .7); }
+  else if (c.skill === 'cuon' && vt) { fxSparks(vt.x, vt.y + .3, vt.z, 12, 2.4, .45, .85, 1.6, { size: .045, grav: 5 }); }
+  else if (c.skill === 'suong_mat' && vt) { fxSparks(vt.x, vt.y + 2.1 * skOf(vt), vt.z, 10, 1.2, .55, .9, 1.5, { size: .04, grav: 4 }); }
   else if (c.skill === 've_khich') { for (const o of skillAllies(S, c)) { const v = skView(o); if (v) fxEmbers(v.x, v.y + .2, v.z, 5, .4, 1.8, .6, .3); } }
   else if (vt) fxEmbers(vt.x, vt.y + .2, vt.z, 10, .45, .5, 1.6, .7);   // hồi máu: đốm xanh lá
 }
@@ -157,6 +164,27 @@ function veCast(S, P, t, c, A, SG) {
       SG.push(v.x, yy - .45, v.z, .06, v.x, yy + .2, v.z, .06, 1.8, .8, .3, g);
       SG.push(v.x - .22, yy - .05, v.z, .05, v.x, yy + .2, v.z, .05, 1.8, .8, .3, g); SG.push(v.x + .22, yy - .05, v.z, .05, v.x, yy + .2, v.z, .05, 1.8, .8, .3, g);
     }
+  } else if (c.skill === 'trieu') {
+    // Triều: cột nước lam dâng lên giữa ô rồi đổ xuống, mặt nước lan ra cả ô + vòng sóng loang (ô ngập thường trực vẽ ở veMoiTruong).
+    const g = c.glow * f, h = Math.sin(Math.min(1, c.glow) * PI) * 1.6;
+    for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + t * 2, r = .25 + .15 * Math.sin(t * 5 + i); A.push(w.x + Math.cos(a) * r, y0 + .2 + h * (.4 + .6 * ((i * 37) % 7) / 7), w.z + Math.sin(a) * r, .3, .5, 0, 0, .35 * g, .8 * g, 1.6 * g, .7, 2, 0, 0, 0); }
+    A.push(w.x, y0 + .06, w.z, TS * 1.4 * c.glow, TS * 1.4 * c.glow, 0, 0, .25 * g, .6 * g, 1.2 * g, .8, 2, 0, 0, 1);
+    if (c.ring > 0 && c.ring < 1) A.push(w.x, y0 + .08, w.z, TS * 2.6, TS * 2.6, 0, 0, .6 * f, 1.2 * f, 2 * f, 1, 4, 0, c.ring, 1);
+    if (vu) skBeam(SG, vu.x, vu.y + 1.2 * skOf(vu), vu.z, w.x, y0 + .4, w.z, [.3, .6, 1.2], c.flare * .7);
+    skLight(w.x, y0 + 1, w.z, 6 * g, 0x7fc0ff);
+  } else if (c.skill === 'cuon' && vt) {
+    // Cuốn: xoáy nước dưới chân mục tiêu (nét xoắn quay) + dải sóng chạy từ mục tiêu về Lam Thủy; mục tiêu trượt theo slide (55-units).
+    const g = Math.max(c.wave < 1 ? c.wave : 0, c.slide >= 0 && c.slide < 1 ? 1 - c.slide : 0) * f, N = 16;
+    if (g > .02) for (let j = 0; j < N; j++) { const a0 = j / N * TAU * 2 - t * 6, a1 = (j + 1) / N * TAU * 2 - t * 6, r0 = .15 + .55 * j / N, r1 = .15 + .55 * (j + 1) / N;
+      SG.push(vt.x + Math.cos(a0) * r0, vt.y + .12, vt.z + Math.sin(a0) * r0, .05, vt.x + Math.cos(a1) * r1, vt.y + .12, vt.z + Math.sin(a1) * r1, .05, .5, 1.1, 1.9, g * (1 - j / N * .5)); }
+    if (vu && c.wave > 0 && c.wave < 1) { const q = c.wave; for (let i = 0; i < 4; i++) { const u0 = clamp(q - i * .08, 0, 1), x = lerp(vt.x, vu.x, u0), z = lerp(vt.z, vu.z, u0); A.push(x, vt.y + .15 + Math.sin(u0 * PI) * .25, z, .6, .35, 0, 0, .3 * f, .7 * f, 1.4 * f, .8 - i * .15, 2, 0, 0, 0); } }
+  } else if (c.skill === 'suong_mat' && vt) {
+    // Sương Mát: màn sương lam mát phủ quanh người + giọt nước rơi; vòng sương loang dưới chân; đốm hồi máu xanh như hồi máu thường.
+    const g = c.heal * f, sc = skOf(vt);
+    for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + t * .7, yy = vt.y + (.5 + .25 * (i % 3)) * sc; A.push(vt.x + Math.cos(a) * .45 * sc, yy, vt.z + Math.sin(a) * .45 * sc, .9 * sc, .6 * sc, 0, 0, .3 * g, .55 * g, .8 * g, .55, 2, 0, 0, 0); }
+    for (let i = 0; i < 5; i++) { const h = ((c.heal * 1.8 + i * .21) % 1), a = i * 2.3; A.push(vt.x + Math.cos(a) * .3 * sc, vt.y + (2.1 - h * 1.8) * sc, vt.z + Math.sin(a) * .3 * sc, .07, .14, 0, 0, .6 * g, 1.1 * g, 1.8 * g, 1 - h, 0, 0, 0, 0); }
+    if (c.pulse > 0 && c.pulse < 1) A.push(vt.x, vt.y + .08, vt.z, TS * 2, TS * 2, 0, 0, .6 * f, 1.1 * f, 1.6 * f, 1, 4, 0, c.pulse, 1);
+    if (vu && vu !== vt) skBeam(SG, vu.x, vu.y + 1.2 * skOf(vu), vu.z, vt.x, vt.y + 1 * sc, vt.z, [.4, .75, 1.2], c.flare * .5);
   } else if (vt) {   // kỹ năng khác (hồi máu của y sư Viện…): đốm xanh lá bay lên
     const g = c.heal * f; if (g > .01) for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + t, h = (c.heal * 1.6 + i * .27) % 1.6; A.push(vt.x + Math.cos(a) * .5, vt.y + .3 + h, vt.z + Math.sin(a) * .5, .12, .12, 0, 0, .6 * g, 2 * g, .8 * g, 1 - h / 1.6, 0, 0, 0, 0); }
   }
@@ -165,6 +193,7 @@ function veCast(S, P, t, c, A, SG) {
 // ----- Hỏa: chồng lên Timeline trận -----
 function veHoa(S, t, b, A, SG) {
   const vu = skView(b.a), vt = skView(b.d); if (!vu || !vt) return;
+  if (b.skill === 'set_uot') return veSet(S, t, b, A, SG, vu, vt);   // Sét Ướt (tuần 9 mục 4)
   const ax = vu.x, ay = vu.y + 1.75 * skOf(vu), az = vu.z, bx = vt.x, by = vt.y + 1.05 * skOf(vt), bz = vt.z;
   // Luồng lửa xanh: đầu luồng đi từ đèn lồng tới mục tiêu (stream), đuôi đuổi theo rồi tắt (tail). 9 cục lửa + nét lõi.
   const head = b.stream, tail = b.stream >= 1 ? b.tail : 0;
@@ -187,6 +216,34 @@ function veHoa(S, t, b, A, SG) {
     for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + .6, r = i ? .65 : 0; luaXanh(A, p.x + Math.cos(a) * r, y0 + .15, p.z + Math.sin(a) * r, (i ? .8 : 1.3) * g, g, 5.3 + i, t); }
     A.push(p.x, y0 + .08, p.z, TS * 1.3, TS * 1.3, 0, 0, .35 * g, .7 * g, 1.6 * g, .7, 2, 0, 0, 1);
     if (!SKFX.light.alive) skLight(p.x, y0 + 1, p.z, 8 * g, 0x5aa8ff);
+  }
+}
+
+// ----- Sét Ướt (tuần 9 mục 4): tia sét gấp khúc tay → mục tiêu, rồi các tia nhỏ chạy sát mặt nước sang quân bị lan -----
+// Khúc gấp lấy từ hàm băm của (i, khung 1/12 s) → nhảy hình như sét thật, tất định theo đồng hồ (không gọi RNG).
+function zigzag(SG, ax, ay, az, bx, by, bz, k, w, seed, t, n = 8, amp = .28) {
+  if (!(k > .02)) return;
+  const fr = Math.floor(t * 12), h = i => { const s = Math.sin(i * 12.9898 + fr * 78.233 + seed * 37.7) * 43758.5453; return s - Math.floor(s) - .5; };
+  let p = [ax, ay, az];
+  for (let i = 1; i <= n; i++) {
+    const u = i / n, e = i === n ? 0 : amp * Math.sin(u * PI), q = [lerp(ax, bx, u) + h(i) * e, lerp(ay, by, u) + h(i + 50) * e, lerp(az, bz, u) + h(i + 99) * e];
+    SG.push(p[0], p[1], p[2], w, q[0], q[1], q[2], w, 1.6, 2.1, 2.8, k); SG.push(p[0], p[1], p[2], w * 2.6, q[0], q[1], q[2], w * 2.6, .25, .45, 1.1, k * .5); p = q;
+  }
+}
+function veSet(S, t, b, A, SG, vu, vt) {
+  const ax = vu.x, ay = vu.y + 1.25 * skOf(vu), az = vu.z, bx = vt.x, by = vt.y + 1.0 * skOf(vt), bz = vt.z;
+  const head = b.stream, tail = b.stream >= 1 ? b.tail : 0, k = 1 - tail;
+  if (head > 0 && tail < 1) {
+    zigzag(SG, ax, ay, az, lerp(ax, bx, head), lerp(ay, by, head), lerp(az, bz, head), k, .05, 1, t, 9, .35);
+    A.push(ax, ay, az, .9, .9, 0, 0, .8 * k, 1.1 * k, 2 * k, .8, 2, 0, 0, 0);
+    if (head >= 1) { A.push(bx, by, bz, 2.2, 2.2, 0, 0, .9 * k, 1.3 * k, 2.4 * k, .9, 2, 0, 0, 0); A.push(vt.x, vt.y + .08, vt.z, TS * 1.6, TS * 1.6, 0, 0, .5 * k, .9 * k, 1.8 * k, .8, 2, 0, 0, 1); }
+    skLight(bx, by + .5, bz, 14 * k * (.7 + .3 * Math.sin(t * 40)), 0xbfe0ff);
+  }
+  if (b.arc > 0 && b.chain) for (let i = 0; i < b.chain.length; i++) {   // sét lan: tia nhỏ sát mặt nước từ mục tiêu sang từng quân bị lan
+    const [cx, cy, hit] = b.chain[i], p = tileWorld(S, cx, cy), y0 = standY(S, cx, cy), g = b.arc * (hit ? 1 : .5);
+    zigzag(SG, vt.x, vt.y + .25, vt.z, p.x, y0 + (hit ? .7 : .2), p.z, g, .035, 7 + i, t, 7, .22);
+    if (hit) A.push(p.x, y0 + .8, p.z, 1.4, 1.4, 0, 0, .7 * g, 1 * g, 2 * g, .8, 2, 0, 0, 0);
+    A.push(p.x, y0 + .07, p.z, TS * 1.2, TS * 1.2, 0, 0, .35 * g, .6 * g, 1.3 * g, .7, 2, 0, 0, 1);
   }
 }
 
@@ -230,6 +287,19 @@ function veMoiTruong(S, P, t, A) {
       A.push(q.x, standY(S, x, y) + .06, q.z, TS * 1.5, TS * 1.5, 0, 0, .5 * kk, .85 * kk, 1.6 * kk, .7, 2, 0, 0, 1);
     }
     pool(p.x, hy, p.z, 9 * k, 0xa8dcff, sd);
+  }
+  // Ô ngập do Triều (tuần 9 mục 4): mặt nước lam mờ phủ ô + 2 vòng gợn lan chậm; lượt cuối thì nhạt dần (ô sắp khô).
+  for (const f of S.floods || []) {
+    const p = tileWorld(S, f.x, f.y), y0 = standY(S, f.x, f.y), sd = f.x * 3.7 + f.y * 5.1, k = S.turn >= f.until - 1 ? .55 : 1;
+    A.push(p.x, y0 + .05, p.z, TS * 1.55, TS * 1.55, 0, 0, .14 * k, .32 * k, .5 * k, .9, 2, 0, 0, 1);
+    for (let i = 0; i < 2; i++) { const age = ((t * .35 + i * .5 + sd) % 1); A.push(p.x + Math.sin(sd + i) * .3, y0 + .07, p.z + Math.cos(sd * 1.3 + i) * .3, TS * .9, TS * .9, 0, 0, .25 * k, .45 * k, .7 * k, 1 - age, 4, 0, age, 1); }
+  }
+  // Lam Thủy (look.wet): chân trần để lại vệt nước — vũng sáng lam nhỏ dưới chân, gợn chậm.
+  for (const v of UNITS.views) {
+    if (!v.look.wet || v.u.hp <= 0 || !fogShow(v.u)) continue;
+    const age = (t * .5 + v.seed) % 1;
+    A.push(v.x, v.y + .06, v.z, TS * .75, TS * .75, 0, 0, .12, .28, .45, .8, 2, 0, 0, 1);
+    A.push(v.x, v.y + .07, v.z, TS * .9, TS * .9, 0, 0, .2, .4, .6, 1 - age, 4, 0, age, 1);
   }
   // Quân đang Bỏng: 2 lưỡi lửa xanh nhỏ bám quanh người (thường trực, cùng màu với Hỏa).
   for (const v of UNITS.views) {

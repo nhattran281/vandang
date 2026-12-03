@@ -2,6 +2,7 @@
 // Chỉ phần vẽ. Map khai báo ở decor (data/maps/*.json):
 //   decor.forest: { kind: trọng số }  → mỗi ô rừng 'F' một khóm theo trọng số (thay cây lá kim của Cinderwatch)
 //   decor.water:  { beo: tỉ lệ }       → bèo trên ô nước '~' / 'W' (không đặt ở ô cầu)
+//   decor.swamp:  { loại: tỉ lệ }      → trên ô đầm lầy 'S' (tuần 9 mục 4, map E): bèo, sen (lá tròn + bông hồng), lau (cụm lau sậy bông trắng)
 // Mỗi loại dựng bằng code một lần (Soup, vài biến thể) rồi vẽ bằng InstancedMesh (MAT.deco): một draw call cho mỗi
 // biến thể, không phụ thuộc số khóm. Cây cao tự hạ thấp khi che quân hoặc ô đang chọn (updateDeco).
 // Tham khảo ý tưởng: rừng instancing của PolyworldJs (CC BY 4.0) — không lấy code; hình cây là thiết kế riêng.
@@ -14,6 +15,7 @@ const COL_CAY = {
   mia: C(0x7a5a56), miaD: C(0x5e4644), miaLa: C(0x86a84a),
   beo: C(0x4f8a3a), beoD: C(0x3a6a2c), hoaBeo: C(0xa98ad0),
   coThu: C(0x2a4e28), coThuL: C(0x43702f), reCo: C(0x5a4a3a), reCoD: C(0x3c3228),
+  sen: C(0x4a7a3a), senD: C(0x355e2c), hoaSen: C(0xf0a0b8), hoaSenL: C(0xffd8e2), lau: C(0x9a9258), lauD: C(0x6e6a40), bongLau: C(0xe8e2d0),
 };
 Object.assign(COL, COL_CAY); Object.assign(COL0, COL_CAY);
 
@@ -101,6 +103,23 @@ const CAY = {
       if (rng() < .3) S.ico(.05, x, .09, z, COL.hoaBeo, { d: 0, l: L_PLAIN });
     }
   } },
+  // Sen (tuần 9 mục 4): 3–4 lá tròn to nổi trên mặt nước, một bông sen hồng trên cuống (bông búp ở biến thể 1). Không che gì.
+  sen: { h: .5, r: .7, variants: 2, flat: true, build(S, rng, v) {
+    const k = v ? 3 : 4;
+    for (let i = 0; i < k; i++) { const a = i / k * TAU + rng.range(-.4, .4), d = rng.range(.2, .5), r = rng.range(.2, .28); S.cyl(r, .025, Math.cos(a) * d, .02, Math.sin(a) * d, i & 1 ? COL.sen : COL.senD, { n: 8, l: L_PLAIN, sway: .1 }); }
+    S.seg([0, 0, 0], [.04, .42, .02], .012, .01, COL.senD, { n: 3, l: L_PLAIN, sway: .3 });
+    if (v) S.ico(.07, .04, .48, .02, COL.hoaSen, { d: 0, sc: [.8, 1.3, .8], l: L_PLAIN, sway: .3 });
+    else for (let j = 0; j < 6; j++) { const a = j / 6 * TAU; S.cone(.05, .11, .04 + Math.cos(a) * .05, .47, .02 + Math.sin(a) * .05, j & 1 ? COL.hoaSen : COL.hoaSenL, { n: 4, l: L_PLAIN, r: [Math.sin(a) * .5, 0, -Math.cos(a) * .5], sway: .3 }); }
+  } },
+  // Lau (tuần 9 mục 4): cụm lau sậy thân mảnh vàng úa, bông trắng ngà nghiêng theo gió. Thấp, không che quân.
+  lau: { h: 1.0, r: .6, variants: 2, flat: true, build(S, rng, v) {
+    const k = v ? 6 : 9;
+    for (let i = 0; i < k; i++) {
+      const x = rng.range(-.45, .45), z = rng.range(-.45, .45), h = rng.range(.6, .95), lean = [rng.range(-.12, .12), rng.range(-.12, .12)];
+      const top = thanCong(S, [x, 0, z], lean, h, .014, .01, i & 1 ? COL.lau : COL.lauD, { n: 3, sides: 3, sway: .8 });
+      if (rng() < .6) S.ico(.04, top[0], top[1] + .05, top[2], COL.bongLau, { d: 0, sc: [.6, 1.8, .6], l: L_PLAIN, sway: 1 });
+    }
+  } },
   // Cổ thụ: gốc to, rễ bạnh ra đất, cành lớn, tán thấp và rộng (không quá một ô để còn đọc được lối đi). Ch.3.
   co_thu: { h: 3.4, r: 1.0, variants: 2, build(S, rng, v) {
     S.seg([0, -.05, 0], [v ? .12 : -.1, 1.5, v ? -.05 : .08], .42, .26, COL.reCo, { n: 7, l: L_WOOD });
@@ -130,6 +149,8 @@ function decoSpots(S, rng, groundY) {
     if (t.c === 'F' && d.forest) {
       const kind = pick(d.forest), K = CAY[kind], two = (kind === 'chuoi' || kind === 'mia') && rng() < .35;
       for (let i = 0; i < (two ? 2 : 1); i++) out.push({ kind, v: rng.int(0, K.variants - 1), x: c.x + rng.range(-.3, .3) + (two ? (i ? .4 : -.4) : 0), y: c.y, z: c.z + rng.range(-.3, .3), ry: rng() * TAU, s: rng.range(.85, 1.1), tx: t.x, ty: t.y });
+    } else if (t.c === 'S' && d.swamp) {   // đầm lầy (tuần 9 mục 4)
+      for (const kind in d.swamp) if (rng() < d.swamp[kind]) out.push({ kind, v: rng.int(0, CAY[kind].variants - 1), x: c.x + rng.range(-.35, .35), y: c.y, z: c.z + rng.range(-.35, .35), ry: rng() * TAU, s: rng.range(.8, 1.15), tx: t.x, ty: t.y });
     } else if ((t.c === '~' || t.c === 'W') && d.water) {
       for (const kind in d.water) if (rng() < d.water[kind]) out.push({ kind, v: rng.int(0, CAY[kind].variants - 1), x: c.x + rng.range(-.35, .35), y: c.y, z: c.z + rng.range(-.35, .35), ry: rng() * TAU, s: rng.range(.8, 1.15), tx: t.x, ty: t.y });
     }

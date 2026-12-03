@@ -145,6 +145,23 @@ function initHinhNguoi() {
     for (const [x, z] of [[.15, .1], [-.13, .11], [.17, -.05]]) S.box(.07, .08, .05, x, -.01, z, mulC(dai, .8), { l: L_CLOTH });
     S.box(.03, .14, .02, -.1, -.05, .11, dai, { l: L_CLOTH, sway: .4 });
   });
+  // Áo dài xanh nước luôn ướt (Lam Thủy, tuần 9 mục 4): thân ôm, cổ đứng, hai tà dài tới mắt cá xẻ từ eo, vệt sáng ướt chạy dọc tà;
+  // vài giọt nước đọng ở gấu tà (ánh lam nhẹ). Quần trắng = tint2.
+  HN.coat.ao_dai = B(S => {
+    const xa = C(0x1f6e94), xaL = C(0x4fa8cc), xaD = C(0x174f6e), giot = C(0x9fe0ff);
+    S.box(.3, .42, .2, 0, .22, 0, xa, { l: L_CLOTH, rough: .3 }); S.box(.1, .07, .1, 0, .46, .0, xa, { l: L_CLOTH, jit: 0 });   // thân ôm + cổ đứng
+    S.box(.04, .36, .012, .07, .26, .102, xaL, { jit: 0, r: [0, 0, .12] }); S.box(.03, .03, .012, .02, .41, .104, xaL, { jit: 0 });   // đường cài chéo vai
+    S.box(.24, .74, .025, 0, -.36, .105, xa, { l: L_CLOTH, sway: .5 }); S.box(.24, .74, .025, 0, -.36, -.105, xaD, { l: L_CLOTH, sway: .5 });   // tà trước / tà sau
+    S.box(.03, .7, .01, -.06, -.36, .12, xaL, { jit: 0, sway: .5, emis: .06 }); S.box(.03, .6, .01, .05, -.38, -.12, xaL, { jit: 0, sway: .5, emis: .05 });   // vệt sáng ướt
+    for (const [x, z] of [[-.08, .12], [.06, .12], [.0, -.12], [.1, -.12]]) S.ico(.018, x, -.73, z, giot, { d: 0, jit: 0, emis: .3 });   // giọt nước ở gấu tà
+  });
+  // Búi tóc + trâm san hô (Lam Thủy): búi cao sau gáy, trâm san hô đỏ cam nhánh nhỏ cắm chéo, tóc mái rủ một bên.
+  HN.hat.tram = B(S => {
+    const toc = C(0x0c0a0c), san = C(0xe05a3a), sanL = C(0xff8a5a);
+    S.ico(.085, 0, .29, -.11, toc, { d: 1, jit: 0, sc: [1.1, .9, 1] }); S.box(.07, .16, .03, -.08, .18, .1, toc, { jit: 0, r: [0, 0, .25] });
+    S.seg([-.13, .26, -.1], [.14, .36, -.13], .012, .01, san, { n: 4 });
+    for (const [x, y, dx, dy] of [[.08, .34, .05, .06], [.12, .35, .02, .07], [.04, .32, .03, .05]]) { S.seg([x, y, -.13], [x + dx, y + dy, -.14], .009, .006, sanL, { n: 3 }); S.ico(.012, x + dx, y + dy, -.14, sanL, { d: 0, jit: 0, emis: .15 }); }
+  });
   // Áo cà sa (Sư Không, tuần 9): áo dài vàng nghệ tới mắt cá, tấm y nâu vắt chéo qua vai trái, chuỗi tràng hạt gỗ trước ngực
   HN.coat.ca_sa = B(S => {
     const nghe = C(0xc0801c), ngheD = C(0x8a5a14), y = C(0x7a4a1e), hat = C(0x3a2210);

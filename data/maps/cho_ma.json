@@ -1,0 +1,263 @@
+{
+ "_doc": "Map D — Chợ ma (GDD 9.1, 9.2; Ch.4 có sương, Ch.7 dùng lại ban đêm rằm tháng Bảy). Phiên chợ ma nửa đêm giữa dãy nhà phố mái ngói (ô '#', decor.wall 'pho'): phố chợ chính 2 ô ở giữa (cột 5–6) và các ngõ hẹp 1–2 ô hai bên. Mái nhà đi được ở hai góc (decor.roofs, cao 2 bậc, lên bằng dốc/thang tre '^'): mái Đông có rương và cung thủ Viện (+1 tầm khi bắn xuống), mái Tây có rương. Miếu hoang (1,4) phía Tây: Sư Không (NPC) đang bị Ngạ quỷ vây — nói chuyện để chiêu mộ (recruit); viện binh Ngạ quỷ ra ở 2 ô cạnh miếu, quân ta đứng trên miếu thì chặn. 2 đạo tặc từ hai góc Bắc đua tới 3 rương rồi chạy về ô thoát (exits). Chỉ huy Viện giữ quảng trường Bắc. Sạp chợ (decor.stalls) và cột đèn lồng giấy (decor.lanterns) chỉ để vẽ — đèn lồng giấy KHÔNG xua sương; đuốc (lights) mới là nguồn sáng thật. Ma trơi đứng lẫn giữa các sạp: đèn giả nhử quân.",
+ "id": "cho_ma",
+ "biome": "cho_ma",
+ "rules": {
+  "fog": true
+ },
+ "terrain": [
+  "#..F.==.F..#",
+  "............",
+  ".##.#==#....",
+  ".##.#==#....",
+  ".P..#==#.#^.",
+  "....#==#.#..",
+  "............",
+  ".##.#..#.##.",
+  "....#==#.##.",
+  "....#==#.##.",
+  ".^#.#==#.##.",
+  "....#==#....",
+  "#....==....#",
+  ".F...==...F.",
+  ".....==.....",
+  ".....==....."
+ ],
+ "height": [
+  "000000000000",
+  "000000000000",
+  "000000000220",
+  "000000000220",
+  "000000000020",
+  "000000000000",
+  "000000000000",
+  "000000000000",
+  "022000000000",
+  "022000000000",
+  "020000000000",
+  "000000000000",
+  "000000000000",
+  "000000000000",
+  "000000000000",
+  "000000000000"
+ ],
+ "units": [
+  ".E........E.",
+  "..E..E......",
+  "..........C.",
+  ".........E..",
+  "EN..........",
+  "..E..E..E...",
+  "...E........",
+  "......E..C..",
+  "..C.........",
+  "............",
+  "............",
+  ".........E..",
+  "............",
+  "....A..A....",
+  "....AA.AA...",
+  "............"
+ ],
+ "roster": {
+  "A": [
+   "dang",
+   "linh",
+   "meo",
+   "tran",
+   "cuoi",
+   "hung_no"
+  ],
+  "E": [
+   "vien_tac",
+   "vien_tac",
+   {
+    "tpl": "vien_cung",
+    "ai": {
+     "type": "giu_vi_tri",
+     "radius": 2
+    }
+   },
+   "vien_chi_huy",
+   {
+    "tpl": "vien_cung",
+    "ai": {
+     "type": "giu_vi_tri",
+     "radius": 0
+    }
+   },
+   "nga_quy",
+   "nga_quy",
+   {
+    "tpl": "vien_giao",
+    "ai": {
+     "type": "giu_vi_tri",
+     "radius": 2
+    }
+   },
+   "vien_kiem",
+   "vien_kiem",
+   "ma_troi",
+   "ma_troi"
+  ],
+  "N": [
+   {
+    "tpl": "su_khong",
+    "ai": {
+     "type": "dung_yen"
+    }
+   }
+  ],
+  "C": [
+   "vuot_kim_quy",
+   "phach_tre",
+   "an_den"
+  ]
+ },
+ "exits": [
+  [
+   1,
+   0
+  ],
+  [
+   10,
+   0
+  ]
+ ],
+ "lights": [
+  {
+   "x": 1,
+   "y": 4,
+   "r": 1,
+   "kind": "thap"
+  },
+  {
+   "x": 3,
+   "y": 12,
+   "r": 1,
+   "kind": "duoc"
+  },
+  {
+   "x": 8,
+   "y": 12,
+   "r": 1,
+   "kind": "duoc"
+  }
+ ],
+ "decor": {
+  "wall": "pho",
+  "roofs": [
+   [
+    9,
+    2
+   ],
+   [
+    10,
+    2
+   ],
+   [
+    9,
+    3
+   ],
+   [
+    10,
+    3
+   ],
+   [
+    1,
+    8
+   ],
+   [
+    2,
+    8
+   ],
+   [
+    1,
+    9
+   ],
+   [
+    2,
+    9
+   ]
+  ],
+  "stalls": [
+   [
+    2,
+    5
+   ],
+   [
+    8,
+    5
+   ],
+   [
+    3,
+    6
+   ],
+   [
+    5,
+    7
+   ],
+   [
+    6,
+    7
+   ],
+   [
+    3,
+    11
+   ],
+   [
+    8,
+    11
+   ]
+  ],
+  "lanterns": [
+   [
+    4,
+    1
+   ],
+   [
+    7,
+    1
+   ],
+   [
+    3,
+    5
+   ],
+   [
+    8,
+    6
+   ],
+   [
+    3,
+    12
+   ],
+   [
+    8,
+    12
+   ],
+   [
+    4,
+    6
+   ],
+   [
+    7,
+    6
+   ]
+  ],
+  "forest": {
+   "co_thu": 3,
+   "chuoi": 1
+  }
+ },
+ "recruit": [
+  {
+   "tpl": "su_khong",
+   "lines": [
+    "_by",
+    "su_khong",
+    "_by",
+    "su_khong"
+   ]
+  }
+ ]
+}

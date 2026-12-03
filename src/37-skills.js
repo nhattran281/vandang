@@ -246,7 +246,7 @@ Object.assign(Core, (() => {
         if (!K.effects[e.type]) errs.push(`${p}: loại hiệu ứng lạ '${e.type}'`);
         if (e.type === 'heal' && k.target !== 'ally') errs.push(`${p}: heal cần target ally`);
         if (e.type === 'damage' && (k.target !== 'enemy' || !data.weapons || !data.weapons.types[e.dmgType])) errs.push(`${p}: damage cần target enemy và dmgType là loại vũ khí`);
-        if (e.type === 'status' && !Core.STATUS_IDS.includes(e.id)) errs.push(`${p}: trạng thái lạ '${e.id}'`);
+        if (e.type === 'status' && !Core.STATUS_IDS.includes(e.id) && !(data.status && data.status.statuses[e.id])) errs.push(`${p}: trạng thái lạ '${e.id}'`);   // + chỉ số tạm có cures (Tịnh Tâm, tuần 9)
         if (e.chance !== undefined && !(e.chance >= 0 && e.chance <= 100)) errs.push(`${p}: chance phải là 0–100`);
         if (e.type === 'push' && (k.target !== 'enemy' || !(e.dist >= 1) || (e.water && data.status && !data.status.statuses[e.water]))) errs.push(`${p}: push cần target enemy, dist ≥ 1, water là trạng thái`);
         if (e.type === 'ignite' && (!(e.turns >= 1) || (e.burn && data.status && !data.status.statuses[e.burn]))) errs.push(`${p}: ignite cần turns ≥ 1, burn là trạng thái`);

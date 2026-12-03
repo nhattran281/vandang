@@ -62,7 +62,12 @@ Object.assign(Core, (() => {
     const by = (d.blockedBy || []).find(b => hasStatus(u, b));
     if (by) return Object.assign(ev, { kind: 'blocked', why: by });
     const turns = spec.turns != null ? spec.turns : d.turns, amount = spec.amount != null ? spec.amount : d.amount;
-    const fresh = opts.phase != null && opts.phase === u.side, cured = (d.cures || []).filter(c => removeStatus(u, c));
+    const fresh = opts.phase != null && opts.phase === u.side;
+    // Giải Ngủ (Tịnh Tâm của Sư Không, tuần 9) trong lượt phe quân mang: quân mất lượt vì Ngủ TỪ TRƯỚC lượt này (không phải Ngủ vừa dính
+    // trong lượt này, s.fresh) thì chưa đi gì → hành động lại được.
+    const lostTurn = fresh && u.done && list(u).some(s => s.noAct && !s.fresh && (d.cures || []).includes(s.id));
+    const cured = (d.cures || []).filter(c => removeStatus(u, c));
+    if (lostTurn) u.done = false;
     const cur = getStatus(u, spec.id);
     if (cur) {
       cur.turns = Math.max(cur.turns, turns); if (fresh) cur.fresh = true;
@@ -321,5 +326,40 @@ Object.assign(Core, (() => {
     });
     return errs;
   }
-  return { takeLoot, reinforceDue, reinforce, validateReinforce };
+
+  // ----- Nói chuyện / chiêu mộ (tuần 9 mục 1, Ch.4 — Sư Không giải cứu bằng hội thoại; GDD 7, 9.2) -----
+  // S.recruit = [{ tpl, by?: [id mẫu], lines: ['_by' | id mẫu, ...] }] (chapters.json → recruit, map thử → recruit).
+  // Quân NPC dựng từ tpl; quân ta (thuộc by nếu có) đứng kề → hành động Nói chuyện thay Đánh: NPC sang phe ta (giữ HP, trạng thái, tài nguyên),
+  // hành vi AI về của mẫu; người nói hết hành động. Người được chiêu mộ chưa đi lượt này (lượt ta) thì hành động được ngay. Không gọi RNG.
+  // Câu thoại: data/i18n talk.<tpl>.<i>; '_by' = người nói (ai nói cũng hợp câu).
+  function talkTargets(S, u) {
+    if (!S.recruit || !u || u.side !== 'ta' || u.hp <= 0) return [];
+    return S.units.filter(o => o.hp > 0 && o.side === 'npc' && Math.abs(o.x - u.x) + Math.abs(o.y - u.y) === 1
+      && S.recruit.some(r => r.tpl === o.tpl && (!r.by || r.by.includes(u.tpl))));
+  }
+  function talk(S, u, x, y, data) {
+    const o = talkTargets(S, u).find(o => o.x === x && o.y === y);
+    if (!o) return { ok: false, error: `không nói chuyện được với ô (${x},${y})` };
+    const r = S.recruit.find(r => r.tpl === o.tpl);
+    o.side = 'ta'; o.recruited = S.turn; o.done = S.phase !== 'ta';
+    o.ai = Object.assign({}, ((data && data.units.templates[o.tpl]) || {}).ai || {});
+    (S.recruited = S.recruited || []).push(o.tpl);
+    if (Core.refreshAuras) Core.refreshAuras(S);
+    return { ok: true, unit: o.uid, tpl: o.tpl, by: u.tpl, lines: (r.lines || []).map(w => w === '_by' ? u.tpl : w) };
+  }
+  // Kiểm tra recruit: mẫu có trong roster N của map, by là mẫu có thật, lines là '_by' / id mẫu. Trả về mảng lỗi.
+  function validateRecruit(list, m, data, where) {
+    if (!Array.isArray(list)) return [`${where}: recruit phải là mảng`];   // [dev]
+    const errs = [], N = ((m.roster || {}).N || []).map(Core.rosterTpl);
+    list.forEach((r, i) => {
+      const p = `${where}: recruit[${i}]`;
+      if (!r || !data.units.templates[r.tpl]) return errs.push(`${p}: mẫu lạ '${r && r.tpl}'`);
+      if (!N.includes(r.tpl)) errs.push(`${p}: '${r.tpl}' không có trong roster N của map`);
+      if (r.by != null && (!Array.isArray(r.by) || !r.by.every(t => data.units.templates[t]))) errs.push(`${p}: by phải là mảng id mẫu`);
+      if (!Array.isArray(r.lines) || !r.lines.length || !r.lines.every(w => w === '_by' || data.units.templates[w])) errs.push(`${p}: lines phải là ['_by' | id mẫu, ...]`);
+      else r.lines.forEach((w, j) => { for (const l in data.i18n || {}) if (!data.i18n[l][`talk.${r.tpl}.${j}`]) errs.push(`${p}: i18n ${l} thiếu 'talk.${r.tpl}.${j}'`); });
+    });
+    return errs;
+  }
+  return { takeLoot, reinforceDue, reinforce, validateReinforce, talkTargets, talk, validateRecruit };
 })());

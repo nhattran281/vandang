@@ -62,8 +62,19 @@ function buildGridBoard(S, seed) {
   };
   const minNb = (x, y) => { let m = 9; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = Core.tile(S, x + dx, y + dy); if (n && n.h < m) m = n.h; } return m; };
 
+  // Chợ ma (tuần 9 mục 1, map D): nhà phố mái ngói, mái nhà đi được, sạp chợ, cột đèn lồng giấy — chỉ phần vẽ, gộp chung Soup (0 draw call thêm).
+  const D = S.decor || {}, roofSet = new Set((D.roofs || []).map(([x, y]) => y * S.w + x));
+  const ngoi = C(0x8a3c26), ngoiD = C(0x5a2a1c), voi = C(0xc4ac7c), voiD = C(0x96805a);
+  const tileRows = (cx, cz, top, w, d, rx) => { for (let k = -2; k <= 2; k++) land.box(.035, .05, d, cx + k * w / 5.2, top, cz, ngoiD, { l: L_SLATE, jit: 0, r: [rx, 0, 0] }); };
   for (const t of S.tiles) {
     const { x: cx, z: cz } = tileWorld(S, t.x, t.y), g = t.h * HS;
+    if (t.c === '.' && roofSet.has(t.y * S.w + t.x)) {   // mái nhà đi được: thân nhà vôi vàng đất, mặt trên lát ngói (sân thượng phẳng) + gờ mái
+      block(cx, cz, g - .06, jc(voiD, .06), L_MASON);
+      land.box(TS * .99, .07, TS * .99, cx, g - .02, cz, jc(ngoi, .08), { l: L_SLATE, jit: .01 });
+      for (let k = -3; k <= 3; k++) land.box(.04, .04, TS * .96, cx + k * .27, g + .03, cz, ngoiD, { l: L_SLATE, jit: 0 });
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = Core.tile(S, t.x + dx, t.y + dy); if (n && n.h < t.h && !roofSet.has(n.y * S.w + n.x)) land.box(dx ? .1 : TS, .14, dy ? .1 : TS, cx + dx * .95, g + .05, cz + dy * .95, ngoiD, { l: L_SLATE }); }
+      continue;
+    }
     switch (t.c) {
       case '.': block(cx, cz, g, jc(mixC(COL.grass, COL.earth, .25 * rng())), L_DIRT);
         for (let k = 0; k < 3; k++) land.box(.06, .12, .06, cx + rr(-.8, .8), g + .06, cz + rr(-.8, .8), COL.tuftA, { l: L_PLAIN }); break;
@@ -99,7 +110,16 @@ function buildGridBoard(S, seed) {
         env.push({ x: cx, y: y0 + .8, z: cz - .2, c: 0xff8a3a, d: 6, I: 6, flick: true });
         break;
       }
-      case '#': if (S.decor && S.decor.wall === 'nha') {   // nhà tranh (map A làng chài): nền đất, vách gỗ, mái tranh
+      case '#': if (D.wall === 'pho') {   // nhà phố mái ngói (map D chợ ma): tường vôi vàng đất, cửa gỗ, mái hai mái ngói nâu đỏ, đầu đao cong
+          block(cx, cz, g + .08, jc(COL.road, .06), L_COBBLE); const y0 = g + .08, hh = .95 + .25 * rng();
+          land.box(1.82, hh, 1.72, cx, y0 + hh / 2, cz, jc(voi, .1), { l: L_MASON });
+          land.box(.48, .7, .05, cx, y0 + .35, cz + .87, COL.woodD, { l: L_WOOD }); land.box(.34, .22, .05, cx + .55, y0 + .62, cz + .87, C(0x2a1a10), { l: L_WOOD });
+          for (const sz of [-1, 1]) { land.box(2.0, .09, 1.12, cx, y0 + hh + .27, cz + sz * .46, jc(ngoi, .08), { l: L_SLATE, r: [sz * .55, 0, 0] }); tileRows(cx, cz + sz * .46, y0 + hh + .33, 2, 1.1, sz * .55); }
+          land.box(2.06, .11, .16, cx, y0 + hh + .55, cz, ngoiD, { l: L_SLATE });
+          for (const sx of [-1, 1]) land.cone(.06, .2, cx + sx * 1.02, y0 + hh + .64, cz, ngoiD, { n: 4, l: L_SLATE, r: [0, 0, sx * -.5] });
+          break;
+        }
+        if (S.decor && S.decor.wall === 'nha') {   // nhà tranh (map A làng chài): nền đất, vách gỗ, mái tranh
           block(cx, cz, g + .12, jc(COL.earth), L_DIRT); const y0 = g + .12;
           land.box(1.5, .95, 1.3, cx, y0 + .48, cz, jc(COL.wood, .12), { l: L_WOOD });
           land.box(.34, .55, .06, cx + .25, y0 + .28, cz + .66, COL.woodD, { l: L_WOOD });
@@ -129,6 +149,28 @@ function buildGridBoard(S, seed) {
     for (const sx of [-1, 1]) land.box(.08, .2, 1.6, x + sx * .55, y + .32, z, COL.wood, { l: L_WOOD });
     land.cyl(.04, 1.6, x, y + .95, z - .55, COL.woodD, { n: 5, l: L_WOOD });
     land.box(.05, .9, .7, x, y + 1.15, z - .2, COL.thatch, { l: L_THATCH });
+  }
+  // Sạp chợ ma (decor.stalls): sạp tre thấp lệch về một góc ô (quân vẫn đứng giữa ô), mái che vải, thúng mủng, hàng hóa vàng mã
+  for (const [sx0, sy0] of D.stalls || []) {
+    const { x, z } = tileWorld(S, sx0, sy0), y = standY(S, sx0, sy0), ox = x + .5, oz = z - .5, cloth = [C(0x8a2a22), C(0x2a3a6a), C(0x6a5a2a)][(sx0 + sy0) % 3];
+    for (const [a, b] of [[-.32, -.2], [.32, -.2], [-.32, .2], [.32, .2]]) land.box(.04, .38, .04, ox + a, y + .19, oz + b, COL.woodD, { l: L_WOOD });
+    land.box(.76, .05, .5, ox, y + .4, oz, C(0x8a7040), { l: L_WOOD }); land.box(.7, .02, .44, ox, y + .435, oz, C(0x6a5a34), { l: L_THATCH });
+    for (const [a, b] of [[-.36, -.24], [.36, -.24]]) land.box(.03, .95, .03, ox + a, y + .48, oz + b, COL.woodD, { l: L_WOOD });
+    land.box(.84, .03, .56, ox, y + .95, oz - .05, cloth, { l: L_CLOTH, r: [-.25, 0, 0], sway: .15 });
+    land.cyl(.11, .1, ox - .18, y + .5, oz + .02, C(0x9a7a44), { n: 7, l: L_THATCH }); land.cyl(.09, .08, ox + .14, y + .49, oz - .06, C(0x9a7a44), { n: 7, l: L_THATCH });
+    land.box(.12, .05, .08, ox + .14, y + .55, oz - .06, C(0xd8b040), { emis: .15 }); land.ico(.05, ox - .18, y + .58, oz + .02, C(0xc84a30), { d: 0 });
+  }
+  // Cột đèn lồng giấy (decor.lanterns): cột tre ở góc ô, xà ngang, hai đèn lồng giấy đỏ tự phát sáng + tua vàng. CHỈ để vẽ — không phải
+  // nguồn sáng thật (không xua sương), tương phản với đèn giả xanh lục của Ma trơi.
+  for (const [lx, ly] of D.lanterns || []) {
+    const { x, z } = tileWorld(S, lx, ly), y = standY(S, lx, ly), px = x - .78, pz = z - .78, red = C(0xe0402a), gold = C(0xe8c040);
+    land.cyl(.035, 2.3, px, y + 1.15, pz, C(0x6a5a34), { n: 5, l: L_WOOD }); land.box(.03, .03, .9, px, y + 2.2, pz + .4, C(0x6a5a34), { l: L_WOOD });
+    for (const [dz, s] of [[.25, 1], [.7, .85]]) {
+      land.seg([px, y + 2.2, pz + dz], [px, y + 2.05, pz + dz], .006, .006, COL.rope, { n: 3, jit: 0 });
+      land.ico(.17 * s, px, y + 1.88, pz + dz, red, { sc: [1, 1.25, 1], d: 1, emis: 1.1, jit: 0 });
+      land.box(.2 * s, .03, .2 * s, px, y + 2.06, pz + dz, C(0x2a1a10), { jit: 0 }); land.box(.2 * s, .03, .2 * s, px, y + 1.69, pz + dz, C(0x2a1a10), { jit: 0 });
+      land.box(.02, .16, .02, px, y + 1.58, pz + dz, gold, { emis: .4, jit: 0, sway: .4 });
+    }
   }
   // nền đá dưới bàn cờ
   land.box(S.w * TS + .4, 1.2, S.h * TS + .4, 0, -3.2, 0, mulC(COL.basalt, .8), { l: L_ROCK });

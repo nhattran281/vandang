@@ -148,7 +148,7 @@ t('viện binh từ chapters.json: chapterMap / startChapter chép reinforce; Ch
   eq(Save.validateCampaign(D2).filter(e => !/i18n/.test(e)), []);
   const st = Save.startChapter(Save.newCampaign(D2), D2);
   eq(st.S.reinforce, [{ turn: 3, at: [[5, 5]], units: ['vien_kiem'] }]);
-  for (const c of DATA.chapters.chapters) eq(Save.startChapter(Object.assign(Save.newCampaign(DATA), { chapter: DATA.chapters.chapters.indexOf(c) }), DATA).S.reinforce, undefined);
+  for (const c of DATA.chapters.chapters.slice(0, 3)) eq(Save.startChapter(Object.assign(Save.newCampaign(DATA), { chapter: DATA.chapters.chapters.indexOf(c) }), DATA).S.reinforce, undefined);   // Ch.4 (tuần 9) có viện binh Ngạ quỷ: test_ch4.js
 });
 t('lưu tạm giữ viện binh đã tới (không sinh lại) và đạo tặc đang mang đồ', () => {
   const S = thuMap(), P = Play.create(S, DATA, 7);

@@ -233,7 +233,7 @@ const reachOn = (m, from, to) => { const S = Core.loadMap(Object.assign({}, m, {
 const patch = (m, edits) => { const t = m.terrain.slice(); for (const [x, y, c] of edits) t[y] = t[y].slice(0, x) + c + t[y].slice(x + 1); return Object.assign({}, m, { terrain: t }); };
 
 t('chương theo thứ tự Ch.1 → Ch.2 → Ch.3; Ch.2 map B ben_do, Ch.3 map C rung_co_thu; gia nhập Cuội / Hùng Nỏ', () => {
-  eq(Save.chapters(DATA).map(c => [c.id, c.map, c.join]), [['ch1', 'lang_chai', ['dang', 'linh', 'tran']], ['ch2', 'ben_do', ['cuoi']], ['ch3', 'rung_co_thu', ['hung_no']]]);
+  eq(Save.chapters(DATA).map(c => [c.id, c.map, c.join]).slice(0, 3), [['ch1', 'lang_chai', ['dang', 'linh', 'tran']], ['ch2', 'ben_do', ['cuoi']], ['ch3', 'rung_co_thu', ['hung_no']]]);   // Ch.4 (tuần 9): test_ch4.js
   eq(Core.validateMap(DATA.maps.ben_do, DATA), []); eq(Core.validateMap(DATA.maps.rung_co_thu, DATA), []); eq(Core.validateAi(DATA), []);
   for (const m of [DATA.maps.ben_do, DATA.maps.rung_co_thu]) eq([m.terrain.length, m.terrain[0].length], [16, 12], 'kích thước chuẩn 12×16');
 });
@@ -337,7 +337,7 @@ t('Play: Ch.2 địch đã hết, cả đội trong vùng đích → Chờ quân
   B.S.units.filter(u => u.side === 'ta').forEach((u, i) => Object.assign(u, { x: spots[i][0], y: spots[i][1] }));
   Play.endTurn(Q); Play.update(Q, .1); assert.ok(Q.over && Q.over.win, 'sang phe khác thì mọi quân ta đã xong lượt → thắng');
 });
-t('chiến dịch đủ 3 chương: đội giữ qua chương (Cuội từ Ch.2, Hùng Nỏ từ Ch.3), hết Ch.3 thì done', () => {
+t('chiến dịch 3 chương đầu: đội giữ qua chương (Cuội từ Ch.2, Hùng Nỏ từ Ch.3), hết Ch.3 sang Ch.4 (chưa done)', () => {
   let C = Save.newCampaign(DATA, { seed: 3 });
   for (let i = 0; i < 3; i++) {
     const { S } = Save.startChapter(C, DATA); assert.strictEqual(S.chapter, ['ch1', 'ch2', 'ch3'][i]);
@@ -346,7 +346,7 @@ t('chiến dịch đủ 3 chương: đội giữ qua chương (Cuội từ Ch.2,
     if (i === 0) byTpl(S, 'tran').lv = 9;
     for (const u of foes(S)) u.hp = 0; C = Save.finishChapter(C, S, DATA);
   }
-  eq([C.chapter, C.done, C.party.map(p => p.tpl).sort()], [3, true, ['cuoi', 'dang', 'hung_no', 'linh', 'tran']]);
+  eq([C.chapter, C.done, C.party.map(p => p.tpl).sort()], [3, false, ['cuoi', 'dang', 'hung_no', 'linh', 'tran']]);   // tuần 9: còn Ch.4 (luồng Ch.4: test_ch4.js)
   eq(C.record.map(r => r.chapter), ['ch1', 'ch2', 'ch3']);
 });
 t('AI Tới đích (toi_dich): quân ta tiến về vùng đích; Đăng/Linh không nhích vào ô nguy hiểm hơn ô đang đứng; chương không có vùng đích thì như Lao vào', () => {

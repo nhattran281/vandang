@@ -1,6 +1,6 @@
 {
   "_doc": "Mẫu đơn vị. class: id trong data/classes.json. base: chỉ số gốc cá nhân, CỘNG vào base class (GDD 5.2); growth: growth % cá nhân, CỘNG vào growth class (có thể âm, kết quả kẹp ≥ 0). unique: true (nhân vật có tên): chỉ số = base class + base cá nhân (đã tính sẵn cấp gia nhập lv). Quân thường (lính, quái, NPC; không có unique): cộng thêm floor((lv − 1) × growth class / 100) — roster map ghi { tpl, lv } để đổi cấp. boss: true → hạ gục +40 EXP (GDD 5.1). weapons: id trong data/weapons.json, cái đầu tiên cầm được là vũ khí đang trang bị. ranks: hạng vũ khí theo loại (E/C/A/S), tăng bằng điểm kinh nghiệm vũ khí (weapons.json → weaponExp). skills: id trong data/skills.json; resources: mức tối đa tài nguyên mỗi trận (GDD 2.6). look: gợi ý cho phần vẽ (phần logic bỏ qua). light: bán kính đèn mang theo (đèn lồng của Đăng) — nguồn sáng xua sương, CHỈ khi chương có sương (tuần 8 mục 4, 35-suong); vision: cộng tầm nhìn trong sương. ai: hành vi AI mặc định (data/ai.json → behaviors; thiếu = lao_vao), roster của map ghi đè được. moRuong: mở được rương. tags: Nguoi / Ma / Yeu / Bay / Thuy (GDD 2.4). Túi vũ khí và ranks phải thuộc weaponTypes của class (classes.json). traits: cơ chế riêng của quái, khai báo dạng dữ liệu (loại ở traitTypes); chạy thật từ tuần 8 (live: true). Tên, danh hiệu: data/i18n (unit.<id>.name / .title), không ghi ở đây.",
-  "_look": "look (phần vẽ, 55-units.js, tuần 7): rig chọn NHÓM tạo hình — người: foot (kit nguoi, 55-hinh-nguoi) | ogre | skel | golem · ma: wraith | wisp · yêu thú: wolf | toad | spider | bat | rat | slime. form chọn dạng trong nhóm: ma → da | tranh | de (55-hinh-ma: bán trong suốt, lướt nổi, ánh lạnh); yêu thú → hum (55-hinh-yeu); thiếu thì dùng bộ phận Cinderwatch cũ. scale. Người: tint [r,g,b] = màu áo chủ đạo, tint2 = màu quần; khe phụ kiện hat (non_me | non_chop | mu_tru | khan_mo_qua | khan) · coat (giap_bua | giap_nang | tu_than | ao_the | ao_cham | ao_vien) · back (den_long | dan_nguyet | ong_ten) · wrist (chi_do) · beard · flute (sáo thổi ngang) · xbow (nỏ tay); weapon (sword | blade | greatsword | club | staff | dai_dao | giao), shield (shieldR | shieldH), lantern ('blue': lửa xanh, ở đèn lồng sau lưng nếu có back; có đèn điểm thật + quầng sáng dưới chân; lửa vẽ bằng shader riêng, quân đã đi thì dịu, 57-skillfx + 58-anhsang), fireflies (số đom đóm vàng ấm luôn bay quanh quân, THREE.Points, 58-anhsang), torch, bow; cờ cũ: helm, plate, robe, hood, drum, wraps, crown, shamble, claw, heavy. Mọi hình dáng là thiết kế gốc theo dân gian Việt (GDD 7), u ám không ghê rợn.",
+  "_look": "look (phần vẽ, 55-units.js, tuần 7): rig chọn NHÓM tạo hình — người: foot (kit nguoi, 55-hinh-nguoi) | ogre | skel | golem · ma: wraith | wisp · yêu thú: wolf | toad | spider | bat | rat | slime. form chọn dạng trong nhóm: ma → da | tranh | de | troi | quy (55-hinh-ma: bán trong suốt, lướt nổi, ánh lạnh); yêu thú → hum (55-hinh-yeu); thiếu thì dùng bộ phận Cinderwatch cũ. scale. Người: tint [r,g,b] = màu áo chủ đạo, tint2 = màu quần; khe phụ kiện hat (non_me | non_chop | mu_tru | khan_mo_qua | khan | khan_meo) · coat (giap_bua | giap_nang | tu_than | ao_the | ao_cham | ao_vien | ao_ngan | ca_sa) · bald (đầu trọc, tuần 9) · back (den_long | dan_nguyet | ong_ten) · wrist (chi_do) · beard · flute (sáo thổi ngang) · xbow (nỏ tay); weapon (sword | blade | greatsword | club | staff | dai_dao | giao), shield (shieldR | shieldH), lantern ('blue': lửa xanh, ở đèn lồng sau lưng nếu có back; có đèn điểm thật + quầng sáng dưới chân; lửa vẽ bằng shader riêng, quân đã đi thì dịu, 57-skillfx + 58-anhsang), fireflies (số đom đóm vàng ấm luôn bay quanh quân, THREE.Points, 58-anhsang), torch, bow; cờ cũ: helm, plate, robe, hood, drum, wraps, crown, shamble, claw, heavy. Mọi hình dáng là thiết kế gốc theo dân gian Việt (GDD 7), u ám không ghê rợn.",
   "traitTypes": {
     "_doc": "Cơ chế riêng của quái (GDD 8). live: true = chạy thật (tuần 8 mục 1–3, logic 35-status + 36-combat, AI 38-ai). Tham số khai báo ở từng mẫu (units.json → traits).",
     "keo_nuoc":       { "live": true, "tuan": 8, "_doc": "Kéo (Ma da): cuối một trận mà Ma da còn sống và đánh TRÚNG (đánh hoặc phản đòn) một quân còn sống đứng ô cạn kề ô nước → kéo quân đó xuống ô nước kề mà nó đứng được (quân bộ: nước nông), trống, không rương/cháy, không cao hơn; nhiều ô thì ô gần Ma da nhất. Quân bay / bị Trói không bị kéo. Xuống nước → water (Ướt) waterTurns lượt (trừ nhãn Thủy; noStatus chặn). dist: hiện chỉ 1. Core.pullPreview / Core.afterFight." },
@@ -191,6 +191,57 @@
       "base": {},
       "traits": [ { "type": "den_gia", "radius": 1 } ],
       "look": { "rig": "wisp", "form": "troi", "scale": 1.0 }
+    },
+    "meo": {
+      "unique": true,
+      "tags": ["Nguoi"],
+      "moveType": "nhe",
+      "lv": 3,
+      "moRuong": true,
+      "ai": { "type": "mo_ruong" },
+      "weapons": ["kiem_sat"],
+      "ranks": { "kiem": "E" },
+      "class": "dao_tac",
+      "base": { "hp": 1, "skl": 1, "spd": 1, "lck": 2 },
+      "growth": { "spd": 5, "lck": 10 },
+      "look": { "rig": "foot", "tint": [0.24, 0.25, 0.3], "tint2": [0.32, 0.24, 0.17], "scale": 0.9, "hat": "khan_meo", "coat": "ao_ngan", "weapon": "sword" }
+    },
+    "su_khong": {
+      "unique": true,
+      "tags": ["Nguoi"],
+      "moveType": "bo",
+      "lv": 4,
+      "ai": { "type": "chua_tri" },
+      "weapons": ["kinh_tru_ta"],
+      "ranks": { "tru_ta": "E" },
+      "skills": ["tung_kinh", "tinh_tam", "tru_ta"],
+      "resources": { "niem_luc": 5 },
+      "class": "y_su",
+      "base": { "hp": 4, "mag": 2, "skl": 2, "lck": 2, "def": 2, "res": 2 },
+      "growth": { "hp": 10, "res": 10 },
+      "look": { "rig": "foot", "tint": [0.66, 0.42, 0.14], "tint2": [0.46, 0.3, 0.12], "coat": "ca_sa", "bald": true, "weapon": "staff" }
+    },
+    "vien_chi_huy": {
+      "boss": true,
+      "tags": ["Nguoi"],
+      "moveType": "bo",
+      "lv": 7,
+      "ai": { "type": "giu_vi_tri", "radius": 1 },
+      "weapons": ["giao_nem", "giao_sat"],
+      "ranks": { "giao": "C" },
+      "class": "linh_giao",
+      "base": { "hp": 6, "str": 2, "skl": 2, "spd": 1, "lck": 3, "def": 2, "res": 2 },
+      "look": { "rig": "foot", "tint": [0.42, 0.1, 0.09], "tint2": [0.14, 0.1, 0.1], "scale": 1.12, "hat": "mu_tru", "coat": "ao_vien", "weapon": "giao", "shield": "shieldR" }
+    },
+    "nga_quy": {
+      "tags": ["Ma"],
+      "moveType": "bo",
+      "lv": 1,
+      "weapons": ["tay_ma"],
+      "ranks": { "vuot": "E" },
+      "class": "nga_quy",
+      "base": {},
+      "look": { "rig": "wraith", "form": "quy", "scale": 0.9 }
     },
     "dan_lang": {
       "tags": ["Nguoi"],

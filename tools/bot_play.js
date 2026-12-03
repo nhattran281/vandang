@@ -6,7 +6,7 @@
 // lỗi console (trừ cảnh báo hiệu năng của driver WebGL giả lập khi chụp ảnh: "GPU stall due to ReadPixels"). Ghi tools/shots/bot-report.json + ảnh kết quả từng chương. Thoát mã 1 nếu không qua hết Ch.3 hoặc có lỗi console.
 // Giới hạn cứng: 30 lượt mỗi chương ('hòa'), 3 phút mỗi lần chạy ('treo', đổi bằng BOT_MAX_MS); quá thì ghi báo cáo và dừng.
 // Chạy (luôn kèm timeout ngoài): CHROME=/usr/bin/google-chrome timeout 240 node tools/bot_play.js [seed=42] [w,h=390,844]
-// Chạy từng chương (tuần 8 mục 5, giữ giới hạn 3 phút/lần): BOT_CH=ch2 … → vào thẳng #ch=ch2 (chiến dịch tạm trong bộ nhớ, đội theo mẫu,
+// Chạy từng chương (tuần 8 mục 5, giữ giới hạn 3 phút/lần): BOT_CH=ch2 … (tuần 9: thêm ch4 — Mở rương, Nói chuyện, hội thoại chạm để sang câu) → vào thẳng #ch=ch2 (chiến dịch tạm trong bộ nhớ, đội theo mẫu,
 //   không đụng bản lưu thật), chơi đúng 1 chương; thua thì tải lại #ch=…; báo cáo tools/shots/bot-report-ch2.json.
 const path = require('path'), fs = require('fs');
 const { chromium } = require('playwright');
@@ -53,7 +53,7 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
   const D = m => { M.desync.push(m); log(m); };
   const ev = (fn, arg) => page.evaluate(fn, arg).catch(e => { if (/context was destroyed|navigation/i.test(e.message)) return null; throw e; });   // tải lại trang giữa chừng (Chơi mới / Chương sau)
   const state = () => ev(() => { const V = window.__vd; if (!V || !V.G.play) return null; const G = V.G, P = G.play, S = P.S;
-    return { title: !!G.title, intro: !!G.intro, settings: !!G.settings, outro: !!(G.outro && G.outro.i < G.outro.lines.length), over: P.over, levelUp: !!P.levelUp,
+    return { title: !!G.title, intro: !!G.intro, settings: !!G.settings, outro: !!(G.outro && G.outro.i < G.outro.lines.length), over: P.over, levelUp: !!P.levelUp, talk: !!P.talk,
       busy: V.Play.busy(P), mode: P.mode, phase: S.phase, turn: S.turn, ch: S.chapter || null, ff: P.ff, frame: Math.round(G.t * 30), done: !!(G.campaign && G.campaign.done) }; });
   // Toạ độ CSS của nút HUD theo tên hành động (null nếu không có trên màn hình).
   const btn = act => ev(a => { const V = window.__vd, k = V.R.cssW / V.R.dw; V.HUD.draw(); const b = V.HUD.btns.find(b => b.act === a); return b ? [(b.x + b.w / 2) * k, (b.y + b.h / 2) * k] : null; }, act);
@@ -85,7 +85,7 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
       const s = await state(); if (s && cond(s)) return s;
       const sig = s ? JSON.stringify([s.mode, s.phase, s.turn, s.busy, s.levelUp, !!s.over, s.title, s.intro, s.outro]) : 'null';
       if (sig !== last) { last = sig; since = Date.now(); } else if (Date.now() - since > SOFTLOCK_S * 1000) { M.softlocks.push({ label, state: s }); log('kẹt: ' + label); return null; }
-      if (s && s.levelUp) await tapXY(VW / 2, VH / 2);   // bảng Lên cấp: chạm bất kỳ đâu
+      if (s && (s.levelUp || s.talk)) await tapXY(VW / 2, VH / 2);   // bảng Lên cấp / hội thoại chiêu mộ (tuần 9): chạm bất kỳ đâu
       await sleep(250);
     }
     M.softlocks.push({ label, timeout: limit }); return null;
@@ -116,6 +116,8 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
     } else if (a && a.type === 'skill' && await tapBtn('kynang', false)) {
       if (await tapBtn('kn:' + a.skill, false)) { await tapTile(a.sx, a.sy); await tapTile(a.sx, a.sy); }
       s = await state(); if (s.mode === 'kynang' || s.mode === 'muctieu_kn') { D('kỹ năng ' + a.skill + ' không dùng được'); for (let i = 0; i < 3 && (await state()).mode !== 'menu'; i++) await tapBtn('quaylai', false); await tapBtn('cho', false); }
+    } else if (a && a.type === 'open' && await tapBtn('moruong', false)) {   // Mèo mở rương (tuần 9, Ch.4)
+    } else if (a && a.type === 'talk' && await tapBtn('noichuyen', false)) {   // chiêu mộ Sư Không bằng hội thoại (tuần 9, Ch.4)
     } else await tapBtn('cho');
     s = await until(s => s.over || (s.mode !== 'menu' && s.mode !== 'muctieu' && s.mode !== 'danh' && !s.busy) || s.phase !== 'ta', 'sau hành động', 60);
     return !!s;
@@ -159,7 +161,8 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
     console.log(JSON.stringify(M.chapters[M.chapters.length - 1]));
     if (!over) break;
     // Hội thoại kết: Tiếp một câu rồi Bỏ qua; sau đó Chương sau / Chơi lại (tải lại trang).
-    if (over.win) { if ((await state()).outro) { await tapBtn('tiep_ket'); if ((await state()).outro) await tapBtn('boqua_ket'); } if (M.chapters.filter(c => c.win).length >= CHAPTERS) break; await tapBtn('chuongsau'); }
+    if (over.win) { for (let i = 0; i < 3 && (await state()).levelUp; i++) { await tapXY(VW / 2, VH / 2); await sleep(300); }   // bảng Lên cấp sau đòn cuối (Ch.4) che hội thoại kết
+      if ((await state()).outro) { await tapBtn('tiep_ket'); if ((await state()).outro) await tapBtn('boqua_ket'); } if (M.chapters.filter(c => c.win).length >= CHAPTERS) break; await tapBtn('chuongsau'); }
     else { if (++retries > MAX_RETRY) break; if (ONLY) await page.goto(URL + '&r=' + retries); else await tapBtn('choilai'); }
     await sleep(1500);
   }

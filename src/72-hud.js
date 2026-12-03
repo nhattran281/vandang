@@ -80,7 +80,8 @@ const HUD = {
     if (P.mode === 'menu' && !P.anim) {
       const acts = (P.undo ? [[T('btn.undo'), 'hoantac']] : []).concat([[T('btn.wait'), 'cho']]);   // sương: bị chặn / lộ địch mới thì mất Hoàn tác (tuần 8 mục 4)
       if (Play.canSkill(P)) acts.push([T('btn.skills'), 'kynang']);
-      if (Play.chestsOf && Play.chestsOf(P).length) acts.push([T('btn.open'), 'moruong']);   // mở rương (quân moRuong, móc nối cho Mèo — tuần 8 mục 5)
+      if (Play.chestsOf && Play.chestsOf(P).length) acts.push([T('btn.open'), 'moruong']);
+      if (Play.talksOf && Play.talksOf(P).length) acts.push([T('btn.talk'), 'noichuyen']);   // chiêu mộ bằng hội thoại (tuần 9, Sư Không)   // mở rương (quân moRuong, móc nối cho Mèo — tuần 8 mục 5)
       if (Play.targets(P).length) acts.push([T('btn.attack'), 'danh']);
       this.row(c, acts, bottom, sl, sr, W, pad, d); top = rowTop;
     }
@@ -113,6 +114,7 @@ const HUD = {
     this.statusMarks(c, P, d); this.auraMarks(c, P, d); this.lootMarks(c, P, d); this.statusFx(c, P, d);   // + số tiếp sức (tuần 8 mục 3)   // icon trạng thái trên đầu quân + nhãn gắn/hết (tuần 8 mục 1)
     this.skillText(c, P, d);   // chữ / nốt nhạc của hiệu ứng kỹ năng (tuần 7 mục 2; hình 3D ở 57-skillfx)
     if (P.levelUp) this.levelUp(c, P.levelUp, W, H, d);
+    else if (P.talk) { const L = P.talk.lines[P.talk.i]; if (L) this.talk(c, { who: L.who, text: T(L.key) }, bottom, W, d, sl, sr, pad); }   // hội thoại chiêu mộ (tuần 9)
     else if (P.banner) this.banner(c, P.banner, W, H, d);
     if (P.over) this.result(c, P.over, W, H, d, sl, sr, sb, pad);
     if (G.toast) this.banner(c, { text: G.toast.text, side: 'ta', t: G.toast.t, dur: G.toast.dur }, W, H, d);
@@ -598,8 +600,8 @@ const HUD = {
     for (const e of P.sfx || []) {
       const u = P.S.units.find(o => o.uid === e.uid); if (!u || !Core.inside(P.S, u.x, u.y) || !this.shown(u)) continue;
       const QK = { pull: 'status.pull', dive: 'status.dive', surface: 'status.surface', ambush: 'status.ambush', spot: 'status.spot',   // cơ chế quái (tuần 8 mục 3): bị kéo, lặn, nổi lên; sương (mục 4): bị chặn, lộ địch
-        open: 'status.open', escape: 'status.escape', loot: 'status.loot', reinforce: 'status.reinforce', rblock: 'status.rblock' };   // đạo tặc, viện binh (mục 5)
-      const QC = { ambush: '#ffcf6a', spot: '#ffcf6a', open: '#ffd86a', escape: '#ff8f74', loot: '#9fe08a', reinforce: '#d79bff', rblock: '#9fe08a' };
+        open: 'status.open', escape: 'status.escape', loot: 'status.loot', reinforce: 'status.reinforce', rblock: 'status.rblock', recruit: 'status.recruit' };   // + chiêu mộ (tuần 9)   // đạo tặc, viện binh (mục 5)
+      const QC = { ambush: '#ffcf6a', spot: '#ffcf6a', open: '#ffd86a', escape: '#ff8f74', loot: '#9fe08a', reinforce: '#d79bff', rblock: '#9fe08a', recruit: '#8fc4ff' };
       if (QK[e.kind]) { this.floatLabel(c, u, T(QK[e.kind], { item: e.item ? Txt.item(e.item) : '' }), QC[e.kind] || '#7fc8ff', e.t / TT, per[e.uid] = (per[e.uid] || 0) + 1, d); continue; }
       const k = per[e.uid] = (per[e.uid] || 0) + 1, D = this.stDef(e.id), name = e.kind === 'bump' || e.kind === 'again' ? '' : Txt.status(e.id);
       // tuần 8 mục 2: 'bump' = va khi bị đẩy vào vật cản, 'again' = Hát Xẩm cho hành động thêm
@@ -773,7 +775,7 @@ const HUD = {
   hint() {
     const P = G.play, n = Play.left(P);
     if (P.over) return T(G.campaign ? 'hint.over' : 'hint.overReload');
-    if (P.levelUp) return T('hint.tapContinue');
+    if (P.levelUp || P.talk) return T('hint.tapContinue');
     if (P.banner) return '';
     if (P.battle) return T('hint.battle');
     if (P.mode === 'kynang') return T('hint.skillList');
@@ -804,7 +806,8 @@ const HUD = {
       const rs = Object.keys(u.resMax || {});   // tài nguyên kỹ năng (GDD 2.6): Dầu đèn 6/6 · Nhịp đàn 4/4
       if (rs.length) out.push({ segs: rs.map(r => ['res.' + r, T('info.res', { name: Txt.res(r), a: (u.res || {})[r] | 0, b: u.resMax[r] })]) });
       if (u.aura) out.push({ segs: [['buff', T('info.aura', { list: this.auraList(u), n: u.aura.n })]] });   // tiếp sức (tuần 8 mục 3)
-      if (u.loot && u.loot.length) out.push({ segs: [['map.chest', T('info.loot', { list: u.loot.map(Txt.item).join(', ') })]] });   // đang mang đồ (tuần 8 mục 5)
+      if (u.loot && u.loot.length) out.push({ segs: [['map.chest', T('info.loot', { list: u.loot.map(Txt.item).join(', ') })]] });
+      if (u.side === 'npc' && S.recruit && S.recruit.some(r => r.tpl === u.tpl)) out.push(T('info.recruit'));   // chiêu mộ được (tuần 9)   // đang mang đồ (tuần 8 mục 5)
       if (Core.isHidden(S, u)) out.push({ segs: [['status.uot', T('info.hidden')]] });                        // Ma da đang lặn
       const sts = Play.statusesOf(u);   // trạng thái đang mang (tuần 8 mục 1): icon + tên (+ mức) + số lượt còn
       if (sts.length) { const sg = v => (v > 0 ? '+' : '') + v;

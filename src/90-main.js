@@ -164,6 +164,8 @@ function hudAction(act) {
   else if (act === 'hetluot') { ok = Play.endTurn(P); if (ok) G.sel = null; }
   else if (act === 'danh') ok = Play.attack(P);
   else if (act === 'moruong') { ok = Play.openChest(P); if (ok) G.sel = null; }
+  else if (act === 'noichuyen') { ok = Play.talk(P); if (ok) G.sel = null; }   // chiêu mộ (tuần 9)
+  else if (act === 'tiep_thoai') ok = Play.nextTalk(P);
   else if (act === 'quaylai') { ok = Play.back(P); if (ok) selectTile({ x: P.unit.x, y: P.unit.y }); }
   else if (act === 'kynang') ok = Play.skillMenu(P);
   else if (act.startsWith('kn:')) ok = Play.pickSkill(P, act.slice(3));
@@ -241,6 +243,7 @@ function initInput() {
     if (G.intro) { if (e.key === 'Escape') hudAction('vaotran'); else if (e.key === 'Enter' || e.key === ' ') hudAction('tiep'); return; }
     if (P.over) { if (G.outro && (e.key === 'Enter' || e.key === ' ')) hudAction('tiep_ket'); else if (G.outro && e.key === 'Escape') hudAction('boqua_ket'); return; }
     if (P.levelUp) { hudAction('lencap'); return; }
+    if (P.talk) { hudAction('tiep_thoai'); return; }
     if (P.mode === 'menu') { if (e.key === 'Enter' || e.key === ' ') hudAction('cho'); else if (e.key === 'Escape' || e.key === 'Backspace') hudAction('hoantac'); else if (e.key === 'x' || e.key === 'X') hudAction('danh'); else if (e.key === 'k' || e.key === 'K') hudAction('kynang'); return; }
     if (P.mode === 'kynang') { if (e.key === 'Escape' || e.key === 'Backspace') hudAction('quaylai'); else if (/^[1-9]$/.test(e.key) && P.skills[+e.key - 1]) hudAction('kn:' + P.skills[+e.key - 1].id); return; }
     if (P.mode === 'muctieu_kn') { if (e.key === 'Escape' || e.key === 'Backspace') hudAction('quaylai'); else if (P.sfc && (e.key === 'Enter' || e.key === ' ')) hudAction('dungkn'); else if (e.key === 'Tab' && P.sTargets.length) { e.preventDefault(); const l = P.sTargets, i = (l.findIndex(t => P.sAim && t.x === P.sAim.x && t.y === P.sAim.y) + 1) % l.length; Play.aimSkill(P, l[i].x, l[i].y); selectTile(l[i]); } return; }

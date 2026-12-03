@@ -1,7 +1,7 @@
 // ===== Vân Đăng · Tạo hình nhóm NGƯỜI (tuần 7 mục 1, GDD 7 "Nguyên tắc tạo hình") =====
 // Chỉ là phần vẽ. Quân người nhận ra qua dáng + màu chủ đạo + 1–2 phụ kiện, không qua mặt.
 // Thân dùng kit "nguoi" (đầu trần, tóc búi; áo = look.tint, quần = look.tint2, da giữ màu da) dựng bằng rigHuman (50-rig);
-// phụ kiện gắn theo khe trong look (data/units.json → _look): hat · coat · back · wrist · beard · weapon · xbow · flute.
+// phụ kiện gắn theo khe trong look (data/units.json → _look): hat · coat · back · wrist · beard · bald · weapon · xbow · flute.
 // Mọi hình dáng là thiết kế gốc theo trang phục dân gian Việt (nón mê, áo the, áo tứ thân, nón chóp, mũ trụ).
 const HN = { hat: {}, coat: {}, back: {}, wrist: {}, mouth: {} };
 // Vị trí tâm đèn lồng sau lưng Đăng, trong hệ tọa độ thân (M2) — lửa xanh + ánh sáng đặt ở đây.
@@ -74,6 +74,21 @@ function initHinhNguoi() {
     S.cyl(.12, .06, 0, .23, 0, leaf, { n: 8, l: L_CLOTH }); S.box(.07, .05, .05, 0, .24, .11, mulC(leaf, .8), { l: L_CLOTH });
     for (const s of [-1, 1]) S.box(.03, .17, .02, s * .035, .13, -.13, leaf, { l: L_CLOTH, r: [.5, 0, s * .25] });
   });
+  // Khăn vấn tai mèo (Mèo, tuần 9): khăn chàm đen quấn đầu, hai múi thắt nhọn dựng trên đỉnh như tai mèo, một đuôi khăn dài phấp phới
+  HN.hat.khan_meo = B(S => {
+    const k = C(0x1c1e2a), kL = C(0x343a52);
+    S.add(gDome(8, 4), { s: [.135, .1, .135], p: [0, .28, -.005], c: k, l: L_CLOTH }); S.cyl(.125, .05, 0, .24, 0, kL, { n: 8, l: L_CLOTH });
+    for (const sd of [-1, 1]) S.cone(.05, .11, sd * .07, .4, -.01, k, { n: 4, l: L_CLOTH, r: [0, 0, sd * -.25] });
+    S.box(.04, .3, .02, .03, .12, -.13, kL, { l: L_CLOTH, sway: .5, r: [.6, 0, .2] });
+  });
+  // Đầu cạo trọc (Sư Không, tuần 9): phủ màu da lên tóc búi của kit; vài chấm nhang trên đỉnh
+  HN.hat.troc = B(S => {
+    const sk = COL.skin;
+    S.add(gDome(8, 4), { s: [.122, .1, .118], p: [0, .25, -.005], c: sk, jit: 0 }); S.box(.232, .2, .08, 0, .17, -.088, sk, { jit: 0 });
+    for (const sd of [-1, 1]) S.box(.035, .12, .065, sd * .113, .2, -.03, sk, { jit: 0 });
+    S.ico(.068, 0, .3, -.08, sk, { d: 0, jit: 0 });
+    for (const [x, z] of [[-.04, .02], [0, .04], [.04, .02]]) S.box(.012, .006, .012, x, .352, z, mulC(sk, .6), { jit: 0 });
+  });
   // Râu bạc (Trấn)
   HN.hat.rau = B(S => { const w = C(0xe6e2d6); S.box(.15, .09, .05, 0, .06, .09, w, { jit: 0 }); S.cone(.05, .09, 0, -.01, .09, w, { n: 5, r: [PI, 0, 0] }); S.box(.12, .025, .03, 0, .115, .108, w, { jit: 0 }); });
 
@@ -120,6 +135,25 @@ function initHinhNguoi() {
     S.box(.34, .4, .22, 0, .22, 0, vien, { l: L_CLOTH }); S.box(.35, .05, .23, 0, .04, 0, lacq, { jit: 0 });
     S.box(.07, .09, .012, 0, .27, .114, C(0xf0c040), { jit: 0, emis: .05 }); S.box(.09, .02, .012, 0, .325, .114, C(0xf0c040), { jit: 0 });
     S.box(.24, .34, .03, 0, -.17, .1, vienD, { l: L_CLOTH, sway: .3 }); S.box(.26, .34, .03, 0, -.17, -.1, vienD, { l: L_CLOTH, sway: .3 });
+  });
+
+  // Áo ngắn bó + đai túi (Mèo, tuần 9): áo cánh ngắn sẫm, đai vải nâu đeo túi nhỏ, ống tay xắn — gọn gàng, nhanh nhẹn
+  HN.coat.ao_ngan = B(S => {
+    const a = C(0x2a2c38), aL = C(0x40445a), dai = C(0x6a4a2c);
+    S.box(.32, .38, .21, 0, .23, 0, a, { l: L_CLOTH }); S.box(.07, .36, .012, .06, .23, .108, aL, { jit: 0, r: [0, 0, .15] });
+    S.box(.34, .06, .225, 0, .05, 0, dai, { l: L_CLOTH, jit: 0 });
+    for (const [x, z] of [[.15, .1], [-.13, .11], [.17, -.05]]) S.box(.07, .08, .05, x, -.01, z, mulC(dai, .8), { l: L_CLOTH });
+    S.box(.03, .14, .02, -.1, -.05, .11, dai, { l: L_CLOTH, sway: .4 });
+  });
+  // Áo cà sa (Sư Không, tuần 9): áo dài vàng nghệ tới mắt cá, tấm y nâu vắt chéo qua vai trái, chuỗi tràng hạt gỗ trước ngực
+  HN.coat.ca_sa = B(S => {
+    const nghe = C(0xc0801c), ngheD = C(0x8a5a14), y = C(0x7a4a1e), hat = C(0x3a2210);
+    S.add(gCyl(8, .62, true), { s: [.28, 1.05, .23], p: [0, -.08, 0], c: nghe, l: L_CLOTH, dbl: true, deform: v => { if (v.y < -.3) { v.x *= 1.12; v.z *= 1.1; } }, cf: v => .72 + .32 * sat(v.y + .5) });
+    S.box(.32, .4, .21, 0, .25, 0, nghe, { l: L_CLOTH });
+    S.box(.36, .1, .23, 0, .27, .002, y, { l: L_CLOTH, r: [0, 0, .7] }); S.box(.12, .5, .03, -.1, .02, .11, y, { l: L_CLOTH, sway: .3 });
+    S.box(.33, .04, .22, 0, .05, 0, ngheD, { jit: 0 });
+    for (let i = 0; i < 9; i++) { const a = (i / 8 - .5) * 2.2; S.ico(.018, Math.sin(a) * .11, .3 - Math.cos(a) * .1, .115, hat, { d: 0, jit: 0 }); }
+    S.ico(.03, 0, .19, .118, hat, { d: 0, jit: 0 });
   });
 
   // ---------- Đồ sau lưng (M2) ----------
@@ -185,7 +219,7 @@ function veNguoi(e, look) {
   rigHuman(KIT[k], SPEC[k], e);
   const fl = e.flash || 0, d = e.dim || null, M2 = _M[2], M3 = _M[3];
   const put = (tab, id, M) => { if (id && tab[id]) tab[id].put(M, fl, d); };
-  put(HN.hat, look.hat, M3); if (look.beard) HN.hat.rau.put(M3, fl, d);
+  put(HN.hat, look.hat, M3); if (look.beard) HN.hat.rau.put(M3, fl, d); if (look.bald) HN.hat.troc.put(M3, fl, d);   // đầu trọc (Sư Không, tuần 9)
   put(HN.coat, look.coat, M2);
   if (look.back === 'dan_nguyet') HN.back.dan_nguyet.put(xf(_M[14], M2, 0, .22, -.15, 0, 0, .55), fl, d);
   else if (look.back === 'ong_ten') HN.back.ong_ten.put(xf(_M[14], M2, .1, .26, -.15, -.15, 0, -.35), fl, d);

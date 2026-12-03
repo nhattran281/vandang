@@ -25,7 +25,7 @@
 // Tất định: không dùng RNG; duyệt ô theo chỉ số tăng dần, quân theo thứ tự S.units, vũ khí theo thứ tự túi; hòa điểm giữ nước gặp trước.
 Object.assign(Core, (() => {
   const DEF = { weights: { damage: 1, kill: 15, counter: 1, death: 25, tile: .5, skillCost: 2, heal: 1, low: 2, guard: 1, lordTile: 3, lordDeath: 4, wake: 12, dot: .5, push: 1, stun: 4, shield: 1, debuff: 1, charm: 1, buff: 1, extra: 1,
-    pull: 6, keo: 4, tiepSuc: 2, sleep: 6, reveal: 3, scout: .25, lure: 3, lureSeen: 4, lureFar: .25 }, minScore: 0 };
+    pull: 6, keo: 4, tiepSuc: 2, sleep: 6, reveal: 3, scout: .25, lure: 3, lureSeen: 4, lureFar: .25, cure: 8 }, minScore: 0 };
   // Hành vi gắn theo đơn vị (GDD 4) và tham số mặc định; data/ai.json → behaviors ghi đè, u.ai (mẫu / roster) ghi đè tiếp.
   const BEHAVIORS = {
     lao_vao: {},                         // Lao vào: chấm điểm đầy đủ, không có nước đánh thì tiến về địch
@@ -34,6 +34,7 @@ Object.assign(Core, (() => {
     dung_yen: {},                        // Đứng yên (boss): không bao giờ rời ô, đánh ai vào tầm
     ho_ve: { follow: null, radius: 2, protect: 2 },   // Hộ vệ: chỉ đứng trong bán kính quanh đơn vị follow (id mẫu hoặc uid)
     dao_tac: { then: 'lao_vao' },        // Đạo tặc: tới rương chưa mở → mở → chạy tới ô thoát; hết rương thì dùng hành vi 'then'
+    mo_ruong: { then: 'toi_dich' },      // Mở rương (tuần 9, Mèo — AI phe ta / AI vs AI): như đạo tặc nhưng mở xong KHÔNG bỏ chạy; hết rương thì dùng 'then'
     chua_tri: { radius: 2 },             // Chữa trị: hồi đồng minh máu thấp; không ai bị thương thì đi theo đội, chọn ô an toàn
     nhu_den: { far: 4 },                 // Nhử bằng đèn giả (Ma trơi, tuần 8 mục 4): không có nước đánh tốt thì tới ô nhử (xem lureTile)
     toi_dich: {}                         // Tới đích (tuần 5 mục 5, chủ yếu cho AI phe ta / AI vs AI): không có nước đánh tốt thì tiến về vùng đích của chương
@@ -134,11 +135,16 @@ Object.assign(Core, (() => {
     const stops = R.stops.map(i => [i % S.w, (i / S.w) | 0]);
     if (!Core.canAct(u)) return plan(u.x, u.y, null, { score: 0, asleep: true });   // Ngủ: mất lượt (36-play không gọi tới đây; phòng khi bên khác gọi)
 
-    if (B.type === 'dao_tac' && !charm) {
-      const p = thief(S, u, data, R, stops, plan);
+    // Nói chuyện (tuần 9, chiêu mộ bằng hội thoại): quân ta tới được ô kề quân NPC chiêu mộ được thì đứng ô an toàn nhất trong đó và nói chuyện.
+    if (u.side === 'ta' && !charm && S.recruit) {
+      const p = talker(S, u, data, R, stops, plan);
+      if (p) return p;
+    }
+    if ((B.type === 'dao_tac' || B.type === 'mo_ruong') && !charm) {
+      const p = thief(S, u, data, R, stops, plan, B.type === 'mo_ruong');
       if (p) return p;
       B = behaviorOf({ tpl: u.tpl, ai: { type: B.then || 'lao_vao' } }, C);
-      if (B.type === 'dao_tac') B = behaviorOf({ ai: {} }, C);
+      if (B.type === 'dao_tac' || B.type === 'mo_ruong') B = behaviorOf({ ai: {} }, C);
     }
 
     let foes = S.units.filter(o => o.hp > 0 && o !== u && (charm ? o.side === u.side : hostile(u, o)) && !Core.isHidden(S, o) && known(o));   // ẩn nước: không nhắm (tuần 8 mục 3); sương: chỉ quân thấy (mục 4)
@@ -236,6 +242,8 @@ Object.assign(Core, (() => {
         } else if (e.type === 'light') {   // Soi: lộ quân địch đang ẩn nước trong bán kính (tuần 8 mục 3) + xua sương: ô chưa thấy (mục 4)
           val += W.reveal * S.units.filter(o => hostile(u, o) && Core.isHidden(S, o) && known(o) && dist(o.x, o.y, at.x, at.y) <= (e.radius | 0)).length;
           if (grid) { let n = 0; const r = e.radius | 0; for (let yy = at.y - r; yy <= at.y + r; yy++) for (let xx = at.x - r; xx <= at.x + r; xx++) if (Core.inside(S, xx, yy) && dist(xx, yy, at.x, at.y) <= r && !grid[yy * S.w + xx]) n++; val += W.scout * n; }
+        } else if (e.type === 'status' && ST[e.id] && ST[e.id].cures) {   // Tịnh Tâm (tuần 9): giải Ngủ / Mê hoặc (1 mỗi cái) / Trói (½) của đồng minh
+          for (const c of ST[e.id].cures) if (Core.hasStatus(tg, c)) val += W.cure * (ST[c] && ST[c].noMove && !ST[c].noAct ? .5 : 1) * mult(tg);
         } else if (e.type === 'refresh') {
           if (!extraCache.has(tg.uid)) { const p = planTurn(S, tg, data); extraCache.set(tg.uid, p.action ? Math.max(0, p.score) : 0); }
           val += W.extra * extraCache.get(tg.uid);
@@ -416,10 +424,11 @@ Object.assign(Core, (() => {
 
   // Đạo tặc: mang đồ thì chạy tới ô thoát (tới được thì thoát luôn); còn rương chưa mở thì tới ô kề rương và mở
   // (ưu tiên rương gặp trước trong S.chests, rồi ô tốn ít bước nhất); không thì tiến về rương gần nhất. Hết việc → null.
-  function thief(S, u, data, R, stops, plan) {
+  // keep (mo_ruong, tuần 9): quân ta mở rương giữ đồ, không chạy ra ô thoát.
+  function thief(S, u, data, R, stops, plan, keep) {
     const byCost = list => list.reduce((b, p) => R.cost.get(p[1] * S.w + p[0]) < R.cost.get(b[1] * S.w + b[0]) ? p : b);
     const step = goal => { const a = approach(S, u, data, u.stats.mov, goal); return a ? plan(a[0], a[1]) : plan(u.x, u.y); };
-    if (u.loot && u.loot.length) {
+    if (!keep && u.loot && u.loot.length) {
       const ex = stops.filter(([x, y]) => Core.isExit(S, x, y));
       if (ex.length) { const [x, y] = byCost(ex); return plan(x, y, { type: 'escape', x, y }); }
       return step(([x, y]) => Core.isExit(S, x, y));
@@ -427,11 +436,20 @@ Object.assign(Core, (() => {
     const shut = S.chests.filter(c => !c.open);
     if (!shut.length) return null;
     for (const c of shut) {
-      const adj = stops.filter(([x, y]) => dist(x, y, c.x, c.y) === 1);
+      const adj = stops.filter(([x, y]) => Core.reachChest(S, x, y, c.x, c.y));   // kề + chênh ≤ 1 bậc (rương trên mái, tuần 9)
       if (adj.length) { const [x, y] = byCost(adj); return plan(x, y, { type: 'open', x: c.x, y: c.y }); }
     }
-    const goal = ([x, y]) => shut.some(c => dist(x, y, c.x, c.y) === 1);
+    const goal = ([x, y]) => shut.some(c => Core.reachChest(S, x, y, c.x, c.y));
     return approach(S, u, data, u.stats.mov, goal) ? step(goal) : null;
+  }
+
+  // Nói chuyện (tuần 9): ô dừng kề quân NPC chiêu mộ được (Core.talkTargets thử ở từng ô) → ô tốn ít bước nhất. Không có → null.
+  function talker(S, u, data, R, stops, plan) {
+    for (const [x, y] of stops) {
+      const o = withPos(u, x, y, () => Core.talkTargets(S, u)[0]);
+      if (o) return plan(x, y, { type: 'talk', x: o.x, y: o.y });
+    }
+    return null;
   }
 
   // Tiến về ô gần nhất (theo chi phí đi thật, bỏ qua giới hạn Di chuyển) thỏa goal([x,y]), đi xa nhất có thể dọc đường đó
@@ -464,6 +482,7 @@ Object.assign(Core, (() => {
     if (!a || u.hp <= 0) return { ok: false, error: 'không có hành động' };
     if (a.type === 'open') return Core.openChest(S, u, a.x, a.y);
     if (a.type === 'escape') return Core.escape(S, u);
+    if (a.type === 'talk') return Core.talk(S, u, a.x, a.y, data);   // chiêu mộ (tuần 9)
     if (a.type === 'skill' && a.target == null) { const r = Core.useSkill(S, u, a.skill, a.tx, a.ty, data, ctx); return r.ok ? { ok: true, combat: r.combat, effects: r.effects, growth: Core.awardSkill(S, u, r, data, Core.growthRng(ctx)) } : r; }   // kỹ năng nhắm ô (Soi)
     const tg = S.units.find(o => o.uid === a.target);
     if (!tg || tg.hp <= 0) return { ok: false, error: 'mục tiêu không còn' };
@@ -486,7 +505,7 @@ Object.assign(Core, (() => {
     const check = (ai, where) => {
       if (!ai || ai.type === undefined) return;
       if (!C.beh[ai.type]) return errs.push(`${where}: hành vi AI lạ '${ai.type}'`);
-      if (ai.type === 'dao_tac' && ai.then && (!C.beh[ai.then] || ai.then === 'dao_tac')) errs.push(`${where}: then phải là hành vi khác dao_tac`);
+      if ((ai.type === 'dao_tac' || ai.type === 'mo_ruong') && ai.then && (!C.beh[ai.then] || ['dao_tac', 'mo_ruong'].includes(ai.then))) errs.push(`${where}: then phải là hành vi khác dao_tac / mo_ruong`);
       if (ai.type === 'ho_ve' && ai.follow == null && C.beh.ho_ve.follow == null) errs.push(`${where}: ho_ve cần follow`);
     };
     for (const t in data.units.templates) check(data.units.templates[t].ai, `mẫu ${t}`);   // [dev] lỗi dữ liệu cho người làm game, không hiện cho người chơi

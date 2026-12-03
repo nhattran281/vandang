@@ -53,12 +53,15 @@ const Core = (() => {
       if (!Array.isArray(m.exits)) fail(errs, 'exits phải là mảng [[x,y],...]');
       else m.exits.forEach((e, i) => { if (!Array.isArray(e) || !(e[0] >= 0 && e[0] < w && e[1] >= 0 && e[1] < h)) fail(errs, `exits[${i}] nằm ngoài map`); });
     }
+    if (m.recruit !== undefined && Core.validateRecruit) Core.validateRecruit(m.recruit, m, data, 'map').forEach(e => fail(errs, e));   // chiêu mộ bằng hội thoại (tuần 9)
     if (m.reinforce !== undefined && Core.validateReinforce) Core.validateReinforce(m.reinforce, w, h, data, 'map').forEach(e => fail(errs, e));   // viện binh (tuần 8 mục 5)
     // decor (chỉ cho phần vẽ): wall = cách vẽ ô vách '#' ('nha' = nhà tranh), boats = ô có thuyền neo.
     if (m.decor !== undefined) {
       const D = m.decor || {};
-      if (D.wall !== undefined && !['nha'].includes(D.wall)) fail(errs, `decor.wall lạ '${D.wall}'`);
-      (D.boats || []).forEach((e, i) => { if (!Array.isArray(e) || !(e[0] >= 0 && e[0] < w && e[1] >= 0 && e[1] < h)) fail(errs, `decor.boats[${i}] nằm ngoài map`); });
+      if (D.wall !== undefined && !['nha', 'pho'].includes(D.wall)) fail(errs, `decor.wall lạ '${D.wall}'`);
+      // tuần 9 mục 1 (map D chợ ma): wall 'pho' = dãy nhà phố mái ngói; roofs = ô mái nhà đi được (vẽ mái ngói); stalls = sạp chợ (ô vẫn đi được);
+      // lanterns = cột treo đèn lồng giấy (chỉ để vẽ, KHÔNG phải nguồn sáng — khác đuốc / tháp ở lights).
+      for (const k of ['boats', 'roofs', 'stalls', 'lanterns']) (D[k] || []).forEach((e, i) => { if (!Array.isArray(e) || !(e[0] >= 0 && e[0] < w && e[1] >= 0 && e[1] < h)) fail(errs, `decor.${k}[${i}] nằm ngoài map`); });
     }
     // Sương (tuần 8 mục 4, GDD 3.3): lights = nguồn sáng cố định của map (đuốc cắm, tháp đã thắp) [{ x, y, r, kind: 'duoc' | 'thap' }];
     // rules = luật mặc định khi chạy map thử (#map=…); chương ghi đè bằng rules của chapters.json.
@@ -264,6 +267,7 @@ const Core = (() => {
     if (m.exits) S.exits = m.exits.map(e => [e[0], e[1]]);
     if (m.decor) S.decor = JSON.parse(JSON.stringify(m.decor));
     if (m.rules) S.rules = Object.assign({}, m.rules);   // map thử (tuần 8 mục 4): chương ghi đè (39-save startChapter)
+    if (m.recruit) S.recruit = JSON.parse(JSON.stringify(m.recruit));   // chiêu mộ bằng hội thoại (tuần 9, 35-status Core.talk)
     if (m.reinforce) S.reinforce = JSON.parse(JSON.stringify(m.reinforce));   // viện binh (tuần 8 mục 5, 35-status); chương ghi đè (39-save)
     if (m.lights && m.lights.length) S.lights = m.lights.map(l => ({ x: l.x, y: l.y, r: l.r, until: null, kind: l.kind }));   // until null = không tắt
     if (m.units) {
@@ -304,11 +308,14 @@ const Core = (() => {
     if (!c) return { ok: false, error: `không có rương ở (${x},${y})` };
     if (c.open) return { ok: false, error: 'rương đã mở' };
     if (!u.moRuong) return { ok: false, error: `${u.tpl} không mở được rương` };
-    if (u.hp <= 0 || Math.abs(u.x - x) + Math.abs(u.y - y) !== 1) return { ok: false, error: 'phải đứng kề rương' };
+    if (u.hp <= 0 || !reachChest(S, u.x, u.y, x, y)) return { ok: false, error: 'phải đứng kề rương (chênh không quá 1 bậc)' };
     c.open = true; c.takenBy = { uid: u.uid, side: u.side };
     (u.loot = u.loot || []).push(c.item);
     return { ok: true, item: c.item, chest: c };
   }
+  // Đứng ở (ux,uy) có mở được rương ở (x,y) không: kề bên (Manhattan 1) và chênh độ cao ≤ 1 bậc (tuần 9: rương trên mái nhà cao 2 bậc
+  // phải trèo lên mái mới mở được — đứng dưới đất với không tới).
+  const reachChest = (S, ux, uy, x, y) => Math.abs(ux - x) + Math.abs(uy - y) === 1 && Math.abs(heightAt(S, ux, uy) - heightAt(S, x, y)) <= 1;
   // Ô thoát: map khai báo exits [[x,y],...]; không khai báo thì mọi ô mép map đều là ô thoát.
   const isExit = (S, x, y) => S.exits ? S.exits.some(e => e[0] === x && e[1] === y) : (inside(S, x, y) && (x === 0 || y === 0 || x === S.w - 1 || y === S.h - 1));
   // Rời map qua ô thoát (đạo tặc mang đồ chạy): u.escaped = true, hp = 0 để mọi chỗ coi như đã rời trận (không phải rút lui / chết).
@@ -500,5 +507,5 @@ const Core = (() => {
   }
 
   return { WIN_TYPES, LOSE_TYPES, normalizeGoal, goalTiles, inZone, outcome, validateGoal, rosterTpl,
-    rangeBonus, heightAt, validateUnits, TAGS, STATUS_IDS, FOG_RULES, LOOK_RIGS, rng, validateMap, loadMap, makeUnit, validateClasses, statsOf, growthOf, classOf, maxLv, rankExp, makeWeapon, canWield, usable, equipFirst, validateWeapons, RANKS, inside, tile, terrainOf, moveCost, fireAt, litAt, unitAt, chestAt, openChest, isExit, escape, toAscii, STAT_KEYS, heightRule, canStep, stepCost, reachable, pathTo, canStopAt };
+    rangeBonus, heightAt, validateUnits, TAGS, STATUS_IDS, FOG_RULES, LOOK_RIGS, rng, validateMap, loadMap, makeUnit, validateClasses, statsOf, growthOf, classOf, maxLv, rankExp, makeWeapon, canWield, usable, equipFirst, validateWeapons, RANKS, inside, tile, terrainOf, moveCost, fireAt, litAt, unitAt, chestAt, openChest, reachChest, isExit, escape, toAscii, STAT_KEYS, heightRule, canStep, stepCost, reachable, pathTo, canStopAt };
 })();

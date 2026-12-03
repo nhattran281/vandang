@@ -1,5 +1,5 @@
 {
-  "_doc": "Chương của chiến dịch theo thứ tự (GDD 9, 9.2; tuần 5 mục 4). map = id trong data/maps; units/roster (tùy chọn) ghi đè lớp quân + roster của map để dùng lại map. join = quân ta gia nhập ở chương (phải có trong roster A). win = điều kiện thắng (một hoặc mảng, khớp cái nào cũng thắng): 'rout' hạ hết địch · { type:'reach', units:[id mẫu], tiles? } tới ô đích (mặc định exits của map) · { type:'boss', tpl? } hạ boss · { type:'area', rect:[x0,y0,x1,y1] | tiles } đưa cả đội tới vùng · { type:'survive', turns } giữ sống N lượt. lose = điều kiện thua thêm (Đăng/Linh ngã luôn thua, GDD 2.9): { type:'turns', turns } · { type:'protect', tpl }. rules: noSkills · noStatus · fog · deadZone (Vùng Chết); noStatus chạy thật từ tuần 8 mục 1 (chặn 6 trạng thái GDD 2.7; chỉ số tạm −Thủ/−Trúng/+Sức/Khiên vẫn có), fog mới ghi cờ. intro/outro: hội thoại ngắn [{ who: id mẫu hoặc null = lời kể }]; câu ở data/i18n (ch.<id>.intro.<i> / ch.<id>.outro.<i>, mỗi câu ≤ 140 ký tự ở mọi ngôn ngữ). tutorial: { turns, hints: [trạng thái] } — câu gợi ý (ch.<id>.hint.<trạng thái>) thay dòng gợi ý thường trong turns lượt đầu; trạng thái: cho · chon · dich · menu · menuDanh · muctieu · dubao. Tên chương: ch.<id>.title. Điều kiện thắng/thua có câu riêng thì ghi textKey → goal.custom.<textKey>.",
+  "_doc": "Chương của chiến dịch theo thứ tự (GDD 9, 9.2; tuần 5 mục 4). map = id trong data/maps; units/roster (tùy chọn) ghi đè lớp quân + roster của map để dùng lại map. join = quân ta gia nhập ở chương (phải có trong roster A). win = điều kiện thắng (một hoặc mảng, khớp cái nào cũng thắng): 'rout' hạ hết địch · { type:'reach', units:[id mẫu], tiles? } tới ô đích (mặc định exits của map) · { type:'boss', tpl? } hạ boss · { type:'area', rect:[x0,y0,x1,y1] | tiles } đưa cả đội tới vùng · { type:'survive', turns } giữ sống N lượt. lose = điều kiện thua thêm (Đăng/Linh ngã luôn thua, GDD 2.9): { type:'turns', turns } · { type:'protect', tpl }. rules: noSkills · noStatus · fog · deadZone (Vùng Chết); noStatus chạy thật từ tuần 8 mục 1 (chặn 6 trạng thái GDD 2.7; chỉ số tạm −Thủ/−Trúng/+Sức/Khiên vẫn có), fog mới ghi cờ. intro/outro: hội thoại ngắn [{ who: id mẫu hoặc null = lời kể }]; câu ở data/i18n (ch.<id>.intro.<i> / ch.<id>.outro.<i>, mỗi câu ≤ 140 ký tự ở mọi ngôn ngữ). recruit (tuần 9): chiêu mộ bằng hội thoại [{ tpl (quân NPC ở roster N của map), by?: [id mẫu được nói], lines: ['_by' = người nói | id mẫu, ...] }] — câu ở data/i18n talk.<tpl>.<i>; quân trong recruit được ghi ở join. reinforce (tuần 8 mục 5): viện binh, xem 35-status. tutorial: { turns, hints: [trạng thái] } — câu gợi ý (ch.<id>.hint.<trạng thái>) thay dòng gợi ý thường trong turns lượt đầu; trạng thái: cho · chon · dich · menu · menuDanh · muctieu · dubao. Tên chương: ch.<id>.title. Điều kiện thắng/thua có câu riêng thì ghi textKey → goal.custom.<textKey>.",
   "chapters": [
     {
       "id": "ch1",
@@ -170,6 +170,54 @@
         {
           "who": "hung_no"
         }
+      ]
+    },
+    {
+      "id": "ch4",
+      "map": "cho_ma",
+      "join": [
+        "meo",
+        "su_khong"
+      ],
+      "win": {
+        "type": "boss",
+        "tpl": "vien_chi_huy"
+      },
+      "rules": {
+        "noSkills": false,
+        "noStatus": false,
+        "fog": true,
+        "deadZone": false
+      },
+      "reinforce": [
+        {
+          "turn": 2,
+          "every": 2,
+          "until": 6,
+          "at": [[2, 4], [1, 5]],
+          "units": ["nga_quy"],
+          "block": [[1, 4]]
+        }
+      ],
+      "recruit": [
+        {
+          "tpl": "su_khong",
+          "lines": ["_by", "su_khong", "_by", "su_khong"]
+        }
+      ],
+      "intro": [
+        { "who": null },
+        { "who": "meo" },
+        { "who": "dang" },
+        { "who": "meo" },
+        { "who": "linh" },
+        { "who": "cuoi" }
+      ],
+      "outro": [
+        { "who": "dang" },
+        { "who": "meo" },
+        { "who": "linh" },
+        { "who": "dang" }
       ]
     }
   ]

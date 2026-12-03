@@ -110,6 +110,21 @@ const BIOMES = [
     mobs: {}, early: {}, boss: [], tints: {}, wispHex: 0x90ffb0,
     trees: [], stumps: 0, rocks: 0, tufts: 0, webs: 0,
   },
+  // Tuần 9 mục 1 (GDD 9.1, 3.3): Map D — chợ ma nửa đêm (Ch.4 sương; Ch.7 dùng lại). Đêm trăng lạnh xanh tím, đá phố xám ướt sương,
+  // tường vôi vàng đất cũ, mái ngói nâu đỏ; ánh ấm chỉ đến từ đèn lồng giấy đỏ (emissive, 35-board), đuốc và lửa miếu. Hạt bay: tàn vàng mã đỏ cam bay lên chậm.
+  {
+    key: 'cho_ma', name: 'Ghost Market (midnight)',
+    col: { stone: 0x6e6a70, stoneD: 0x48444c, stoneL: 0x8e8890, earth: 0x4a3e38, earthD: 0x342a26, grass: 0x3c4638, grassD: 0x2e3a2c, moss: 0x3a4a34, road: 0x6a6660, roadD: 0x4c4844, mud: 0x2e2824, bark: 0x3a2e26, tuftA: 0x445038, tuftB: 0x6a6a50, leaf: 0x263a26, leafL: 0x385234, thatch: 0x6a5a3e },
+    strata: [0x4a3e38, 0x3a302c, 0x5c4e46, 0x302824, 0x544640, 0x40342e, 0x66564c, 0x382e2a],
+    hemi: [0x7080b8, 0x2c2432, 1.35], moon: [0xb8c6ff, 1.75], fill: [0x7a5a96, .36], moonPos: [-18, 40, -30],
+    clear: [.008, .007, .016], mistAmb: [.11, .09, .15], mist: [-.3, .4, .6, .2], sky: [.02, .018, .036], lift: [.016, .012, .024], sat: .92, expo: 1.22, sprAmb: [.1, .09, .14],
+    cover: [0, .55, .3, .5], coverCol: [1, 1, 1], coverP: [.7, .6, 0, 0],
+    wat: [0, 1, 1, 0], watA: [.012, .02, .03], watB: [.3, .4, .5], fall: [0, 1, 1, 0], fallA: [.022, .034, .054], fallB: [.2, .27, .38], spray: 'water',
+    relief: [1.2, .3, .8, 0], puddles: 6, ponds: 0, sway: .4, wind: .4, beacon: 0,
+    wx: { n: [.035, 0], velA: [.04, .22, .03], swayA: [1.4, .6], sizeA: [.02, .035], colA: [1.4, .55, .25, 1], alA: [.55, .4, 0], yA: [-.5, 6], velB: [0, 0, 0], swayB: [0, 0], sizeB: [.03, .03], colB: [1, 1, 1, 1], alB: [0, 0, 0], yB: [0, 1], amb: [.12, .1, .16] },
+    mobs: {}, early: {}, boss: [], tints: {}, wispHex: 0x80ffb0,
+    trees: [], stumps: 0, rocks: 0, tufts: 0, webs: 0,
+  },
 ];
 const BIOME = { start: 0 };
 function biomeFor(index) { return BIOMES[((BIOME.start + index) % BIOMES.length + BIOMES.length) % BIOMES.length]; }

@@ -156,10 +156,10 @@ t('Txt: mục tiêu, lý do thắng/thua, tên vũ khí/kỹ năng đổi theo n
   eq([Txt.weapon(dang.weapon), Txt.weapon({ skill: 'hoa' }), Txt.skill('hat_xam'), Txt.res('nhip_dan'), Txt.chapter('ch2')], ['Iron Sword', 'Flame', 'Street Ballad', 'Tempo', 'Ch.2 — The Misty Ferry']);
   I18N.setLang('vi'); eq([Txt.weapon(dang.weapon), Txt.skill('hat_xam'), Txt.chapter('ch2')], ['Kiếm sắt', 'Hát Xẩm', 'Ch.2 — Bến Đò Sương']);
 });
-t('dịch tiếng Anh Ch.1–3 đủ hội thoại mở/kết và gợi ý, không còn chữ tiếng Việt', () => {
+t('dịch tiếng Anh Ch.1–4 đủ hội thoại mở/kết và gợi ý, không còn chữ tiếng Việt', () => {
   let lines = 0;
   for (const ch of Save.chapters(DATA)) for (const kind of ['intro', 'outro']) (ch[kind] || []).forEach((l, i) => { const s = DICT.en[`ch.${ch.id}.${kind}.${i}`]; assert.ok(s && !isWord(s.replace(/[…—’]/g, '')), s); lines++; });
-  assert.strictEqual(lines, 27);
+  assert.strictEqual(lines, 37);   // Ch.1–3: 27 câu · Ch.4 (tuần 9): +10
   for (const k of keysOf('en')) if (!/^game\./.test(k) && !/^boot\./.test(k)) assert.ok(!isWord(DICT.en[k].replace(/[…—’×→▶◀▲·⚠–−]/g, '')), `en ${k} còn chữ có dấu: ${DICT.en[k]}`);
 });
 t('logic không ghép chữ: đơn vị/vũ khí không có name; outcome không có reason', () => {

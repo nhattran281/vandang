@@ -23,7 +23,7 @@ const Save = (() => {
   // Mỗi chương: { id, map, units?, roster?, reinforce?, join, win, lose?, rules?, intro?, outro?, tutorial? }
   //   reinforce (tuần 8 mục 5): viện binh [{ turn, every?, until?, side?, at, units, block? }] — xem 35-status (Core.reinforce).
   //   units / roster: ghi đè lớp quân + roster của map (dùng lại map cho chương khác, vd map A cho Ch.1 và Ch.8). Không ghi thì dùng của map.
-  //   join: quân ta gia nhập ở chương này (phải có trong roster A). Quân ra trận vẫn là roster A (GDD 5.4).
+  //   join: quân ta gia nhập ở chương này (phải có trong roster A, hoặc trong recruit = chiêu mộ bằng hội thoại, tuần 9). Quân ra trận vẫn là roster A (GDD 5.4).
   //   win / lose: xem Core.outcome. rules: { noSkills, noStatus, fog, deadZone } — deadZone = Vùng Chết (GDD 2.9);
   //     noStatus / fog: mới ghi cờ, chạy thật ở tuần 8.
   //   intro / outro: hội thoại ngắn [{ who: id mẫu | null (lời kể) }], câu ở data/i18n ch.<id>.<intro|outro>.<i>. tutorial: { turns, hints: [trạng thái] }, câu ở ch.<id>.hint.<trạng thái>.
@@ -33,7 +33,7 @@ const Save = (() => {
   // Map của chương: map gốc + lớp quân / roster ghi đè.
   function chapterMap(ch, data) {
     const m = data.maps[ch.map]; if (!m) return null;
-    return Object.assign({}, m, ch.units ? { units: ch.units } : {}, ch.roster ? { roster: ch.roster } : {}, ch.reinforce ? { reinforce: ch.reinforce } : {});   // viện binh (tuần 8 mục 5)
+    return Object.assign({}, m, ch.units ? { units: ch.units } : {}, ch.roster ? { roster: ch.roster } : {}, ch.reinforce ? { reinforce: ch.reinforce } : {}, ch.recruit ? { recruit: ch.recruit } : {});   // + chiêu mộ (tuần 9)   // viện binh (tuần 8 mục 5)
   }
   // Kiểm tra data/chapters.json. Trả về mảng lỗi.
   function validateCampaign(data) {
@@ -53,7 +53,8 @@ const Save = (() => {
       if (!Array.isArray(m.units)) { errs.push(`${p}: map không có lớp quân`); return; }
       const A = ((m.roster || {}).A || []).map(Core.rosterTpl);
       if (!A.length) errs.push(`${p}: roster A trống`);
-      for (const id of ch.join || []) if (!A.includes(id)) errs.push(`${p}: join '${id}' không có trong roster A`);
+      const R = (m.recruit || []).map(r => r.tpl);   // tuần 9: quân gia nhập bằng hội thoại (recruit) đứng ở roster N
+      for (const id of ch.join || []) if (!A.includes(id) && !R.includes(id)) errs.push(`${p}: join '${id}' không có trong roster A hay recruit`);
       if (ch.deadzone !== undefined) errs.push(`${p}: deadzone chuyển vào rules.deadZone`);
       for (const k in ch.rules || {}) { if (!RULES.includes(k)) errs.push(`${p}: luật lạ '${k}' (${RULES.join('/')})`); else if (k === 'fog' ? !Core.FOG_RULES.includes(ch.rules[k]) : typeof ch.rules[k] !== 'boolean') errs.push(`${p}: rules.${k} phải là ${k === 'fog' ? Core.FOG_RULES.join('/') : 'true/false'}`); }
       for (const e of Core.validateGoal(ch.win, ch.lose, m, data, p)) errs.push(e);

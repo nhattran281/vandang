@@ -68,6 +68,24 @@
       "target": "ally", "range": [0, 0],
       "effects": [ { "type": "buff", "stat": "str", "amount": 2, "turns": 1, "radius": 2 } ]
     },
+    "tung_kinh": {
+      "owner": "su_khong", "resource": "niem_luc", "cost": 1,
+      "target": "ally", "range": [1, 2],
+      "effects": [ { "type": "heal", "mt": 6 } ]
+    },
+    "tinh_tam": {
+      "owner": "su_khong", "resource": "niem_luc", "cost": 1,
+      "target": "ally", "range": [0, 1],
+      "effects": [ { "type": "status", "id": "tinh_tam", "turns": 1 } ]
+    },
+    "tru_ta": {
+      "owner": "su_khong", "resource": "niem_luc", "cost": 2,
+      "target": "enemy", "range": [1, 2],
+      "effects": [
+        { "type": "damage", "dmgType": "tru_ta", "mt": 7, "hit": 85, "crit": 0 },
+        { "type": "status", "id": "choang", "turns": 1, "if": { "vs": ["Ma"], "onHit": true } }
+      ]
+    },
     "chua": {
       "owner": "vien_y", "resource": "linh_luc", "cost": 1,
       "target": "ally", "range": [1, 1],

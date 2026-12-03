@@ -70,6 +70,7 @@ const Play = (() => {
     return { strikes, tKO: t, tPull: res.pull ? t : null, dur: t + (res.outcome ? KO_TIME : 0) + (res.pull ? PULL_TIME : 0) + END_TIME };
   }
   const SFX_TIME = 1.4;    // nhãn trạng thái nổi trên đầu quân (giây)
+  const TALK_LINE = 3.2;   // mỗi câu hội thoại chiêu mộ (tuần 9; chạm để sang câu sớm)
   const SPEEDS = [1, 2, 4, 0];   // nút tua lượt địch: x1 → x2 → x4 → bỏ qua → x1
   const SKIP_STEPS = 600;        // bỏ qua: tối đa số bước update trong một khung hình
 
@@ -83,7 +84,7 @@ const Play = (() => {
 
   // Quân có nhận lệnh được không: quân ta, còn sống, chưa đi, đang lượt ta.
   const ready = (P, u) => !!(u && u.side === 'ta' && u.hp > 0 && !u.done && P.S.phase === 'ta');
-  const busy = P => !!(P.over || P.levelUp || P.banner || P.anim || P.battle || P.cast || P.mode === 'may');
+  const busy = P => !!(P.over || P.levelUp || P.talk || P.banner || P.anim || P.battle || P.cast || P.mode === 'may');
   // Máy đang điều khiển: lượt Địch/NPC, hoặc quân ta bị Mê hoặc chạy đầu lượt ta (P.auto).
   const machine = P => P.S.phase !== 'ta' || P.auto;
   // Ghi sự kiện trạng thái cho phần vẽ (nhãn nổi). Không ảnh hưởng logic.
@@ -143,6 +144,7 @@ const Play = (() => {
   //   Khi chọn mục tiêu: 'dubao' (hiện bảng dự báo) · 'danh' (chạm lại mục tiêu đang xem = xác nhận) · 'bodubao' · 'menu' (quay lại menu)
   function tap(P, x, y) {
     if (P.levelUp) { dismissLevel(P); return 'lencap'; }
+    if (P.talk) { nextTalk(P); return 'thoai'; }   // hội thoại chiêu mộ (tuần 9): chạm để sang câu
     if (busy(P) || P.mode === 'menu' || P.S.phase !== 'ta') return 'ban';
     const S = P.S, onMap = x !== null && x !== undefined && Core.inside(S, x, y), u = onMap ? Core.unitAt(S, x, y) : null;
     if (P.mode === 'kynang') return 'ban';
@@ -189,7 +191,7 @@ const Play = (() => {
   // (cuối chương vào kho đồ, Save.finishChapter). Rương mở bằng tay phe ta vẫn tính là giữ được. Mở rồi thì không Hoàn tác.
   function chestsOf(P) {
     const u = P.unit; if (P.mode !== 'menu' || !u || !u.moRuong) return [];
-    return P.S.chests.filter(c => !c.open && Math.abs(c.x - u.x) + Math.abs(c.y - u.y) === 1);
+    return P.S.chests.filter(c => !c.open && Core.reachChest(P.S, u.x, u.y, c.x, c.y));   // kề + chênh ≤ 1 bậc (tuần 9: rương trên mái)
   }
   function openChest(P) {
     const c = chestsOf(P)[0]; if (!c) return false;
@@ -197,6 +199,26 @@ const Play = (() => {
     pushSfx(P, [{ uid: u.uid, id: 'open', kind: 'open', item: r.item }]);
     u.done = true; clearSel(P); if (checkWin(P)) return true;
     if (!left(P)) endTurn(P);
+    return true;
+  }
+  // Nói chuyện (tuần 9, Ch.4 — chiêu mộ Sư Không): quân ta đứng kề quân NPC chiêu mộ được (Core.talkTargets) → hành động thay Đánh.
+  // NPC sang phe ta (Core.talk), người nói hết hành động, không Hoàn tác; rồi phát hội thoại P.talk (mỗi câu TALK_LINE giây, chạm để sang câu).
+  function talksOf(P) { return P.mode === 'menu' && P.unit && Core.talkTargets ? Core.talkTargets(P.S, P.unit) : []; }
+  function talk(P) {
+    const o = talksOf(P)[0]; if (!o) return false;
+    const u = P.unit, r = Core.talk(P.S, u, o.x, o.y, P.data); if (!r.ok) return false;
+    u.done = true; clearSel(P); startTalk(P, r);
+    return true;
+  }
+  function startTalk(P, r) {
+    P.talk = { tpl: r.tpl, uid: r.unit, lines: r.lines.map((who, i) => ({ who, key: `talk.${r.tpl}.${i}` })), i: 0, t: 0 }; P.ver++;
+    pushSfx(P, [{ uid: r.unit, id: 'recruit', kind: 'recruit' }]);
+  }
+  // Sang câu sau (chạm / Enter); hết câu thì đóng hội thoại.
+  function nextTalk(P) {
+    const T = P.talk; if (!T) return false;
+    T.i++; T.t = 0; P.ver++;
+    if (T.i >= T.lines.length) P.talk = null;
     return true;
   }
   // Hoàn tác: về ô cũ, chọn lại quân đó (như lúc vừa chạm vào nó).
@@ -408,6 +430,7 @@ const Play = (() => {
     P.lastAct = r; P.ver++;
     if (r.ok && a.type === 'open') pushSfx(P, [{ uid: u.uid, id: 'open', kind: 'open', item: r.item }]);    // đạo tặc mở rương (tuần 8 mục 5)
     if (r.ok && a.type === 'escape') pushSfx(P, [{ uid: u.uid, id: 'escape', kind: 'escape' }]);              // mang đồ thoát khỏi map
+    if (r.ok && a.type === 'talk') startTalk(P, r);                                                           // quân ta do máy chạy (demo) chiêu mộ (tuần 9)
     const sk = a.type === 'skill' ? a.skill : null;
     if (r.ok && sk && (!r.combat || !r.combat.strikes.length)) { startCast(P, u, { skill: sk, x: a.tx, y: a.ty, target: a.target, effects: r.effects }, r.growth); return true; }   // kỹ năng không trận (hồi máu…): có hiệu ứng như quân ta
     if (!r.ok || !r.combat || !r.combat.strikes.length) { if (r.ok) showGrowth(P, r.growth); return false; }
@@ -455,6 +478,7 @@ const Play = (() => {
   function update(P, dt0) {
     if (P.over) return;
     if (P.levelUp) { P.levelUp.t += dt0; if (P.levelUp.t >= P.levelUp.dur) dismissLevel(P); return; }
+    if (P.talk) { if (P.sfx.length) { for (const e of P.sfx) e.t += dt0; P.sfx = P.sfx.filter(e => e.t < SFX_TIME); } if ((P.talk.t += dt0) >= TALK_LINE) nextTalk(P); return; }   // hội thoại chiêu mộ: không bị tua
     const dt = dt0 * scaleOf(P);
     if (P.sfx.length) { for (const e of P.sfx) e.t += dt0; P.sfx = P.sfx.filter(e => e.t < SFX_TIME); }   // nhãn trạng thái (chỉ hiển thị)
     if (P.battle) { P.battle.t += dt; if (P.battle.t >= P.battle.dur) endBattle(P); return; }
@@ -506,5 +530,5 @@ const Play = (() => {
   // Quân đang mang trạng thái (cho phần vẽ / bảng thông tin): [{ id, turns, amount? }].
   const statusesOf = u => (u && u.statuses || []).map(s => ({ id: s.id, turns: s.turns, amount: s.amount }));
 
-  return { create, chestsOf, openChest, statusesOf, PULL_TIME, SFX_TIME, machine, canSkill, skillList, skillMenu, pickSkill, aimSkill, confirmSkill, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, beats, castBeats, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
+  return { create, chestsOf, openChest, talksOf, talk, nextTalk, TALK_LINE, statusesOf, PULL_TIME, SFX_TIME, machine, canSkill, skillList, skillMenu, pickSkill, aimSkill, confirmSkill, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, beats, castBeats, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
 })();

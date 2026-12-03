@@ -1,7 +1,7 @@
 // ===== Vân Đăng · Tạo hình nhóm MA (tuần 7 mục 1, GDD 7 + 8) =====
 // Chỉ là phần vẽ. Ma: bán trong suốt (vật liệu riêng MAT.ma), ánh lạnh, LƯỚT NỔI trên mặt đất / mặt nước — không có chân,
 // không dáng đi bộ; thân dưới tan thành dải khói. U ám chứ không ghê rợn: không máu me, mặt bị tóc/bóng che.
-// Dạng theo look.form (data/units.json): da (Ma da) · tranh (Ma trành) · de (Ma đè). Mỗi dạng = thân + tay + đuôi khói.
+// Dạng theo look.form (data/units.json): da (Ma da) · tranh (Ma trành) · de (Ma đè) · troi (Ma trơi) · quy (Ngạ quỷ, tuần 9). Mỗi dạng = thân + tay + đuôi khói.
 const HM = {};
 
 function initHinhMa() {
@@ -58,6 +58,27 @@ function initHinhMa() {
       arm: B(S => { S.seg([0, 0, 0], [0, -.35, .12], .07, .05, dk, { n: 5, emis: .12 }); S.seg([0, -.35, .12], [0, -.62, .2], .05, .03, dkL, { n: 5, emis: .12 });
         for (let k = -1; k <= 1; k++) S.seg([0, -.62, .2], [k * .06, -.72, .27], .016, .006, dkL, { n: 3 }); }, 16, .15),
       o: { hover: .12, shX: .38, shY: .66, shZ: .05, tailY: .3, arm: -.1 },
+    };
+  }
+  // Ngạ quỷ (tuần 9, Ch.4): ma đói — thân gầy trơ xương xám xanh, cổ dài mảnh như cây kim, bụng phình tròn, đầu nhỏ cúi gằm,
+  // miệng chỉ là một chấm tối (dân gian: miệng nhỏ như lỗ kim, ăn mãi không no). Hai tay khẳng khiu chìa ra như xin ăn. U ám, không ghê rợn.
+  {
+    const sk = C(0x9aa89a), skD = C(0x66746a), belly = C(0xb8c0a8), rag = C(0x6a6450), eye = C(0xd8ffd0);
+    HM.quy = {
+      body: B(S => {
+        S.ico(.21, 0, .5, .06, belly, { sc: [1, .9, 1], d: 1, emis: .12 });                         // bụng phình
+        S.box(.2, .22, .14, 0, .72, -.02, sk, { emis: .12, r: [.1, 0, 0] });                           // ngực lép
+        for (const y of [.68, .74, .8]) S.box(.21, .014, .145, 0, y, -.016, skD, { jit: 0, emis: .08 });   // xương sườn
+        S.seg([0, .82, 0], [0, 1.08, .08], .025, .02, sk, { n: 4, emis: .12 });                        // cổ dài mảnh
+        S.sph(.075, 0, 1.12, .12, sk, { emis: .12, w: 6, h: 4 });                                      // đầu nhỏ cúi
+        for (const sd of [-1, 1]) S.box(.02, .018, .015, sd * .03, 1.13, .19, eye, { emis: 1, jit: 0 });
+        S.box(.012, .012, .01, 0, 1.08, .19, C(0x050805), { jit: 0 });                                 // miệng như lỗ kim
+        S.box(.24, .1, .03, 0, .4, -.1, rag, { l: L_CLOTH, sway: .4, emis: .06 }); S.box(.2, .12, .03, .02, .38, .17, rag, { l: L_CLOTH, sway: .4, emis: .06 });   // khố rách
+      }, 16, .3),
+      tail: B(S => tail(S, .34, .45, 0, skD, 5), 16, .3),
+      arm: B(S => { S.seg([0, 0, 0], [0, -.2, .26], .025, .02, sk, { n: 4, emis: .12 }); S.seg([0, -.2, .26], [0, -.18, .4], .02, .015, sk, { n: 4, emis: .12 });
+        for (let k = -1; k <= 1; k++) S.seg([0, -.18, .4], [k * .03, -.21, .47], .008, .004, skD, { n: 3 }); }, 32, .1),
+      o: { hover: .16, shX: .12, shY: .8, shZ: 0, tailY: .36, arm: -.5 },
     };
   }
   // Ma trơi (tuần 8 mục 4): đốm lửa ma lơ lửng cao — lõi tròn xanh lục lạnh trong suốt, vài tàn lửa nhỏ quay quanh (khe "tay"),

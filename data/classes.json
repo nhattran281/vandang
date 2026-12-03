@@ -78,6 +78,11 @@
       "base":   { "hp": 12, "str": 0, "mag": 3, "skl": 5, "spd": 7, "lck": 4, "def": 0, "res": 5, "con": 3, "mov": 5 },
       "growth": { "hp": 40, "str": 0, "mag": 30, "skl": 35, "spd": 40, "lck": 20, "def": 5, "res": 30, "con": 0, "mov": 0 }
     },
+    "nga_quy": {
+      "_fe": "Quái (Ma) — bầy đàn, yếu, viện binh từ miếu", "weaponTypes": ["vuot"],
+      "base":   { "hp": 12, "str": 4, "mag": 0, "skl": 2, "spd": 3, "lck": 0, "def": 1, "res": 2, "con": 5, "mov": 4 },
+      "growth": { "hp": 45, "str": 25, "mag": 0, "skl": 20, "spd": 20, "lck": 0, "def": 10, "res": 15, "con": 0, "mov": 0 }
+    },
     "dang_tran": {
       "_fe": "Great Lord (thủ)", "tier": 2, "from": "dang_su", "weaponTypes": ["kiem", "dao", "giao", "lua_den"],
       "bonus":  {"hp": 3, "str": 1, "def": 3, "res": 2, "con": 1, "mov": 1}, "ranks": {"dao": "C", "giao": "E"},

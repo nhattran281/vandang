@@ -164,7 +164,7 @@ Object.assign(Core, (() => {
     const allies = charm ? [] : S.units.filter(o => o.hp > 0 && o !== u && o.side === u.side);
     const noStatus = !!(S.rules && S.rules.noStatus);
     // Kỹ năng hỗ trợ (tuần 8 mục 2): đẩy / khiên / buff / debuff / trạng thái / hành động thêm. Soi (chỉ light) chưa có giá trị khi chưa có sương.
-    const SUP = ['push', 'status', 'shield', 'buff', 'debuff', 'refresh', 'light', 'flood'];   // + Triều (tuần 9 mục 4)   // light (Soi): chỉ có giá trị khi soi lộ quân địch đang ẩn (tuần 8 mục 3)
+    const SUP = ['push', 'status', 'shield', 'buff', 'debuff', 'refresh', 'light', 'flood', 'wall'];   // + Dựng Vách (tuần 10 mục 1)   // + Triều (tuần 9 mục 4)   // light (Soi): chỉ có giá trị khi soi lộ quân địch đang ẩn (tuần 8 mục 3)
     const supSkills = skills.filter(id => !dmgSkills.includes(id) && !healSkills.includes(id) && data.skills.skills[id].effects.some(e => SUP.includes(e.type)));
 
     // Người được Hộ vệ: follow = uid (số) hoặc id mẫu; lấy quân cùng phe còn sống gặp trước. Không có thì như Lao vào.
@@ -195,7 +195,12 @@ Object.assign(Core, (() => {
     const pullers = u.moveType === 'bay' ? [] : threats.filter(t => Core.traitOf(t.o, 'keo_nuoc')), edgeCache = new Map();
     const edge = (x, y) => { const k = y * S.w + x; if (!edgeCache.has(k)) edgeCache.set(k, !!withPos(u, x, y, () => Core.pullPreview(S, null, u, data, null))); return edgeCache.get(k); };
     const pullRisk = (x, y, tg, pKill) => { if (!pullers.length || !edge(x, y)) return 0; const on = pullers.filter(t => t.cover.has(y * S.w + x)); return on.length ? W.pull * (on.every(t => t.o === tg) ? 1 - pKill : 1) : 0; };
-    const tileRisk = (x, y, tg, pKill, cap) => Math.min(cap != null ? cap : u.hp, threats.reduce((s, t) => s + hurt(t, u, x, y) * (t.o === tg ? 1 - pKill : 1), 0)) + pullRisk(x, y, tg, pKill);
+    // Rễ Mộc tinh (tuần 10 mục 1, 35-moc): ô rễ / ô rễ sẽ mọc ở lần lan kế → + root (quân bị rễ quấn được: thù địch với chủ rễ, không bay,
+    //   chưa miễn quấn — vừa bị quấn ở lần lan trước thì lần lan kế bỏ qua). Rễ héo / không có chủ rễ thì 0.
+    const owners = Core.rootOwners ? Core.rootOwners(S).filter(o => hostile(o, u)) : [];
+    const rootSet = owners.length && u.moveType !== 'bay' && u.rootT !== S.turn - 1 ? new Set([...(S.roots || []), ...Core.rootPlan(S, data)].map(r => r[1] * S.w + r[0])) : null;
+    const rootRisk = (x, y) => rootSet && rootSet.has(y * S.w + x) ? W.root || 0 : 0;
+    const tileRisk = (x, y, tg, pKill, cap) => Math.min(cap != null ? cap : u.hp, threats.reduce((s, t) => s + hurt(t, u, x, y) * (t.o === tg ? 1 - pKill : 1), 0)) + pullRisk(x, y, tg, pKill) + rootRisk(x, y);
     // Đồng đội cần che: Đăng/Linh (×lordTile) và người được Hộ vệ (×protect). guardOf(tg) = sát thương kỳ vọng tg sẽ gây cho họ.
     const wards = allies.filter(o => isLord(o) || o === ward).map(o => [o, (isLord(o) ? W.lordTile : 1) * (o === ward ? B.protect : 1)]);
     const guardOf = tg => { const t = threats.find(q => q.o === tg); return t ? wards.reduce((s, [o, m]) => s + m * Math.min(o.hp, hurt(t, o, o.x, o.y)), 0) : 0; };
@@ -254,6 +259,12 @@ Object.assign(Core, (() => {
         } else if (e.type === 'flood') {   // Triều (tuần 9 mục 4): quân địch đứng ô bị ngập → Ướt (dễ trúng sét) + đi chậm
           const o = Core.unitAt(S, at.x, at.y);
           if (o && hostile(u, o) && known(o) && !noStatus && o.moveType !== 'bay' && !(o.tags || []).includes('Thuy') && !Core.hasStatus(o, 'uot')) val += W.flood;
+        } else if (e.type === 'buff' && !e.radius && e.stat === 'def') {   // Thạch Giáp (tuần 10 mục 1): Thủ cộng thêm chặn bớt sát thương kỳ vọng mục tiêu sẽ nhận
+          const gain = Math.max(0, (e.amount | 0) - stAmt(tg, 'cong_thu')), [vx, vy] = posOf(tg);
+          if (gain) val += (W.armor || 1) * mult(tg) * Math.min(gain * 1.5, incoming(tg, vx, vy));
+        } else if (e.type === 'wall' && !e.at && at && owners.length) {   // Dựng Vách chặn rễ sắp mọc gần đồng đội / đè rễ
+          const next = Core.rootPlan(S, data).some(r => r[0] === at.x && r[1] === at.y), near2 = ours().some(o => dist(o.x, o.y, at.x, at.y) <= 2);
+          if (near2) val += (W.wall || 0) * ((next ? 1 : 0) + (Core.rootAt(S, at.x, at.y) ? .7 : 0));
         } else if (e.type === 'refresh') {
           if (!extraCache.has(tg.uid)) { const p = planTurn(S, tg, data); extraCache.set(tg.uid, p.action ? Math.max(0, p.score) : 0); }
           val += W.extra * extraCache.get(tg.uid);
@@ -272,11 +283,15 @@ Object.assign(Core, (() => {
       if (wpn && sleepTr && !noStatus && Core.canAct(tg) && !Core.hasStatus(tg, sleepTr.status)) v += W.sleep * e.touch * (sleepTr.chance != null ? sleepTr.chance / 100 : 1);
       return v;
     }
+    // Miêu quỷ (tuần 10 mục 1): + goiXac × số xác trên đường tới ô đứng (Core.wakeCorpses gọi dậy đúng các xác đó).
+    const caller = !charm && Core.traitOf(u, 'goi_xac') && Core.corpsesOf && Core.corpsesOf(S).length && (u.called | 0) < (Core.traitOf(u, 'goi_xac').max || 99);
+    const goiCache = new Map();
+    const goi = (x, y) => { if (!caller || (x === u.x && y === u.y)) return 0; const k = y * S.w + x; if (!goiCache.has(k)) goiCache.set(k, (W.goiXac || 0) * Core.corpsesOnPath(S, Core.pathTo(R, x, y))); return goiCache.get(k); };
     function score(fc, tg, x, y, extra, wpn) {
       const e = expect(fc, u.hp, tg.hp), risk = tileRisk(x, y, tg, e.kill, Math.max(0, u.hp - e.taken)) * (1 - e.die);
       const guard = wards.length ? guardOf(tg) * e.kill : 0;
       const wake = Core.canAct(tg) ? 0 : e.touch;   // đánh quân đang Ngủ mà không hạ được → nó tỉnh, lượt sau đánh lại
-      const mon = charm ? 0 : monster(e, tg, x, y, wpn) + (Core.channelOf && Core.channelOf(S, tg) ? W.ngatThap * e.touch : 0);   // ngắt người đang thắp tháp (tuần 9 mục 2)
+      const mon = charm ? 0 : monster(e, tg, x, y, wpn) + (Core.channelOf && Core.channelOf(S, tg) ? W.ngatThap * e.touch : 0) + goi(x, y);   // ngắt người đang thắp tháp (tuần 9 mục 2) · gọi xác (tuần 10 mục 1)
       const parts = { dealt: e.dealt, kill: e.kill, taken: e.taken, die: e.die, risk, guard, wake, touch: e.touch, monster: mon };
       return { score: W.damage * e.dealt + W.kill * e.kill - W.counter * e.taken - wDeath * e.die - wTile * risk + W.guard * guard - W.wake * wake + mon - (extra || 0), parts };
     }
@@ -311,7 +326,7 @@ Object.assign(Core, (() => {
       if (p) return p;
     }
     let best = null, canHit = false;
-    const consider = o => { if (o.type !== 'item' && (o.type !== 'skill' || (o.parts.heal == null && o.parts.support == null))) canHit = true; if (!best || o.score > best.score) best = o; };
+    const consider = o => { if (o.type !== 'item' && o.type !== 'cut' && (o.type !== 'skill' || (o.parts.heal == null && o.parts.support == null))) canHit = true; if (!best || o.score > best.score) best = o; };
     // Vật phẩm (tuần 9 mục 3): Thuốc (heal) / Nước gừng (cure) trong túi u.items; mỗi loại một lần. Không dùng khi bị Mê hoặc.
     const ITEM_ST = (data.status && data.status.statuses) || {};
     const useItems = charm || !Core.itemTargets ? [] : (u.items || []).filter((id, i, L) => L.indexOf(id) === i && Core.itemDef(id, data) && Core.itemDef(id, data).target === 'ally');
@@ -384,6 +399,16 @@ Object.assign(Core, (() => {
             parts: { support: val, risk, dealt: 0, kill: 0, taken: 0, die: 0 } });
         }
       });
+      // Chặt rễ (tuần 10 mục 1): cut × số ô rễ chặt được (×2 ô kề Đăng/Linh hay tháp chưa thắp, ×2 ô đang đứng) − tile × rủi ro ô đứng.
+      if (owners.length && S.roots && !charm) {
+        const cut = withPos(u, x, y, () => Core.cutTiles(S, u));
+        if (cut.length) {
+          const vip = S.units.filter(o => o.hp > 0 && o.side === u.side && isLord(o)).map(o => [o.x, o.y]).concat(Core.towersOpen ? Core.towersOpen(S).map(t => [t.x, t.y]) : []);
+          const val = cut.reduce((a, [cx, cy]) => a + (W.cut || 0) * ((cx === x && cy === y ? 2 : 1) + (vip.some(([vx, vy]) => dist(vx, vy, cx, cy) <= 1) ? 1 : 0)), 0);
+          const risk = tileRisk(x, y, null, 0) - rootRisk(x, y) * (cut.some(([cx, cy]) => cx === x && cy === y) ? 1 : 0);
+          consider({ type: 'cut', x, y, score: val - wTile * risk, parts: { support: val, risk, dealt: 0, kill: 0, taken: 0, die: 0 } });
+        }
+      }
     }
 
     // Chỉ phản ứng khi vào tầm: còn ngủ (chưa awake, chưa bị thương) và chưa đánh được ai lượt này thì đứng yên.
@@ -462,8 +487,10 @@ Object.assign(Core, (() => {
       };
       return withHere(stops).reduce((b, p) => !b || val(p) > val(b) ? p : b, null) || here;
     }
+    // Miêu quỷ: ô dừng có đường đi qua nhiều xác nhất (hòa: rủi ro thấp hơn, rồi gặp trước) làm phương án không đánh, cộng điểm gọi xác.
+    if (caller) { const c = stops.filter(([x, y]) => goi(x, y) > 0); if (c.length) fb = c.reduce((b, p) => goi(p[0], p[1]) - wTile * risk0(p) > goi(b[0], b[1]) - wTile * risk0(b) ? p : b); }
     // Mê hoặc: đánh được thì luôn đánh (kể cả khi thiệt), không thì tiến về đồng đội gần nhất.
-    const fbScore = -wTile * risk0(fb), w8 = wake ? { wake: true } : {};
+    const fbScore = -wTile * risk0(fb) + goi(fb[0], fb[1]), w8 = wake ? { wake: true } : {};
     if (best && (charm || best.score - fbScore > minScore)) return plan(best.x, best.y, best, Object.assign({ score: best.score }, w8));
     return plan(fb[0], fb[1], null, Object.assign({ score: fbScore }, w8));
   }
@@ -570,6 +597,7 @@ Object.assign(Core, (() => {
     if (a.type === 'escape') return Core.escape(S, u);
     if (a.type === 'talk') return Core.talk(S, u, a.x, a.y, data);   // chiêu mộ (tuần 9)
     if (a.type === 'light') return Core.lightTower(S, u);              // Thắp tháp (tuần 9 mục 2)
+    if (a.type === 'cut') return Core.cutRoots(S, u);                   // Chặt rễ (tuần 10 mục 1)
     if (a.type === 'skill' && a.target == null) { const r = Core.useSkill(S, u, a.skill, a.tx, a.ty, data, ctx); return r.ok ? { ok: true, combat: r.combat, effects: r.effects, growth: Core.awardSkill(S, u, r, data, Core.growthRng(ctx)) } : r; }   // kỹ năng nhắm ô (Soi)
     const tg = S.units.find(o => o.uid === a.target);
     if (!tg || tg.hp <= 0) return { ok: false, error: 'mục tiêu không còn' };

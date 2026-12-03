@@ -22,7 +22,9 @@
     "debuff": { "live": true, "_doc": "Trừ vào chỉ số trận stat (hit = Trúng, avo = Né, hoặc khóa chỉ số) amount (số âm) trong turns lượt." },
     "heal":   { "live": true,  "_doc": "Hồi máu (chốt tuần 4, bản tối thiểu): hồi Phép + mt HP, không trượt, kẹp HP tối đa. Cần target ally." },
     "flood":  { "live": true,  "_doc": "Triều (Lam Thủy, tuần 9 mục 4): ô đích (đồng / đường / đầm lầy, không có rương / lửa / tháp) thành nước nông '~' trong turns lượt (S.floods, tắt ở đầu lượt ta như ô cháy rồi trả lại địa hình cũ). Quân đứng trên ô (trừ quân bay / nhãn Thủy) bị trạng thái water trong waterTurns lượt. Cần target tile." },
-    "chain":  { "live": true,  "_doc": "Sét lan theo nước (Sét Ướt, tuần 9 mục 4): sau đòn chính, lan từ ô mục tiêu qua các ô liền nhau có cờ địa hình dan (nước, đầm lầy) hoặc có quân đang Ướt, trong bán kính radius quanh mục tiêu; mỗi quân thù địch trên vùng lan (trừ mục tiêu chính, kể cả quân đang lặn) nhận 1 đòn dmgType (mt, hit) — không phản đòn, không đánh đôi, không cho EXP. Mục tiêu chính không đứng ô dẫn và không Ướt thì không lan. Thứ tự đọc (trên→dưới, trái→phải), một RNG → tất định." }
+    "chain":  { "live": true,  "_doc": "Sét lan theo nước (Sét Ướt, tuần 9 mục 4): sau đòn chính, lan từ ô mục tiêu qua các ô liền nhau có cờ địa hình dan (nước, đầm lầy) hoặc có quân đang Ướt, trong bán kính radius quanh mục tiêu; mỗi quân thù địch trên vùng lan (trừ mục tiêu chính, kể cả quân đang lặn) nhận 1 đòn dmgType (mt, hit) — không phản đòn, không đánh đôi, không cho EXP. Mục tiêu chính không đứng ô dẫn và không Ướt thì không lan. Thứ tự đọc (trên→dưới, trái→phải), một RNG → tất định." },
+    "wall":   { "live": true, "_doc": "Dựng Vách / Đá Lở (tuần 10 mục 1, 35-moc): ô '.', '=', 'F' trống (không quân / rương / lửa / ngập / tháp) thành vách '#' trong turns lượt (S.walls, trả lại ở đầu lượt ta có S.turn ≥ until). Nhắm ô (target tile) hoặc at: 'behind' = ô sau lưng mục tiêu nhìn từ người dùng (target enemy, kể cả khi trượt; ô không lấp được thì bỏ). kind: vach | da (chỉ để vẽ). Đè lên ô rễ thì rễ mất." },
+    "raise":  { "live": true, "_doc": "Nâng Đất (tuần 10 mục 1, 35-moc): ô trống (không quân / rương / lửa / vách / nước / cầu / tháp / đầm / rừng / núi / miếu) +amount độ cao (tối đa 3), giữ tới hết trận (S.raised)." }
   },
   "skills": {
     "soi": {
@@ -110,6 +112,39 @@
         { "type": "damage", "dmgType": "set", "mt": 5, "hit": 80, "crit": 0 },
         { "type": "chain", "dmgType": "set", "mt": 3, "hit": 75, "radius": 2, "if": { "onHit": true } }
       ]
+    },
+    "dung_vach": {
+      "owner": "son_nhan",
+      "resource": "linh_luc",
+      "cost": 1,
+      "target": "tile",
+      "range": [1, 3],
+      "effects": [ { "type": "wall", "turns": 3, "kind": "vach" } ]
+    },
+    "nang_dat": {
+      "owner": "son_nhan",
+      "resource": "linh_luc",
+      "cost": 1,
+      "target": "tile",
+      "range": [1, 2],
+      "effects": [ { "type": "raise", "amount": 1 } ]
+    },
+    "thach_giap": {
+      "owner": "son_nhan",
+      "resource": "linh_luc",
+      "cost": 1,
+      "target": "ally",
+      "range": [0, 2],
+      "exp": 10,
+      "effects": [ { "type": "buff", "stat": "def", "amount": 3, "turns": 1 } ]
+    },
+    "da_lo": {
+      "owner": "son_nhan",
+      "resource": "linh_luc",
+      "cost": 2,
+      "target": "enemy",
+      "range": [1, 3],
+      "effects": [ { "type": "damage", "dmgType": "dat", "mt": 3, "hit": 85, "crit": 0 }, { "type": "wall", "at": "behind", "turns": 2, "kind": "da" } ]
     },
     "chua": {
       "owner": "vien_y", "resource": "linh_luc", "cost": 1,

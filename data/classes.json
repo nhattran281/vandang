@@ -98,6 +98,26 @@
       "base":   { "hp": 28, "str": 2, "mag": 8, "skl": 8, "spd": 9, "lck": 6, "def": 4, "res": 7, "con": 7, "mov": 5 },
       "growth": { "hp": 80, "str": 10, "mag": 50, "skl": 45, "spd": 45, "lck": 30, "def": 20, "res": 40, "con": 0, "mov": 0 }
     },
+    "phap_son": {
+      "_fe": "Mage (địa hình, tuần 10 mục 1) — Sơn Nhạn", "weaponTypes": ["dat"],
+      "base":   { "hp": 16, "str": 1, "mag": 5, "skl": 4, "spd": 4, "lck": 3, "def": 4, "res": 5, "con": 5, "mov": 5 },
+      "growth": { "hp": 50, "str": 5, "mag": 45, "skl": 35, "spd": 30, "lck": 30, "def": 25, "res": 35, "con": 0, "mov": 0 }
+    },
+    "yeu_moc": {
+      "_fe": "Boss (Yêu) — Mộc tinh, đứng yên, rễ lan (tuần 10 mục 1)", "weaponTypes": ["vuot"],
+      "base":   { "hp": 40, "str": 9, "mag": 0, "skl": 6, "spd": 3, "lck": 3, "def": 8, "res": 4, "con": 20, "mov": 0 },
+      "growth": { "hp": 90, "str": 45, "mag": 0, "skl": 30, "spd": 10, "lck": 10, "def": 40, "res": 20, "con": 0, "mov": 0 }
+    },
+    "yeu_meo": {
+      "_fe": "Quái (Yêu) — Miêu quỷ, nhanh, gọi xác dậy (tuần 10 mục 1)", "weaponTypes": ["vuot"],
+      "base":   { "hp": 17, "str": 5, "mag": 0, "skl": 6, "spd": 9, "lck": 4, "def": 2, "res": 3, "con": 5, "mov": 6 },
+      "growth": { "hp": 55, "str": 35, "mag": 0, "skl": 40, "spd": 55, "lck": 30, "def": 10, "res": 20, "con": 0, "mov": 0 }
+    },
+    "quy_xac": {
+      "_fe": "Quái (Ma) — Quỷ nhập tràng, chậm, lì đòn (tuần 10 mục 1)", "weaponTypes": ["vuot"],
+      "base":   { "hp": 24, "str": 6, "mag": 0, "skl": 2, "spd": 1, "lck": 0, "def": 6, "res": 2, "con": 9, "mov": 3 },
+      "growth": { "hp": 80, "str": 35, "mag": 0, "skl": 15, "spd": 5, "lck": 0, "def": 35, "res": 10, "con": 0, "mov": 0 }
+    },
     "dang_tran": {
       "_fe": "Great Lord (thủ)", "tier": 2, "from": "dang_su", "weaponTypes": ["kiem", "dao", "giao", "lua_den"],
       "bonus":  {"hp": 3, "str": 1, "def": 3, "res": 2, "con": 1, "mov": 1}, "ranks": {"dao": "C", "giao": "E"},

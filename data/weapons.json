@@ -22,6 +22,7 @@
     "lua_den": { "magic": true, "effective": ["tru_ma"] },
     "tru_ta": { "magic": true, "effective": ["tru_ma"] },
     "set":    { "magic": true, "effective": ["set_nuoc"] },
+    "dat":    { "magic": true, "effective": [] },
     "vuot":   { "natural": true, "effective": [] },
     "am_khi": { "natural": true, "magic": true, "effective": [] },
     "nhac_khi": { "atk": "skl", "vs": "res", "minRange": 2, "effective": [] }
@@ -47,6 +48,9 @@
     "nanh_hum":   { "type": "vuot",    "rank": "E", "mt": 9,  "hit": 80, "crit": 10, "wt": 6,  "range": [1, 1] },
     "bong_de":    { "type": "am_khi",  "rank": "E", "mt": 4,  "hit": 75, "crit": 0,  "wt": 2,  "range": [1, 1] },
     "giot_set":   { "price": 140, "type": "set", "rank": "E", "mt": 4, "hit": 85, "crit": 0, "wt": 3, "range": [1, 2] },
+    "da_phep":    { "price": 150, "type": "dat", "rank": "E", "mt": 4, "hit": 85, "crit": 0, "wt": 4, "range": [1, 2] },
+    "re_quat":    { "type": "vuot", "rank": "E", "mt": 6, "hit": 75, "crit": 0, "wt": 6, "range": [1, 2] },
+    "vuot_meo":   { "type": "vuot", "rank": "E", "mt": 4, "hit": 90, "crit": 10, "wt": 2, "range": [1, 1] },
     "mi_ho":      { "type": "am_khi", "rank": "E", "mt": 5, "hit": 85, "crit": 5, "wt": 2, "range": [1, 2] },
     "lua_troi":   { "type": "am_khi",  "rank": "E", "mt": 3,  "hit": 80, "crit": 0,  "wt": 1,  "range": [1, 2] },
     "sao_truc":   { "price": 70, "type": "nhac_khi", "rank": "E", "mt": 1, "hit": 85,  "crit": 0, "wt": 2, "range": [2, 3], "onHit": [{ "type": "debuff", "stat": "def", "amount": -2, "turns": 1 }] },

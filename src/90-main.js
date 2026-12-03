@@ -99,7 +99,7 @@ function onBattleEnd(over) {
   if (!G.campaign || !over.win) return;
   const C = G.campaign = Save.finishChapter(G.campaign, G.map, DATA);
   G.store.clear('suspend'); const w = G.store.saveChapter(C), next = Save.chapterOf(C, DATA);
-  over.saved = { ok: w.ok, done: !!C.done, lanterns: C.done ? Save.lanterns(C) : 0, next: next ? next.id : null };   // chữ: HUD.savedText
+  over.saved = { ok: w.ok, done: !!C.done, more: C.done ? C.more || null : null, lanterns: C.done ? Save.lanterns(C) : 0, next: next ? next.id : null };   // more: còn tiếp (tuần 10 mục 1)   // chữ: HUD.savedText
   const rec = C.record[C.record.length - 1]; over.saved.money = { gain: (rec && rec.money) | 0, total: C.money | 0 };   // quan tiền nhận ở chương (tuần 9 mục 3)
   const lines = (G.chapter && G.chapter.outro) || [];
   if (lines.length) G.outro = { lines, i: 0, ch: G.chapter.id };
@@ -169,6 +169,7 @@ function hudAction(act) {
   else if (act === 'moruong') { ok = Play.openChest(P); if (ok) G.sel = null; }
   else if (act === 'noichuyen') { ok = Play.talk(P); if (ok) G.sel = null; }   // chiêu mộ (tuần 9)
   else if (act === 'thap') { ok = Play.light(P); if (ok) G.sel = null; }        // Thắp tháp (tuần 9 mục 2)
+  else if (act === 'chatre') { ok = Play.cutRoots(P); if (ok) G.sel = null; }   // Chặt rễ (tuần 10 mục 1)
   else if (act === 'bo_cut') ok = Play.skipCut(P);                              // bỏ qua khoảnh khắc tháp sáng
   else if (act === 'tiep_thoai') ok = Play.nextTalk(P);
   else if (act === 'quaylai') { ok = Play.back(P); if (ok) selectTile({ x: P.unit.x, y: P.unit.y }); }
@@ -345,7 +346,7 @@ function boot() {
     const C = usable ? r.C : Save.newCampaign(DATA), st = usable ? r : Save.begin(Save.envChapter(C), DATA);
     G.campaign = C; S = st.S; seed = st.rng; G.chapter = st.chapter || null; G.title_resumed = !!(usable && r.resumed);
     const errors = r.errors || [];
-    G.title = HASH.go && usable ? null : { hasSave: usable, resumed: usable && r.resumed, done: !!(r.ok && r.done), lanterns: r.ok && r.done ? Save.lanterns(r.C) : 0, errors, codes: r.codes || [], confirm: null };
+    G.title = HASH.go && usable ? null : { hasSave: usable, resumed: usable && r.resumed, done: !!(r.ok && r.done), more: r.ok && r.done && r.C ? r.C.more || null : null, lanterns: r.ok && r.done ? Save.lanterns(r.C) : 0, errors, codes: r.codes || [], confirm: null };
     if (!G.title && !G.title_resumed && G.chapter) G.intro = { ch: G.chapter, i: 0 };   // vào chương mới (Chơi mới / Chương sau): màn chương trước
     if (HASH.go) try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
   }

@@ -191,7 +191,7 @@ t('Ch.5 thắng khi Linh thắp tháp (đứng 1 lượt, trụ qua lượt đ�
   Play.tap(P, 0, 0); Play.update(P, 1 / 30); eq([P.over && P.over.win, P.over && P.over.type], [true, 'light']);
   eq([l.cls, l.tier], ['den_thieng', 2]);
   const N = Save.finishChapter(C, S, DATA), m = N.party.find(x => x.tpl === 'linh'); eq([m.cls, m.tier], ['den_thieng', 2]);
-  eq(N.chapter, 5); eq(N.done, true, 'Ch.5 là chương cuối hiện có');
+  eq(N.chapter, 5); eq(N.done, false, 'Ch.6 nối tiếp Ch.5 (tuần 10 mục 1)');
 });
 t('lưu tạm giữ ô ngập (Triều) + tiến độ tháp; nạp lại rồi hết hạn đúng lượt', () => {
   const { S } = ch5(), lt = at(byTpl(S, 'lam_thuy'), 3, 13); S.phase = 'ta'; S.turn = 2;

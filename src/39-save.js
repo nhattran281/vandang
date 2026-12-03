@@ -5,7 +5,8 @@
 //   { v, kind:'campaign', mode:'casual'|'classic', seed, chapter (chỉ số chương sắp chơi), done,
 //     party: [{ tpl, lv, exp, stats, ranks, wexp, inventory:[{id, uses?}], slot, status:'ok'|'dead', cls?, tier? }],   cls/tier: đã thăng class (tuần 8 mục 5)
 //     convoy: [id món đồ quân ta lấy từ rương], record: [{ chapter, turns, chests, kept, villages }],
-//     story?: ['<chương>:thap:x,y' | '<chương>:promote:<tpl>:<class>'] — mốc cốt truyện trong trận (tuần 9 mục 2: thắp tháp, Linh thăng Đèn Thiêng),
+//     story?: ['<chương>:thap:x,y' | '<chương>:promote:<tpl>:<class>' | '<chương>:<mốc của chương>'] — mốc cốt truyện trong trận (tuần 9 mục 2: thắp tháp, Linh thăng Đèn Thiêng;
+//       tuần 10 mục 1: chapters.json → story khi thắng chương, vd 'ch6:linh_bi_bat'), more?: id chương còn tiếp (hết chương có sẵn, cốt truyện chưa hết),
 //     money?: quan tiền (tuần 9 mục 3, GDD 5.5; thiếu = 0 — bản lưu cũ) }
 //   party[].items?: túi vật phẩm dùng trong trận [id] (≤ items.bagMax; thiếu = rỗng). record[].money?: quan tiền nhận ở chương đó (rương + thưởng).
 //   Quan tiền: rương { tien: N } (đồ quân ta còn giữ cuối trận) + thưởng chương (chapters.json → reward { tien, items? }) cộng ở finishChapter;
@@ -35,10 +36,14 @@ const Save = (() => {
   const RULES = ['noSkills', 'noStatus', 'fog', 'deadZone'];
   const HINT_KEYS = ['cho', 'chon', 'dich', 'menu', 'menuDanh', 'muctieu', 'dubao'];
   const LINE_MAX = 140;
+  const MAP_OVERRIDE = ['terrain', 'height', 'biome', 'decor', 'corpses', 'roots'];
   // Map của chương: map gốc + lớp quân / roster ghi đè.
   function chapterMap(ch, data) {
     const m = data.maps[ch.map]; if (!m) return null;
-    return Object.assign({}, m, ch.units ? { units: ch.units } : {}, ch.roster ? { roster: ch.roster } : {}, ch.reinforce ? { reinforce: ch.reinforce } : {}, ch.recruit ? { recruit: ch.recruit } : {}, ch.towers ? { towers: ch.towers } : {});   // + tháp đèn cần thắp (tuần 9 mục 2)   // + chiêu mộ (tuần 9)   // viện binh (tuần 8 mục 5)
+    const o = Object.assign({}, m, ch.units ? { units: ch.units } : {}, ch.roster ? { roster: ch.roster } : {}, ch.reinforce ? { reinforce: ch.reinforce } : {}, ch.recruit ? { recruit: ch.recruit } : {}, ch.towers ? { towers: ch.towers } : {});   // + tháp đèn cần thắp (tuần 9 mục 2)   // + chiêu mộ (tuần 9)   // viện binh (tuần 8 mục 5)
+    // Tuần 10 mục 1 (Ch.6 dùng lại map C): chương ghi đè được địa hình / độ cao / bảng màu / cây cối, xác và rễ đặt sẵn (35-moc).
+    for (const k of MAP_OVERRIDE) if (ch[k] !== undefined) o[k] = ch[k];
+    return o;
   }
   // Kiểm tra data/chapters.json. Trả về mảng lỗi.
   function validateCampaign(data) {
@@ -63,6 +68,7 @@ const Save = (() => {
       if (ch.deadzone !== undefined) errs.push(`${p}: deadzone chuyển vào rules.deadZone`);
       for (const k in ch.rules || {}) { if (!RULES.includes(k)) errs.push(`${p}: luật lạ '${k}' (${RULES.join('/')})`); else if (k === 'fog' ? !Core.FOG_RULES.includes(ch.rules[k]) : typeof ch.rules[k] !== 'boolean') errs.push(`${p}: rules.${k} phải là ${k === 'fog' ? Core.FOG_RULES.join('/') : 'true/false'}`); }
       for (const e of Core.validateGoal(ch.win, ch.lose, m, data, p)) errs.push(e);
+      if (ch.story !== undefined && !(Array.isArray(ch.story) && ch.story.every(k => typeof k === 'string' && /^[a-z0-9_]+$/.test(k)))) errs.push(`${p}: story phải là mảng id mốc cốt truyện`);   // tuần 10 mục 1
       if (ch.reward !== undefined && !(ch.reward && typeof ch.reward === 'object' && (ch.reward.tien === undefined || (Number.isInteger(ch.reward.tien) && ch.reward.tien >= 0)))) errs.push(`${p}: reward phải là { tien: số nguyên ≥ 0, items? }`);   // tuần 9 mục 3
       for (const k of ['intro', 'outro']) {
         if (ch[k] === undefined) continue;
@@ -159,7 +165,11 @@ const Save = (() => {
     N.record.push({ chapter: ch ? ch.id : S.chapter, turns: S.turn, chests: S.chests.length, kept: S.chests.length - stolen, villages: 0, money });
     // Cốt truyện trong trận (tuần 9 mục 2): tháp đã thắp, thăng class theo cốt truyện (Linh → Đèn Thiêng) — S.story của 35-thap.
     if (S.story && S.story.length) N.story = (C.story || []).concat(S.story.map(k => (ch ? ch.id : S.chapter) + ':' + k));
+    // Mốc cốt truyện của chương (tuần 10 mục 1, chapters.json → story; vd Ch.6 'linh_bi_bat' cho Ch.7 dùng): ghi khi thắng chương.
+    if (ch && ch.story && ch.story.length) N.story = (N.story || C.story || []).concat(ch.story.map(k => ch.id + ':' + k));
     N.chapter = C.chapter + 1; N.done = N.chapter >= chapters(data).length;
+    // Chương đang làm dở trong lộ trình (chapters.json → more, vd 'ch7'): hết chương có sẵn nhưng cốt truyện CHƯA hết → "Còn tiếp", không phải "Hết chiến dịch".
+    if (N.done && data.chapters && data.chapters.more) N.more = data.chapters.more; else delete N.more;
     return N;
   }
 
@@ -320,6 +330,7 @@ const Save = (() => {
   function checkCampaign(C, data) {
     if (!C || C.kind !== 'campaign' || !MODES.includes(C.mode) || !Number.isInteger(C.chapter) || C.chapter < 0 || !Array.isArray(C.party) || !Array.isArray(C.convoy) || !Array.isArray(C.record)) return 'trạng thái chiến dịch không hợp lệ';   // [dev] lỗi dữ liệu cho người làm game, không hiện cho người chơi
     if (C.story !== undefined && !(Array.isArray(C.story) && C.story.every(k => typeof k === 'string'))) return 'story phải là mảng chuỗi';   // [dev] tuần 9 mục 2
+    if (C.more !== undefined && typeof C.more !== 'string') return 'more phải là id chương';   // [dev] tuần 10 mục 1: "còn tiếp"
     if (C.money !== undefined && !(Number.isInteger(C.money) && C.money >= 0)) return 'money phải là số nguyên ≥ 0';   // [dev] tuần 9 mục 3
     if (C.chapter > chapters(data).length) return 'chương không tồn tại';   // [dev] lỗi dữ liệu cho người làm game, không hiện cho người chơi
     for (const m of C.party) {

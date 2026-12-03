@@ -10,9 +10,10 @@
     "tru_thu":   { "group": "mod", "turns": 1, "stack": "add", "stat": "def", "amount": -2, "cap": -6, "icon": "debuff.def", "color": "#ff9a7a" },
     "tru_trung": { "group": "mod", "turns": 1, "stack": "strongest", "stat": "hit", "amount": -20, "icon": "debuff.hit", "color": "#e2b4ff" },
     "cong_suc":  { "group": "mod", "turns": 1, "stack": "strongest", "stat": "str", "amount": 2, "icon": "buff.str", "color": "#ffb070" },
+    "cong_thu":  { "group": "mod", "turns": 1, "stack": "strongest", "stat": "def", "amount": 3, "icon": "buff.def", "color": "#c8b48a" },
     "khien":     { "group": "mod", "turns": 1, "stack": "strongest", "shield": true, "amount": 5, "icon": "shield", "color": "#bfe0ff" },
     "tinh_tam":  { "group": "mod", "turns": 1, "stack": "strongest", "stat": "res", "amount": 2, "cures": ["ngu", "me_hoac", "troi"], "icon": "buff", "color": "#ffe6a0" }
   },
   "_fromEffect": "Hiệu ứng kỹ năng / vũ khí (skills.json, weapons.json onHit) → trạng thái: '<type>.<stat>' cho buff/debuff, 'shield' cho khiên.",
-  "fromEffect": { "debuff.def": "tru_thu", "debuff.hit": "tru_trung", "buff.str": "cong_suc", "shield": "khien" }
+  "fromEffect": { "debuff.def": "tru_thu", "debuff.hit": "tru_trung", "buff.str": "cong_suc", "buff.def": "cong_thu", "shield": "khien" }
 }

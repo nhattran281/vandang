@@ -155,6 +155,21 @@ function initHinhNguoi() {
     S.box(.03, .7, .01, -.06, -.36, .12, xaL, { jit: 0, sway: .5, emis: .06 }); S.box(.03, .6, .01, .05, -.38, -.12, xaL, { jit: 0, sway: .5, emis: .05 });   // vệt sáng ướt
     for (const [x, z] of [[-.08, .12], [.06, .12], [.0, -.12], [.1, -.12]]) S.ico(.018, x, -.73, z, giot, { d: 0, jit: 0, emis: .3 });   // giọt nước ở gấu tà
   });
+  // Áo choàng lá rừng (Sơn Nhạn, tuần 10 mục 1): áo nâu đất dài, khoác ngoài lớp lá xếp vảy xanh rêu từ vai xuống lưng, đai dây leo.
+  HN.coat.ao_la = B(S => {
+    const nau = C(0x4e4030), nauD = C(0x382e22), la = C(0x4a6e32), laD = C(0x34522a), day = C(0x6a7a3a);
+    S.add(gCyl(8, .6, true), { s: [.27, .95, .22], p: [0, -.05, 0], c: nau, l: L_CLOTH, dbl: true, cf: v => .75 + .3 * sat(v.y + .5) });
+    S.box(.31, .4, .21, 0, .25, 0, nau, { l: L_CLOTH });
+    for (let r = 0; r < 4; r++) for (let i = -2; i <= 2; i++) { const y = .4 - r * .17, z = -.12 - r * .015; S.ico(.07, i * .07 + (r & 1) * .035, y, z, (i + r) & 1 ? la : laD, { d: 0, sc: [.9, 1.3, .35], sway: .25 }); }   // vảy lá sau lưng
+    for (const s2 of [-1, 1]) S.ico(.09, s2 * .16, .43, .0, la, { d: 0, sc: [1.1, .55, 1.2] });   // lá phủ vai
+    S.box(.33, .04, .225, 0, .06, 0, day, { jit: 0 }); S.box(.03, .2, .02, .08, -.06, .115, nauD, { l: L_CLOTH, sway: .3 });
+  });
+  // Búi tóc + trâm gỗ (Sơn Nhạn): búi gọn sau gáy, trâm gỗ cắm ngang có chiếc lá non.
+  HN.hat.tram_go = B(S => {
+    const toc = C(0x15110e), go = C(0x8a6a40), la = C(0x6a9a3c);
+    S.ico(.08, 0, .27, -.12, toc, { d: 1, jit: 0, sc: [1, .85, 1] });
+    S.seg([-.12, .27, -.12], [.13, .3, -.12], .01, .01, go, { n: 3, l: L_WOOD }); S.ico(.03, .14, .31, -.12, la, { d: 0, jit: 0, sc: [1.4, .5, .9] });
+  });
   // Búi tóc + trâm san hô (Lam Thủy): búi cao sau gáy, trâm san hô đỏ cam nhánh nhỏ cắm chéo, tóc mái rủ một bên.
   HN.hat.tram = B(S => {
     const toc = C(0x0c0a0c), san = C(0xe05a3a), sanL = C(0xff8a5a);
@@ -213,6 +228,15 @@ function initHinhNguoi() {
     S.box(.024, .36, .02, 0, 1.15, -.025, mulC(steel, .7), { l: L_METAL });
     S.cone(.05, .14, 0, .84, 0, red, { n: 5, r: [PI, 0, 0], l: L_CLOTH, sway: .4 });
   }, 4, { rad: .1, shadow: false });
+  // Gậy trúc mọc rêu (Sơn Nhạn, tuần 10 mục 1): thân trúc có đốt, rêu bám từng búi, đầu gậy kẹp viên đá xanh ánh nhẹ.
+  I.gay_truc = new PartBatch(S => {
+    const truc = C(0x9a9258), dot = C(0x6a6438), reu = C(0x4f7a34);
+    S.seg([0, -.6, 0], [0, 1.0, 0], .024, .022, truc, { n: 5, l: L_WOOD });
+    for (const y of [-.3, .05, .4, .75]) S.cyl(.028, .02, 0, y, 0, dot, { n: 6 });
+    for (const [y, a] of [[-.1, 0], [.3, 2], [.62, 4]]) S.ico(.035, Math.cos(a) * .02, y, Math.sin(a) * .02, reu, { d: 0, sc: [1.2, .8, 1.2] });
+    for (let a = 0; a < 3; a++) S.seg([0, .98, 0], [Math.cos(a * 2.1) * .05, 1.08, Math.sin(a * 2.1) * .05], .012, .006, truc, { n: 3, l: L_WOOD });
+    S.ico(.055, 0, 1.08, 0, C(0x6ab89a), { d: 1, emis: .35, jit: 0 });
+  }, 4, { rad: .08, shadow: false });
   // Giáo (lính Viện): cán dài, mũi lá, tua đỏ
   I.giao = new PartBatch(S => {
     S.seg([0, -.6, 0], [0, 1.12, 0], .02, .018, COL.wood, { n: 5, l: L_WOOD });

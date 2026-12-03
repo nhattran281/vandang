@@ -220,6 +220,16 @@ const Play = (() => {
     if (!left(P)) endTurn(P);
     return true;
   }
+  // Chặt rễ (tuần 10 mục 1, Ch.6, 35-moc): quân ta có ô rễ ở ô đứng / 4 ô kề → hành động thay Đánh, xoá các ô rễ đó. Không Hoàn tác.
+  function rootsOf(P) { return P.mode === 'menu' && P.unit && Core.cutTiles ? Core.cutTiles(P.S, P.unit) : []; }
+  function cutRoots(P) {
+    if (!rootsOf(P).length) return false;
+    const u = P.unit, r = Core.cutRoots(P.S, u); if (!r.ok) return false;
+    pushSfx(P, [{ uid: u.uid, id: 'cut', kind: 'cut', amount: r.n }]);
+    u.done = true; clearSel(P); if (checkWin(P)) return true;
+    if (!left(P)) endTurn(P);
+    return true;
+  }
   // Nói chuyện (tuần 9, Ch.4 — chiêu mộ Sư Không): quân ta đứng kề quân NPC chiêu mộ được (Core.talkTargets) → hành động thay Đánh.
   // NPC sang phe ta (Core.talk), người nói hết hành động, không Hoàn tác; rồi phát hội thoại P.talk (mỗi câu TALK_LINE giây, chạm để sang câu).
   function talksOf(P) { return P.mode === 'menu' && P.unit && Core.talkTargets ? Core.talkTargets(P.S, P.unit) : []; }
@@ -477,6 +487,7 @@ const Play = (() => {
     const S = P.S;
     pushSfx(P, Core.statusPhaseEnd(S, S.phase));   // cuối lượt phe vừa xong: trừ thời hạn trạng thái
     if (Core.reinforce && S.reinforce) pushSfx(P, Core.reinforce(S, S.phase, P.data).filter(e => e.uid != null));   // viện binh cuối lượt phe đó (tuần 8 mục 5)
+    if (Core.hazardPhaseEnd) pushSfx(P, Core.hazardPhaseEnd(S, S.phase, P.data).filter(e => e.uid != null));   // rễ Mộc tinh lan + quấn (Trói), rễ héo (tuần 10 mục 1, 35-moc)
     if (side === 'ta') { S.turn++; for (const u of S.units) u.done = false; }
     else for (const u of S.units) if (u.side === side) u.done = false;
     S.phase = side; P.ver++; P.auto = false;
@@ -507,6 +518,7 @@ const Play = (() => {
     if (r.ok && a.type === 'open') pushSfx(P, [{ uid: u.uid, id: 'open', kind: 'open', item: r.item }]);    // đạo tặc mở rương (tuần 8 mục 5)
     if (r.ok && a.type === 'escape') pushSfx(P, [{ uid: u.uid, id: 'escape', kind: 'escape' }]);              // mang đồ thoát khỏi map
     if (r.ok && a.type === 'light') pushSfx(P, [{ uid: u.uid, id: 'thap', kind: 'thap', amount: r.prog, need: r.need }]);   // Linh do máy chạy Thắp (tuần 9 mục 2)
+    if (r.ok && a.type === 'cut') pushSfx(P, [{ uid: u.uid, id: 'cut', kind: 'cut', amount: r.n }]);           // Chặt rễ (tuần 10 mục 1)
     if (r.ok && a.type === 'talk') startTalk(P, r);                                                           // quân ta do máy chạy (demo) chiêu mộ (tuần 9)
     if (r.ok && a.type === 'item') { pushSfx(P, [{ uid: u.uid, id: 'item', kind: 'item', item: a.item }]); startCast(P, u, castOfItem(P, Object.assign({}, r, { item: a.item, x: a.tx, y: a.ty, target: a.target })), null); return true; }   // quân máy dùng Thuốc (tuần 9 mục 3)
     const sk = a.type === 'skill' ? a.skill : null;
@@ -589,7 +601,9 @@ const Play = (() => {
           const g = u.side === 'dich' ? Core.visionGrid(S, 'ta', P.data) : null;
           quiet = !!g && path.every(([x, y]) => !g[y * S.w + x]);
         }
-        P.act = plan.action ? { u, a: plan.action } : null; walk(P, u, path, quiet); P.ver++; return;
+        P.act = plan.action ? { u, a: plan.action } : null; walk(P, u, path, quiet); P.ver++;
+        if (Core.wakeCorpses) pushSfx(P, Core.wakeCorpses(S, u, path, P.data));   // Miêu quỷ đi qua xác → Quỷ nhập tràng dậy (tuần 10 mục 1)
+        return;
       }
       if (plan.action && act(P, u, plan.action)) return;
     }
@@ -609,5 +623,5 @@ const Play = (() => {
   // Quân đang mang trạng thái (cho phần vẽ / bảng thông tin): [{ id, turns, amount? }].
   const statusesOf = u => (u && u.statuses || []).map(s => ({ id: s.id, turns: s.turns, amount: s.amount }));
 
-  return { canItem, itemList, itemMenu, pickItem, aimItem, confirmItem, towerOf, light, skipCut, CUT_TIME, create, chestsOf, openChest, talksOf, talk, nextTalk, TALK_LINE, statusesOf, PULL_TIME, SFX_TIME, machine, canSkill, skillList, skillMenu, pickSkill, aimSkill, confirmSkill, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, beats, castBeats, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
+  return { rootsOf, cutRoots, canItem, itemList, itemMenu, pickItem, aimItem, confirmItem, towerOf, light, skipCut, CUT_TIME, create, chestsOf, openChest, talksOf, talk, nextTalk, TALK_LINE, statusesOf, PULL_TIME, SFX_TIME, machine, canSkill, skillList, skillMenu, pickSkill, aimSkill, confirmSkill, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, beats, castBeats, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
 })();

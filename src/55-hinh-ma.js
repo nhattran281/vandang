@@ -1,7 +1,7 @@
 // ===== Vân Đăng · Tạo hình nhóm MA (tuần 7 mục 1, GDD 7 + 8) =====
 // Chỉ là phần vẽ. Ma: bán trong suốt (vật liệu riêng MAT.ma), ánh lạnh, LƯỚT NỔI trên mặt đất / mặt nước — không có chân,
 // không dáng đi bộ; thân dưới tan thành dải khói. U ám chứ không ghê rợn: không máu me, mặt bị tóc/bóng che.
-// Dạng theo look.form (data/units.json): da (Ma da) · tranh (Ma trành) · de (Ma đè) · troi (Ma trơi) · quy (Ngạ quỷ, tuần 9). Mỗi dạng = thân + tay + đuôi khói.
+// Dạng theo look.form (data/units.json): da (Ma da) · tranh (Ma trành) · de (Ma đè) · troi (Ma trơi) · quy (Ngạ quỷ, tuần 9) · xac (Quỷ nhập tràng, tuần 10 mục 1). Mỗi dạng = thân + tay + đuôi khói.
 const HM = {};
 
 function initHinhMa() {
@@ -79,6 +79,25 @@ function initHinhMa() {
       arm: B(S => { S.seg([0, 0, 0], [0, -.2, .26], .025, .02, sk, { n: 4, emis: .12 }); S.seg([0, -.2, .26], [0, -.18, .4], .02, .015, sk, { n: 4, emis: .12 });
         for (let k = -1; k <= 1; k++) S.seg([0, -.18, .4], [k * .03, -.21, .47], .008, .004, skD, { n: 3 }); }, 32, .1),
       o: { hover: .16, shX: .12, shY: .8, shZ: 0, tailY: .36, arm: -.5 },
+    };
+  }
+  // Quỷ nhập tràng (tuần 10 mục 1, Ch.6): xác bị yêu nhập — thân to bè xám xanh trong tấm vải liệm bạc màu lấm đất, đầu ngoẹo một bên,
+  // hai tay duỗi cứng ra trước, mắt chỉ là hai đốm lục mờ; lướt rất thấp và chậm (chậm, lì đòn). U ám, không máu me.
+  {
+    const sk = C(0x8a988a), skD = C(0x5e6a60), liem = C(0xc8c2ae), liemD = C(0x8a8470), dat = C(0x5a4a34), eye = C(0xa8ff9a);
+    HM.xac = {
+      body: B(S => {
+        S.add(gCyl(8, .85, false), { s: [.26, .62, .2], p: [0, .58, 0], c: liem, l: L_CLOTH, emis: .1, deform: v => { v.x *= 1 + .08 * Math.sin(v.y * 9); } });   // thân quấn vải liệm
+        for (const y of [.42, .58, .74]) S.box(.54, .025, .42, 0, y, 0, liemD, { jit: 0, emis: .06, r: [0, 0, (y - .58) * 1.5] });   // dây buộc liệm
+        S.box(.3, .12, .03, .02, .36, .2, dat, { l: L_CLOTH, emis: .05, sway: .2 });   // vệt đất bám
+        S.sph(.13, .05, 1.02, .05, sk, { emis: .12, w: 7, h: 5 });   // đầu ngoẹo
+        S.add(gDome(8, 4), { s: [.15, .1, .15], p: [.05, 1.06, .04], c: liemD, emis: .08 });   // khăn liệm trùm đầu
+        for (const sd of [-1, 1]) S.box(.025, .02, .02, .05 + sd * .045, 1.0, .17, eye, { emis: .9, jit: 0 });
+      }, 8, .32),
+      tail: B(S => tail(S, .55, .4, 0, liemD, 7), 8, .3),
+      arm: B(S => { S.seg([0, 0, 0], [0, -.02, .36], .055, .045, liem, { n: 5, emis: .1 }); S.seg([0, -.02, .36], [0, -.05, .48], .04, .03, sk, { n: 4, emis: .12 });
+        for (let k = -1; k <= 1; k++) S.seg([k * .02, -.05, .48], [k * .03, -.08, .56], .01, .006, skD, { n: 3 }); }, 16, .1),
+      o: { hover: .06, shX: .22, shY: .84, shZ: .04, tailY: .32, arm: -.05 },
     };
   }
   // Ma trơi (tuần 8 mục 4): đốm lửa ma lơ lửng cao — lõi tròn xanh lục lạnh trong suốt, vài tàn lửa nhỏ quay quanh (khe "tay"),

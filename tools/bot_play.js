@@ -7,7 +7,7 @@
 // Giới hạn cứng: 30 lượt mỗi chương ('hòa'), 3 phút mỗi lần chạy ('treo', đổi bằng BOT_MAX_MS); quá thì ghi báo cáo và dừng.
 // Chạy (luôn kèm timeout ngoài): CHROME=/usr/bin/google-chrome timeout 240 node tools/bot_play.js [seed=42] [w,h=390,844]
 // Chạy từng chương (tuần 8 mục 5, giữ giới hạn 3 phút/lần): BOT_CH=ch2 … (tuần 9: thêm ch4 — Mở rương, Nói chuyện, hội thoại chạm để sang câu;
-//   ch5 (mục 4) — Linh Thắp tháp, khoảnh khắc tháp sáng chạm để bỏ qua; chương thắng bằng thắp tháp dùng Tới đích cho phe ta như chương 'area') → vào thẳng #ch=ch2 (chiến dịch tạm trong bộ nhớ, đội theo mẫu,
+//   ch5 (mục 4) — Linh Thắp tháp, khoảnh khắc tháp sáng chạm để bỏ qua; ch6 (tuần 10 mục 1) — nút Chặt rễ, tháp 2 thắp 2 lượt; chương thắng bằng thắp tháp dùng Tới đích cho phe ta như chương 'area') → vào thẳng #ch=ch2 (chiến dịch tạm trong bộ nhớ, đội theo mẫu,
 //   không đụng bản lưu thật), chơi đúng 1 chương; thua thì tải lại #ch=…; báo cáo tools/shots/bot-report-ch2.json.
 const path = require('path'), fs = require('fs');
 const { chromium } = require('playwright');
@@ -120,6 +120,7 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
     } else if (a && a.type === 'open' && await tapBtn('moruong', false)) {   // Mèo mở rương (tuần 9, Ch.4)
     } else if (a && a.type === 'talk' && await tapBtn('noichuyen', false)) {   // chiêu mộ Sư Không bằng hội thoại (tuần 9, Ch.4)
     } else if (a && a.type === 'light' && await tapBtn('thap', false)) {   // Linh Thắp tháp (tuần 9 mục 4, Ch.5)
+    } else if (a && a.type === 'cut' && await tapBtn('chatre', false)) {   // Chặt rễ Mộc tinh (tuần 10 mục 1, Ch.6)
     } else await tapBtn('cho');
     s = await until(s => s.over || (s.mode !== 'menu' && s.mode !== 'muctieu' && s.mode !== 'danh' && !s.busy) || s.phase !== 'ta', 'sau hành động', 60);
     return !!s;

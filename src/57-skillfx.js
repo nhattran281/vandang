@@ -37,7 +37,8 @@ function skillFX(S, P, t) {
   if (bs) veHoa(S, t, bs, A, SG);
   veMoiTruong(S, P, t, A);
   quaiFX(S, P, t, A, SG);   // cơ chế quái (tuần 8 mục 3, 57-quai)
-  if (typeof thapFX === 'function') thapFX(S, P, t, A, SG);   // tháp đèn: lửa theo S.towers, tháp sáng, đom đóm khi thắp (tuần 9 mục 2, 57-thap)
+  if (typeof thapFX === 'function') thapFX(S, P, t, A, SG);
+  if (typeof mocFX === 'function') mocFX(S, P, t, A, SG);   // rễ Mộc tinh, vách đá, đất nâng, xác (tuần 10 mục 1, 57-moc)   // tháp đèn: lửa theo S.towers, tháp sáng, đom đóm khi thắp (tuần 9 mục 2, 57-thap)
   if (SKFX.light.alive) UNITS.torch.push(SKFX.light);
 }
 

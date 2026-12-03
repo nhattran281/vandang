@@ -47,6 +47,8 @@ const Play = (() => {
   const STRIKE_TIME = .9, IMPACT = .28, DRAIN = .35, POPUP = .85, KO_TIME = .8, END_TIME = .45;
   // Ma da kéo xuống nước (tuần 8 mục 3): sau đòn cuối, quân bị kéo trượt từ ô cũ xuống ô nước trong PULL_TIME (nằm trong P.battle.dur).
   const PULL_TIME = .6;
+  // Tháp đèn sáng (tuần 9 mục 2): khoảnh khắc CUT_TIME giây (P.cut) — chỗ giữ cho hoạt cảnh thật tuần 10 (GDD 9.3). Chạm để bỏ qua.
+  const CUT_TIME = 2.6;
   // Khoảnh khắc chốt hạ (GDD 1.1, tuần 6): đòn trúng chí mạng / hạ gục dừng hình HITSTOP giây ngay lúc trúng, rồi mới tụt HP, bay số,
   // lùi về. Thời lượng này nằm TRONG đồng hồ trận (P.battle.dur) nên logic và Timeline cùng độ dài; không đổi kết quả hay số lần gọi RNG.
   // SHAKE: biên độ rung camera (0–1, phần vẽ nhân ra toạ độ thế giới), tắt dần trong SHAKE_TIME tính từ lúc hết dừng hình.
@@ -84,7 +86,7 @@ const Play = (() => {
 
   // Quân có nhận lệnh được không: quân ta, còn sống, chưa đi, đang lượt ta.
   const ready = (P, u) => !!(u && u.side === 'ta' && u.hp > 0 && !u.done && P.S.phase === 'ta');
-  const busy = P => !!(P.over || P.levelUp || P.talk || P.banner || P.anim || P.battle || P.cast || P.mode === 'may');
+  const busy = P => !!(P.over || P.levelUp || P.talk || P.cut || P.banner || P.anim || P.battle || P.cast || P.mode === 'may');
   // Máy đang điều khiển: lượt Địch/NPC, hoặc quân ta bị Mê hoặc chạy đầu lượt ta (P.auto).
   const machine = P => P.S.phase !== 'ta' || P.auto;
   // Ghi sự kiện trạng thái cho phần vẽ (nhãn nổi). Không ảnh hưởng logic.
@@ -145,6 +147,7 @@ const Play = (() => {
   function tap(P, x, y) {
     if (P.levelUp) { dismissLevel(P); return 'lencap'; }
     if (P.talk) { nextTalk(P); return 'thoai'; }   // hội thoại chiêu mộ (tuần 9): chạm để sang câu
+    if (P.cut) { skipCut(P); return 'cut'; }        // tháp sáng (tuần 9 mục 2): chạm để bỏ qua
     if (busy(P) || P.mode === 'menu' || P.S.phase !== 'ta') return 'ban';
     const S = P.S, onMap = x !== null && x !== undefined && Core.inside(S, x, y), u = onMap ? Core.unitAt(S, x, y) : null;
     if (P.mode === 'kynang') return 'ban';
@@ -221,6 +224,20 @@ const Play = (() => {
     if (T.i >= T.lines.length) P.talk = null;
     return true;
   }
+  // Thắp tháp (tuần 9 mục 2, 35-thap): quân có thap (Linh) đứng trên ô tháp chưa thắp → hành động thay Đánh; hết lượt quân đó, không Hoàn tác.
+  // Tiến độ / sáng / gián đoạn xét ở đầu lượt kế (Core.towerPhaseStart qua envPhaseStart).
+  function towerOf(P) { return P.mode === 'menu' && P.unit && Core.canLight ? Core.canLight(P.S, P.unit) : null; }
+  function light(P) {
+    if (!towerOf(P)) return false;
+    const u = P.unit, r = Core.lightTower(P.S, u); if (!r.ok) return false;
+    pushSfx(P, [{ uid: u.uid, id: 'thap', kind: 'thap', amount: r.prog, need: r.need }]);
+    u.done = true; clearSel(P); fogTick(P); if (checkWin(P)) return true;
+    if (!left(P)) endTurn(P);
+    return true;
+  }
+  // Khoảnh khắc tháp sáng: P.cut = { id, uid, x, y, promote?, t, dur } — phần vẽ (57-thap) đọc; không có logic trận trong lúc này.
+  function startCut(P, e) { P.cut = { id: e.cutscene || 'thap', uid: e.uid, x: e.x, y: e.y, promote: e.promote ? e.promote.to : null, t: 0, dur: CUT_TIME }; P.ver++; }
+  function skipCut(P) { if (!P.cut) return false; P.cut = null; P.ver++; return true; }
   // Hoàn tác: về ô cũ, chọn lại quân đó (như lúc vừa chạm vào nó).
   function undo(P) {
     if (P.mode !== 'menu' || !P.undo) return false;
@@ -406,7 +423,9 @@ const Play = (() => {
     if (side === 'ta') { S.turn++; for (const u of S.units) u.done = false; }
     else for (const u of S.units) if (u.side === side) u.done = false;
     S.phase = side; P.ver++; P.auto = false;
-    if (Core.envPhaseStart) pushSfx(P, Core.envPhaseStart(S, side, P.data).filter(e => e.uid != null));   // tuần 8 mục 2: tắt ô cháy / nguồn sáng hết hạn, đứng trên ô cháy → Bỏng
+    const env = Core.envPhaseStart ? Core.envPhaseStart(S, side, P.data) : [];
+    pushSfx(P, env.filter(e => e.uid != null));
+    for (const e of env) if (e.kind === 'thapLit') { startCut(P, e); if (e.promote) pushSfx(P, [{ uid: e.uid, id: 'promote', kind: 'promote', cls: e.promote.to }]); }   // tháp sáng (+ thăng theo cốt truyện)   // tuần 8 mục 2: tắt ô cháy / nguồn sáng hết hạn, đứng trên ô cháy → Bỏng
     pushSfx(P, Core.statusPhaseStart(S, side));   // đầu lượt: Bỏng trừ HP, Ngủ mất lượt (u.done)
     fogTick(P);
     // Sang phe khác = mọi quân ta đã xong lượt: xét thắng/thua ngay (tuần 6 mục 3). Không có bước này thì khi địch + NPC đã hết,
@@ -430,6 +449,7 @@ const Play = (() => {
     P.lastAct = r; P.ver++;
     if (r.ok && a.type === 'open') pushSfx(P, [{ uid: u.uid, id: 'open', kind: 'open', item: r.item }]);    // đạo tặc mở rương (tuần 8 mục 5)
     if (r.ok && a.type === 'escape') pushSfx(P, [{ uid: u.uid, id: 'escape', kind: 'escape' }]);              // mang đồ thoát khỏi map
+    if (r.ok && a.type === 'light') pushSfx(P, [{ uid: u.uid, id: 'thap', kind: 'thap', amount: r.prog, need: r.need }]);   // Linh do máy chạy Thắp (tuần 9 mục 2)
     if (r.ok && a.type === 'talk') startTalk(P, r);                                                           // quân ta do máy chạy (demo) chiêu mộ (tuần 9)
     const sk = a.type === 'skill' ? a.skill : null;
     if (r.ok && sk && (!r.combat || !r.combat.strikes.length)) { startCast(P, u, { skill: sk, x: a.tx, y: a.ty, target: a.target, effects: r.effects }, r.growth); return true; }   // kỹ năng không trận (hồi máu…): có hiệu ứng như quân ta
@@ -479,6 +499,7 @@ const Play = (() => {
     if (P.over) return;
     if (P.levelUp) { P.levelUp.t += dt0; if (P.levelUp.t >= P.levelUp.dur) dismissLevel(P); return; }
     if (P.talk) { if (P.sfx.length) { for (const e of P.sfx) e.t += dt0; P.sfx = P.sfx.filter(e => e.t < SFX_TIME); } if ((P.talk.t += dt0) >= TALK_LINE) nextTalk(P); return; }   // hội thoại chiêu mộ: không bị tua
+    if (P.cut) { if (P.sfx.length) { for (const e of P.sfx) e.t += dt0; P.sfx = P.sfx.filter(e => e.t < SFX_TIME); } if ((P.cut.t += dt0) >= P.cut.dur) skipCut(P); return; }   // tháp sáng: không bị tua
     const dt = dt0 * scaleOf(P);
     if (P.sfx.length) { for (const e of P.sfx) e.t += dt0; P.sfx = P.sfx.filter(e => e.t < SFX_TIME); }   // nhãn trạng thái (chỉ hiển thị)
     if (P.battle) { P.battle.t += dt; if (P.battle.t >= P.battle.dur) endBattle(P); return; }
@@ -530,5 +551,5 @@ const Play = (() => {
   // Quân đang mang trạng thái (cho phần vẽ / bảng thông tin): [{ id, turns, amount? }].
   const statusesOf = u => (u && u.statuses || []).map(s => ({ id: s.id, turns: s.turns, amount: s.amount }));
 
-  return { create, chestsOf, openChest, talksOf, talk, nextTalk, TALK_LINE, statusesOf, PULL_TIME, SFX_TIME, machine, canSkill, skillList, skillMenu, pickSkill, aimSkill, confirmSkill, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, beats, castBeats, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
+  return { towerOf, light, skipCut, CUT_TIME, create, chestsOf, openChest, talksOf, talk, nextTalk, TALK_LINE, statusesOf, PULL_TIME, SFX_TIME, machine, canSkill, skillList, skillMenu, pickSkill, aimSkill, confirmSkill, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, beats, castBeats, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
 })();

@@ -7,7 +7,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), assert = r
 const ROOT = path.dirname(__dirname);
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const rd = p => JSON.parse(read(p));
-const { I18N, T, Txt, Core, Save } = vm.runInNewContext(['05-i18n.js', '34-core.js', '35-status.js', '35-suong.js', '36-combat.js', '36-play.js', '37-skills.js', '38-ai.js', '39-level.js', '39-save.js'].map(f => read('src/' + f)).join('\n') + '\n({ I18N, T, Txt, Core, Save })', {});
+const { I18N, T, Txt, Core, Save } = vm.runInNewContext(['05-i18n.js', '34-core.js', '35-status.js', '35-suong.js', '35-thap.js', '35-thap.js', '36-combat.js', '36-play.js', '37-skills.js', '38-ai.js', '39-level.js', '39-save.js'].map(f => read('src/' + f)).join('\n') + '\n({ I18N, T, Txt, Core, Save })', {});
 const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), status: rd('data/status.json'), ai: rd('data/ai.json'), chapters: rd('data/chapters.json'), maps: {} };
 for (const f of fs.readdirSync(path.join(ROOT, 'data/maps'))) if (f.endsWith('.json')) { const m = rd('data/maps/' + f); DATA.maps[m.id] = m; }
 const LANGS = fs.readdirSync(path.join(ROOT, 'data/i18n')).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)).sort();

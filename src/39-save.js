@@ -4,7 +4,8 @@
 // Trạng thái chiến dịch C (JSON, có số phiên bản):
 //   { v, kind:'campaign', mode:'casual'|'classic', seed, chapter (chỉ số chương sắp chơi), done,
 //     party: [{ tpl, lv, exp, stats, ranks, wexp, inventory:[{id, uses?}], slot, status:'ok'|'dead', cls?, tier? }],   cls/tier: đã thăng class (tuần 8 mục 5)
-//     convoy: [id món đồ quân ta lấy từ rương], record: [{ chapter, turns, chests, kept, villages }] }
+//     convoy: [id món đồ quân ta lấy từ rương], record: [{ chapter, turns, chests, kept, villages }],
+//     story?: ['<chương>:thap:x,y' | '<chương>:promote:<tpl>:<class>'] — mốc cốt truyện trong trận (tuần 9 mục 2: thắp tháp, Linh thăng Đèn Thiêng) }
 //   Số đèn lồng trận cuối = Save.lanterns(C) = tổng rương + làng giữ được qua các chương (GDD 9).
 // Hai ô lưu:
 //   'chapter' — lưu sau mỗi chương (và lúc Chơi mới): { v, kind:'chapter', at, campaign }
@@ -33,7 +34,7 @@ const Save = (() => {
   // Map của chương: map gốc + lớp quân / roster ghi đè.
   function chapterMap(ch, data) {
     const m = data.maps[ch.map]; if (!m) return null;
-    return Object.assign({}, m, ch.units ? { units: ch.units } : {}, ch.roster ? { roster: ch.roster } : {}, ch.reinforce ? { reinforce: ch.reinforce } : {}, ch.recruit ? { recruit: ch.recruit } : {});   // + chiêu mộ (tuần 9)   // viện binh (tuần 8 mục 5)
+    return Object.assign({}, m, ch.units ? { units: ch.units } : {}, ch.roster ? { roster: ch.roster } : {}, ch.reinforce ? { reinforce: ch.reinforce } : {}, ch.recruit ? { recruit: ch.recruit } : {}, ch.towers ? { towers: ch.towers } : {});   // + tháp đèn cần thắp (tuần 9 mục 2)   // + chiêu mộ (tuần 9)   // viện binh (tuần 8 mục 5)
   }
   // Kiểm tra data/chapters.json. Trả về mảng lỗi.
   function validateCampaign(data) {
@@ -144,6 +145,8 @@ const Save = (() => {
     const escaped = new Set(S.units.filter(u => u.escaped).map(u => u.uid));
     const stolen = S.chests.filter(c => c.takenBy && c.takenBy.side !== 'ta' && escaped.has(c.takenBy.uid)).length;
     N.record.push({ chapter: ch ? ch.id : S.chapter, turns: S.turn, chests: S.chests.length, kept: S.chests.length - stolen, villages: 0 });
+    // Cốt truyện trong trận (tuần 9 mục 2): tháp đã thắp, thăng class theo cốt truyện (Linh → Đèn Thiêng) — S.story của 35-thap.
+    if (S.story && S.story.length) N.story = (C.story || []).concat(S.story.map(k => (ch ? ch.id : S.chapter) + ':' + k));
     N.chapter = C.chapter + 1; N.done = N.chapter >= chapters(data).length;
     return N;
   }
@@ -206,6 +209,7 @@ const Save = (() => {
 
   function checkCampaign(C, data) {
     if (!C || C.kind !== 'campaign' || !MODES.includes(C.mode) || !Number.isInteger(C.chapter) || C.chapter < 0 || !Array.isArray(C.party) || !Array.isArray(C.convoy) || !Array.isArray(C.record)) return 'trạng thái chiến dịch không hợp lệ';   // [dev] lỗi dữ liệu cho người làm game, không hiện cho người chơi
+    if (C.story !== undefined && !(Array.isArray(C.story) && C.story.every(k => typeof k === 'string'))) return 'story phải là mảng chuỗi';   // [dev] tuần 9 mục 2
     if (C.chapter > chapters(data).length) return 'chương không tồn tại';   // [dev] lỗi dữ liệu cho người làm game, không hiện cho người chơi
     for (const m of C.party) {
       if (!m || !data.units.templates[m.tpl] || !m.stats || !Array.isArray(m.inventory)) return 'bản ghi đội hình không hợp lệ';   // [dev] lỗi dữ liệu cho người làm game, không hiện cho người chơi

@@ -98,7 +98,7 @@ function buildGridBoard(S, seed) {
         for (let k = 0; k < 4; k++) { const a = k * HPI + PI / 4; land.box(.1, .55, .1, cx + Math.cos(a) * .42, y0 + 2.85, cz + Math.sin(a) * .42, COL.woodD, { l: L_WOOD }); }
         land.cone(.72, .6, cx, y0 + 3.4, cz, COL.slate, { n: 4, l: L_SLATE, r: [0, PI / 4, 0] });
         land.cyl(.28, .12, cx, y0 + 2.62, cz, COL.iron, { n: 8, l: L_METAL });
-        const f = { x: cx, y: y0 + 2.78, z: cz, size: .55 }; fires.push(f); if (!beacon) beacon = { x: cx, y: y0 + 2.9, z: cz };
+        const f = { x: cx, y: y0 + 2.78, z: cz, size: .55, tx: t.x, ty: t.y }; fires.push(f);   // tx/ty: tháp nào (57-thap bật/tắt lửa theo S.towers, tuần 9 mục 2) if (!beacon) beacon = { x: cx, y: y0 + 2.9, z: cz };
         break;
       }
       case 'P': {

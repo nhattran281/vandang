@@ -48,10 +48,21 @@ const SETUP = {
   thoai: `(() => { const V = __vd, P = V.G.play, S = P.S; V.hudAction('vaotran'); P.banner = null; const u = S.units.find(o => o.tpl === 'linh');
     u.x = 2; u.y = 4; P.ver++; V.tapTile(u); V.tapTile(u); V.tapTile(u); for (let i = 0; i < 60 && P.anim; i++) V.step(1 / 30);
     V.hudAction('noichuyen'); V.hudAction('tiep_thoai'); return { ok: !!P.talk, focus: [[1, 4]] }; })()`,
+  // Thắp tháp (tuần 9 mục 2, map thử thu_thap): Linh đứng trên tháp → menu có nút Thắp; rồi khoảnh khắc tháp sáng (dải chữ + Chạm để bỏ qua)
+  thap: `(() => { const V = __vd, P = V.G.play, S = P.S; P.banner = null; const l = S.units.find(o => o.tpl === 'linh');
+    const k = S.units.find(o => o.tpl === 'vien_kiem' && o.x === 6 && o.y === 1); if (k) { k.x = 0; k.y = 0; }
+    l.x = 6; l.y = 4; P.ver++; V.tapTile(l); V.tapTile({ x: 6, y: 2 }); V.tapTile({ x: 6, y: 2 }); for (let i = 0; i < 90 && P.anim; i++) V.step(1 / 30);
+    V.HUD.draw(); return { ok: P.mode === 'menu' && V.HUD.btns.some(b => b.act === 'thap'), focus: [[6, 2]] }; })()`,
+  thapsang: `(() => { const V = __vd, P = V.G.play, S = P.S; P.banner = null; const l = S.units.find(o => o.tpl === 'linh');
+    const k = S.units.find(o => o.tpl === 'vien_kiem' && o.x === 6 && o.y === 1); if (k) { k.x = 0; k.y = 0; }
+    l.x = 6; l.y = 2; P.mode = 'menu'; P.unit = l; V.hudAction('thap'); for (const u of S.units) if (u.side === 'ta') u.done = true;
+    S.units.filter(o => o.side === 'dich').forEach(o => { o.inventory = []; o.weapon = null; }); P.ff = 0; V.Play.endTurn(P);
+    for (let i = 0; i < 4000 && S.phase !== 'ta'; i++) V.step(1 / 30); if (P.cut) { P.cut.dur = 1000; P.cut.t = 350; }
+    return { ok: !!P.cut && l.cls === 'den_thieng', focus: [[6, 2]] }; })()`,
   caidat: `(() => { const V = __vd; V.hudAction('vaotran'); V.G.play.banner = null; V.hudAction('caidat'); return { ok: V.G.settings }; })()`,
   ketqua: `(() => { const V = __vd, P = V.G.play; V.hudAction('vaotran'); P.banner = null; P.over = { win: true, type: 'rout', turns: 7 }; V.G.ended = true; return { ok: true }; })()`,
 };
-const PAGES = { title: '', intro: 'ch=ch1', chon: 'ch=ch1', menu: 'ch=ch1', dubao: 'ch=ch1', kynang: 'ch=ch2', tran: 'ch=ch1', noichuyen: 'ch=ch4', thoai: 'ch=ch4', caidat: 'ch=ch1', ketqua: 'ch=ch1' };
+const PAGES = { title: '', intro: 'ch=ch1', chon: 'ch=ch1', menu: 'ch=ch1', dubao: 'ch=ch1', kynang: 'ch=ch2', tran: 'ch=ch1', noichuyen: 'ch=ch4', thoai: 'ch=ch4', thap: 'map=thu_thap', thapsang: 'map=thu_thap', caidat: 'ch=ch1', ketqua: 'ch=ch1' };
 
 // Ghi lại mọi cỡ chữ vẽ lên #hud trong một khung hình.
 const INIT = `(() => { const d = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'font');
@@ -98,9 +109,9 @@ const MEASURE = `(() => { const V = __vd, R = V.R, HUD = V.HUD, k = R.cssW / R.d
       }
       const fmin = Math.min(...m.fonts); if (m.fonts.length && fmin < MIN_FONT - .05) bad.push(`chữ nhỏ nhất ${fmin.toFixed(1)} px < ${MIN_FONT}`);
       const portrait = m.H > m.W;
-      if (portrait && ['menu', 'dubao', 'chon', 'noichuyen'].includes(st)) for (const b of m.btns.filter(b => !['luutam', 'tua', 'caidat'].includes(b.act)))   // Hết lượt cũng ở vùng ngón cái (GDD 1.1)
+      if (portrait && ['menu', 'dubao', 'chon', 'noichuyen', 'thap'].includes(st)) for (const b of m.btns.filter(b => !['luutam', 'tua', 'caidat'].includes(b.act)))   // Hết lượt cũng ở vùng ngón cái (GDD 1.1)
         if (b.y < m.H * 2 / 3) bad.push(`nút ${b.act} không ở 1/3 dưới (y=${b.y.toFixed(0)})`);
-      if (['dubao', 'tran', 'chon', 'menu', 'noichuyen'].includes(st)) for   // danh sách kỹ năng là bảng chọn tạm thời: chỉ ghi nhận, không tính lỗi
+      if (['dubao', 'tran', 'chon', 'menu', 'noichuyen', 'thap', 'thapsang'].includes(st)) for   // danh sách kỹ năng là bảng chọn tạm thời: chỉ ghi nhận, không tính lỗi
          (const [fx, fy] of m.focus) for (const p of m.panels)
         if (fx >= p[0] && fx <= p[0] + p[2] && fy >= p[1] - 8 && fy <= p[1] + p[3]) bad.push(`bảng che ô (${fx},${fy}) bảng [${p.map(v => v.toFixed(0))}]`);
       if (st !== 'kynang') for (const [fx, fy] of m.focus) for (const b of m.btns) if (fx >= b.x && fx <= b.x + b.w && fy >= b.y - 8 && fy <= b.y + b.h) bad.push(`nút ${b.act} che ô (${fx},${fy})`);

@@ -122,7 +122,7 @@ Object.assign(Core, (() => {
   }
   // Cuối lượt phe side: trừ thời hạn (trạng thái gắn trong chính lượt này thì bỏ qua lần trừ đầu), hết thì gỡ.
   function statusPhaseEnd(S, side) {
-    const ev = [];
+    const ev = Core.towerPhaseEnd ? Core.towerPhaseEnd(S, side) : [];   // tháp đèn (tuần 9 mục 2, 35-thap): không Thắp lượt này → mất tiến độ; chốt HP người thắp
     for (const u of S.units) {
       if (u.side !== side || !list(u).length) continue;
       if (u.hp <= 0) { clearStatuses(u); continue; }

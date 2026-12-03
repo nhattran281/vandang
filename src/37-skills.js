@@ -59,7 +59,7 @@ Object.assign(Core, (() => {
   //   xoá cờ u.refreshed của phe đó; đầu lượt ta: tắt ô cháy / nguồn sáng hết hạn; quân phe side đứng trên ô cháy bị Bỏng (fresh → statusPhaseStart trừ HP luôn).
   // opts: { noStatus }. Trả về sự kiện cho phần vẽ: { kind: 'fireOut' | 'lightOut', x, y } và sự kiện applyStatus.
   function envPhaseStart(S, side, data, opts) {
-    const ev = [], noStatus = !!((opts && opts.noStatus) || (S.rules && S.rules.noStatus));
+    const ev = Core.towerPhaseStart ? Core.towerPhaseStart(S, side, data) : [], noStatus = !!((opts && opts.noStatus) || (S.rules && S.rules.noStatus));   // tháp đèn (tuần 9 mục 2): gián đoạn / sáng — trước Bỏng
     for (const u of S.units) if (u.side === side && u.refreshed) delete u.refreshed;
     if (side === 'ta') for (const k of ['fires', 'lights']) {
       if (!S[k]) continue;

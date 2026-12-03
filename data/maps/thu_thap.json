@@ -1,0 +1,90 @@
+{
+ "_doc": "Map thử Thắp tháp (tuần 9 mục 2, GDD 2.1, 3.3, 7) — chưa có Ch.5 (map E) nên dùng map này để kiểm hành động Thắp của Linh: #map=thu_thap. Đầm lầy sương nhẹ (rules.fog 'nhe'), 2 tháp đèn chưa thắp (6,2) và (6,8): Linh đứng trên ô tháp chọn Thắp, trụ qua lượt địch (không bị mất HP) → đầu lượt sau tháp sáng, xua sương bán kính 4 (towers.radius; chương có thể ghi \"map\" = cả map). Tháp đầu tiên sáng thì Linh thăng Đèn Thiêng theo cốt truyện. Lính Viện + Ma da canh tháp; AI địch ưu tiên đánh Linh khi Linh đang thắp. Không có điều kiện thắng (map thử).",
+ "id": "thu_thap",
+ "biome": "ashen",
+ "rules": {
+  "fog": "nhe"
+ },
+ "towers": {
+  "turns": 1,
+  "radius": 4
+ },
+ "terrain": [
+  "MM..SSS..SMM",
+  "M..SS...SS.M",
+  "..SS..T..S..",
+  ".FF..==..S~~",
+  ".F...=..FF~W",
+  "SS..==..F~~W",
+  "S...=..SS~WW",
+  "..F.=..S.~~W",
+  "..FF=.T...~~",
+  ".SS.==..FF..",
+  "SS...=..F..S",
+  ".....==...SS",
+  ".FF...=..SS.",
+  ".F....=.....",
+  ".....==..F..",
+  ".....=...F.."
+ ],
+ "height": [
+  "110000000011",
+  "100000000001",
+  "000000000000",
+  "000000000000",
+  "000000000000",
+  "000000000000",
+  "000000000000",
+  "000000000000",
+  "000000000000",
+  "000000000000",
+  "000000000000",
+  "000000000000",
+  "000000000000",
+  "000000000000",
+  "000000000000",
+  "000000000000"
+ ],
+ "units": [
+  "............",
+  "......E.....",
+  "...E........",
+  ".........E..",
+  "............",
+  "............",
+  "..........E.",
+  "........E...",
+  "............",
+  "..E.........",
+  "............",
+  "............",
+  "............",
+  ".....A.A....",
+  "....A.A.....",
+  "............"
+ ],
+ "roster": {
+  "A": [
+   "dang",
+   "linh",
+   "tran",
+   "cuoi"
+  ],
+  "E": [
+   "vien_kiem",
+   "vien_cung",
+   "ma_troi",
+   "ma_da",
+   "vien_giao",
+   "vien_kiem"
+  ]
+ },
+ "lights": [
+  {
+   "x": 5,
+   "y": 11,
+   "r": 1,
+   "kind": "duoc"
+  }
+ ]
+}

@@ -132,7 +132,12 @@ Object.assign(Core, (() => {
     const ropts = mov !== undefined || grid ? Object.assign({}, mov !== undefined ? { mov } : {}, grid ? { blind: grid } : {}) : undefined;
     const R = Core.reachable(S, u, data, ropts);
     const plan = (x, y, action, extra) => Object.assign({ uid: u.uid, path: x === u.x && y === u.y ? [[u.x, u.y]] : Core.pathTo(R, x, y), x, y, action: action || null, behavior: B.type }, extra);
-    const stops = R.stops.map(i => [i % S.w, (i / S.w) | 0]);
+    let stops = R.stops.map(i => [i % S.w, (i / S.w) | 0]);
+    // Thắp tháp (tuần 9 mục 2): đồng đội của người thắp (phe ta, không có thap) không đứng lên ô tháp chưa thắp — chừa chỗ cho Linh.
+    if (u.side === 'ta' && !u.thap && Core.towersOpen && S.units.some(o => o.hp > 0 && o.side === 'ta' && o.thap)) {
+      const open = Core.towersOpen(S), free = stops.filter(([x, y]) => !open.some(t => t.x === x && t.y === y));
+      if (free.length) stops = free;
+    }
     if (!Core.canAct(u)) return plan(u.x, u.y, null, { score: 0, asleep: true });   // Ngủ: mất lượt (36-play không gọi tới đây; phòng khi bên khác gọi)
 
     // Nói chuyện (tuần 9, chiêu mộ bằng hội thoại): quân ta tới được ô kề quân NPC chiêu mộ được thì đứng ô an toàn nhất trong đó và nói chuyện.
@@ -266,11 +271,17 @@ Object.assign(Core, (() => {
       const e = expect(fc, u.hp, tg.hp), risk = tileRisk(x, y, tg, e.kill, Math.max(0, u.hp - e.taken)) * (1 - e.die);
       const guard = wards.length ? guardOf(tg) * e.kill : 0;
       const wake = Core.canAct(tg) ? 0 : e.touch;   // đánh quân đang Ngủ mà không hạ được → nó tỉnh, lượt sau đánh lại
-      const mon = charm ? 0 : monster(e, tg, x, y, wpn);
+      const mon = charm ? 0 : monster(e, tg, x, y, wpn) + (Core.channelOf && Core.channelOf(S, tg) ? W.ngatThap * e.touch : 0);   // ngắt người đang thắp tháp (tuần 9 mục 2)
       const parts = { dealt: e.dealt, kill: e.kill, taken: e.taken, die: e.die, risk, guard, wake, touch: e.touch, monster: mon };
       return { score: W.damage * e.dealt + W.kill * e.kill - W.counter * e.taken - wDeath * e.die - wTile * risk + W.guard * guard - W.wake * wake + mon - (extra || 0), parts };
     }
 
+    // Thắp tháp (tuần 9 mục 2): quân ta thắp được (Linh) đang thắp dở → Thắp tiếp tại chỗ; tới được ô tháp chưa thắp mà rủi ro ô đứng
+    // (sát thương kỳ vọng lượt địch, đã kẹp ≤ HP) còn dưới HP hiện có → tới và Thắp trước mọi việc khác. Không thì Tới đích / lùi như thường (goalZone).
+    if (u.side === 'ta' && !charm && u.thap && Core.towersOpen && Core.towersOpen(S).length) {
+      const p = lighter(S, u, R, stops, plan, (x, y) => tileRisk(x, y, null, 0) < u.hp);
+      if (p) return p;
+    }
     let best = null, canHit = false;
     const consider = o => { if (o.type !== 'skill' || (o.parts.heal == null && o.parts.support == null)) canHit = true; if (!best || o.score > best.score) best = o; };
     for (const [x, y] of stops) {
@@ -402,6 +413,11 @@ Object.assign(Core, (() => {
   // reach → ô đích nếu u thuộc units. Không có (map thử, chương chỉ hạ địch / hạ boss) → null, khi đó Tới đích như Lao vào.
   function goalZone(S, u) {
     if (u.side !== 'ta' || !S.goal) return null;
+    // Thắp tháp (tuần 9 mục 2): người thắp → ô tháp chưa thắp; đồng đội → hộ tống, đứng trong bán kính 2 quanh tháp chưa thắp.
+    if (S.goal.win.some(c => c.type === 'light') && Core.towersOpen && Core.towersOpen(S).length) {
+      const T = Core.towersOpen(S);
+      return u.thap ? ([x, y]) => T.some(t => t.x === x && t.y === y) : ([x, y]) => T.some(t => dist(x, y, t.x, t.y) <= 2 && (x !== t.x || y !== t.y));
+    }
     const c = S.goal.win.find(c => c.type === 'area' || (c.type === 'reach' && (c.units || ['dang']).includes(u.tpl)));
     return c ? ([x, y]) => Core.inZone(S, c, x, y) : null;
   }
@@ -443,6 +459,16 @@ Object.assign(Core, (() => {
     return approach(S, u, data, u.stats.mov, goal) ? step(goal) : null;
   }
 
+  // Thắp tháp (tuần 9 mục 2): đang thắp dở → Thắp tiếp tại chỗ (dù nguy hiểm); không thì ô tháp chưa thắp tới được (trống, safe) tốn ít bước nhất
+  // (gồm ô đang đứng) → tới và Thắp.
+  // Không tới được tháp nào lượt này → null (Tới đích / Lao vào lo phần tiến về tháp, goalZone).
+  function lighter(S, u, R, stops, plan, safe) {
+    if (Core.canLight(S, u) && Core.channelOf(S, u)) return plan(u.x, u.y, { type: 'light', x: u.x, y: u.y });
+    const open = stops.filter(([x, y]) => { const t = Core.towerAt(S, x, y); return t && !t.lit && !(t.by === u.uid && t.last === S.turn) && safe(x, y); });
+    if (!open.length) return null;
+    const [x, y] = open.reduce((b, p) => R.cost.get(p[1] * S.w + p[0]) < R.cost.get(b[1] * S.w + b[0]) ? p : b);
+    return plan(x, y, { type: 'light', x, y });
+  }
   // Nói chuyện (tuần 9): ô dừng kề quân NPC chiêu mộ được (Core.talkTargets thử ở từng ô) → ô tốn ít bước nhất. Không có → null.
   function talker(S, u, data, R, stops, plan) {
     for (const [x, y] of stops) {
@@ -483,6 +509,7 @@ Object.assign(Core, (() => {
     if (a.type === 'open') return Core.openChest(S, u, a.x, a.y);
     if (a.type === 'escape') return Core.escape(S, u);
     if (a.type === 'talk') return Core.talk(S, u, a.x, a.y, data);   // chiêu mộ (tuần 9)
+    if (a.type === 'light') return Core.lightTower(S, u);              // Thắp tháp (tuần 9 mục 2)
     if (a.type === 'skill' && a.target == null) { const r = Core.useSkill(S, u, a.skill, a.tx, a.ty, data, ctx); return r.ok ? { ok: true, combat: r.combat, effects: r.effects, growth: Core.awardSkill(S, u, r, data, Core.growthRng(ctx)) } : r; }   // kỹ năng nhắm ô (Soi)
     const tg = S.units.find(o => o.uid === a.target);
     if (!tg || tg.hp <= 0) return { ok: false, error: 'mục tiêu không còn' };

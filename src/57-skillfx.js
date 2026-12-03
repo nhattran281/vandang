@@ -33,6 +33,7 @@ function skillFX(S, P, t) {
   if (bs) veHoa(S, t, bs, A, SG);
   veMoiTruong(S, P, t, A);
   quaiFX(S, P, t, A, SG);   // cơ chế quái (tuần 8 mục 3, 57-quai)
+  if (typeof thapFX === 'function') thapFX(S, P, t, A, SG);   // tháp đèn: lửa theo S.towers, tháp sáng, đom đóm khi thắp (tuần 9 mục 2, 57-thap)
   if (SKFX.light.alive) UNITS.torch.push(SKFX.light);
 }
 
@@ -57,7 +58,7 @@ function quanSang(S, P, t, cv) {
     }
     // Đom đóm vàng ấm luôn bay quanh Linh (chốt 02/12): THREE.Points (58-anhsang); quân đã đi thì dịu. Hắt sáng rất nhẹ xuống đất.
     if (look.fireflies) {
-      const k = done ? .55 : 1; domDomAdd(v, look.fireflies | 0, k);
+      const k = done ? .55 : 1; domDomAdd(v, (look.fireflies | 0) + (typeof thapFireflies === 'function' ? thapFireflies(S, P, u) : 0), k);   // + đom đóm khi thắp tháp (57-thap)
       const b = k * (.85 + .15 * Math.sin(t * 1.7 + v.seed));
       A.push(v.x, v.y + .11, v.z, 2.2, 2.2, 0, 0, .3 * b, .22 * b, .06 * b, .5, 2, 0, 0, 1);
     }

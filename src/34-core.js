@@ -69,6 +69,7 @@ const Core = (() => {
       if (!Array.isArray(m.lights)) fail(errs, 'lights phải là mảng [{ x, y, r, kind }]');
       else m.lights.forEach((l, i) => { if (!l || !(l.x >= 0 && l.x < w && l.y >= 0 && l.y < h)) fail(errs, `lights[${i}] nằm ngoài map`); else if (!(Number.isInteger(l.r) && l.r >= 0) || !['duoc', 'thap'].includes(l.kind)) fail(errs, `lights[${i}]: r là số nguyên ≥ 0, kind là duoc/thap`); });
     }
+    if (m.towers !== undefined && Core.validateTowers) Core.validateTowers(m.towers, m, data).forEach(e => fail(errs, e));   // tháp đèn cần thắp (tuần 9 mục 2, 35-thap)
     if (m.rules !== undefined && (typeof m.rules !== 'object' || (m.rules.fog !== undefined && !FOG_RULES.includes(m.rules.fog)))) fail(errs, `rules.fog phải là ${FOG_RULES.join('/')}`);
     return errs;
   }
@@ -247,6 +248,7 @@ const Core = (() => {
     // AI (38-ai.js): hành vi gắn theo đơn vị; home = ô xuất phát (cho Giữ vị trí). moRuong: mở được rương (đạo tặc, Mèo).
     u.ai = Object.assign({}, tpl.ai); u.home = [x, y];
     if (tpl.moRuong) u.moRuong = true;
+    if (tpl.thap) u.thap = true;           // thắp được tháp đèn (Linh, tuần 9 mục 2, 35-thap)
     if (tpl.light) u.light = tpl.light;     // đèn mang theo (đèn lồng của Đăng): bán kính, chỉ có tác dụng khi chương có sương (tuần 8 mục 4)
     if (tpl.vision) u.vision = tpl.vision;  // cộng tầm nhìn trong sương
     if (tpl.traits) u.traits = tpl.traits.map(x => Object.assign({}, x));   // cơ chế riêng của quái (chạy thật từ tuần 8 mục 3, 35-status)
@@ -279,6 +281,7 @@ const Core = (() => {
         else { const u = makeUnit(id, data, SIDES[c], x, y, uid++, { lv }); if (e && e.ai) Object.assign(u.ai, e.ai); S.units.push(u); }
       }
     }
+    if (Core.initTowers) Core.initTowers(S, m);   // tháp đèn cần thắp (tuần 9 mục 2, 35-thap)
     if (Core.monsterInit) Core.monsterInit(S, data);   // cơ chế quái (tuần 8 mục 3, 35-status): tiếp sức + Ma da lặn
     return S;
   }
@@ -431,9 +434,10 @@ const Core = (() => {
   //   boss    { tpl? }          hạ hết địch có boss: true (hoặc mẫu tpl)
   //   area    { rect | tiles }  mọi quân ta còn trên bàn cờ đều đứng trong vùng. rect = [x0,y0,x1,y1] (gồm cả hai mép)
   //   survive { turns }         giữ sống tới hết lượt turns (thắng khi sang lượt turns + 1)
+  //   light   { count? }        thắp sáng count tháp đèn (mặc định: mọi tháp khai báo ở towers) — tuần 9 mục 2, 35-thap
   // Thua thêm: turns { turns } (quá lượt turns chưa thắng) · protect { tpl } (quân tpl ngã).
   // reach / area: lượt ta chỉ tính quân đã xong hành động (u.done) — đứng tạm ở menu, còn Hoàn tác được thì chưa tính.
-  const WIN_TYPES = ['rout', 'reach', 'boss', 'area', 'survive'], LOSE_TYPES = ['lord', 'turns', 'protect'];
+  const WIN_TYPES = ['rout', 'reach', 'boss', 'area', 'survive', 'light'], LOSE_TYPES = ['lord', 'turns', 'protect'];
   const lordOf = u => u.side === 'ta' && !!(Core.isLord && Core.isLord(u));
   // Chuẩn hóa win/lose của chương: chuỗi 'rout' | { type } | mảng → { win: [...], lose: [...] }.
   function normalizeGoal(win, lose) {
@@ -459,6 +463,7 @@ const Core = (() => {
       }
       case 'area': { const ta = live.filter(u => u.side === 'ta'); return ta.length > 0 && ta.every(u => settled(S, u) && inZone(S, c, u.x, u.y)); }
       case 'survive': return S.turn > c.turns;
+      case 'light': { const T = S.towers || []; return T.length > 0 && T.filter(t => t.lit).length >= (c.count || T.length); }
     }
     return false;
   }
@@ -497,6 +502,11 @@ const Core = (() => {
         else if (!(c.tiles || m.exits || []).length) fail(errs, `${where}: area cần rect, tiles hoặc exits`);
       }
       if (c.type === 'survive' && !(Number.isInteger(c.turns) && c.turns > 0)) fail(errs, `${where}: survive.turns phải là số nguyên > 0`);
+      if (c.type === 'light') {
+        const n = m.towers && Core.towerCount ? Core.towerCount(m) : 0;
+        if (!n) fail(errs, `${where}: light cần towers (tháp đèn chưa thắp) trên map / chương`);
+        else if (c.count !== undefined && !(Number.isInteger(c.count) && c.count >= 1 && c.count <= n)) fail(errs, `${where}: light.count phải là 1–${n}`);
+      }
     }
     for (const c of G.lose) {
       if (!LOSE_TYPES.includes(c.type)) { fail(errs, `${where}: điều kiện thua lạ '${c.type}' (${LOSE_TYPES.join('/')})`); continue; }

@@ -195,7 +195,7 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
       // Hết chiến dịch (tuần 10 mục 3b-2): cutscene rước đèn → xem ~3 s rồi chạm Bỏ qua → màn Hết chiến dịch có nút Màn chính.
       const se = await until(s => s.cs || s.ending || !s.done, 'chờ cutscene kết', 20);
       if (se && se.cs) { M.cutscene = true; await sleep(3000); await tapBtn('bo_cs'); const e = await until(s => s.ending, 'chờ màn Hết chiến dịch', 20); M.ending = e && e.ending; await sleep(500); await page.screenshot({ path: path.join(OUT, `bot-${ch}-het-chien-dich.png`) }); if (!await btn('manchinh')) D('màn Hết chiến dịch thiếu nút Màn chính'); }
-      if (wins() >= CHAPTERS) { if (!s.done && await tapBtn('chuongsau', false)) { await sleep(1500); await page.waitForFunction(() => window.__vd && window.__vd.G.play, null, { timeout: 60000 }).catch(() => {}); await sleep(800); if ((await state()).rest) await doRest(); } break; }   // lần nghỉ sau chương cuối của lượt chạy
+      if (wins() >= CHAPTERS) { if (!ONLY && !s.done && await tapBtn('chuongsau', false)) { await sleep(1500); await page.waitForFunction(() => window.__vd && window.__vd.G.play, null, { timeout: 60000 }).catch(() => {}); await sleep(800); if ((await state()).rest) await doRest(); } break; }   // lần nghỉ sau chương cuối của lượt chạy
       await tapBtn('chuongsau'); }
     else { if (++retries > MAX_RETRY) break; if (ONLY) { await page.goto(URL + '&r=' + retries); await page.reload(); } else await tapBtn('choilai'); }
     await sleep(1500);

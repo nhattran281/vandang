@@ -7,7 +7,9 @@
 //     convoy: [id món đồ quân ta lấy từ rương], record: [{ chapter, turns, chests, kept, villages }],
 //     story?: ['<chương>:thap:x,y' | '<chương>:promote:<tpl>:<class>' | '<chương>:<mốc của chương>'] — mốc cốt truyện trong trận (tuần 9 mục 2: thắp tháp, Linh thăng Đèn Thiêng;
 //       tuần 10 mục 1: chapters.json → story khi thắng chương, vd 'ch6:linh_bi_bat'), more?: id chương còn tiếp (hết chương có sẵn, cốt truyện chưa hết),
-//     money?: quan tiền (tuần 9 mục 3, GDD 5.5; thiếu = 0 — bản lưu cũ) }
+//     money?: quan tiền (tuần 9 mục 3, GDD 5.5; thiếu = 0 — bản lưu cũ),
+//     rest?: id lần Nghỉ chân đang chờ (tuần 10 mục 4, data/nghi_chan.json; xoá khi Lên đường),
+//     talks?: ['<rest>/<cuộc>'] đã nghe · lore?: [id thẻ Sổ tay] đã đọc (thiếu = rỗng — bản lưu cũ) }
 //   party[].items?: túi vật phẩm dùng trong trận [id] (≤ items.bagMax; thiếu = rỗng). record[].money?: quan tiền nhận ở chương đó (rương + thưởng).
 //   Quan tiền: rương { tien: N } (đồ quân ta còn giữ cuối trận) + thưởng chương (chapters.json → reward { tien, items? }) cộng ở finishChapter;
 //   mua / bán (Save.buy / Save.sell, bán = giá × items.sellRate) ở cửa hàng (items.json → shops; màn Nghỉ chân tuần 10).
@@ -140,7 +142,7 @@ const Save = (() => {
   function newCampaign(data, opts) {
     opts = opts || {};
     const mode = MODES.includes(opts.mode) ? opts.mode : 'casual';
-    return { v: VERSION, kind: 'campaign', mode, seed: (opts.seed != null ? opts.seed : 1) >>> 0, chapter: 0, done: false, party: [], convoy: [], record: [], money: 0 };
+    return { v: VERSION, kind: 'campaign', mode, seed: (opts.seed != null ? opts.seed : 1) >>> 0, chapter: 0, done: false, party: [], convoy: [], record: [], money: 0, talks: [], lore: [] };
   }
   const chapterOf = (C, data) => chapters(data)[C.chapter] || null;
   const lanterns = C => (C.record || []).reduce((a, r) => a + (r.kept | 0) + (r.villages | 0), 0);
@@ -253,6 +255,8 @@ const Save = (() => {
     // Mốc cốt truyện của chương (tuần 10 mục 1, chapters.json → story; vd Ch.6 'linh_bi_bat' cho Ch.7 dùng): ghi khi thắng chương.
     if (ch && ch.story && ch.story.length) N.story = (N.story || C.story || []).concat(ch.story.map(k => ch.id + ':' + k));
     N.chapter = C.chapter + 1; N.done = N.chapter >= chapters(data).length;
+    // Nghỉ chân sau chương (tuần 10 mục 4, GDD 9.3): còn chương kế thì hẹn lần nghỉ ghi trong data/nghi_chan.json → màn Nghỉ chân trước Màn chương.
+    { const r = !N.done && ch && restAfter(ch.id, data); if (r) N.rest = r.id; else delete N.rest; }
     // Chương đang làm dở trong lộ trình (chapters.json → more, vd 'ch7'): hết chương có sẵn nhưng cốt truyện CHƯA hết → "Còn tiếp", không phải "Hết chiến dịch".
     if (N.done && data.chapters && data.chapters.more) N.more = data.chapters.more; else delete N.more;
     return N;
@@ -281,12 +285,128 @@ const Save = (() => {
       (c.steps || []).forEach((s, i) => {
         const q = `${p}.steps[${i}]`;
         if (!(s.t >= t0 && s.t <= c.dur)) errs.push(q + ': t phải tăng dần, trong [0, dur]'); t0 = s.t;
-        if (s.cam != null && !(inMap(s.cam) && s.cam[2] >= .5 && s.cam[2] <= 4)) errs.push(q + ': cam [cột, hàng, zoom 0,5–4]');
+        const near = a => Array.isArray(a) && Math.abs(a[0]) <= 6 && Math.abs(a[1]) <= 8;   // rel: lệch so với ô tháp (khoảnh khắc thắp tháp, tuần 10 mục 4)
+        if (s.cam != null && !((c.rel ? near : inMap)(s.cam) && s.cam[2] >= .5 && s.cam[2] <= 4)) errs.push(q + ': cam [cột, hàng, zoom 0,5–4]');
         if (s.who != null && !U[s.who]) errs.push(q + ': who lạ ' + s.who);
         if (s.act != null && !CUT_ACTS.test(s.act)) errs.push(q + ': act lạ ' + s.act);
         if (s.act && /^(walk|face)/.test(s.act) && !s.who) errs.push(q + ': walk / face cần who');
         if (s.line != null) for (const L in I) { const v = I[L]['cut.' + id + '.' + s.line]; if (typeof v !== 'string' || !v) errs.push(`${q}: thiếu câu ${L} cut.${id}.${s.line}`); else if (v.length > 140) errs.push(`${q}: câu ${L} dài quá 140 ký tự`); }
       });
+    }
+    return errs;
+  }
+
+  // ----- Nghỉ chân (GDD 9.3, tuần 10 mục 4; data/nghi_chan.json) -----
+  // Luồng: Kết quả → Chương sau → Nghỉ chân → Màn chương. finishChapter hẹn C.rest; leaveRest (nút Lên đường) xoá. Không gọi RNG.
+  const REST_KINDS = ['lua_trai', 'cho', 'lang'];
+  const TALK_LINES = 6;
+  const restData = data => data.nghi_chan || { rests: [], scenes: {}, cards: {} };
+  const restById = (id, data) => (restData(data).rests || []).find(r => r.id === id) || null;
+  const restAfter = (chId, data) => (restData(data).rests || []).find(r => r.after === chId) || null;
+  const restOf = (C, data) => (C && C.rest && !C.done ? restById(C.rest, data) : null);   // id lạ (dữ liệu đổi) → coi như không nghỉ
+  const talkMax = data => restData(data).talkMax || 2;
+  function leaveRest(C) { const N = clone(C); delete N.rest; return N; }
+  // Đội ở lần nghỉ r: bản ghi đội hình + away (vắng mặt theo cốt truyện, vd Linh sau Ch.6) / dead.
+  const restParty = (C, r) => C.party.map(m => ({ m, tpl: m.tpl, dead: dead(m), away: ((r && r.away) || []).includes(m.tpl) }));
+  const present = (C, r, tpl) => restParty(C, r).some(p => p.tpl === tpl && !p.dead && !p.away);
+  // Cuộc trò chuyện của lần nghỉ đang chờ: [{ id, kind: 'talk' | 'tale', who, lines: [{ who }], key (tiền tố i18n), seen, ok, why: null | 'who' | 'limit' }].
+  // 'who' = có người cần mà đã mất / vắng (không liệt kê trên màn); 'limit' = đã nghe đủ talkMax cuộc (nghe lại cuộc cũ thì được).
+  function talkList(C, data) {
+    const r = restOf(C, data); if (!r) return [];
+    const seen = C.talks || [], has = id => seen.includes(r.id + '/' + id), used = (r.talks || []).filter(t => has(t.id)).length, out = [];
+    for (const t of r.talks || []) {
+      const who = (t.need || t.who).every(w => present(C, r, w)), s = has(t.id), why = !who ? 'who' : !s && used >= talkMax(data) ? 'limit' : null;
+      out.push({ id: t.id, kind: 'talk', who: t.who.slice(), lines: t.lines, key: `nghi.${r.id}.talk.${t.id}`, seen: s, ok: !why, why });
+    }
+    if (r.tale) {
+      const who = present(C, r, 'cuoi');
+      out.push({ id: 'tale', kind: 'tale', who: ['cuoi'], lines: r.tale.lines, key: `nghi.${r.id}.tale`, seen: has('tale'), ok: who, why: who ? null : 'who' });
+    }
+    return out;
+  }
+  function hearTalk(C, id, data) {
+    const t = talkList(C, data).find(x => x.id === id);
+    if (!t) return { ok: false, code: 'none', error: `không có cuộc trò chuyện '${id}'` };
+    if (!t.ok) return { ok: false, code: t.why, error: `${id}: không nghe được (${t.why})` };
+    const N = clone(C); N.talks = N.talks || []; const k = C.rest + '/' + id; if (!N.talks.includes(k)) N.talks.push(k);
+    return { ok: true, C: N, talk: t };
+  }
+  // Sổ tay dân gian: thẻ đã mở = lore của mọi lần nghỉ sau chương đã thắng (gồm lần đang nghỉ). seen = đã đọc (C.lore).
+  function loreList(C, data) {
+    const done = new Set((C.record || []).map(r => r.chapter)), cards = restData(data).cards || {}, out = [];
+    for (const r of restData(data).rests || []) if (done.has(r.after) || r.id === C.rest) for (const id of r.lore || []) if (cards[id] && !out.some(o => o.id === id)) out.push({ id, kind: cards[id].kind, seen: (C.lore || []).includes(id) });
+    return out;
+  }
+  function readLore(C, id, data) {
+    if (!loreList(C, data).some(o => o.id === id)) return { ok: false, code: 'none', error: `chưa mở thẻ '${id}'` };
+    const N = clone(C); N.lore = N.lore || []; if (!N.lore.includes(id)) N.lore.push(id);
+    return { ok: true, C: N };
+  }
+  // Cảnh TẠM của lần nghỉ (dùng lại bàn cờ có sẵn; cảnh 3D riêng làm tuần 11): trạng thái chỉ để vẽ — đội còn sống và có mặt ngồi ở chỗ của cảnh,
+  // thêm dân làng; không địch, không rương, không luật.
+  function restScene(C, data) {
+    const r = restOf(C, data); if (!r) return null;
+    const sc = restData(data).scenes[r.scene], S = Core.loadMap(data.maps[sc.map], data);
+    S.units = []; S.chests = []; S.rules = {}; S.mode = C.mode; delete S.towers; delete S.reinforce; delete S.recruit;
+    let uid = 1;
+    for (const p of restParty(C, r)) {
+      const at = sc.sit[p.tpl]; if (p.dead || p.away || !at) continue;
+      const u = Core.makeUnit(p.tpl, data, 'ta', at[0], at[1], uid++); applyMember(u, p.m, data); u.done = false; S.units.push(u);
+    }
+    for (const at of sc.villagers || []) S.units.push(Core.makeUnit('dan_lang', data, 'npc', at[0], at[1], uid++));
+    return S;
+  }
+  // Công cụ chụp / thử (#nghi=chN): chiến dịch mới đi thẳng tới lần nghỉ sau chương chId (mỗi chương trước đó "thắng ngay" bằng trận mới dựng).
+  function skipTo(C, chId, data) {
+    const L = chapters(data), end = L.findIndex(c => c.id === chId); if (end < 0) return null;
+    let N = C;
+    while (N.chapter <= end) { const r = startChapter(N, data); let S = r.S; for (let i = 1; r.chapter.rounds && i < r.chapter.rounds.length; i++) S = nextRound(N, S, data) || S; N = finishChapter(N, S, data); }
+    return N;
+  }
+  // Kiểm tra data/nghi_chan.json. Trả về mảng lỗi.
+  function validateRests(data) {
+    const errs = [], D = restData(data), U = data.units.templates, I = data.i18n || {}, chs = new Set(chapters(data).map(c => c.id)), ids = new Set(), after = new Set();
+    const text = (key, max) => { for (const l in I) { const v = I[l][key]; if (typeof v !== 'string' || !v) errs.push(`i18n ${l} thiếu '${key}'`); else if (v.length > max) errs.push(`i18n ${l} '${key}' dài quá ${max} ký tự`); } };
+    const inMap = (m, a) => { const t = data.maps[m] && data.maps[m].terrain; return !!(t && Array.isArray(a) && t[a[1]] && t[a[1]][a[0]]); };
+    const lines = (L, key, p) => {
+      if (!Array.isArray(L) || !L.length || L.length > TALK_LINES) return errs.push(`${p}: lines 1–${TALK_LINES} câu`);
+      L.forEach((l, i) => { if (!l || (l.who != null && !U[l.who])) errs.push(`${p}.lines[${i}]: who lạ`); text(`${key}.${i}`, LINE_MAX); });
+    };
+    for (const k in D.scenes || {}) {
+      const sc = D.scenes[k], p = 'scenes.' + k;
+      if (!data.maps[sc.map]) { errs.push(`${p}: không có map '${sc.map}'`); continue; }
+      const S = Core.loadMap(data.maps[sc.map], data), used = new Set();
+      if (!inMap(sc.map, sc.fire || sc.center)) errs.push(`${p}: thiếu fire / center trong map`);
+      if (sc.fire) used.add(sc.fire.join());
+      for (const [who, at] of Object.entries(sc.sit || {}).concat((sc.villagers || []).map(a => ['dan_lang', a]))) {
+        if (!U[who]) errs.push(`${p}.sit: mẫu lạ ${who}`);
+        else if (!inMap(sc.map, at) || Core.moveCost(S, at[0], at[1], U[who].moveType || 'bo', data) === null) errs.push(`${p}: chỗ ngồi ${who} ${at} không đứng được`);
+        else if (used.has(at.join())) errs.push(`${p}: chỗ ngồi trùng ${at}`); else used.add(at.join());
+      }
+    }
+    for (const id in D.cards || {}) { const c = D.cards[id]; if (c.tpl && !U[c.tpl]) errs.push(`cards.${id}: mẫu lạ ${c.tpl}`); text(`lore.${id}.title`, 40); text(`lore.${id}.text`, 220); text('nghi.lore.kind.' + c.kind, 20); }
+    for (const r of D.rests || []) {
+      const p = 'rests.' + r.id;
+      if (!r.id || ids.has(r.id)) errs.push(`${p}: thiếu id / trùng id`); ids.add(r.id);
+      if (!chs.has(r.after) || after.has(r.after)) errs.push(`${p}: after phải là id chương, mỗi chương một lần nghỉ`); after.add(r.after);
+      if (!REST_KINDS.includes(r.kind)) errs.push(`${p}: kind lạ '${r.kind}' (${REST_KINDS.join('/')})`);
+      const sc = (D.scenes || {})[r.scene]; if (!sc) errs.push(`${p}: scene lạ '${r.scene}'`);
+      if (!(data.cutscenes && data.cutscenes[r.cutscene])) errs.push(`${p}: cutscene lạ '${r.cutscene}'`);
+      text(`nghi.${r.id}.title`, 40);
+      if (r.shop != null && !shopOf(r.shop, data)) errs.push(`${p}: shop lạ '${r.shop}'`);
+      if (r.kind !== 'lua_trai' && !r.shop) errs.push(`${p}: ${r.kind} cần shop`);
+      if (r.kind === 'lua_trai' && r.shop) errs.push(`${p}: lửa trại không có shop`);
+      for (const c of r.lore || []) if (!(D.cards || {})[c]) errs.push(`${p}: thẻ lạ '${c}'`);
+      for (const w of r.away || []) if (!U[w]) errs.push(`${p}.away: mẫu lạ ${w}`);
+      const tid = new Set(['tale']);
+      for (const t of r.talks || []) {
+        const q = `${p}.talks.${t.id}`;
+        if (!t.id || tid.has(t.id)) errs.push(`${q}: thiếu id / trùng id`); tid.add(t.id);
+        if (!(Array.isArray(t.who) && t.who.length === 2 && t.who.every(w => U[w]))) errs.push(`${q}: who phải là cặp 2 mẫu`);
+        for (const w of t.need || []) if (!U[w]) errs.push(`${q}.need: mẫu lạ ${w}`);
+        lines(t.lines, `nghi.${r.id}.talk.${t.id}`, q);
+      }
+      if (r.tale) lines(r.tale.lines, `nghi.${r.id}.tale`, p + '.tale');
     }
     return errs;
   }
@@ -450,6 +570,8 @@ const Save = (() => {
     if (C.story !== undefined && !(Array.isArray(C.story) && C.story.every(k => typeof k === 'string'))) return 'story phải là mảng chuỗi';   // [dev] tuần 9 mục 2
     if (C.more !== undefined && typeof C.more !== 'string') return 'more phải là id chương';   // [dev] tuần 10 mục 1: "còn tiếp"
     if (C.money !== undefined && !(Number.isInteger(C.money) && C.money >= 0)) return 'money phải là số nguyên ≥ 0';   // [dev] tuần 9 mục 3
+    for (const k of ['talks', 'lore']) if (C[k] !== undefined && !(Array.isArray(C[k]) && C[k].every(x => typeof x === 'string'))) return k + ' phải là mảng chuỗi';   // [dev] tuần 10 mục 4
+    if (C.rest !== undefined && typeof C.rest !== 'string') return 'rest phải là id lần nghỉ chân';   // [dev]
     if (C.chapter > chapters(data).length) return 'chương không tồn tại';   // [dev] lỗi dữ liệu cho người làm game, không hiện cho người chơi
     for (const m of C.party) {
       if (!m || !data.units.templates[m.tpl] || !m.stats || !Array.isArray(m.inventory)) return 'bản ghi đội hình không hợp lệ';   // [dev] lỗi dữ liệu cho người làm game, không hiện cho người chơi
@@ -478,6 +600,7 @@ const Save = (() => {
     try {
       const C = clone(env.campaign);
       if (C.money === undefined) C.money = 0;   // bản lưu cũ (trước tuần 9 mục 3) thiếu quan tiền
+      if (C.talks === undefined) C.talks = []; if (C.lore === undefined) C.lore = [];   // bản lưu cũ (trước tuần 10 mục 4)
       if (C.done) return { ok: true, C, done: true };
       if (env.kind === 'suspend') {
         const S = unpackBattle(env.battle);
@@ -524,5 +647,5 @@ const Save = (() => {
     };
   }
 
-  return { campaignStats, validateCutscenes, roundOf, roundCount, outroOf, nextRound, shopList, buy, sell, give, stash, sellPrice, promotable, promote, VERSION, KEYS, MODES, RULES, HINT_KEYS, validateCampaign, validateChapters: validateCampaign, chapterMap, chapters, newCampaign, chapterOf, chapterSeed, lanterns, memberOf, applyMember, startChapter, finishChapter, packBattle, unpackBattle, parse, begin, envChapter, envSuspend, memory, local, store };
+  return { REST_KINDS, validateRests, restById, restAfter, restOf, restParty, leaveRest, talkList, talkMax, hearTalk, loreList, readLore, restScene, skipTo, campaignStats, validateCutscenes, roundOf, roundCount, outroOf, nextRound, shopList, buy, sell, give, stash, sellPrice, promotable, promote, VERSION, KEYS, MODES, RULES, HINT_KEYS, validateCampaign, validateChapters: validateCampaign, chapterMap, chapters, newCampaign, chapterOf, chapterSeed, lanterns, memberOf, applyMember, startChapter, finishChapter, packBattle, unpackBattle, parse, begin, envChapter, envSuspend, memory, local, store };
 })();

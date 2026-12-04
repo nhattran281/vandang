@@ -5,20 +5,29 @@
 //   act: procession (đèn của dân đi từ bến / thềm Nam lên vây quanh tháp) · sparks (mỗi đèn gửi một đốm lửa lên đỉnh tháp) ·
 //        flare (tháp bùng sáng, dùng thapBurst của 57-thap) · rise (đốm lửa bay lên trời, khép cảnh) · walk:x,y · face:x,y (của who).
 //   Câu thoại: bước có line → HUD hiện hộp hội thoại (who null = lời kể) tới câu sau / tối đa 4 giây.
-// Hết cutscene (hoặc Bỏ qua) → G.ending = số liệu màn Hết chiến dịch (Save.campaignStats).
+// Ba kiểu dùng (tuần 10 mục 4):
+//   · kết game (mặc định): hết cutscene / Bỏ qua → G.ending = số liệu màn Hết chiến dịch (Save.campaignStats).
+//   · mở lần Nghỉ chân (opt.onEnd): nhân vật ngồi ở chỗ của cảnh (keep), câu của người đã mất / vắng bị bỏ (opt.mute); xong gọi onEnd.
+//   · khoảnh khắc thắp tháp (opt.moment = P.cut; kịch bản rel: cam lệch so với ô tháp): đồng hồ là P.cut.t của logic (cutSync);
+//     Bỏ qua = Play.skipCut; không ẩn quân, không đổi gì trong trận.
 const CUTV = { GS: typeof gsap !== 'undefined' ? gsap : null };
 
-function cutStart(id) {
-  const def = DATA.cutscenes && DATA.cutscenes[id], S = G.map;
-  if (!def || !CUTV.GS) { cutEnd(); return; }
-  const w = (c, r) => tileWorld(S, c, r), first = def.steps.find(s => s.cam) || { cam: [S.w / 2, S.h / 2, 1] }, c0 = w(first.cam[0], first.cam[1]);
+function cutStart(id, opt) {
+  const o = opt || {}, def = DATA.cutscenes && DATA.cutscenes[id], S = G.map;
+  if (G.cs && G.cs.tl) G.cs.tl.kill();
+  G.cs = null;
+  if (!def || !CUTV.GS) { if (o.onEnd) o.onEnd(); else if (!o.moment) cutEnd(); return; }
+  const a0 = def.rel ? (o.anchor || [0, 0]) : [0, 0];
+  const w = (c, r) => tileWorld(S, c, r), cw = cam => w(Math.max(0, Math.min(S.w - 1, a0[0] + cam[0])), Math.max(0, Math.min(S.h - 1, a0[1] + cam[1])));
+  const first = def.steps.find(s => s.cam) || { cam: def.rel ? [0, 0, 1] : [S.w / 2, S.h / 2, 1] }, c0 = cw(first.cam);
   const st = { cx: c0.x, cz: c0.z, zoom: first.cam[2], proc: 0, sp: 0, fl: 0, rise: 0, P: {} };
+  if (o.moment) Object.assign(st, { cx: CAM.x, cz: CAM.z, zoom: CAM.zoom });   // trong trận: lia từ camera đang đứng, không nhảy cảnh
   for (const tpl in def.pose || {}) { const p = w(def.pose[tpl][0], def.pose[tpl][1]); st.P[tpl] = { x: p.x, z: p.z, yaw: PI, mv: 0 }; }
   const tl = CUTV.GS.timeline({ paused: true }), steps = def.steps, dur = def.dur;
   steps.forEach((s, i) => {
     if (s.cam) {
-      const nx = steps.slice(i + 1).find(o => o.cam), d = Math.max(.3, Math.min(1.8, (nx ? nx.t : dur) - s.t)), p = w(s.cam[0], s.cam[1]);
-      tl.to(st, { cx: p.x, cz: p.z, zoom: s.cam[2], duration: i ? d : .01, ease: 'sine.inOut' }, s.t);
+      const nx = steps.slice(i + 1).find(q => q.cam), d = Math.max(.3, Math.min(1.8, (nx ? nx.t : dur) - s.t)), p = cw(s.cam);
+      tl.to(st, { cx: p.x, cz: p.z, zoom: s.cam[2], duration: i ? d : o.moment ? .6 : .01, ease: 'sine.inOut' }, s.t);
     }
     const a = s.act || '';
     if (a === 'procession') { const e = steps.find(o => o.act === 'sparks'); tl.to(st, { proc: 1, duration: Math.max(1, (e ? e.t : s.t + 6) - s.t), ease: 'none' }, s.t); }
@@ -35,24 +44,36 @@ function cutStart(id) {
   // vị trí sau cùng ở trên chỉ để tính hướng bước sau; trả lại vị trí đầu cho Timeline tua từ 0
   for (const tpl in def.pose || {}) { const p = w(def.pose[tpl][0], def.pose[tpl][1]); Object.assign(st.P[tpl], { x: p.x, z: p.z, yaw: PI, mv: 0 }); }
   tl.render(0, false, true);
-  G.cs = { id, def, t: 0, dur, st, tl, lan: cutLanterns(S, def) };
+  G.cs = { id, def, t: 0, dur, st, tl, lan: cutLanterns(S, def), moment: o.moment || null, onEnd: o.onEnd || null, keep: !!(o.onEnd || o.moment), mute: o.mute || null };
   G.sel = null; camReset && camReset();
 }
 function cutStep(dt) {
-  const cs = G.cs; if (!cs) return;
+  const cs = G.cs; if (!cs || cs.moment) return;   // khoảnh khắc trong trận: cutSync tua theo P.cut.t
   cs.t = Math.min(cs.dur, cs.t + dt); cs.tl.totalTime(cs.t);
   if (cs.t >= cs.dur) cutEnd();
 }
-function cutSkip() { if (!G.cs) return false; cutEnd(); return true; }
+// Khoảnh khắc tháp sáng (gọi mỗi bước sau Play.advance): P.cut xuất hiện → dựng cutscene theo P.cut.id (id lạ dùng 'thap'); mất → dọn.
+function cutSync(P) {
+  const q = P && P.cut;
+  if (G.cs && G.cs.moment && G.cs.moment !== q) cutEnd();
+  if (!q) return;
+  if (!G.cs) cutStart(DATA.cutscenes && DATA.cutscenes[q.id] ? q.id : 'thap', { moment: q, anchor: [q.x, q.y] });
+  const cs = G.cs; if (!cs) return;
+  cs.t = Math.max(0, Math.min(cs.dur, q.t)); cs.tl.totalTime(cs.t);
+}
+function cutSkip() { if (!G.cs) return false; if (G.cs.moment) Play.skipCut(G.play); cutEnd(); return true; }
 function cutEnd() {
-  if (G.cs && G.cs.tl) G.cs.tl.kill();
-  G.cs = null; G.csDone = true;
+  const cs = G.cs; if (cs && cs.tl) cs.tl.kill();
+  G.cs = null;
+  if (cs && cs.moment) return;
+  if (cs && cs.onEnd) { cs.onEnd(); return; }
+  G.csDone = true;
   G.ending = G.campaign ? Save.campaignStats(G.campaign) : { lanterns: 0, turns: 0, chapters: 0, alive: 0, total: 0, lost: [], money: 0 };
 }
 // Câu đang hiện: bước có line gần nhất đã tới, còn hiện tới câu sau hoặc tối đa 4 giây.
 function cutLine() {
   const cs = G.cs; if (!cs) return null;
-  let cur = null; for (const s of cs.def.steps) { if (s.t > cs.t) break; if (s.line != null) cur = s; }
+  let cur = null; for (const s of cs.def.steps) { if (s.t > cs.t) break; if (s.line != null) cur = cs.mute && cs.mute.has(s.who) ? null : s; }
   if (!cur || cs.t - cur.t > 4) return null;
   return { who: cur.who, text: T('cut.' + cs.id + '.' + cur.line) };
 }
@@ -60,8 +81,8 @@ function cutLine() {
 function cutCamera() { const st = G.cs.st; CAM.man = false; CAM.x = CAM.sx = CAM.fx = st.cx; CAM.z = CAM.sz = CAM.fz = st.cz; CAM.zoom = st.zoom; }
 // Vị trí vẽ của quân trong cutscene: quân không phải phe ta ẩn đi (Ngư tinh đã lặn — outro); nhân vật có pose đi theo Timeline.
 function cutPose(u) {
-  const cs = G.cs; if (!cs) return null;
-  if (u.side !== 'ta') return { hide: true };
+  const cs = G.cs; if (!cs || cs.moment) return null;
+  if (u.side !== 'ta' && !cs.keep) return { hide: true };
   const Q = cs.st.P[u.tpl]; if (!Q) return null;
   const tt = worldTile(G.map, Q.x, Q.z), y = Core.inside(G.map, tt.x, tt.y) ? standY(G.map, tt.x, tt.y) : 0;
   return { x: Q.x, z: Q.z, y, yaw: Q.yaw, mv: Q.mv };

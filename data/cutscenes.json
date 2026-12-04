@@ -1,5 +1,5 @@
 {
-  "_doc": "Cutscene (hoạt cảnh diễn, GDD 9.3; tuần 10 mục 3b-2). Mỗi cutscene: dur (giây), pose (vị trí đầu của nhân vật theo mẫu: [cột, hàng]), procession (đèn của dân: from = ô xuất phát, via = ô đi qua (chọn ô gần nhất), to = ô tháp), steps = [{ t, cam: [cột, hàng, zoom (1 = cả bàn cờ)], who: mẫu | null (lời kể), act, line }]. act: procession · sparks · flare · rise · walk:x,y · face:x,y · null. line = số thứ tự câu → i18n cut.<id>.<line>. Phát bằng GSAP Timeline theo đồng hồ game (src/58-cut.js), Bỏ qua được; không có logic trận. Kịch bản ruoc_den: nháp do ChatGPT viết theo đề bài của Claude (04/12), đã chỉnh lời xưng hô.",
+  "_doc": "Cutscene (hoạt cảnh diễn, GDD 9.3; tuần 10 mục 3b-2). Mỗi cutscene: dur (giây), pose (vị trí đầu của nhân vật theo mẫu: [cột, hàng]), procession (đèn của dân: from = ô xuất phát, via = ô đi qua (chọn ô gần nhất), to = ô tháp), steps = [{ t, cam: [cột, hàng, zoom (1 = cả bàn cờ)], who: mẫu | null (lời kể), act, line }]. act: procession · sparks · flare · rise · walk:x,y · face:x,y · null. line = số thứ tự câu → i18n cut.<id>.<line>. Phát bằng GSAP Timeline theo đồng hồ game (src/58-cut.js), Bỏ qua được; không có logic trận. rel: true = khoảnh khắc trong trận (thắp tháp): cam là [lệch cột, lệch hàng, zoom] so với ô tháp, thời lượng = dur (36-play đọc), Bỏ qua = Play.skipCut. nghi_ch*: cảnh mở mỗi lần Nghỉ chân (chữ tạm). Kịch bản ruoc_den: nháp do ChatGPT viết theo đề bài của Claude (04/12), đã chỉnh lời xưng hô.",
   "ruoc_den": {
     "dur": 20,
     "pose": { "linh": [5, 9], "dang": [5, 10], "cuoi": [6, 10] },
@@ -16,6 +16,34 @@
       { "t": 14.8, "cam": [5, 11, 2.2], "who": "dang", "act": "walk:5,12", "line": null },
       { "t": 15.3, "cam": null, "who": "linh", "act": "walk:4,12", "line": null },
       { "t": 16.5, "cam": [5, 9, 1.3], "who": null, "act": "rise", "line": 3 }
+    ]
+  },
+  "nghi_ch1": {"dur": 7.2, "steps": [{"t": 0.0, "cam": [6, 14, 1.5], "who": null, "act": null, "line": 0}, {"t": 3.2, "cam": [6, 13, 2.3], "who": "dang", "act": null, "line": 1}]},
+  "nghi_ch2": {"dur": 7.2, "steps": [{"t": 0.0, "cam": [6, 14, 1.5], "who": null, "act": null, "line": 0}, {"t": 3.2, "cam": [6, 13, 2.3], "who": "cuoi", "act": null, "line": 1}]},
+  "nghi_ch3": {"dur": 7.2, "steps": [{"t": 0.0, "cam": [6, 14, 1.5], "who": null, "act": null, "line": 0}, {"t": 3.2, "cam": [6, 13, 2.3], "who": "hung_no", "act": null, "line": 1}]},
+  "nghi_ch4": {
+    "dur": 7.2,
+    "steps": [{"t": 0.0, "cam": [6, 13, 1.5], "who": null, "act": null, "line": 0}, {"t": 3.2, "cam": [6, 12, 2.3], "who": "su_khong", "act": null, "line": 1}]
+  },
+  "nghi_ch5": {"dur": 7.2, "steps": [{"t": 0.0, "cam": [8, 15, 1.5], "who": null, "act": null, "line": 0}, {"t": 3.2, "cam": [8, 14, 2.3], "who": "linh", "act": null, "line": 1}]},
+  "nghi_ch6": {"dur": 7.2, "steps": [{"t": 0.0, "cam": [6, 14, 1.5], "who": null, "act": null, "line": 0}, {"t": 3.2, "cam": [6, 13, 2.3], "who": "dang", "act": null, "line": 1}]},
+  "nghi_ch7": {"dur": 7.2, "steps": [{"t": 0.0, "cam": [6, 13, 1.5], "who": null, "act": null, "line": 0}, {"t": 3.2, "cam": [6, 12, 2.3], "who": "linh", "act": null, "line": 1}]},
+  "thap": {
+    "dur": 5,
+    "rel": true,
+    "steps": [
+      {"t": 0, "cam": [0, 0, 2.3], "who": null, "act": null, "line": null},
+      {"t": 0.6, "cam": null, "who": "linh", "act": null, "line": 0},
+      {"t": 2.6, "cam": [0, 1, 1.35], "who": null, "act": null, "line": 1}
+    ]
+  },
+  "thap_cuoi": {
+    "dur": 6.5,
+    "rel": true,
+    "steps": [
+      {"t": 0, "cam": [0, 0, 2.6], "who": null, "act": null, "line": null},
+      {"t": 0.8, "cam": null, "who": "linh", "act": null, "line": 0},
+      {"t": 3.2, "cam": [0, 2, 1.15], "who": null, "act": null, "line": 1}
     ]
   }
 }

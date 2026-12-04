@@ -39,6 +39,9 @@ const HUD = {
     this.btns = [];
     if (G.cs) { this.cutHud(c, W, H, d, sl, st, sr, sb, pad); return; }        // cutscene (tuần 10 mục 3b-2): không HUD trận
     if (G.ending) { this.ending(c, G.ending, W, H, d, sl, sr, sb, pad); return; }   // màn Hết chiến dịch
+    if (G.rest && !G.title) {   // màn Nghỉ chân (tuần 10 mục 4, 73-hud-nghi)
+      this.rest(c, W, H, d, sl, st, sr, sb, pad); if (G.toast) this.banner(c, { text: G.toast.text, side: 'ta', t: G.toast.t, dur: G.toast.dur }, W, H, d); return;
+    }
     c.font = `600 ${fs * 1.15}px system-ui, sans-serif`; c.fillStyle = '#e8b04a';
     c.fillText(T('game.short') + ' · ' + Txt.map(S.id), sl + pad, st + pad, W - sl - sr - pad * 2);   // tên ngắn cho thanh trên (en: Mist & Lantern)
     c.font = `400 ${fs * .8}px system-ui, sans-serif`; c.fillStyle = 'rgba(200,190,170,.8)';
@@ -129,7 +132,7 @@ const HUD = {
     this.skillText(c, P, d);   // chữ / nốt nhạc của hiệu ứng kỹ năng (tuần 7 mục 2; hình 3D ở 57-skillfx)
     if (P.levelUp) this.levelUp(c, P.levelUp, W, H, d);
     else if (P.talk) { const L = P.talk.lines[P.talk.i]; if (L) this.talk(c, { who: L.who, text: T(L.key) }, bottom, W, d, sl, sr, pad); }   // hội thoại chiêu mộ (tuần 9)
-    else if (P.cut) this.cutCard(c, P.cut, W, H, d, sl, sr);   // tháp đèn sáng (tuần 9 mục 2): chỗ giữ cho cutscene tuần 10
+    else if (P.cut) this.cutCard(c, P.cut, W, H, d, sl, sr);   // tháp đèn sáng khi chưa có cutscene (thiếu GSAP / kịch bản)
     else if (P.banner) this.banner(c, P.banner, W, H, d);
     if (P.over) this.result(c, P.over, W, H, d, sl, sr, sb, pad);
     if (G.toast) this.banner(c, { text: G.toast.text, side: 'ta', t: G.toast.t, dur: G.toast.dur }, W, H, d);
@@ -279,8 +282,8 @@ const HUD = {
     return out;
   },
   // G.promo = { step: 'list' } | { step: 'branch', tpl } | { step: 'confirm', tpl, to }.
-  promo(c, Q, W, H, d, sl, sr, sb, pad, y0) {
-    const fs = 15 * d, w = Math.min(W - sl - sr - pad * 2, 460 * d), x = (W - w) / 2, bh = 50 * d, gap = 8 * d, bottom = H - sb - pad, lh = fs * 1.4;
+  promo(c, Q, W, H, d, sl, sr, sb, pad, y0, side) {   // side: màn ngang ở Nghỉ chân — bảng dồn trái, chừa cột nút Quay lại bên phải
+    const fs = 15 * d, w = side ? Math.min(460 * d, W - sl - sr - pad * 3 - 140 * d) : Math.min(W - sl - sr - pad * 2, 460 * d), x = side ? sl + pad : (W - w) / 2, bh = 50 * d, gap = 8 * d, bottom = H - sb - pad, lh = fs * 1.4;
     const L = this.promoList(), e = Q.tpl ? L.find(o => o.tpl === Q.tpl) : null, y = y0;
     // dựng nội dung trước để biết chiều cao: [{ kind:'text'|'btn', ... }]
     const items = [];
@@ -375,6 +378,12 @@ const HUD = {
   // Cutscene (58-cut): dải tối trên / dưới như điện ảnh, nút Bỏ qua góc trên phải (trong vùng an toàn), hộp hội thoại ở đáy (who null = lời kể).
   cutHud(c, W, H, d, sl, st, sr, sb, pad) {
     const band = Math.round(H * .07), k = Math.min(1, G.cs.t / .6), cs = G.cs;
+    if (cs.moment) {   // khoảnh khắc tháp sáng (tuần 10 mục 4): dải điện ảnh + thẻ tháp sáng + câu thoại; chạm bất cứ đâu để bỏ qua
+      c.fillStyle = 'rgba(0,0,0,.85)'; c.fillRect(0, 0, W, band * k); c.fillRect(0, H - band * k, W, band * k);
+      this.cutCard(c, G.play.cut || cs.moment, W, H, d, sl, sr);
+      const M = cutLine(); if (M) this.talk(c, M, H - Math.max(sb, band) - pad, W, d, sl, sr, pad);
+      return;
+    }
     c.fillStyle = 'rgba(0,0,0,.85)'; c.fillRect(0, 0, W, band * k); c.fillRect(0, H - band * k, W, band * k);
     const bw = 104 * d, bh = 44 * d; this.button(c, T('btn.skip'), 'bo_cs', W - sr - pad - bw, Math.max(st, band) + pad, bw, bh, false);
     const L = cutLine(); if (L) this.talk(c, L, H - Math.max(sb, band) - pad, W, d, sl, sr, pad);
@@ -711,7 +720,7 @@ const HUD = {
     if (ic && Icons.has(ic) && c.measureText(label).width + is + gap <= w - 12 * d) {   // icon (tuần 7 mục 6) + chữ, canh giữa cả cụm; hẹp quá thì chỉ chữ
       const tw = Math.min(c.measureText(label).width, w - is - gap - 12 * d), x0 = x + (w - tw - is - gap) / 2;
       Icons.draw(c, ic, x0, y + (h - is) / 2, is, c.fillStyle, main ? { flat: true } : null); c.textAlign = 'left'; c.fillText(label, x0 + is + gap, y + h / 2 + d, tw);
-    } else { c.textAlign = 'center'; c.fillText(label, x + w / 2, y + h / 2 + d); }
+    } else { c.textAlign = 'center'; c.fillText(label, x + w / 2, y + h / 2 + d, w - 8 * d); }
     c.textAlign = 'left'; c.textBaseline = 'top';
     this.btns.push({ x, y, w, h, act });
   },
@@ -733,7 +742,7 @@ const HUD = {
   cutCard(c, q, W, H, d, sl, sr) {
     const k = q.t / q.dur, a = Math.min(1, k * 5, (1 - k) * 4); if (a <= 0) return;
     const u = G.play.S.units.find(o => o.uid === q.uid), sub = q.promote && u ? T('cut.promote', { who: Txt.unit(u), cls: Txt.cls(q.promote) }) : '';
-    const h = (sub ? 92 : 68) * d, y = Math.max(H * .16, (R.safe || [0, 0])[1] + 64 * d), mw = W - sl - sr - 24 * d;
+    const h = (sub ? 92 : 68) * d, y = Math.max(H * (G.cs ? .09 : .16), (R.safe || [0, 0])[1] + (G.cs ? 12 : 64) * d), mw = W - sl - sr - 24 * d;
     c.globalAlpha = a;
     const g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, 'rgba(40,24,6,.82)'); g.addColorStop(1, 'rgba(14,10,6,.86)');
     c.fillStyle = g; c.fillRect(0, y, W, h);

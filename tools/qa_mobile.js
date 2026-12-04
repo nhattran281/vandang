@@ -99,10 +99,25 @@ const SETUP = {
     G.cs.t = 6.2; G.cs.tl.totalTime(6.2); V.HUD.draw(); return { ok: !!G.cs && V.HUD.btns.some(b => b.act === 'bo_cs') }; })()`,
   hetchiendich: `(() => { const V = __vd, G = V.G; V.hudAction('vaotran'); G.play.banner = null; G.campaign = V.Save.finishChapter(G.campaign, G.map, V.DATA); V.cutStart('ruoc_den');
     V.hudAction('bo_cs'); V.HUD.draw(); return { ok: !G.cs && !!G.ending && G.ending.total > 0 && V.HUD.btns.some(b => b.act === 'manchinh') }; })()`,
+  // Nghỉ chân (tuần 10 mục 4, #nghi=chN): cảnh mở · lửa trại · chợ · trò chuyện · xem đội · túi đồ · mua / chọn người / bán · sổ tay · thăng class · làng · đêm thiếu Linh
+  nghics: `(() => { const V = __vd, G = V.G; for (let i = 0; i < 110; i++) V.step(1 / 30); V.HUD.draw(); return { ok: !!G.cs && V.HUD.btns.some(b => b.act === 'bo_cs') }; })()`,
+  nghi: `(() => { const V = __vd, G = V.G; V.hudAction('bo_cs'); V.HUD.draw(); return { ok: !G.cs && !!G.rest && V.HUD.btns.some(b => b.act === 'nghi_di') && V.HUD.btns.some(b => b.act === 'nghi_talk') }; })()`,
+  nghicho: `(() => { const V = __vd, G = V.G; V.hudAction('bo_cs'); V.HUD.draw(); return { ok: V.HUD.btns.some(b => b.act === 'nghi_shop') }; })()`,
+  nghitalk: `(() => { const V = __vd, G = V.G; V.hudAction('bo_cs'); V.hudAction('nghi_talk'); V.HUD.draw(); V.hudAction(V.HUD.btns.find(b => b.act.startsWith('nghi_t:')).act); V.hudAction('nghi_tiep'); V.HUD.draw(); return { ok: G.rest.view === 'dialog' && G.campaign.talks.length === 1 }; })()`,
+  nghichon: `(() => { const V = __vd, G = V.G; V.hudAction('bo_cs'); V.hudAction('nghi_talk'); V.HUD.draw(); return { ok: G.rest.view === 'talks' }; })()`,
+  nghidoi: `(() => { const V = __vd, G = V.G; V.hudAction('bo_cs'); V.hudAction('nghi_team'); V.HUD.draw(); return { ok: G.rest.view === 'team' }; })()`,
+  nghitui: `(() => { const V = __vd, G = V.G; V.hudAction('bo_cs'); G.campaign.convoy.push('thuoc', 'nuoc_gung', 'kiem_sat'); V.hudAction('nghi_bag'); V.hudAction('nghi_m:dang'); V.hudAction('nghi_gv:thuoc'); V.HUD.draw(); return { ok: G.rest.view === 'member' && G.campaign.party.find(p => p.tpl === 'dang').items.includes('thuoc') }; })()`,
+  nghimua: `(() => { const V = __vd, G = V.G; V.hudAction('bo_cs'); V.hudAction('nghi_shop'); V.HUD.draw(); return { ok: G.rest.view === 'shop' && V.HUD.btns.some(b => b.act.startsWith('nghi_b:')) }; })()`,
+  nghimuacho: `(() => { const V = __vd, G = V.G; V.hudAction('bo_cs'); V.hudAction('nghi_shop'); V.hudAction('nghi_b:thuoc'); V.HUD.draw(); return { ok: G.rest.view === 'buyto' && V.HUD.btns.some(b => b.act === 'nghi_to:convoy') }; })()`,
+  nghiban: `(() => { const V = __vd, G = V.G; V.hudAction('bo_cs'); G.campaign.convoy.push('thuoc'); V.hudAction('nghi_shop'); V.hudAction('nghi_tab'); V.HUD.draw(); V.hudAction(V.HUD.btns.find(b => b.act.startsWith('nghi_s:')).act); V.HUD.draw(); return { ok: G.rest.tab === 'sell' && !!G.rest.armed }; })()`,
+  nghiso: `(() => { const V = __vd, G = V.G; V.hudAction('bo_cs'); V.hudAction('nghi_lore'); V.hudAction('nghi_c:ma_tranh'); V.HUD.draw(); return { ok: G.rest.view === 'card' && G.campaign.lore.includes('ma_tranh') }; })()`,
+  nghithang: `(() => { const V = __vd, G = V.G; V.hudAction('bo_cs'); for (const p of G.campaign.party) p.lv = 10; G.campaign.convoy.push('an_den', 'phach_tre', 'vuot_kim_quy'); V.hudAction('thangclass'); V.HUD.draw(); return { ok: !!G.promo && V.HUD.btns.some(b => b.act.startsWith('pc:')) }; })()`,
+  nghilang: `(() => { const V = __vd, G = V.G; V.hudAction('bo_cs'); V.HUD.draw(); return { ok: V.HUD.btns.some(b => b.act === 'nghi_shop') }; })()`,
+  nghi6: `(() => { const V = __vd, G = V.G; V.hudAction('bo_cs'); V.HUD.draw(); return { ok: V.HUD.btns.some(b => b.act === 'nghi_di') }; })()`,
   caidat: `(() => { const V = __vd; V.hudAction('vaotran'); V.G.play.banner = null; V.hudAction('caidat'); return { ok: V.G.settings }; })()`,
   ketqua: `(() => { const V = __vd, P = V.G.play; V.hudAction('vaotran'); P.banner = null; P.over = { win: true, type: 'rout', turns: 7 }; V.G.ended = true; return { ok: true }; })()`,
 };
-const PAGES = { title: '', intro: 'ch=ch1', chon: 'ch=ch1', menu: 'ch=ch1', dubao: 'ch=ch1', kynang: 'ch=ch2', tran: 'ch=ch1', noichuyen: 'ch=ch4', thoai: 'ch=ch4', thap: 'map=thu_thap', thapsang: 'map=thu_thap', kynang5: 'ch=ch5', dubao5: 'ch=ch5', kynang6: 'ch=ch6', chatre6: 'ch=ch6', giaicuu7: 'ch=ch7', daubay7: 'ch=ch7', intro8: 'ch=ch8&den=6', trieu8: 'ch=ch8&den=6', hiep2: 'ch=ch8&round=2&den=6', chuyenhiep: 'ch=ch8&den=6', cutscene: 'ch=ch8&round=2&den=6', hetchiendich: 'ch=ch8&round=2&den=6', vatpham: 'ch=ch1', dubaovp: 'ch=ch1', caidat: 'ch=ch1', ketqua: 'ch=ch1' };
+const PAGES = { nghics: 'nghi=ch1', nghi: 'nghi=ch1', nghicho: 'nghi=ch2', nghitalk: 'nghi=ch1', nghichon: 'nghi=ch3', nghidoi: 'nghi=ch7', nghitui: 'nghi=ch4', nghimua: 'nghi=ch4', nghimuacho: 'nghi=ch2', nghiban: 'nghi=ch2', nghiso: 'nghi=ch3', nghithang: 'nghi=ch4', nghilang: 'nghi=ch7', nghi6: 'nghi=ch6', title: '', intro: 'ch=ch1', chon: 'ch=ch1', menu: 'ch=ch1', dubao: 'ch=ch1', kynang: 'ch=ch2', tran: 'ch=ch1', noichuyen: 'ch=ch4', thoai: 'ch=ch4', thap: 'map=thu_thap', thapsang: 'map=thu_thap', kynang5: 'ch=ch5', dubao5: 'ch=ch5', kynang6: 'ch=ch6', chatre6: 'ch=ch6', giaicuu7: 'ch=ch7', daubay7: 'ch=ch7', intro8: 'ch=ch8&den=6', trieu8: 'ch=ch8&den=6', hiep2: 'ch=ch8&round=2&den=6', chuyenhiep: 'ch=ch8&den=6', cutscene: 'ch=ch8&round=2&den=6', hetchiendich: 'ch=ch8&round=2&den=6', vatpham: 'ch=ch1', dubaovp: 'ch=ch1', caidat: 'ch=ch1', ketqua: 'ch=ch1' };
 
 // Ghi lại mọi cỡ chữ vẽ lên #hud trong một khung hình.
 const INIT = `(() => { const d = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'font');
@@ -120,7 +135,7 @@ const MEASURE = `(() => { const V = __vd, R = V.R, HUD = V.HUD, k = R.cssW / R.d
   const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const report = [], errors = [];
   for (const V of VIEWS) {
-    for (const st of Object.keys(SETUP)) {
+    for (const st of Object.keys(SETUP).filter(k => !process.env.QA_ONLY || new RegExp(process.env.QA_ONLY).test(k))) {   // QA_ONLY=^nghi: chỉ chạy vài trạng thái
       const ctx = await browser.newContext({ viewport: { width: V.w, height: V.h }, deviceScaleFactor: V.dpr, isMobile: true, hasTouch: true });
       const page = await ctx.newPage(); await ctx.addInitScript(INIT);
       page.on('console', m => { if (m.type() === 'error') errors.push(`${V.id}/${st}: ${m.text()}`); });
@@ -149,7 +164,7 @@ const MEASURE = `(() => { const V = __vd, R = V.R, HUD = V.HUD, k = R.cssW / R.d
       }
       const fmin = Math.min(...m.fonts); if (m.fonts.length && fmin < MIN_FONT - .05) bad.push(`chữ nhỏ nhất ${fmin.toFixed(1)} px < ${MIN_FONT}`);
       const portrait = m.H > m.W;
-      if (portrait && ['menu', 'dubao', 'chon', 'noichuyen', 'thap', 'dubaovp', 'chatre6', 'giaicuu7'].includes(st)) for (const b of m.btns.filter(b => !['luutam', 'tua', 'caidat'].includes(b.act)))   // Hết lượt cũng ở vùng ngón cái (GDD 1.1)
+      if (portrait && ['menu', 'dubao', 'chon', 'noichuyen', 'thap', 'dubaovp', 'chatre6', 'giaicuu7', 'nghi', 'nghicho', 'nghilang', 'nghi6'].includes(st)) for (const b of m.btns.filter(b => !['luutam', 'tua', 'caidat'].includes(b.act)))   // Hết lượt cũng ở vùng ngón cái (GDD 1.1)
         if (b.y < m.H * 2 / 3) bad.push(`nút ${b.act} không ở 1/3 dưới (y=${b.y.toFixed(0)})`);
       if (['dubao', 'tran', 'chon', 'menu', 'noichuyen', 'thap', 'thapsang', 'dubaovp', 'dubao5', 'chatre6', 'giaicuu7', 'daubay7', 'trieu8', 'hiep2'].includes(st)) for   // danh sách kỹ năng / vật phẩm là bảng chọn tạm thời: chỉ ghi nhận, không tính lỗi
          (const [fx, fy] of m.focus) for (const p of m.panels)
@@ -160,7 +175,7 @@ const MEASURE = `(() => { const V = __vd, R = V.R, HUD = V.HUD, k = R.cssW / R.d
     }
   }
   // Mọi ô của Ch.1–8 chạm trúng được (pickTile từ toạ độ màn hình của chính ô đó), màn dọc và ngang — ô cao sát mép cũng vậy.
-  for (const V of VIEWS.slice(0, 2)) for (const ch of ['ch1', 'ch2', 'ch3', 'ch4', 'ch5', 'ch6', 'ch7', 'ch8']) {
+  for (const V of VIEWS.slice(0, process.env.QA_ONLY ? 0 : 2)) for (const ch of ['ch1', 'ch2', 'ch3', 'ch4', 'ch5', 'ch6', 'ch7', 'ch8']) {
     const ctx = await browser.newContext({ viewport: { width: V.w, height: V.h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }), page = await ctx.newPage();
     await page.goto('file://' + ROOT + '/index.html#ch=' + ch + '&skip=1&seed=3'); await page.waitForFunction(() => window.__vd && window.__vd.G.play); await page.waitForTimeout(1500);
     const bad = await page.evaluate(() => { const V = window.__vd, S = V.G.map, out = []; for (let y = 0; y < S.h; y++) for (let x = 0; x < S.w; x++) { const [sx, sy] = V.screenOfTile(x, y);

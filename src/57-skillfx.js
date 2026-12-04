@@ -39,6 +39,7 @@ function skillFX(S, P, t) {
   quaiFX(S, P, t, A, SG);   // cơ chế quái (tuần 8 mục 3, 57-quai)
   if (typeof thapFX === 'function') thapFX(S, P, t, A, SG);
   if (typeof trieuFX === 'function') trieuFX(S, P, t, A);
+  if (typeof restFX === 'function' && G.rest) restFX(S, t, A);   // lửa trại / đèn lồng ở cảnh Nghỉ chân (59-nghi)
   if (typeof cutFX === 'function' && G.cs) cutFX(S, P, t, A, SG);   // cutscene rước đèn (tuần 10 mục 3b-2, 58-cut)   // thủy triều + đèn lồng của dân (tuần 10 mục 3a, 57-trieu)
   if (typeof mocFX === 'function') mocFX(S, P, t, A, SG);   // rễ Mộc tinh, vách đá, đất nâng, xác (tuần 10 mục 1, 57-moc)   // tháp đèn: lửa theo S.towers, tháp sáng, đom đóm khi thắp (tuần 9 mục 2, 57-thap)
   if (SKFX.light.alive) UNITS.torch.push(SKFX.light);

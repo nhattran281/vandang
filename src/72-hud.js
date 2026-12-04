@@ -2,7 +2,7 @@
 // Chữ vẽ lên canvas #hud bằng font hệ thống (font pixel 70-pixelfont chưa có dấu tiếng Việt).
 // Tên map, gợi ý, thông tin ô, nút Hết lượt / menu hành động (tuần 2).
 // Tuần 3: nút Đánh, bảng dự báo dọc 2 cột (đọc P.fc = Core.forecast), bảng phát lại trận + số sát thương bay lên (tuần 6: đọc Anim.battle).
-// Tuần 6: nút tua lượt địch (x1 · x2 · x4 · Bỏ qua) ở góc trên phải, dưới Hết lượt / Lưu tạm; dưới nữa là nút Cài đặt (rung camera, âm thanh).
+// Tuần 6: nút tua lượt địch (x1 · x2 · x4 · Bỏ qua) ở góc trên phải, dưới Hết lượt / Lưu tạm; dưới nữa là nút Cài đặt (rung camera, âm thanh, nhạc).
 // Số sát thương dùng font pixel 70-pixelfont (chỉ chữ số); chữ có dấu dùng font hệ thống.
 // Tuần 6 mục 2: mọi chữ lấy từ data/i18n qua T / Txt (05-i18n) — không viết chữ cứng ở đây. Menu Kỹ năng + dự báo kỹ năng, tài nguyên kỹ năng ở bảng thông tin quân.
 const HUD = {
@@ -14,21 +14,29 @@ const HUD = {
     if (G.settings && this.ctx) this.settings(this.ctx, R.dw, R.dh, R.dpr);
   },
   // Bảng Cài đặt (tuần 6): phủ lên mọi thứ (màn chính lẫn trong trận); khi mở chỉ các nút của bảng bấm được.
+  // Tuần 11: thêm Nhạc. Màn thấp (ngang) không đủ 5 hàng thì xếp 2 cột, nút Đóng dưới cùng.
   settings(c, W, H, d) {
     this.btns = [];
     c.fillStyle = 'rgba(2,3,8,.6)'; c.fillRect(0, 0, W, H);
-    const bw = Math.min(W - 48 * d, 300 * d), bh = 52 * d, gap = 12 * d, ph = 56 * d + 4 * (bh + gap) + 34 * d, x = (W - bw) / 2 - 16 * d, y = (H - ph) / 2;
-    c.fillStyle = '#0b0d14'; c.fillRect(x, y, bw + 32 * d, ph); this.panel(c, x, y, bw + 32 * d, ph);
+    const onOff = v => T(v ? 'ui.on' : 'ui.off');
+    const rows = [[T('settings.shake', { v: onOff(G.shakeOn) }), 'rung'], [T('settings.sound', { v: onOff(G.soundOn) }), 'tieng'],
+      [T('settings.music', { v: onOff(G.musicOn) }), 'nhac'], [T('ui.lang', { v: T('lang.name') }), 'ngonngu']];
+    const bh = 52 * d, gap = 12 * d, two = 56 * d + 5 * (bh + gap) + 34 * d > H - 16 * d && W > H;
+    const bw = two ? Math.min((W - 72 * d) / 2, 260 * d) : Math.min(W - 48 * d, 300 * d), pw = two ? bw * 2 + gap + 32 * d : bw + 32 * d;
+    const n = two ? 3 : 5, ph = 56 * d + n * (bh + gap) + 34 * d, x = (W - pw) / 2, y = (H - ph) / 2;
+    c.fillStyle = '#0b0d14'; c.fillRect(x, y, pw, ph); this.panel(c, x, y, pw, ph);
     c.textAlign = 'center'; c.textBaseline = 'top'; c.font = `700 ${22 * d}px system-ui, sans-serif`; c.fillStyle = '#e8b04a';
     c.fillText(T('settings.title'), W / 2, y + 16 * d); c.textAlign = 'left';
     let yy = y + 56 * d;
-    const onOff = v => T(v ? 'ui.on' : 'ui.off');
-    this.button(c, T('settings.shake', { v: onOff(G.shakeOn) }), 'rung', x + 16 * d, yy, bw, bh, false); yy += bh + gap;
-    this.button(c, T('settings.sound', { v: onOff(G.soundOn) }), 'tieng', x + 16 * d, yy, bw, bh, false); yy += bh + gap;
-    this.button(c, T('ui.lang', { v: T('lang.name') }), 'ngonngu', x + 16 * d, yy, bw, bh, false); yy += bh + gap;
-    this.button(c, T('btn.close'), 'dong_caidat', x + 16 * d, yy, bw, bh, true); yy += bh + 10 * d;
+    rows.forEach((r, i) => {
+      const cx = x + 16 * d + (two && i % 2 ? bw + gap : 0);
+      this.button(c, r[0], r[1], cx, yy, bw, bh, false);
+      if (!two || i % 2) yy += bh + gap;
+    });
+    const cw = two ? bw * 2 + gap : bw;
+    this.button(c, T('btn.close'), 'dong_caidat', x + 16 * d, yy, cw, bh, true); yy += bh + 10 * d;
     c.font = `400 ${12 * d}px system-ui, sans-serif`; c.fillStyle = 'rgba(200,190,170,.75)'; c.textAlign = 'center';
-    c.fillText(T('settings.keys'), W / 2, yy, bw); c.textAlign = 'left';
+    c.fillText(T('settings.keys'), W / 2, yy, cw); c.textAlign = 'left';
   },
   drawMain() {
     const c = this.ctx; if (!c) return;

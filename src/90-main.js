@@ -76,7 +76,7 @@ function camZoomBy(f) { camZoomTo(camZoomNow() * f); }
 // Trạng thái chạy của ứng dụng (không phải logic trận). 20-post đọc G.phase.
 const G = { t: 0, phase: 'play', paused: false, speed: 1, map: null, B: null, sel: null, cursor: null, play: null, last: '' };
 // G.shakeOn / G.soundOn (tuần 6): rung camera khi chí mạng / hạ gục, âm thanh; tắt được trong bảng Cài đặt (G.settings).
-G.shakeOn = true; G.soundOn = true; G.settings = false;
+G.shakeOn = true; G.soundOn = true; G.musicOn = true; G.settings = false;   // G.musicOn: nhạc nền (tuần 11)
 // Lưu game (tuần 5, 39-save): G.store = nơi lưu; G.campaign = chiến dịch đang chơi (null khi chạy map thử #map=…).
 // G.title = màn chính (Tiếp tục / Chơi mới) đang mở; G.ended = đã xử lý kết thúc trận; G.toast = thông báo ngắn.
 Object.assign(G, { store: null, campaign: null, title: null, ended: false, toast: null });
@@ -158,6 +158,7 @@ function hudAction(act) {
   // Cài đặt: phím tắt R (rung) / M (tiếng) dùng được mọi lúc; khi bảng đang mở thì chỉ các nút của bảng có tác dụng.
   if (act === 'rung') { setShake(!G.shakeOn); G.last = act; return true; }
   if (act === 'tieng') { setSound(!G.soundOn); G.last = act; return true; }
+  if (act === 'nhac') { setMusic(!G.musicOn); G.last = act; return true; }   // nhạc nền (tuần 11): phím N
   if (act === 'caidat') { G.settings = true; G.last = act; return true; }
   if (act === 'ngonngu') { setLang(nextLang()); G.last = act; return true; }   // màn chính / bảng Cài đặt / phím L
   if (G.settings) { if (act === 'dong_caidat') { G.settings = false; ok = true; } G.last = act; return ok; }
@@ -231,11 +232,15 @@ function loadSpeed() { if (HASH.manual) return 1; try { const v = +localStorage.
 function saveSpeed(v) { if (HASH.manual) return; try { localStorage.setItem(FF_KEY, String(v)); } catch (e) {} }
 // Cài đặt (tuần 6): rung camera (GDD 1.1, cho người nhạy cảm) và âm thanh. Nhớ qua các lần chơi như tốc độ tua;
 // #manual luôn mặc định (bật cả hai) và không ghi localStorage. G.settings = bảng Cài đặt đang mở.
-const PREF = { shake: 'vandang.shake', sound: 'vandang.sound' };
+const PREF = { shake: 'vandang.shake', sound: 'vandang.sound', music: 'vandang.music' };
 function loadPref(k) { if (HASH.manual) return true; try { return localStorage.getItem(PREF[k]) !== '0'; } catch (e) { return true; } }
 function savePref(k, on) { if (!HASH.manual) try { localStorage.setItem(PREF[k], on ? '1' : '0'); } catch (e) {} }
 function setShake(on, keep = true) { G.shakeOn = !!on; FX.shakeK = G.shakeOn ? 1 : 0; if (!G.shakeOn) FX.shake = 0; if (keep) savePref('shake', G.shakeOn); }
 function setSound(on, keep = true) { G.soundOn = !!on; AU.setMuted(!G.soundOn); if (keep) savePref('sound', G.soundOn); }
+// Nhạc nền (tuần 11 mục 1a): Bật/Tắt riêng với Âm thanh (Âm thanh tắt thì câm cả nhạc). #manual (công cụ chụp/quay) không bao giờ phát nhạc.
+function setMusic(on, keep = true) { G.musicOn = !!on; AU.setMusic(G.musicOn && !HASH.manual); if (keep) savePref('music', G.musicOn); }
+// Cảnh âm thanh: bài + tiếng nền theo bảng màu của bàn cờ; Nghỉ chân / màn chính / Hết chiến dịch dùng bài nghỉ. Chỉ đọc G, không đổi gì.
+function audioScene() { AU.setScene(G.map && G.map.biome, G.rest ? 'nghi' : (G.title || G.ending) ? 'chinh' : 'tran'); }
 // Ngôn ngữ (GDD 12.1, tuần 6 mục 2): nhớ qua các lần chơi; #lang=en ghi đè (công cụ chụp). #manual không ghi localStorage.
 const LANG_KEY = 'vandang.lang';
 function loadLang() { if (HASH.lang) return HASH.lang; let v = null; if (!HASH.manual) try { v = localStorage.getItem(LANG_KEY); } catch (e) {} return I18N.pick(v, HASH.manual ? 'vi' : (navigator.language || '')); }
@@ -255,7 +260,7 @@ function initInput() {
     }
     p.x = e.clientX; p.y = e.clientY;
   });
-  // Âm thanh (80-audio): trình duyệt chỉ cho bật sau một thao tác của người chơi. Chỉ dùng tiếng hiệu ứng; nền/nhạc chưa bật (AU.update không chạy).
+  // Âm thanh (80-audio): trình duyệt chỉ cho bật sau một thao tác của người chơi. Nhạc + tiếng nền chạy ở AU.update trong frame (tuần 11).
   const sound = () => { try { AU.unlock(); } catch (e) {} };
   el.addEventListener('pointerdown', sound); window.addEventListener('keydown', sound);
   const up = e => { const p = pts.get(e.pointerId); if (!p) return; pts.delete(e.pointerId); if (!drag && !pinch && pts.size === 0) { const act = HUD.hit(e.clientX, e.clientY); if (act) hudAction(act); else if (G.cs && G.cs.moment) hudAction('bo_cut'); else if (G.rest) { if (!G.cs && G.rest.view === 'dialog') hudAction('nghi_tiep'); } else if (G.intro) hudAction('tiep'); else if (G.cs || G.ending) { /* cutscene / Hết chiến dịch: chỉ nút */ } else if (G.outro && G.play.over) hudAction('tiep_ket'); else if (!G.title && !G.settings) tapTile(pickTile(e.clientX, e.clientY)); } if (pts.size === 0) pinch = 0; };
@@ -266,6 +271,7 @@ function initInput() {
     const P = G.play;
     if (e.key === 'r' || e.key === 'R') { hudAction('rung'); return; }
     if (e.key === 'm' || e.key === 'M') { hudAction('tieng'); return; }
+    if (e.key === 'n' || e.key === 'N') { hudAction('nhac'); return; }
     if ((e.key === 'l' || e.key === 'L') && (G.title || G.settings)) { hudAction('ngonngu'); return; }
     if (G.settings) { if (e.key === 'Escape' || e.key === 'Enter') hudAction('dong_caidat'); return; }
     if (G.title) return;
@@ -333,6 +339,7 @@ function frame(now) {
   if (G.paused) updateCamera(rdt); else for (let i = 0; i < G.speed; i++) step(rdt);
   R.fade = Math.min(1, R.fade + rdt * 1.6);
   applyCamera(); updateSee(); renderFrame(); HUD.draw();
+  if (!G.paused) { audioScene(); AU.update(rdt); }   // nhạc + tiếng nền theo vòng lặp game (tuần 11); không đụng logic / RNG
   if (document.hidden || raw > .25) { _acc = 0; _frames = 0; return; }
   _acc += raw; _frames++;
   if (_acc >= 2) { // tự hạ độ phân giải khi máy chậm (giữ từ Cinderwatch)
@@ -400,7 +407,7 @@ function boot() {
   const B = G.B = buildGridBoard(S, +(HASH.seed || 1));
   R.scene.add(B.group); activateGridBoard(B);
   G.play = Play.create(S, DATA, seed); Play.setSpeed(G.play, loadSpeed());
-  setShake(loadPref('shake'), false); setSound(loadPref('sound'), false);
+  setShake(loadPref('shake'), false); setSound(loadPref('sound'), false); setMusic(loadPref('music'), false);
   if (S.chapter) G.play.banner.chapter = S.chapter;   // băng đầu trận: tên chương · Lượt N (chữ ghép ở HUD.bannerText)
   if (S.goal) { G.play.banner.sub = 'goal'; G.play.banner.dur = 2.6; }
   if (S.mode === 'deadzone') { G.play.banner.sub = 'deadZone'; G.play.banner.dur = 2.6; }
@@ -412,7 +419,7 @@ function boot() {
   if (window.visualViewport) window.visualViewport.addEventListener('resize', resizeRenderer);
   R.canvas.addEventListener('webglcontextlost', e => e.preventDefault());
   R.canvas.addEventListener('webglcontextrestored', () => location.reload());
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) _last = performance.now(); });
+  document.addEventListener('visibilitychange', () => { AU.setPaused(document.hidden); if (!document.hidden) _last = performance.now(); });   // tab ẩn: dừng âm thanh (tuần 11)
   // Móc cho công cụ (tools/cdp.js, tools/record.js): __vd, giữ tên cũ __cw để công cụ Cinderwatch vẫn chạy.
   window.__vd = window.__cw = { G, R, CAM, UNITS, FOGV, fogShow, fogVisibility, fogDraw, decoHides, LT, FX, AU, Core, Play, Save, OVL, DATA, Anim, restEnter, restAction, step, pickTile, screenOfTile, selectTile, tapTile, hudAction, HUD, seeTargets, cutStart, cutSkip, tick(dt, render) { R.frameDt = dt; step(dt); R.fade = 1; applyCamera(); updateSee(); if (render) renderFrame(); HUD.draw(); } };
   if (HASH.sel) { const [x, y] = HASH.sel.split(',').map(Number); selectTile({ x, y }); }

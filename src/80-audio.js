@@ -1,5 +1,5 @@
 const AU = (function () {
-  const api = { ready: false, muted: false, unlock: unlock, setMuted: setMuted, setPaused: setPaused, play: play, setAmbience: setAmbience, update: update };
+  const api = { ready: false, muted: false, unlock: unlock, setMuted: setMuted, setPaused: setPaused, play: play, setScene: setScene, setMusic: setMusic, update: update, SONGS: null, songEvents: null, music: null };
 
   let ctx = null, sr = 44100;
   let nMaster = null, nMute = null, nSfx = null, nAmb = null, nMusic = null, nRevIn = null;
@@ -8,9 +8,8 @@ const AU = (function () {
   const shapeCurves = {};
   const ends = [];
   const last = {};
-  const tgt = { fire: 0, wind: 0, tension: 0 }, cur = { fire: 0, wind: 0, tension: 0 }, app = { fire: -1, wind: -1, tension: -1 };
-  const bed = { windG: null, gustG: null, windLP: [], whG: null, whF: null, fireG: null, popBus: null, droneG: null, droneLP: null, timer: 0, popAcc: 0 };
-  const mus = { nextChord: 0, chord: 0, lastNote: -1, timpAt: 0, timpN: 0 };
+  const tgt = { fire: 0, wind: 0, water: 0, bug: 0 }, cur = { fire: 0, wind: 0, water: 0, bug: 0 }, app = { fire: -1, wind: -1, water: -1, bug: -1 };
+  const bed = { windG: null, gustG: null, windLP: [], whG: null, whF: null, fireG: null, popBus: null, waterG: null, swellG: null, lapBus: null, bugG: null, bugBus: null, timer: 0, popAcc: 0, lapAt: 0, bugAt: 0 };
 
   const rnd = Math.random;
   const rr = (a, b) => a + (b - a) * rnd();
@@ -468,10 +467,15 @@ const AU = (function () {
     const roarG = gn(bed.fireG, 0.32), roarF = flt(flt(roarG, 'highpass', 75, 0.5), 'lowpass', 280, 0.5); loopSrc(bufBrown, roarF, 1.0);
     loopOsc('sine', 6.7, gn(roarG.gain, 0.1)); loopOsc('sine', 2.3, gn(roarG.gain, 0.07));
     bed.popBus = gn(bed.fireG, 2.0); bed.popBus.connect(gn(nRevIn, 0.1));
-    bed.droneG = gn(nMusic, 0); bed.droneG.connect(gn(nRevIn, 0.3));
-    bed.droneLP = flt(bed.droneG, 'lowpass', 300, 0.6);
-    const dv = gn(null, 4); loopOsc('sine', 4.9, dv);
-    [[73.42, -5, 0.5], [73.42, 6, 0.5], [36.71, 0, 0.3], [110.0, 3, 0.12]].forEach((a) => { const o = loopOsc('sawtooth', a[0], gn(bed.droneLP, a[2])); o.detune.value = a[1]; dv.connect(o.detune); });
+    // nước (tuần 11): sóng vỗ trầm + rì rào, phồng xẹp chậm; tiếng vỗ bờ rải rác ở update
+    bed.waterG = gn(nAmb, 0); bed.waterG.connect(gn(nRevIn, 0.15)); bed.swellG = gn(bed.waterG, 0.7);
+    loopSrc(bufBrown, gn(flt(bed.swellG, 'lowpass', 520, 0.6), 1.6), 1.0);
+    loopSrc(bufPink, gn(flt(flt(bed.swellG, 'bandpass', 900, 0.8), 'lowpass', 1800), 0.35), 0.9);
+    bed.lapBus = gn(bed.waterG, 1.2);
+    // côn trùng đêm (tuần 11): nền rả rích cao + tiếng dế gáy từng chuỗi ở update
+    bed.bugG = gn(nAmb, 0); bed.bugBus = gn(bed.bugG, 1);
+    const tr = gn(bed.bugG, 0.05); loopSrc(bufWhite, flt(tr, 'bandpass', 6200, 3), 1.0);
+    loopOsc('sine', 23, gn(tr.gain, 0.04));
   }
   function pop() {
     const t = ctx.currentTime + rnd() * 0.08, big = rnd() < 0.12;
@@ -483,76 +487,131 @@ const AU = (function () {
     s.start(t, rnd() * 1.8); s.stop(t + dur + 0.02);
     s.onended = () => { try { g.disconnect(); out.disconnect(); } catch (e) {} };
   }
-  function setAmbience(fire, wind, tension) {
-    tgt.fire = cl(+fire || 0, 0, 1); tgt.wind = cl(+wind || 0, 0, 1); tgt.tension = cl(+tension || 0, 0, 1);
-  }
-
-  const CH = [
-    { n: [38, 45, 50, 53, 57], m: [62, 65, 69, 72, 74, 76], to: [1, 2, 4, 3] },
-    { n: [34, 41, 50, 53, 58], m: [62, 65, 70, 74, 69], to: [2, 0, 4] },
-    { n: [31, 43, 46, 50, 55], m: [62, 67, 70, 74, 69], to: [0, 3, 1] },
-    { n: [33, 40, 45, 48, 52], m: [64, 69, 72, 76, 67], to: [0, 1] },
-    { n: [29, 41, 45, 48, 53], m: [60, 65, 69, 72, 77, 67], to: [2, 0, 1] },
-  ];
-  function padChord(t, c, dur) {
-    const v = voice(0, 1, 0.5, nMusic); V = v;
-    const env = gn(v.out), hp = flt(env, 'highpass', 50), sides = [], open = rr(560, 700);
-    for (let s = 0; s < 2; s++) {
-      const l = flt(panNode(s ? 0.4 : -0.4, hp), 'lowpass', 380, 0.5);
-      l.frequency.setValueAtTime(380, t); l.frequency.linearRampToValueAtTime(open, t + dur * 0.5); l.frequency.linearRampToValueAtTime(400, t + dur + 4);
-      sides.push(l);
+  // ===== Nhạc nền (tuần 11 mục 1a, GDD 1.1) =====
+  // Tự viết bằng WebAudio (không dùng ZzFXM). Giai điệu tự soạn theo chất liệu dân ca Việt: ngũ cung, luyến (trượt cao độ),
+  // rung (vibrato sâu kiểu đàn bầu); không chép bài nào. Chỉ là phần nghe: không đọc/ghi trạng thái trận, không dùng RNG của Core.
+  // AU.update chạy trong vòng lặp game, đặt nốt trước ~0,3 s theo đồng hồ âm thanh; tab ẩn → setPaused → ctx.suspend → nhạc dừng.
+  // Ký hiệu bè: "D5:2" = nốt + số móc đơn (mặc định 1) · tiền tố "^" luyến lên từ dưới, "_" luyến xuống từ trên, "~" rung · "-:2" nghỉ.
+  // arp: hợp âm rải đàn tranh mỗi ô nhịp (gốc của từng ô + quãng của mẫu, cách nhau `every` móc). beat: trống / phách / mõ theo móc trong ô nhịp.
+  const SONGS = {
+    // Trận ban ngày: điệu Bắc (G A C D E), sáo trúc dẫn, đàn tranh rải, trống + phách giữ nhịp.
+    ngay: { bpm: 92, bars: 8, parts: [
+      { ins: 'sao', vol: 0.9, notes: 'D5:2 E5 D5 C5:2 A4:2 G4:3 A4 ^C5:4 D5:2 G5:2 E5 D5 E5:2 ~D5:6 -:2 E5:2 G5 E5 D5:2 C5:2 A4:2 C5 A4 G4:4 A4:2 C5:2 D5 E5 D5 C5 _G4:6 -:2' },
+      { ins: 'tranh', vol: 0.55, arp: { roots: 'G3 C4 G3 D4 C4 A3 D4 G3', pat: [0, 7, 12, 7], every: 2 } },
+      { ins: 'trong', vol: 0.8, beat: [0, 4] }, { ins: 'phach', vol: 0.5, beat: [2, 6, 7] } ] },
+    // Trận ban đêm: hơi oán (D F G A C), chậm; đàn bầu luyến + rung, nền trầm, mõ thưa.
+    dem: { bpm: 66, bars: 8, parts: [
+      { ins: 'bau', vol: 1, notes: '^A4:4 G4:2 F4:2 ~D4:6 -:2 F4:2 G4:2 A4:3 C5 _A4:6 -:2 D5:3 C5 A4:2 G4:2 ~F4:4 G4:2 A4:2 G4:2 F4:2 D4:2 F4:2 ^D4:6 -:2' },
+      { ins: 'nen', vol: 0.8, notes: 'D3:64' }, { ins: 'nen', vol: 0.55, notes: 'A3:64' },
+      { ins: 'tranh', vol: 0.4, arp: { roots: 'D3 D3 F3 C3 D3 F3 G3 D3', pat: [0, 7], every: 4 } },
+      { ins: 'mo', vol: 0.5, beat: [0], bars: [0, 2, 4, 6] } ] },
+    // Nghỉ chân / màn chính: như câu ru (C D F G A), sáo nhẹ trên đàn tranh rải.
+    nghi: { bpm: 72, bars: 8, parts: [
+      { ins: 'sao', vol: 0.6, notes: 'G4:3 A4 G4:2 F4:2 D4:2 F4:2 ^G4:4 A4:2 C5:2 A4 G4 F4:2 ~G4:8 C5:3 A4 G4:2 A4:2 F4:2 D4:2 _C4:4 D4:2 F4:2 G4:2 A4 G4 ^C4:6 -:2' },
+      { ins: 'tranh', vol: 0.45, arp: { roots: 'C3 F3 F3 C3 F3 C3 G3 C3', pat: [0, 7, 12, 14, 12, 7, 12, 7], every: 1 } },
+      { ins: 'nen', vol: 0.5, notes: 'C3:64' } ] },
+  };
+  const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  function songEvents(s) {
+    const len = s.bars * 8, ev = []; for (let i = 0; i < len; i++) ev.push([]);
+    const midi = (n) => 12 * (+n.slice(1) + 1) + NOTE[n[0]];
+    for (const p of s.parts) {
+      if (p.notes) {
+        let at = 0;
+        for (const tk of p.notes.split(' ')) {
+          const m = /^([\^_~]*)([A-G]\d|-)(?::(\d+))?$/.exec(tk); if (!m) continue;
+          const d = +(m[3] || 1);
+          if (m[2] !== '-' && at < len) ev[at].push({ ins: p.ins, vol: p.vol, m: midi(m[2]), d, gl: m[1].includes('^') ? -2 : m[1].includes('_') ? 3 : 0, vib: m[1].includes('~') });
+          at += d;
+        }
+      } else if (p.arp) {
+        const r = p.arp.roots.split(' ');
+        for (let b = 0; b < s.bars; b++) p.arp.pat.forEach((iv, i) => { const st = b * 8 + i * p.arp.every; if (st < (b + 1) * 8) ev[st].push({ ins: p.ins, vol: p.vol * (i ? 0.75 : 1), m: midi(r[b % r.length]) + iv, d: p.arp.every }); });
+      } else if (p.beat) {
+        for (let b = 0; b < s.bars; b++) if (!p.bars || p.bars.includes(b)) p.beat.forEach((st, i) => ev[b * 8 + st].push({ ins: p.ins, vol: p.vol * (i ? 0.7 : 1), m: 0, d: 1 }));
+      }
     }
-    const vib = gn(null, rr(2.5, 4)); osc('sine', rr(4.4, 5.2), t, dur + 7, vib);
-    for (let i = 0; i < c.n.length; i++) {
-      const f = mtof(c.n[i]);
-      for (let s = 0; s < 2; s++) { const o = osc('sawtooth', f, t, dur + 7, gn(sides[s], i === 0 ? 0.05 : 0.036)); o.detune.value = (s ? 1 : -1) * rr(4, 8); vib.connect(o.detune); }
-    }
-    env.gain.setValueAtTime(0.0001, t); env.gain.linearRampToValueAtTime(1, t + 3.5); env.gain.setTargetAtTime(0.0001, t + dur, 1.3);
+    s.len = len; s.sd = 30 / s.bpm; s.ev = ev;
+  }
+  function bend(o, t, f, gl, dt) { if (!gl) return; o.frequency.setValueAtTime(f * Math.pow(2, gl / 12), t); o.frequency.exponentialRampToValueAtTime(f, t + dt); }
+  function vibr(oscs, t, d, depth, rate, delay) {
+    const g = gn(null, 0); osc('sine', rate, t, d, g); oscs.forEach((o) => g.connect(o.detune));
+    g.gain.setValueAtTime(0, t + delay); g.gain.linearRampToValueAtTime(depth, t + delay + 0.4);
+  }
+  const INS = {
+    // sáo trúc: tam giác + sin, hơi thổi, rung nhẹ sau tiếng vào (rung sâu khi "~")
+    sao(o, t, f, d, e) {
+      const env = gn(o), lp = flt(env, 'lowpass', Math.min(6000, f * 4), 0.5);
+      const a = osc('triangle', f, t, d + 0.3, gn(lp, 0.55)), b = osc('sine', f, t, d + 0.3, gn(lp, 0.6));
+      bend(a, t, f, e.gl, 0.14); bend(b, t, f, e.gl, 0.14); vibr([a, b], t, d + 0.3, e.vib ? 30 : 9, 5.6, Math.min(0.25, d * 0.4));
+      const br = gn(env, 0.06); noi(t, d + 0.25, flt(br, 'bandpass', f * 2, 1.5));
+      env.gain.setValueAtTime(0.0001, t); env.gain.linearRampToValueAtTime(0.32, t + 0.05); env.gain.linearRampToValueAtTime(0.26, t + Math.max(0.06, d * 0.85)); env.gain.setTargetAtTime(0.0001, t + d, 0.07);
+    },
+    // đàn bầu: âm bồi bậc 2 (gảy nút bồi), luyến chậm, rung sâu
+    bau(o, t, f, d, e) {
+      const env = gn(o), lp = flt(env, 'lowpass', f * 3.5, 0.7), D = d + 0.6;
+      const os = [osc('sine', f, t, D, gn(lp, 0.7)), osc('triangle', f, t, D, gn(lp, 0.18))], h = osc('sine', f * 2, t, D, gn(lp, 0.16));
+      os.forEach((x) => bend(x, t, f, e.gl, 0.22)); bend(h, t, f * 2, e.gl, 0.22); vibr(os.concat([h]), t, D, e.vib ? 42 : 14, 4.6, 0.3);
+      env.gain.setValueAtTime(0.0001, t); env.gain.linearRampToValueAtTime(0.42, t + 0.012); env.gain.setTargetAtTime(0.2, t + 0.03, 0.4); env.gain.setTargetAtTime(0.0001, t + d, 0.16);
+      const c = gn(o); noi(t, 0.03, flt(c, 'highpass', 2500)); ad(c.gain, t, 0.05, 0.001, 0.02);
+    },
+    // đàn tranh: gảy, lọc tắt dần
+    tranh(o, t, f) {
+      const env = gn(o), lp = flt(env, 'lowpass', 3000, 1);
+      lp.frequency.setValueAtTime(Math.min(8000, f * 8), t); lp.frequency.exponentialRampToValueAtTime(Math.max(200, f * 1.5), t + 0.5);
+      osc('sawtooth', f, t, 1.6, gn(lp, 0.22)); osc('sine', f, t, 1.6, gn(lp, 0.5)); ad(env.gain, t, 0.32, 0.003, 1.3);
+    },
+    trong(o, t) {
+      const g = gn(o), x = osc('sine', 95, t, 0.5, g); sw(x.frequency, t, 110, 52, 0.18); ad(g.gain, t, 0.7, 0.004, 0.42);
+      const n = gn(o); noi(t, 0.06, flt(n, 'lowpass', 700)); ad(n.gain, t, 0.22, 0.002, 0.04);
+    },
+    phach(o, t) {
+      const n = gn(o); noi(t, 0.05, flt(n, 'bandpass', 2300, 6)); ad(n.gain, t, 0.5, 0.001, 0.035);
+      const g = gn(o); osc('sine', 1250, t, 0.08, g); ad(g.gain, t, 0.1, 0.001, 0.05);
+    },
+    mo(o, t) {
+      const g = gn(o), x = osc('sine', 540, t, 0.2, g); sw(x.frequency, t, 560, 500, 0.12); ad(g.gain, t, 0.3, 0.002, 0.14);
+      const g2 = gn(o); osc('sine', 1310, t, 0.08, g2); ad(g2.gain, t, 0.06, 0.001, 0.04);
+    },
+    // nền trầm kéo dài cả vòng (gối sang vòng sau)
+    nen(o, t, f, d) {
+      const env = gn(o), lp = flt(env, 'lowpass', f * 2.5, 0.5);
+      osc('triangle', f, t, d + 3, gn(lp, 0.5)); osc('sine', f * 1.003, t, d + 3, gn(lp, 0.4));
+      env.gain.setValueAtTime(0.0001, t); env.gain.linearRampToValueAtTime(0.16, t + 2.5); env.gain.setTargetAtTime(0.0001, t + d, 0.8);
+    },
+  };
+  const M = { on: true, want: null, cur: null, bus: null, step: 0, next: 0 };
+  const PAN = { sao: 0.12, bau: -0.1, tranh: -0.3, trong: 0, phach: 0.35, mo: 0.25, nen: 0 };
+  function note(e, t, s) {
+    const v = voice(PAN[e.ins] || 0, e.vol, e.ins === 'nen' ? 0.2 : 0.45, M.bus); V = v;
+    try { INS[e.ins](v.out, t, e.m ? mtof(e.m) : 0, e.d * s.sd, e); } catch (x) {}
     finishVoice(v);
   }
-  function pianoNote(t, m, vel) {
-    const f = mtof(m), v = voice(rr(-0.3, 0.3), 1, 0.8, nMusic); V = v;
-    const lp = flt(v.out, 'lowpass', 2200, 0.4);
-    lp.frequency.setValueAtTime(Math.min(3200, f * 5), t); lp.frequency.exponentialRampToValueAtTime(Math.max(300, f * 1.3), t + 2.2);
-    const dec = 3.6 * Math.pow(440 / f, 0.35), H = [[1, 1, 1], [2.002, 0.3, 0.55], [3.006, 0.1, 0.35], [4.012, 0.04, 0.22]];
-    for (let i = 0; i < H.length; i++) { const h = H[i], g = gn(lp); osc('sine', f * h[0], t, dec * h[2] + 0.1, g); ad(g.gain, t, vel * 0.11 * h[1], 0.007, dec * h[2]); }
-    const tg = gn(lp); osc('triangle', f, t, dec * 0.5, tg); ad(tg.gain, t, vel * 0.03, 0.006, dec * 0.4);
-    const n = gn(v.out), nf = flt(n, 'lowpass', 900); noi(t, 0.05, nf); ad(n.gain, t, vel * 0.03, 0.002, 0.03);
-    finishVoice(v);
-  }
-  function timp(t, vel) {
-    const v = voice(rr(-0.15, 0.15), 1, 0.6, nMusic); V = v;
-    const g = gn(v.out), o = osc('sine', 73.4, t, 1.3, g); sw(o.frequency, t, 80, 72.5, 0.08); ad(g.gain, t, vel, 0.006, 1.1);
-    const g2 = gn(v.out); osc('sine', 110.4, t, 0.7, g2); ad(g2.gain, t, vel * 0.35, 0.005, 0.5);
-    const g3 = gn(v.out); osc('sine', 147.5, t, 0.4, g3); ad(g3.gain, t, vel * 0.15, 0.004, 0.3);
-    const n = gn(v.out), nf = flt(n, 'lowpass', 200); noi(t, 0.1, nf); ad(n.gain, t, vel * 0.6, 0.003, 0.06);
-    finishVoice(v);
-  }
-  function pickNote(c) {
-    let m = c.m[(rnd() * c.m.length) | 0];
-    if (m === mus.lastNote) m = c.m[(c.m.indexOf(m) + 1) % c.m.length];
-    mus.lastNote = m; return m;
+  function songStop(now) {
+    const b = M.bus; M.bus = null; M.cur = null; if (!b) return;
+    b.gain.setTargetAtTime(0.0001, now, 0.5); setTimeout(() => { try { b.disconnect(); } catch (e) {} }, 4000);
   }
   function musicTick(now) {
-    if (now > mus.nextChord - 0.3) {
-      const t = Math.max(mus.nextChord, now + 0.05), c = CH[mus.chord], dur = rr(11, 15);
-      padChord(t, c, dur);
-      if (rnd() < 0.75) {
-        const t1 = t + rr(3, 6.5); pianoNote(t1, pickNote(c), rr(0.6, 1));
-        if (rnd() < 0.35) pianoNote(t1 + rr(2.4, 4.2), pickNote(c), rr(0.45, 0.8));
-      }
-      mus.nextChord = t + dur - 1.0;
-      mus.chord = c.to[(rnd() * c.to.length) | 0];
+    const w = M.on && SONGS[M.want] ? M.want : null;
+    if (w !== M.cur) {
+      songStop(now);
+      if (w) { const s = SONGS[w]; if (!s.ev) songEvents(s); M.cur = w; M.bus = gn(nMusic, 0); M.bus.gain.setTargetAtTime(1, now + 0.4, 0.6); M.step = 0; M.next = now + 0.5; }
     }
-    if (cur.tension > 0.12) {
-      if (mus.timpAt < now - 1) mus.timpAt = now + 0.4;
-      if (now > mus.timpAt - 0.2) {
-        const t = Math.max(mus.timpAt, now + 0.03), vel = 0.22 * cur.tension;
-        timp(t, vel * (mus.timpN % 4 === 0 ? 1 : 0.7));
-        if (mus.timpN % 4 === 3) timp(t + 1.8, vel * 0.45);
-        mus.timpN++; mus.timpAt = t + 2.4;
-      }
-    }
+    if (!M.cur) return;
+    const s = SONGS[M.cur];
+    if (M.next < now - 0.2) M.next = now + 0.05;   // vừa thức dậy sau khi tab ẩn: không dồn nốt cũ
+    while (M.next < now + 0.3) { for (const e of s.ev[M.step]) note(e, M.next, s); M.next += s.sd; M.step = (M.step + 1) % s.len; }
+  }
+  function setMusic(on) { M.on = !!on; }
+  // Tiếng nền theo bảng màu (29-biome) + nhạc ngày / đêm; Nghỉ chân / màn chính dùng bài nghi, thêm lửa trại + côn trùng.
+  const BIOME = {   // [nhạc, gió, nước, côn trùng]
+    lang_chai: ['ngay', 0.5, 0.6, 0], ben_do: ['ngay', 0.3, 0.65, 0], rung_co_thu: ['ngay', 0.45, 0, 0],
+    cho_ma: ['dem', 0.25, 0, 0.6], ram_thang_bay: ['dem', 0.35, 0, 0.4], trung_thu: ['dem', 0.3, 0.5, 0.5], dam_ho: ['dem', 0.2, 0.35, 0.7],
+  };
+  function setScene(biome, kind) {
+    const b = BIOME[biome] || ['ngay', 0.4, 0, 0], rest = kind === 'nghi', title = kind === 'chinh';
+    M.want = rest || title ? 'nghi' : b[0];
+    tgt.wind = b[1] * (title ? 0.6 : 1); tgt.water = b[2] * (title ? 0.6 : 1); tgt.bug = rest ? Math.max(0.4, b[3]) : b[3]; tgt.fire = rest ? 0.45 : 0;
   }
 
   function sync() { api.ready = !!ctx && ctx.state === 'running'; }
@@ -564,13 +623,12 @@ const AU = (function () {
     const sh = (dest, type, f, g, q) => { const b = flt(dest, type, f, q); b.gain.value = g; return b; };
     nMaster = gn(sh(sh(sh(flt(flt(lim, 'highpass', 32, 0.7), 'highpass', 32, 0.7), 'highshelf', 3000, 6), 'peaking', 1200, 3, 0.7), 'lowshelf', 180, -10), 0); nMaster.gain.setValueAtTime(0.0001, ctx.currentTime); nMaster.gain.linearRampToValueAtTime(0.5, ctx.currentTime + 0.6);
     nMute = gn(nMaster, api.muted ? 0 : 1);
-    nSfx = gn(nMute, 1); nAmb = gn(nMute, 0.9); nMusic = gn(nMute, 0.5);
+    nSfx = gn(nMute, 1); nAmb = gn(nMute, 0.4); nMusic = gn(nMute, 0.6);   // tuần 11: tiếng nền nhỏ hơn nhạc
     makeBuffers();
     const conv = ctx.createConvolver(); conv.buffer = makeImpulse();
     conv.connect(gn(nMute, 0.5));
     nRevIn = gn(null, 1); nRevIn.connect(flt(conv, 'highpass', 120));
     startBeds();
-    mus.nextChord = ctx.currentTime + 1.5; mus.chord = 0;
   }
   function unlock() {
     if (!ctx) {
@@ -600,15 +658,11 @@ const AU = (function () {
     if (!api.ready) return;
     dt = cl(+dt || 0.016, 0, 0.1);
     const now = ctx.currentTime, k = 1 - Math.exp(-dt * 2.5);
-    cur.fire += (tgt.fire - cur.fire) * k; cur.wind += (tgt.wind - cur.wind) * k; cur.tension += (tgt.tension - cur.tension) * k;
+    for (const key in tgt) cur[key] += (tgt[key] - cur[key]) * k;
     setP('fire', bed.fireG.gain, cur.fire, now);
     setP('wind', bed.windG.gain, cur.wind, now);
-    if (Math.abs(cur.tension - app.tension) > 0.004) {
-      app.tension = cur.tension;
-      bed.droneG.gain.setTargetAtTime(cur.tension * 0.1, now, 0.3);
-      bed.droneLP.frequency.setTargetAtTime(280 + 220 * cur.tension, now, 0.3);
-      nMusic.gain.setTargetAtTime(0.5 + 0.15 * cur.tension, now, 0.3);
-    }
+    setP('water', bed.waterG.gain, cur.water, now);
+    setP('bug', bed.bugG.gain, cur.bug, now);
     bed.timer -= dt;
     if (bed.timer <= 0) {
       bed.timer = rr(2, 5);
@@ -616,6 +670,14 @@ const AU = (function () {
       for (let i = 0; i < bed.windLP.length; i++) bed.windLP[i].frequency.setTargetAtTime(f * rr(0.85, 1.15), now, tc);
       bed.gustG.gain.setTargetAtTime(rr(0.45, 1.0), now, tc);
       const w = rnd(); bed.whG.gain.setTargetAtTime(w * w * 0.3, now, tc); bed.whF.frequency.setTargetAtTime(rr(600, 1100), now, tc);
+      bed.swellG.gain.setTargetAtTime(rr(0.45, 1.0), now, tc * 1.4);
+    }
+    if (cur.water > 0.02 && now > bed.lapAt) { bed.lapAt = now + rr(1.2, 4); grains(panNode(rr(-0.6, 0.6), bed.lapBus), now + 0.05, 6, rr(0.4, 0.9), 0.25, 0.04, 0.12, 250, 1300, 2, 2); }
+    if (cur.bug > 0.02 && now > bed.bugAt) {   // dế: chuỗi 3–5 tiếng gáy ngắn
+      bed.bugAt = now + rr(0.35, 1.6);
+      const t = now + 0.05, f = rr(4300, 5200), n = 3 + ((rnd() * 3) | 0), g = gn(panNode(rr(-0.8, 0.8), bed.bugBus), 0);
+      for (let i = 0; i < n; i++) { const ti = t + i * 0.055; g.gain.setValueAtTime(0.0001, ti); g.gain.linearRampToValueAtTime(0.05, ti + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, ti + 0.03); }
+      const o = ctx.createOscillator(); o.frequency.value = f; o.connect(g); o.start(t); o.stop(t + n * 0.055 + 0.05); o.onended = () => { try { g.disconnect(); } catch (e) {} };
     }
     if (cur.fire > 0.02) {
       bed.popAcc += dt * (1.5 + 13 * cur.fire);
@@ -626,5 +688,8 @@ const AU = (function () {
     musicTick(now);
   }
 
+  // Móc cho test / công cụ (tools/test_nhac.js, tools/shot_nhac.js): dữ liệu bài, trạng thái đang phát.
+  api.SONGS = SONGS; api.songEvents = songEvents; api.BIOME = BIOME;
+  api.music = () => ({ song: M.cur, want: M.want, on: M.on, step: M.step, ctx: ctx ? ctx.state : null, amb: Object.assign({}, cur) });
   return api;
 })();

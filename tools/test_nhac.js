@@ -1,0 +1,87 @@
+// Kiểm thử nhạc nền + tiếng nền (tuần 11 mục 1a, GDD 1.1) không cần trình duyệt: node tools/test_nhac.js
+// Nạp src/80-audio.js (không có window → không tạo AudioContext), kiểm dữ liệu bài: đủ 8 ô nhịp, mọi nốt trong ngũ cung của bài,
+// ký hiệu đọc được hết, dựng lịch nốt tất định; bảng tiếng nền phủ mọi bảng màu của chương; logic không gọi AU; bảng Cài đặt có nút Nhạc
+// (vi + en), đủ cỡ, không chồng nhau, nằm trong màn ở 3 khung nhìn.
+const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
+const ROOT = path.dirname(__dirname), src = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const AU = vm.runInNewContext(src('src/80-audio.js') + '\nAU', { Math, setTimeout });
+let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
+const SCALE = { ngay: [7, 9, 0, 2, 4], dem: [2, 5, 7, 9, 0], nghi: [0, 2, 5, 7, 9] };   // điệu Bắc (G), hơi oán (D), câu ru (C)
+
+t('ba bài: trận ngày, trận đêm, nghỉ chân', () => assert.strictEqual(Object.keys(AU.SONGS).sort().join(), 'dem,ngay,nghi'));
+t('mỗi bè giai điệu đủ đúng số móc của bài, mọi ký hiệu đọc được', () => {
+  for (const [id, s] of Object.entries(AU.SONGS)) for (const p of s.parts) if (p.notes) {
+    let sum = 0;
+    for (const tk of p.notes.split(' ')) { const m = /^([\^_~]*)([A-G]\d|-)(?::(\d+))?$/.exec(tk); assert.ok(m, `${id} ký hiệu lạ "${tk}"`); sum += +(m[3] || 1); }
+    assert.strictEqual(sum, s.bars * 8, `${id} ${p.ins}: ${sum} móc`);
+  }
+});
+t('mọi nốt có cao độ nằm trong ngũ cung của bài; tầm âm vừa phải', () => {
+  for (const [id, s] of Object.entries(AU.SONGS)) {
+    AU.songEvents(s);
+    for (const step of s.ev) for (const e of step) if (e.m) {
+      assert.ok(SCALE[id].includes(e.m % 12), `${id} ${e.ins} nốt ${e.m} ngoài ngũ cung`);
+      assert.ok(e.m >= 36 && e.m <= 84, `${id} nốt ${e.m} quá trầm / quá cao`);
+    }
+  }
+});
+t('vòng lặp 18–32 s, có giai điệu và có nhịp đệm', () => {
+  for (const [id, s] of Object.entries(AU.SONGS)) {
+    const loop = s.len * s.sd; assert.ok(loop >= 18 && loop <= 32, `${id} dài ${loop.toFixed(1)} s`);
+    assert.ok(s.ev[0].length > 0, `${id} móc đầu trống`);
+    assert.ok(s.ev.filter(x => x.some(e => ['sao', 'bau'].includes(e.ins))).length >= 16, `${id} ít nốt giai điệu`);
+    assert.ok(s.ev.filter(x => x.some(e => e.ins === 'tranh' || e.ins === 'trong' || e.ins === 'mo')).length >= 4, `${id} thiếu nhịp đệm`);
+  }
+});
+t('có luyến và rung (chất liệu dân ca)', () => {
+  for (const [id, s] of Object.entries(AU.SONGS)) {
+    const all = s.ev.flat();
+    assert.ok(all.some(e => e.gl < 0) && all.some(e => e.gl > 0), `${id} thiếu luyến lên / xuống`);
+    assert.ok(all.some(e => e.vib), `${id} thiếu rung`);
+  }
+});
+t('lịch nốt tất định (không dùng ngẫu nhiên)', () => {
+  for (const s of Object.values(AU.SONGS)) { const a = JSON.stringify(s.ev); AU.songEvents(s); assert.strictEqual(JSON.stringify(s.ev), a); }
+});
+t('bảng tiếng nền phủ mọi bảng màu của chương (ngày / đêm, gió / nước / côn trùng)', () => {
+  const D = JSON.parse(src('data/chapters.json')), maps = fs.readdirSync(path.join(ROOT, 'data/maps')).map(f => JSON.parse(src('data/maps/' + f)));
+  const used = new Set();
+  for (const c of D.chapters || []) { const m = maps.find(x => x.id === c.map) || {}; used.add(c.biome || m.biome); }
+  used.delete(undefined);
+  assert.ok(used.size >= 6, 'đọc được bảng màu của chương: ' + [...used]);
+  for (const b of used) { const v = AU.BIOME[b]; assert.ok(v, 'thiếu ' + b); assert.ok(AU.SONGS[v[0]]); for (let i = 1; i < 4; i++) assert.ok(v[i] >= 0 && v[i] <= 1); }
+  assert.strictEqual(AU.BIOME.trung_thu[0], 'dem'); assert.strictEqual(AU.BIOME.lang_chai[0], 'ngay');
+  assert.ok(AU.BIOME.dam_ho[3] > 0 && AU.BIOME.ben_do[2] > 0 && AU.BIOME.lang_chai[1] > 0, 'côn trùng đầm / nước bến / gió biển');
+});
+t('setScene chỉ đổi đích, không cần AudioContext; nghỉ chân dùng bài nghi', () => {
+  AU.setScene('cho_ma', 'tran'); assert.strictEqual(AU.music().want, 'dem');
+  AU.setScene('lang_chai', 'tran'); assert.strictEqual(AU.music().want, 'ngay');
+  AU.setScene('trung_thu', 'nghi'); assert.strictEqual(AU.music().want, 'nghi');
+  AU.setScene('xyz', 'chinh'); assert.strictEqual(AU.music().want, 'nghi');
+  AU.setMusic(false); assert.strictEqual(AU.music().on, false); AU.setMusic(true);
+  AU.update(0.016);   // chưa unlock: không làm gì, không lỗi
+});
+t('logic (34–39) không gọi âm thanh; cảnh âm thanh ở 90-main không đụng RNG / Core', () => {
+  for (const f of fs.readdirSync(path.join(ROOT, 'src')).filter(f => /^3[4-9]-/.test(f))) assert.ok(!/\bAU\./.test(src('src/' + f)), f);
+  const m = src('src/90-main.js'), fn = m.slice(m.indexOf('function audioScene'), m.indexOf('\n', m.indexOf('function audioScene')));
+  assert.ok(fn.length > 20 && !/rng|Core\.|Play\./i.test(fn), fn);
+  assert.ok(/function setMusic\(on, keep = true\) \{[^\n]*HASH\.manual/.test(m), '#manual không phát nhạc');
+  assert.ok(/visibilitychange[^\n]*AU\.setPaused\(document\.hidden\)/.test(m), 'tab ẩn → dừng');
+  assert.ok(/'vandang\.music'/.test(m), 'nhớ qua các lần chơi');
+});
+t('i18n: khóa Nhạc có ở vi + en, có {v}', () => {
+  for (const l of ['vi', 'en']) { const d = JSON.parse(src(`data/i18n/${l}.json`)); assert.ok(/\{v\}/.test(d['settings.music']), l); assert.ok(/N /.test(d['settings.keys']), l); }
+});
+t('bảng Cài đặt: nút Nhạc, ≥ 44 px, không chồng nhau, trong màn (dọc, nhỏ, ngang)', () => {
+  const R = { dpr: 1, dw: 390, dh: 844, safe: [0, 0, 0, 0] };
+  const ctx = { R, G: { shakeOn: true, soundOn: true, musicOn: false }, T: k => k, Icons: { has: () => false }, Core: {}, Play: {}, Anim: {}, DATA: {}, HASH: {}, THREE: {}, document: {}, Txt: {}, PX: {} };
+  const HUD = vm.runInNewContext(src('src/72-hud.js') + '\nHUD', ctx);
+  const c = { fillRect() {}, strokeRect() {}, fillText() {}, measureText: s => ({ width: String(s).length * 8 }) };
+  for (const [W, H] of [[390, 844], [360, 640], [844, 390], [640, 360]]) {
+    R.dw = W; R.dh = H; HUD.settings(c, W, H, 1);
+    const b = HUD.btns; assert.strictEqual(b.map(x => x.act).sort().join(), 'dong_caidat,ngonngu,nhac,rung,tieng', `${W}x${H}`);
+    for (const x of b) { assert.ok(x.w >= 44 && x.h >= 44, `${W}x${H} ${x.act} nhỏ`); assert.ok(x.x >= 0 && x.y >= 0 && x.x + x.w <= W && x.y + x.h <= H, `${W}x${H} ${x.act} ra ngoài`); }
+    for (let i = 0; i < b.length; i++) for (let j = i + 1; j < b.length; j++) { const p = b[i], q = b[j]; assert.ok(p.x + p.w + 6 <= q.x || q.x + q.w + 6 <= p.x || p.y + p.h + 6 <= q.y || q.y + q.h + 6 <= p.y, `${W}x${H} ${p.act}/${q.act} chồng`); }
+  }
+});
+console.log(`test_nhac: ${n} bài đạt`);

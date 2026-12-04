@@ -1,6 +1,6 @@
 {
   "_doc": "Chương của chiến dịch theo thứ tự (GDD 9, 9.2; tuần 5 mục 4). map = id trong data/maps; units/roster (tùy chọn) ghi đè lớp quân + roster của map để dùng lại map. join = quân ta gia nhập ở chương (phải có trong roster A). win = điều kiện thắng (một hoặc mảng, khớp cái nào cũng thắng): 'rout' hạ hết địch · { type:'reach', units:[id mẫu], tiles? } tới ô đích (mặc định exits của map) · { type:'boss', tpl? } hạ boss · { type:'area', rect:[x0,y0,x1,y1] | tiles } đưa cả đội tới vùng · { type:'survive', turns } giữ sống N lượt. lose = điều kiện thua thêm (Đăng/Linh ngã luôn thua, GDD 2.9): { type:'turns', turns } · { type:'protect', tpl }. rules: noSkills · noStatus · fog · deadZone (Vùng Chết); noStatus chạy thật từ tuần 8 mục 1 (chặn 6 trạng thái GDD 2.7; chỉ số tạm −Thủ/−Trúng/+Sức/Khiên vẫn có), fog mới ghi cờ. intro/outro: hội thoại ngắn [{ who: id mẫu hoặc null = lời kể }]; câu ở data/i18n (ch.<id>.intro.<i> / ch.<id>.outro.<i>, mỗi câu ≤ 140 ký tự ở mọi ngôn ngữ). recruit (tuần 9): chiêu mộ bằng hội thoại [{ tpl (quân NPC ở roster N của map), by?: [id mẫu được nói], lines: ['_by' = người nói | id mẫu, ...] }] — câu ở data/i18n talk.<tpl>.<i>; quân trong recruit được ghi ở join. reinforce (tuần 8 mục 5): viện binh, xem 35-status. tutorial: { turns, hints: [trạng thái] } — câu gợi ý (ch.<id>.hint.<trạng thái>) thay dòng gợi ý thường trong turns lượt đầu; trạng thái: cho · chon · dich · menu · menuDanh · muctieu · dubao. Tên chương: ch.<id>.title. Điều kiện thắng/thua có câu riêng thì ghi textKey → goal.custom.<textKey>. reward (tuần 9 mục 3, GDD 5.5): thưởng hết chương { tien: quan tiền, items?: [vật phẩm vào kho đồ] } — số TẠM, cân bằng tuần 11. Tuần 10 mục 1: terrain / height / biome / decor (ghi đè map, dùng lại map với địa hình khác — vd tháp đèn 2 ở map C cho Ch.6), corpses (xác đặt sẵn) / roots (rễ đặt sẵn) — 35-moc; story = mốc cốt truyện ghi vào chiến dịch khi thắng chương (vd 'linh_bi_bat' cho Ch.7). more (cấp trên cùng) = chương kế trong lộ trình chưa làm: hết chương có sẵn thì báo \"Còn tiếp\" thay vì \"Hết chiến dịch\".",
-  "more": "ch7",
+  "more": "ch8",
   "chapters": [
     {
       "id": "ch1",
@@ -336,6 +336,96 @@
         { "who": "vo_minh" },
         { "who": "son_nhan" },
         { "who": "lam_thuy" }
+      ]
+    },
+    {
+      "id": "ch7",
+      "map": "cho_ma",
+      "_doc": "Ch.7 dùng lại map D ban đêm rằm tháng Bảy (GDD 9.1, 9.2; tuần 10 mục 2): tối hoàn toàn (fog 'toi'), bảng màu ram_thang_bay ghi đè biome; ghi đè địa hình thêm 2 miếu → 3 miếu = 3 cổng âm (Tây (1,4), Bắc (9,1), Đông (11,6)), mỗi cổng ra 1 Ngạ quỷ mỗi lượt (reinforce every 1 + block = ô miếu), cổng Bắc thêm Đầu bay mỗi 4 lượt; ánh sáng chỉ còn quầng tím cổng âm (lights kind 'am') và đèn lồng của Đăng. Linh bị giữ (roster N held) ở quảng trường Bắc, 2 lính Viện canh; giải cứu = recruit rescue (thắng). Phụ: 2 đạo tặc đua tới 4 rương.",
+      "biome": "ram_thang_bay",
+      "terrain": [
+        "#..F.==.F..#",
+        ".........P..",
+        ".##.#==#....",
+        ".##.#==#....",
+        ".P..#==#.#^.",
+        "....#==#.#..",
+        "...........P",
+        ".##.#..#.##.",
+        "....#==#.##.",
+        "....#==#.##.",
+        ".^#.#==#.##.",
+        "....#==#....",
+        "#....==....#",
+        ".F...==...F.",
+        ".....==.....",
+        ".....==....."
+      ],
+      "lights": [{ "x": 1, "y": 4, "r": 1, "kind": "am" }, { "x": 9, "y": 1, "r": 1, "kind": "am" }, { "x": 11, "y": 6, "r": 1, "kind": "am" }],
+      "units": [
+        "............",
+        ".E...EN...E.",
+        "......E...C.",
+        ".........E..",
+        "..E.........",
+        "...E........",
+        "........E.E.",
+        "............",
+        "..E..E......",
+        ".C..........",
+        "............",
+        "C...........",
+        "............",
+        "..C.AA.AA...",
+        "...AA..AA...",
+        "............"
+      ],
+      "roster": {
+        "A": ["dang", "tran", "hung_no", "lam_thuy", "meo", "son_nhan", "cuoi", "su_khong"],
+        "E": [
+          "vien_tac",
+          { "tpl": "vien_giao", "lv": 6, "ai": { "type": "giu_vi_tri", "radius": 1 } },
+          "vien_tac",
+          { "tpl": "vien_kiem", "lv": 6, "items": ["thuoc"], "ai": { "type": "giu_vi_tri", "radius": 1 } },
+          "vien_phap_xa",
+          "nga_quy",
+          "dau_bay",
+          "dau_bay",
+          "nga_quy",
+          "vien_phap_xa",
+          "nga_quy"
+        ],
+        "N": [{ "tpl": "linh", "held": true, "ai": { "type": "dung_yen" } }],
+        "C": ["an_den", "phach_tre", { "tien": 300 }, "duoc"]
+      },
+      "reinforce": [
+        { "turn": 1, "every": 1, "at": [[1, 5]], "units": ["nga_quy"], "block": [[1, 4]] },
+        { "turn": 1, "every": 1, "at": [[8, 1]], "units": ["nga_quy"], "block": [[9, 1]] },
+        { "turn": 1, "every": 1, "at": [[11, 7]], "units": ["nga_quy"], "block": [[11, 6]] },
+        { "turn": 4, "every": 4, "at": [[9, 0]], "units": ["dau_bay"], "block": [[9, 1]] }
+      ],
+      "recruit": [{ "tpl": "linh", "rescue": true, "lines": ["_by", "linh", "_by", "linh"] }],
+      "join": [],
+      "win": { "type": "rescue", "tpl": "linh", "textKey": "ch7_cuu" },
+      "lose": { "type": "turns", "turns": 12 },
+      "reward": { "tien": 400 },
+      "rules": { "noSkills": false, "noStatus": false, "fog": "toi", "deadZone": false },
+      "story": ["linh_duoc_cuu"],
+      "intro": [
+        { "who": null },
+        { "who": "son_nhan" },
+        { "who": "dang" },
+        { "who": "meo" },
+        { "who": "lam_thuy" },
+        { "who": "cuoi" }
+      ],
+      "outro": [
+        { "who": null },
+        { "who": "linh" },
+        { "who": "dang" },
+        { "who": "su_khong" },
+        { "who": "son_nhan" },
+        { "who": "linh" }
       ]
     }
   ]

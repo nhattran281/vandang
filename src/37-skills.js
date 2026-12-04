@@ -148,6 +148,7 @@ Object.assign(Core, (() => {
         // Đơn vị chính mình được tính ở ô xuất phát (trường hợp AI thử ô khác).
         const o = (x === fx && y === fy) ? u : Core.unitAt(S, x, y);
         if (!o || o.hp <= 0 || (o === u && (x !== fx || y !== fy))) continue;
+        if (Core.isHeld && Core.isHeld(o)) continue;   // quân bị giữ (Linh ở Ch.7, tuần 10 mục 2): không nhắm được, kể cả kỹ năng hỗ trợ
         if (k.target === 'enemy' ? !hostile(u, o) : (o !== u && hostile(u, o))) continue;
         if (hostile(u, o) && (Core.isHidden(S, o) || (g && !g[o.y * S.w + o.x]))) continue;   // Ma da đang lặn (tuần 8 mục 3) / trong sương (mục 4): không nhắm được
         if (isRefresh(k) && (o === u || !canRefresh(o, data))) continue;   // Hát Xẩm: chỉ đồng đội đã đi xong (tuần 8 mục 2)

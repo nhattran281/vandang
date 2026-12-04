@@ -64,11 +64,12 @@ const Core = (() => {
       // lanterns = cột treo đèn lồng giấy (chỉ để vẽ, KHÔNG phải nguồn sáng — khác đuốc / tháp ở lights).
       for (const k of ['boats', 'roofs', 'stalls', 'lanterns']) (D[k] || []).forEach((e, i) => { if (!Array.isArray(e) || !(e[0] >= 0 && e[0] < w && e[1] >= 0 && e[1] < h)) fail(errs, `decor.${k}[${i}] nằm ngoài map`); });
     }
-    // Sương (tuần 8 mục 4, GDD 3.3): lights = nguồn sáng cố định của map (đuốc cắm, tháp đã thắp) [{ x, y, r, kind: 'duoc' | 'thap' }];
+    // Sương (tuần 8 mục 4, GDD 3.3): lights = nguồn sáng cố định của map (đuốc cắm, tháp đã thắp) [{ x, y, r, kind: 'duoc' | 'thap' | 'am' }];
+    //   'am' (tuần 10 mục 2, Ch.7): ánh tím của cổng âm ở miếu — soi thật như đuốc, chỉ khác màu.
     // rules = luật mặc định khi chạy map thử (#map=…); chương ghi đè bằng rules của chapters.json.
     if (m.lights !== undefined) {
       if (!Array.isArray(m.lights)) fail(errs, 'lights phải là mảng [{ x, y, r, kind }]');
-      else m.lights.forEach((l, i) => { if (!l || !(l.x >= 0 && l.x < w && l.y >= 0 && l.y < h)) fail(errs, `lights[${i}] nằm ngoài map`); else if (!(Number.isInteger(l.r) && l.r >= 0) || !['duoc', 'thap'].includes(l.kind)) fail(errs, `lights[${i}]: r là số nguyên ≥ 0, kind là duoc/thap`); });
+      else m.lights.forEach((l, i) => { if (!l || !(l.x >= 0 && l.x < w && l.y >= 0 && l.y < h)) fail(errs, `lights[${i}] nằm ngoài map`); else if (!(Number.isInteger(l.r) && l.r >= 0) || !['duoc', 'thap', 'am'].includes(l.kind)) fail(errs, `lights[${i}]: r là số nguyên ≥ 0, kind là duoc/thap/am`); });
     }
     if (m.towers !== undefined && Core.validateTowers) Core.validateTowers(m.towers, m, data).forEach(e => fail(errs, e));   // tháp đèn cần thắp (tuần 9 mục 2, 35-thap)
     if (m.rules !== undefined && (typeof m.rules !== 'object' || (m.rules.fog !== undefined && !FOG_RULES.includes(m.rules.fog)))) fail(errs, `rules.fog phải là ${FOG_RULES.join('/')}`);
@@ -280,7 +281,7 @@ const Core = (() => {
         const c = m.units[y][x]; if (c === '.') continue;
         const e = m.roster[c][next[c]++], id = rosterTpl(e), lv = e && typeof e === 'object' ? e.lv : undefined;
         if (c === 'C') S.chests.push(e && typeof e === 'object' && Number.isInteger(e.tien) ? { x, y, item: null, money: e.tien, open: false } : { x, y, item: id, open: false });   // { tien: N } = rương quan tiền (tuần 9 mục 3)
-        else { const u = makeUnit(id, data, SIDES[c], x, y, uid++, { lv }); if (e && e.ai) Object.assign(u.ai, e.ai); if (e && e.items && e.items.length) u.items = e.items.slice(); S.units.push(u); }   // items: vật phẩm mang sẵn, địch bị hạ thì rơi (tuần 9 mục 3)
+        else { const u = makeUnit(id, data, SIDES[c], x, y, uid++, { lv }); if (e && e.ai) Object.assign(u.ai, e.ai); if (e && e.held) u.held = true; if (e && e.items && e.items.length) u.items = e.items.slice(); S.units.push(u); }   // items: vật phẩm mang sẵn, địch bị hạ thì rơi (tuần 9 mục 3); held: bị giữ (Linh ở Ch.7, tuần 10 mục 2) — không bị nhắm, không hành động, giải cứu bằng recruit
       }
     }
     if (Core.mocInit) Core.mocInit(S, m);   // xác / rễ đặt sẵn (tuần 10 mục 1, 35-moc)
@@ -372,7 +373,8 @@ const Core = (() => {
   function reachable(S, u, data, opts) {
     opts = opts || {};
     const mov = Core.canMove && !Core.canMove(u) ? 0 : opts.mov !== undefined ? opts.mov : u.stats.mov;   // Trói / Ngủ (35-status): không di chuyển
-    const pass = opts.passSides || [u.side];
+    // Đi xuyên (trait 'xuyen', Đầu bay — tuần 10 mục 2): bay qua ô có quân mọi phe (bỏ qua điểm nghẽn quân ta chặn ngõ), vẫn không dừng ở ô có quân.
+    const pass = opts.passSides || ((u.traits || []).some(t => t.type === 'xuyen') ? ['ta', 'dich', 'npc'] : [u.side]);
     const occ = new Map(), ground = new Set(), flying = u.moveType === 'bay';
     // opts.blind (sương, tuần 8 mục 4): lưới tầm nhìn của phe u — quân phe khác đứng ô chưa thấy coi như không có (đụng phải lúc đi: Core.walkPath).
     for (const o of S.units) if (o !== u && o.hp > 0 && !(opts.blind && o.side !== u.side && !opts.blind[o.y * S.w + o.x])) occ.set(o.y * S.w + o.x, o);
@@ -436,7 +438,9 @@ const Core = (() => {
   // S.goal = { win: [điều kiện…], lose: [điều kiện…] } do Save.startChapter dựng từ data/chapters.json.
   // Thắng khi khớp BẤT KỲ điều kiện thắng nào. Thua: Đăng/Linh ngã (luôn có, GDD 2.9) hoặc khớp một điều kiện thua.
   // Xét thua trước thắng (hạ địch cuối mà Đăng ngã cùng lúc thì vẫn thua).
-  //   rout                      hạ hết địch (đã ngã hoặc đã thoát)
+  //   rout                      hạ hết địch (đã ngã hoặc đã thoát) VÀ không còn đợt viện binh địch nào sắp tới (tuần 10 mục 2, Core.reinforcePending;
+  //                             viện binh không có until = không bao giờ hết → rout không thắng được ở chương đó)
+  //   rescue  { tpl? }          giải cứu quân bị giữ (NPC held, chiêu mộ bằng recruit) — quân tpl (mặc định 'linh') đã sang phe ta (tuần 10 mục 2, Ch.7)
   //   reach   { units, tiles? } mọi quân trong units (id mẫu, mặc định ['dang']) có mặt đều đứng trên ô đích. tiles mặc định = exits của map.
   //   boss    { tpl? }          hạ hết địch có boss: true (hoặc mẫu tpl)
   //   area    { rect | tiles }  mọi quân ta còn trên bàn cờ đều đứng trong vùng. rect = [x0,y0,x1,y1] (gồm cả hai mép)
@@ -444,7 +448,7 @@ const Core = (() => {
   //   light   { count? }        thắp sáng count tháp đèn (mặc định: mọi tháp khai báo ở towers) — tuần 9 mục 2, 35-thap
   // Thua thêm: turns { turns } (quá lượt turns chưa thắng) · protect { tpl } (quân tpl ngã).
   // reach / area: lượt ta chỉ tính quân đã xong hành động (u.done) — đứng tạm ở menu, còn Hoàn tác được thì chưa tính.
-  const WIN_TYPES = ['rout', 'reach', 'boss', 'area', 'survive', 'light'], LOSE_TYPES = ['lord', 'turns', 'protect'];
+  const WIN_TYPES = ['rout', 'reach', 'boss', 'area', 'survive', 'light', 'rescue'], LOSE_TYPES = ['lord', 'turns', 'protect'];
   const lordOf = u => u.side === 'ta' && !!(Core.isLord && Core.isLord(u));
   // Chuẩn hóa win/lose của chương: chuỗi 'rout' | { type } | mảng → { win: [...], lose: [...] }.
   function normalizeGoal(win, lose) {
@@ -459,7 +463,8 @@ const Core = (() => {
   function goalMet(S, c) {
     const live = S.units.filter(u => u.hp > 0);
     switch (c.type) {
-      case 'rout': return !live.some(u => u.side === 'dich');
+      case 'rout': return !live.some(u => u.side === 'dich') && !(Core.reinforcePending && Core.reinforcePending(S, 'dich'));
+      case 'rescue': return live.some(u => u.side === 'ta' && u.tpl === (c.tpl || 'linh') && u.recruited != null);
       case 'reach': {
         const need = live.filter(u => u.side === 'ta' && (c.units || ['dang']).includes(u.tpl));
         return need.length > 0 && need.every(u => settled(S, u) && goalTiles(S, c).some(t => t[0] === u.x && t[1] === u.y));
@@ -509,6 +514,11 @@ const Core = (() => {
         else if (!(c.tiles || m.exits || []).length) fail(errs, `${where}: area cần rect, tiles hoặc exits`);
       }
       if (c.type === 'survive' && !(Number.isInteger(c.turns) && c.turns > 0)) fail(errs, `${where}: survive.turns phải là số nguyên > 0`);
+      if (c.type === 'rescue') {   // tuần 10 mục 2: quân bị giữ phải đứng ở roster N (held) và có trong recruit
+        const id = c.tpl || 'linh';
+        if (!rosterIds('N').includes(id)) fail(errs, `${where}: rescue '${id}' không có trong roster N`);
+        if (!(m.recruit || []).some(r => r.tpl === id)) fail(errs, `${where}: rescue '${id}' cần recruit`);
+      }
       if (c.type === 'light') {
         const n = m.towers && Core.towerCount ? Core.towerCount(m) : 0;
         if (!n) fail(errs, `${where}: light cần towers (tháp đèn chưa thắp) trên map / chương`);

@@ -241,7 +241,7 @@ const Play = (() => {
   }
   function startTalk(P, r) {
     P.talk = { tpl: r.tpl, uid: r.unit, lines: r.lines.map((who, i) => ({ who, key: `talk.${r.tpl}.${i}` })), i: 0, t: 0 }; P.ver++;
-    pushSfx(P, [{ uid: r.unit, id: 'recruit', kind: 'recruit' }]);
+    pushSfx(P, [r.rescue ? { uid: r.unit, id: 'rescue', kind: 'rescue' } : { uid: r.unit, id: 'recruit', kind: 'recruit' }]);   // giải cứu (Ch.7, tuần 10 mục 2)
   }
   // Sang câu sau (chạm / Enter); hết câu thì đóng hội thoại.
   function nextTalk(P) {
@@ -286,7 +286,7 @@ const Play = (() => {
   // Sương (tuần 8 mục 4): chỉ quân thấy rõ (Core.canTarget, cần data). Không truyền data / không sương: như cũ.
   function targetsOf(S, u, data) {
     const g = data && fogOn(S) ? Core.visionGrid(S, u.side, data) : null;
-    return S.units.filter(o => o.hp > 0 && hostile(u, o) && !Core.isHidden(S, o) && (!g || g[o.y * S.w + o.x]) && reachOf(S, u, o).length);
+    return S.units.filter(o => o.hp > 0 && hostile(u, o) && !Core.isHidden(S, o) && !(Core.isHeld && Core.isHeld(o)) && (!g || g[o.y * S.w + o.x]) && reachOf(S, u, o).length);
   }
   const targets = P => P.unit ? targetsOf(P.S, P.unit, P.data) : [];
   // Ngữ cảnh cho Core.forecast / Core.fight: khoảng cách, ô địa hình hai bên, RNG có seed của trận, chế độ tử vong.
@@ -363,6 +363,7 @@ const Play = (() => {
       if (k >= IMPACT) {
         const prev = j ? hpAfter(st, j - 1, s.to, b.hp0) : b.hp0[s.to];
         hp[s.to] = Math.round(prev + (s.targetHp - prev) * Math.min(1, h / DRAIN));
+        if (s.drain) { const p0 = j ? hpAfter(st, j - 1, s.from, b.hp0) : b.hp0[s.from]; hp[s.from] = Math.round(p0 + (s.srcHp - p0) * Math.min(1, h / DRAIN)); }   // hút máu (Đầu bay, tuần 10 mục 2)
         if (h < POPUP) pops.push({ uid: s.to, hit: s.hit, crit: s.crit, damage: s.damage, broke: s.broke, from: s.from, age: h / POPUP });
       }
     });
@@ -371,7 +372,7 @@ const Play = (() => {
     return { a: b.a, d: b.d, fc: b.res.forecast, hp, cur, pops, ko, t: b.t, dur: b.dur, exp: !cur && b.t >= tKO && b.growth ? b.growth.exp : null };
   }
   // HP của uid sau đòn thứ j (đọc ngược nhật ký).
-  function hpAfter(st, j, uid, hp0) { for (let i = j; i >= 0; i--) if (st[i].to === uid) return st[i].targetHp; return hp0[uid]; }
+  function hpAfter(st, j, uid, hp0) { for (let i = j; i >= 0; i--) { if (st[i].to === uid) return st[i].targetHp; if (st[i].from === uid && st[i].drain) return st[i].srcHp; } return hp0[uid]; }
 
   // ----- Kỹ năng (tuần 6 mục 2, GDD 2.6): menu → kỹ năng → ô mục tiêu → dự báo → xác nhận; thay cho Đánh -----
   // Có nút Kỹ năng không: quân có kỹ năng và chương không cấm (rules.noSkills). Kỹ năng không dùng được vẫn liệt kê (xám).

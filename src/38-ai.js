@@ -25,7 +25,7 @@
 // Tất định: không dùng RNG; duyệt ô theo chỉ số tăng dần, quân theo thứ tự S.units, vũ khí theo thứ tự túi; hòa điểm giữ nước gặp trước.
 Object.assign(Core, (() => {
   const DEF = { weights: { flood: 3, chain: 1, damage: 1, kill: 15, counter: 1, death: 25, tile: .5, skillCost: 2, heal: 1, low: 2, guard: 1, lordTile: 3, lordDeath: 4, wake: 12, dot: .5, push: 1, stun: 4, shield: 1, debuff: 1, charm: 1, buff: 1, extra: 1,
-    pull: 6, keo: 4, tiepSuc: 2, sleep: 6, reveal: 3, scout: .25, lure: 3, lureSeen: 4, lureFar: .25, cure: 8, cohesion: 2 }, minScore: 0 };
+    pull: 6, keo: 4, tiepSuc: 2, sleep: 6, reveal: 3, scout: .25, lure: 3, lureSeen: 4, lureFar: .25, cure: 8, cohesion: 2, thief: 8 }, minScore: 0 };
   // Hành vi gắn theo đơn vị (GDD 4) và tham số mặc định; data/ai.json → behaviors ghi đè, u.ai (mẫu / roster) ghi đè tiếp.
   const BEHAVIORS = {
     lao_vao: {},                         // Lao vào: chấm điểm đầy đủ, không có nước đánh thì tiến về địch
@@ -121,6 +121,7 @@ Object.assign(Core, (() => {
   function planTurn(S, u, data, opts) {
     opts = opts || {};
     const C = config(data), { W, minScore } = C;
+    if (Core.isHeld && Core.isHeld(u)) return { uid: u.uid, path: [[u.x, u.y]], x: u.x, y: u.y, action: null, behavior: 'held', score: 0 };   // bị giữ (tuần 10 mục 2): không hành động
     let B = behaviorOf(u, C);
     const charm = Core.charmed(u);   // Mê hoặc (tuần 8): như Lao vào, đánh đồng đội gần nhất
     if (charm) B = behaviorOf({ ai: {} }, C);
@@ -153,15 +154,16 @@ Object.assign(Core, (() => {
       if (B.type === 'dao_tac' || B.type === 'mo_ruong') B = behaviorOf({ ai: {} }, C);
     }
 
-    let foes = S.units.filter(o => o.hp > 0 && o !== u && (charm ? o.side === u.side : hostile(u, o)) && !Core.isHidden(S, o) && known(o));   // ẩn nước: không nhắm (tuần 8 mục 3); sương: chỉ quân thấy (mục 4)
+    const held = o => !!(Core.isHeld && Core.isHeld(o));   // quân bị giữ (tuần 10 mục 2): không nhắm, không đe dọa
+    let foes = S.units.filter(o => o.hp > 0 && o !== u && (charm ? o.side === u.side : hostile(u, o)) && !Core.isHidden(S, o) && !held(o) && known(o));   // ẩn nước: không nhắm (tuần 8 mục 3); sương: chỉ quân thấy (mục 4)
     if (charm && foes.length) { const m = Math.min(...foes.map(o => dist(u.x, u.y, o.x, o.y))); foes = foes.filter(o => dist(u.x, u.y, o.x, o.y) === m); }   // đồng đội gần nhất
     // Quân đang Ngủ mất lượt kế (trạng thái chỉ trừ ở cuối lượt phe nó) → không đe dọa ô đứng. Quân bị Mê hoặc không tính rủi ro.
-    const threats = charm ? [] : S.units.filter(o => o.hp > 0 && o !== u && hostile(o, u) && Core.canAct(o) && usableWeapons(o).length && known(o)).map(o => threatOf(S, o, data));
+    const threats = charm ? [] : S.units.filter(o => o.hp > 0 && o !== u && hostile(o, u) && !held(o) && Core.canAct(o) && usableWeapons(o).length && known(o)).map(o => threatOf(S, o, data));
     const wpns = usableWeapons(u);
     const skills = charm || (S.rules && S.rules.noSkills) ? [] : (u.skills || []).filter(id => Core.canAfford(u, id, data));   // luật chương noSkills (Ch.1)
     const dmgSkills = skills.filter(id => data.skills.skills[id].effects.some(e => e.type === 'damage'));
     const healSkills = skills.filter(id => data.skills.skills[id].effects.some(e => e.type === 'heal'));
-    const allies = charm ? [] : S.units.filter(o => o.hp > 0 && o !== u && o.side === u.side);
+    const allies = charm ? [] : S.units.filter(o => o.hp > 0 && o !== u && o.side === u.side && !held(o));
     const noStatus = !!(S.rules && S.rules.noStatus);
     // Kỹ năng hỗ trợ (tuần 8 mục 2): đẩy / khiên / buff / debuff / trạng thái / hành động thêm. Soi (chỉ light) chưa có giá trị khi chưa có sương.
     const SUP = ['push', 'status', 'shield', 'buff', 'debuff', 'refresh', 'light', 'flood', 'wall'];   // + Dựng Vách (tuần 10 mục 1)   // + Triều (tuần 9 mục 4)   // light (Soi): chỉ có giá trị khi soi lộ quân địch đang ẩn (tuần 8 mục 3)
@@ -174,8 +176,12 @@ Object.assign(Core, (() => {
       if (!ward) B = behaviorOf({ ai: {} }, C);
     }
     const near = (o, r) => ([x, y]) => dist(x, y, o.x, o.y) <= r;
-    const allowed = B.type === 'giu_vi_tri' ? ([x, y]) => dist(x, y, u.home[0], u.home[1]) <= B.radius
+    let allowed = B.type === 'giu_vi_tri' ? ([x, y]) => dist(x, y, u.home[0], u.home[1]) <= B.radius
       : ward ? near(ward, B.radius) : () => true;
+    let pin = null, march = null;   // chặn miếu (tuần 10 mục 2) — tính sau tileRisk, trước khi chấm điểm
+    // Đuổi đạo tặc (tuần 10 mục 2, phe ta mức cơ bản): đánh quân hành vi dao_tac được thưởng thief × (xác suất hạ + 0,3) (×2 khi nó đang mang đồ);
+    //   không có nước đánh mà đạo tặc đã biết ở trong 2 × Di chuyển → tiến về ô kề nó.
+    const thiefBonus = (tg, kill) => u.side === 'ta' && tg && tg.ai && tg.ai.type === 'dao_tac' ? (W.thief || 0) * (kill + .3) * (tg.loot && tg.loot.length ? 2 : 1) : 0;
 
     // Rủi ro ô đứng (x,y): tổng sát thương kỳ vọng các địch đe dọa gây ra (không tính phản đòn của u),
     // tối đa = HP còn lại sau trận (cap) — không mất quá số HP đang có. Mục tiêu tg nhân thêm (1 − xác suất bị hạ).
@@ -325,6 +331,29 @@ Object.assign(Core, (() => {
       const p = lighter(S, u, R, stops, plan, (x, y) => tileRisk(x, y, null, 0) < u.hp * .6);   // tuần 9 mục 4: rủi ro < 60% HP (trước: < HP) — Ch.5 Linh ngã 25/100
       if (p) return p;
     }
+    // Chặn miếu (tuần 10 mục 2, AI phe ta mức cơ bản — việc mở GDD 12): các đợt viện binh địch còn sắp tới có block (ô miếu) mà chưa quân ta nào đứng
+    //   = cổng mở. (1) u đang đứng ô block của một đợt và là người duy nhất chặn đợt đó → GIỮ Ô (chỉ đánh / kỹ năng từ ô đó, không đi).
+    //   (2) Tới được ô block của cổng mở lượt này, rủi ro ô đứng < HP → tới đứng (đánh được từ đó thì đánh). (3) Không tới được: quân gần cổng mở nhất
+    //   (khoảng cách ô, trong số quân ta không phải Đăng/Linh chưa giữ cổng nào) tiến dần về đó. Đăng/Linh, quân bị Mê hoặc không chặn.
+    if (u.side === 'ta' && !charm && !lord && S.reinforce && Core.reinforcePending) {
+      const waves = S.reinforce.filter(w => (w.side || 'dich') === 'dich' && w.block && w.block.length && Core.reinforcePending({ reinforce: [w], turn: S.turn }, 'dich'));
+      const onB = (o, w) => w.block.some(([x, y]) => o.x === x && o.y === y);
+      const mates = S.units.filter(o => o.hp > 0 && o.side === 'ta' && !held(o));
+      const mine = waves.find(w => onB(u, w) && !mates.some(o => o !== u && onB(o, w)));
+      if (mine) pin = [u.x, u.y];
+      else {
+        const open = waves.filter(w => !mates.some(o => onB(o, w)));
+        const free = open.flatMap(w => w.block).filter(([x, y]) => stops.some(p => p[0] === x && p[1] === y) && tileRisk(x, y, null, 0) < u.hp);
+        if (free.length) pin = free.reduce((b, p) => R.cost.get(p[1] * S.w + p[0]) < R.cost.get(b[1] * S.w + b[0]) ? p : b);
+        else if (open.length) {
+          const gd = (o, w) => Math.min(...w.block.map(([x, y]) => dist(o.x, o.y, x, y)));
+          const idle = mates.filter(o => !isLord(o) && !waves.some(w => onB(o, w)) && !Core.charmed(o));
+          const w = open.find(w => idle.every(o => o === u || gd(o, w) > gd(u, w) || (gd(o, w) === gd(u, w) && o.uid > u.uid)));
+          if (w) march = w.block;
+        }
+      }
+      if (pin) { const P0 = pin; allowed = p => p[0] === P0[0] && p[1] === P0[1]; }
+    }
     let best = null, canHit = false;
     const consider = o => { if (o.type !== 'item' && o.type !== 'cut' && (o.type !== 'skill' || (o.parts.heal == null && o.parts.support == null))) canHit = true; if (!best || o.score > best.score) best = o; };
     // Vật phẩm (tuần 9 mục 3): Thuốc (heal) / Nước gừng (cure) trong túi u.items; mỗi loại một lần. Không dùng khi bị Mê hoặc.
@@ -332,8 +361,13 @@ Object.assign(Core, (() => {
     const useItems = charm || !Core.itemTargets ? [] : (u.items || []).filter((id, i, L) => L.indexOf(id) === i && Core.itemDef(id, data) && Core.itemDef(id, data).target === 'ally');
     for (const [x, y] of stops) {
       if (!allowed([x, y]) || (keeper && tileRisk(x, y, null, 0) > 0) || (lordCap < Infinity && tileRisk(x, y, null, 0) >= lordCap)) continue;
+      // Sương (tuần 10 mục 2): chỉ nhắm quân THẤY ĐƯỢC TỪ Ô ĐỨNG — tầm nhìn tính lại với u đứng ở (x, y) (đèn lồng đi theo); ô cũ của u không còn soi.
+      //   Trước đây dùng lưới lúc lập kế hoạch → trong bóng tối (Ch.7, tầm nhìn 1) AI nhắm quân chỉ thấy từ ô cũ, người chơi / Play không nhắm được (bot kẹt).
+      //   Chỉ nhắm quân ĐÃ BIẾT lúc lập kế hoạch VÀ thấy từ ô đứng (AND hai lưới) — không "nhìn trước" quân chỉ lộ ra khi tới ô mới (tuần 10 mục 0 vẫn đúng).
+      const gs = grid ? withPos(u, x, y, () => Core.visionGrid(S, u.side, data)).map((v, i) => v & grid[i]) : null;
       const tT = Core.terrainOf(S, x, y, data), tH = Core.heightAt(S, x, y);
       for (const tg of foes) {
+        if (gs && !gs[tg.y * S.w + tg.x]) continue;
         const d = dist(x, y, tg.x, tg.y), gT = Core.terrainOf(S, tg.x, tg.y, data), gH = Core.heightAt(S, tg.x, tg.y);
         wpns.forEach(w => {
           const fc = withWeapon(u, w, () => Core.forecast(u, tg, { distance: d, atkTerrain: tT, defTerrain: gT, atkH: tH, defH: gH }));
@@ -341,13 +375,13 @@ Object.assign(Core, (() => {
           // Đăng/Linh trong sương (tuần 10 mục 0): phản đòn tối đa + ca xấu của ô đứng đủ hạ thì không đánh từ ô này.
           if (pack.length && worst(x, y) + (fc.defender.canCounter ? fc.defender.dmg * (fc.defender.doubles ? 2 : 1) : 0) >= u.hp) return;
           const s = score(fc, tg, x, y, 0, true);
-          consider({ type: 'attack', target: tg.uid, x, y, weapon: w.id, slot: u.inventory ? u.inventory.indexOf(w) : -1, score: s.score, parts: s.parts });
+          consider({ type: 'attack', target: tg.uid, x, y, weapon: w.id, slot: u.inventory ? u.inventory.indexOf(w) : -1, score: s.score + thiefBonus(tg, s.parts.kill), parts: s.parts });
         });
       }
       // Kỹ năng: đặt tạm u ở (x,y) để skillTargets / skillForecast tính từ ô đó. Hiệu ứng khác làm thật ở tuần 8.
       for (const id of dmgSkills) withPos(u, x, y, () => {
         const cost = data.skills.skills[id].cost;
-        for (const t of Core.skillTargets(S, u, id, data, { grid })) {
+        for (const t of Core.skillTargets(S, u, id, data, { grid: gs })) {
           const fc = Core.skillForecast(S, u, id, t.x, t.y, data).damage;
           if (!fc || !fc.attacker.canAttack) continue;
           const s = score(fc, t.unit, x, y, W.skillCost * cost);
@@ -359,7 +393,7 @@ Object.assign(Core, (() => {
           // Sét Ướt (tuần 9 mục 4): + chain × sát thương kỳ vọng từng đòn lan × xác suất đòn chính trúng (hạ được thì + kill).
           const sf = data.skills.skills[id].effects.some(e => e.type === 'chain') ? Core.skillForecast(S, u, id, t.x, t.y, data) : {};
           for (const c of sf.chain || []) { const o = S.units.find(v => v.uid === c.uid); if (!o || !c.fc.attacker.canAttack) continue; const ex = expect(c.fc, u.hp, o.hp); s.score += s.parts.touch * (W.chain * ex.dealt + W.kill * ex.kill); }
-          consider({ type: 'skill', target: t.unit.uid, x, y, skill: id, tx: t.x, ty: t.y, score: s.score, parts: s.parts });
+          consider({ type: 'skill', target: t.unit.uid, x, y, skill: id, tx: t.x, ty: t.y, score: s.score + thiefBonus(t.unit, s.parts.kill), parts: s.parts });
         }
       });
       // Hồi máu: heal × HP hồi thực × (1 + low × tỷ lệ máu đã mất) − rủi ro ô đứng − chi phí. Đăng/Linh ×lordTile.
@@ -392,7 +426,7 @@ Object.assign(Core, (() => {
       // Kỹ năng hỗ trợ (tuần 8 mục 2): chấm theo kết quả thật (pushPreview, chỉ số tạm đặt thử, planTurn của người được hát) − rủi ro ô đứng − chi phí.
       for (const id of supSkills) withPos(u, x, y, () => {
         const cost = data.skills.skills[id].cost;
-        for (const t of Core.skillTargets(S, u, id, data, { grid })) {
+        for (const t of Core.skillTargets(S, u, id, data, { grid: gs })) {
           const val = supportValue(id, t.unit, x, y, t); if (!(val > 0)) continue;
           const risk = tileRisk(x, y, null, 0);
           consider({ type: 'skill', target: t.unit ? t.unit.uid : null, x, y, skill: id, tx: t.x, ty: t.y, score: val - wTile * risk - W.skillCost * cost,
@@ -464,6 +498,14 @@ Object.assign(Core, (() => {
       const pick = ok.reduce((b, p) => d(p) < d(b) || (d(p) === d(b) && risk0(p) < risk0(b)) ? p : b);
       fb = risk0(pick) <= risk0(here) ? pick : safest(ok);
     }
+    // Chặn miếu / đuổi đạo tặc (tuần 10 mục 2): ô dự phòng = ô miếu đang giữ / sẽ tới, hoặc tiến về cổng mở / đạo tặc gần.
+    if (pin) fb = pin;
+    else if (march) fb = approach(S, u, data, mov !== undefined ? mov : u.stats.mov, ([x, y]) => march.some(b => b[0] === x && b[1] === y)) || fb;
+    else if (u.side === 'ta' && !charm && !lord && wpns.length && (W.thief || 0) > 0) {
+      const mv = mov !== undefined ? mov : u.stats.mov;
+      const th = foes.filter(o => o.ai && o.ai.type === 'dao_tac' && dist(u.x, u.y, o.x, o.y) <= 2 * mv).sort((a, b) => dist(u.x, u.y, a.x, a.y) - dist(u.x, u.y, b.x, b.y))[0];
+      if (th) fb = approach(S, u, data, mv, ([x, y]) => dist(x, y, th.x, th.y) === 1) || fb;
+    }
     // Tiến về ô kề nguồn sáng hút gần nhất (Core.attractors); không có / đã tới → null.
     // Phe ta (AI vs AI / demo) không còn ánh sáng nào để theo thì đi dò ô chưa khám phá gần nhất (S.explored).
     function seekLight() {
@@ -504,6 +546,9 @@ Object.assign(Core, (() => {
       const T = Core.towersOpen(S);
       return u.thap ? ([x, y]) => T.some(t => t.x === x && t.y === y) : ([x, y]) => T.some(t => dist(x, y, t.x, t.y) <= 2 && (x !== t.x || y !== t.y));
     }
+    // Giải cứu (tuần 10 mục 2, Ch.7): tới ô kề quân bị giữ (talker lo phần Giải cứu khi tới được).
+    const rc = S.goal.win.find(c => c.type === 'rescue');
+    if (rc) { const H = S.units.filter(o => o.hp > 0 && o.side === 'npc' && Core.isHeld && Core.isHeld(o) && o.tpl === (rc.tpl || 'linh')); if (H.length) return ([x, y]) => H.some(o => dist(x, y, o.x, o.y) === 1); }
     const c = S.goal.win.find(c => c.type === 'area' || (c.type === 'reach' && (c.units || ['dang']).includes(u.tpl)));
     return c ? ([x, y]) => Core.inZone(S, c, x, y) : null;
   }

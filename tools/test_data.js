@@ -92,7 +92,7 @@ t('Ma da chờ tầm: người còn xa thì đứng yên; tới mép nước th�
 // ---------- Cơ chế riêng của quái: chỉ dữ liệu, tuần 8 ----------
 t('cơ chế quái ghi trong dữ liệu, chạy thật hết (live: true, tuần 8 mục 1–3): Ma da kéo + ẩn nước, trành tiếp sức Hùm tinh, Ma đè gây Ngủ', () => {
   const TT = DATA.units.traitTypes, types = id => (T[id].traits || []).map(x => x.type);
-  for (const k in TT) if (k !== '_doc') { assert.strictEqual(TT[k].live, true, k); assert.strictEqual(TT[k].tuan, 8, k); }   // tuần 8 mục 3: không còn trait live: false
+  for (const k in TT) if (k !== '_doc') { assert.strictEqual(TT[k].live, true, k); assert.ok(TT[k].tuan >= 8, k); }   // tuần 8 mục 3: không còn trait live: false (tuần 10: thêm re_lan, goi_xac, hut_mau, xuyen)
   eq(types('ma_da'), ['keo_nuoc', 'an_nuoc']); eq(types('ma_tranh'), ['tiep_suc']); eq(types('ma_de'), ['gay_trang_thai']);
   const tr = T.ma_tranh.traits[0], de = T.ma_de.traits[0];
   eq([tr.to, tr.stats], ['hum_tinh', { str: 2, spd: 2 }]); eq([de.status, de.turns], ['ngu', 2]);

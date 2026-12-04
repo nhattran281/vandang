@@ -62,6 +62,7 @@ const Txt = (() => {
       : c.type === 'reach' ? T('goal.win.reach', { who: names(c.units || ['dang']) })
       : c.type === 'boss' ? (c.tpl ? T('goal.win.bossOf', { who: unit(c.tpl) }) : T('goal.win.boss'))
       : c.type === 'survive' ? T('goal.win.survive', { n: c.turns })
+      : c.type === 'rescue' ? T('goal.win.rescue', { who: unit(c.tpl || 'linh') })   // giải cứu (tuần 10 mục 2)
       : c.type === 'light' && c.count > 1 ? T('goal.win.lightN', { n: c.count })   // thắp tháp (tuần 9 mục 2)
       : T('goal.win.' + c.type);
     const L = c => c.textKey ? T('goal.custom.' + c.textKey) : c.type === 'turns' ? T('goal.lose.turns', { n: c.turns }) : c.type === 'protect' ? T('goal.lose.protect', { who: unit(c.tpl) }) : T('goal.lose.' + c.type);

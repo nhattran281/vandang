@@ -69,6 +69,7 @@ const Anim = (() => {
         tl.set(D, on({ flinch: 1, flash: fl }), ti);
         tl.fromTo(D, { flinch: 1, flash: fl }, on({ flinch: 0, flash: 0, duration: .3, ease: 'none' }), tr);
         tl.to(V.hp, on({ [s.to]: s.targetHp, duration: DRAIN, ease: 'power1.out' }), tr);
+        if (s.drain) tl.to(V.hp, on({ [s.from]: s.srcHp, duration: DRAIN, ease: 'power1.out' }), tr);   // hút máu (Đầu bay, tuần 10 mục 2)
       } else {   // trượt: bên bị đánh né sang bên rồi về (đòn trượt không có dừng hình)
         tl.fromTo(D, { dodge: 0 }, on({ dodge: 1, duration: .14, ease: 'power2.out' }), ti - .1);
         tl.to(D, on({ dodge: 0, duration: .3, ease: 'power1.inOut' }), ti + .12);

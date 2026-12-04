@@ -159,7 +159,7 @@ t('Txt: mục tiêu, lý do thắng/thua, tên vũ khí/kỹ năng đổi theo n
 t('dịch tiếng Anh Ch.1–5 đủ hội thoại mở/kết và gợi ý, không còn chữ tiếng Việt', () => {
   let lines = 0;
   for (const ch of Save.chapters(DATA)) for (const kind of ['intro', 'outro']) (ch[kind] || []).forEach((l, i) => { const s = DICT.en[`ch.${ch.id}.${kind}.${i}`]; assert.ok(s && !isWord(s.replace(/[…—’]/g, '')), s); lines++; });
-  assert.strictEqual(lines, 48);   // Ch.1–3: 27 câu · Ch.4 (tuần 9): +10 · Ch.5 (tuần 9 mục 4): +11
+  assert.strictEqual(lines, 75);   // Ch.1–3: 27 câu · Ch.4 (tuần 9): +10 · Ch.5 (tuần 9 mục 4): +11 · Ch.6 (tuần 10 mục 1): +15 · Ch.7 (tuần 10 mục 2): +12
   for (const k of keysOf('en')) if (!/^game\./.test(k) && !/^boot\./.test(k)) assert.ok(!isWord(DICT.en[k].replace(/[…—’×→▶◀▲·⚠–−]/g, '')), `en ${k} còn chữ có dấu: ${DICT.en[k]}`);
 });
 t('logic không ghép chữ: đơn vị/vũ khí không có name; outcome không có reason', () => {

@@ -86,7 +86,7 @@ function fogDraw(dt, P, t) {
   }
   for (const l of S.lights || []) {
     const p = tileWorld(S, l.x, l.y), y = standY(S, l.x, l.y), r = (Math.min(l.r, 6) + .5) * TS;   // tháp xua sương cả map (r = w + h): quầng ấm chỉ tới 6 ô
-    const c = l.kind === 'duoc' ? [.95, .5, .18] : l.kind === 'thap' ? [1, .72, .3] : l.kind === 'thapDo' ? [.8, .55, .22] : [.35, .6, 1];   // thapDo: tháp đang thắp dở (le lói)
+    const c = l.kind === 'duoc' ? [.95, .5, .18] : l.kind === 'thap' ? [1, .72, .3] : l.kind === 'thapDo' ? [.8, .55, .22] : l.kind === 'am' ? [.62, .34, 1] : [.35, .6, 1];   // am: cổng âm ở miếu (Ch.7, tuần 10 mục 2)   // thapDo: tháp đang thắp dở (le lói)
     list.push([p.x, y + 1.2, p.z, r * r, c[0] * .3, c[1] * .3, c[2] * .3, 1]);
   }
   for (const v of UNITS.views) if (v.u.hp > 0 && v.u.light > 0) { const r = (v.u.light + .5) * TS; list.push([v.x, v.y + 1.4, v.z, r * r, .08, .16, .36, 1]); }

@@ -311,6 +311,18 @@ Object.assign(Core, (() => {
     if (ev.some(e => e.kind === 'reinforce')) { Core.refreshAuras(S); Core.dive(S, side, data); }
     return ev;
   }
+  // Còn đợt viện binh phe `side` sắp tới không (lượt hiện tại chưa chạy, hoặc lượt sau) — tuần 10 mục 2, cho điều kiện thắng rout.
+  //   Đợt không có until mà có every = không bao giờ hết. Đợt bị chặn vẫn tính là còn (lượt sau lại tới).
+  function reinforcePending(S, side) {
+    return (S.reinforce || []).some(w => {
+      if (waveSide(w) !== (side || 'dich')) return false;
+      const ev = w.every || 0, end = w.until != null ? w.until : ev ? Infinity : w.turn;
+      let t = Math.max(S.turn, w.turn);
+      if (ev) t += (ev - (t - w.turn) % ev) % ev; else if (t !== w.turn) return false;
+      if (t === S.turn && (w.fired || []).includes(t)) t += ev || Infinity;
+      return t <= end;
+    });
+  }
   // Kiểm tra khai báo viện binh (chapters.json / map). Trả về mảng lỗi.
   function validateReinforce(list, w, h, data, where) {
     const errs = [], inside = p => Array.isArray(p) && p[0] >= 0 && p[0] < w && p[1] >= 0 && p[1] < h;
@@ -334,6 +346,8 @@ Object.assign(Core, (() => {
   // Quân NPC dựng từ tpl; quân ta (thuộc by nếu có) đứng kề → hành động Nói chuyện thay Đánh: NPC sang phe ta (giữ HP, trạng thái, tài nguyên),
   // hành vi AI về của mẫu; người nói hết hành động. Người được chiêu mộ chưa đi lượt này (lượt ta) thì hành động được ngay. Không gọi RNG.
   // Câu thoại: data/i18n talk.<tpl>.<i>; '_by' = người nói (ai nói cũng hợp câu).
+  // Tuần 10 mục 2 (Ch.7): rescue: true = GIẢI CỨU quân bị giữ (roster N { tpl, held: true }) — nút "Giải cứu" thay "Nói chuyện", điều kiện thắng
+  //   rescue (34-core). Quân bị giữ không bị nhắm / không hành động (Core.isHeld) tới khi được cứu.
   function talkTargets(S, u) {
     if (!S.recruit || !u || u.side !== 'ta' || u.hp <= 0) return [];
     return S.units.filter(o => o.hp > 0 && o.side === 'npc' && Math.abs(o.x - u.x) + Math.abs(o.y - u.y) === 1
@@ -343,11 +357,11 @@ Object.assign(Core, (() => {
     const o = talkTargets(S, u).find(o => o.x === x && o.y === y);
     if (!o) return { ok: false, error: `không nói chuyện được với ô (${x},${y})` };
     const r = S.recruit.find(r => r.tpl === o.tpl);
-    o.side = 'ta'; o.recruited = S.turn; o.done = S.phase !== 'ta';
+    o.side = 'ta'; o.recruited = S.turn; o.done = S.phase !== 'ta'; delete o.held;   // giải cứu quân bị giữ (Ch.7, tuần 10 mục 2)
     o.ai = Object.assign({}, ((data && data.units.templates[o.tpl]) || {}).ai || {});
     (S.recruited = S.recruited || []).push(o.tpl);
     if (Core.refreshAuras) Core.refreshAuras(S);
-    return { ok: true, unit: o.uid, tpl: o.tpl, by: u.tpl, lines: (r.lines || []).map(w => w === '_by' ? u.tpl : w) };
+    return { ok: true, unit: o.uid, tpl: o.tpl, by: u.tpl, rescue: !!r.rescue, lines: (r.lines || []).map(w => w === '_by' ? u.tpl : w) };
   }
   // Kiểm tra recruit: mẫu có trong roster N của map, by là mẫu có thật, lines là '_by' / id mẫu. Trả về mảng lỗi.
   function validateRecruit(list, m, data, where) {
@@ -357,11 +371,14 @@ Object.assign(Core, (() => {
       const p = `${where}: recruit[${i}]`;
       if (!r || !data.units.templates[r.tpl]) return errs.push(`${p}: mẫu lạ '${r && r.tpl}'`);
       if (!N.includes(r.tpl)) errs.push(`${p}: '${r.tpl}' không có trong roster N của map`);
+      if (r.rescue != null && typeof r.rescue !== 'boolean') errs.push(`${p}: rescue phải là true/false`);
       if (r.by != null && (!Array.isArray(r.by) || !r.by.every(t => data.units.templates[t]))) errs.push(`${p}: by phải là mảng id mẫu`);
       if (!Array.isArray(r.lines) || !r.lines.length || !r.lines.every(w => w === '_by' || data.units.templates[w])) errs.push(`${p}: lines phải là ['_by' | id mẫu, ...]`);
       else r.lines.forEach((w, j) => { for (const l in data.i18n || {}) if (!data.i18n[l][`talk.${r.tpl}.${j}`]) errs.push(`${p}: i18n ${l} thiếu 'talk.${r.tpl}.${j}'`); });
     });
     return errs;
   }
-  return { takeLoot, reinforceDue, reinforce, validateReinforce, talkTargets, talk, validateRecruit };
+  // Quân bị giữ (u.held, tuần 10 mục 2): không bị nhắm (đánh / kỹ năng / vật phẩm), không đe dọa, không hành động tới khi được giải cứu (Core.talk).
+  const isHeld = u => !!(u && u.held && u.hp > 0);
+  return { takeLoot, reinforceDue, reinforce, reinforcePending, validateReinforce, talkTargets, talk, validateRecruit, isHeld };
 })());

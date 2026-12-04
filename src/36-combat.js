@@ -133,6 +133,9 @@ Object.assign(Core, (() => {
       }
       const st = { who, from: src.uid, to: tg.uid, hit: h.hit, crit, damage, rolls: h.rolls, targetHp: tg.hp, broke, wid: w ? w.id : null, wtype: w ? w.type : null };
       if (absorbed) st.absorbed = absorbed;
+      // Hút máu (trait hut_mau, Đầu bay — tuần 10 mục 2): trúng thì hồi pct% sát thương gây ra (làm tròn xuống, ≤ HP tối đa). Không gọi RNG.
+      const hm = h.hit && damage > 0 && src.hp > 0 && (src.traits || []).find(t => t.type === 'hut_mau');
+      if (hm) { const mx = Core.effStats ? Core.effStats(src).hp : src.stats.hp, g = Math.min(Math.max(0, mx - src.hp), Math.floor(damage * (hm.pct || 50) / 100)); if (g > 0) { src.hp += g; st.drain = g; st.srcHp = src.hp; } }
       if (woke && woke.length) st.woke = woke;
       // Trúng mà mục tiêu còn sống: gắn trạng thái của vũ khí (onHit, vd Sáo trúc −2 Thủ) và của quái (traits gay_trang_thai, vd Ma đè → Ngủ).
       if (h.hit && tg.hp > 0) {

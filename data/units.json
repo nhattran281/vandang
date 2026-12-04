@@ -1,6 +1,6 @@
 {
   "_doc": "Mẫu đơn vị. class: id trong data/classes.json. base: chỉ số gốc cá nhân, CỘNG vào base class (GDD 5.2); growth: growth % cá nhân, CỘNG vào growth class (có thể âm, kết quả kẹp ≥ 0). unique: true (nhân vật có tên): chỉ số = base class + base cá nhân (đã tính sẵn cấp gia nhập lv). Quân thường (lính, quái, NPC; không có unique): cộng thêm floor((lv − 1) × growth class / 100) — roster map ghi { tpl, lv } để đổi cấp. boss: true → hạ gục +40 EXP (GDD 5.1). weapons: id trong data/weapons.json, cái đầu tiên cầm được là vũ khí đang trang bị. ranks: hạng vũ khí theo loại (E/C/A/S), tăng bằng điểm kinh nghiệm vũ khí (weapons.json → weaponExp). skills: id trong data/skills.json; resources: mức tối đa tài nguyên mỗi trận (GDD 2.6). look: gợi ý cho phần vẽ (phần logic bỏ qua). light: bán kính đèn mang theo (đèn lồng của Đăng) — nguồn sáng xua sương, CHỈ khi chương có sương (tuần 8 mục 4, 35-suong); vision: cộng tầm nhìn trong sương. ai: hành vi AI mặc định (data/ai.json → behaviors; thiếu = lao_vao), roster của map ghi đè được. moRuong: mở được rương. thap: thắp được tháp đèn (Linh, tuần 9 mục 2, 35-thap). tags: Nguoi / Ma / Yeu / Bay / Thuy (GDD 2.4). Túi vũ khí và ranks phải thuộc weaponTypes của class (classes.json). traits: cơ chế riêng của quái, khai báo dạng dữ liệu (loại ở traitTypes); chạy thật từ tuần 8 (live: true). Tên, danh hiệu: data/i18n (unit.<id>.name / .title), không ghi ở đây.",
-  "_look": "look (phần vẽ, 55-units.js, tuần 7): rig chọn NHÓM tạo hình — người: foot (kit nguoi, 55-hinh-nguoi) | ogre | skel | golem · ma: wraith | wisp · yêu thú: wolf | toad | spider | bat | rat | slime. form chọn dạng trong nhóm: ma → da | tranh | de | troi | quy | xac (55-hinh-ma: bán trong suốt, lướt nổi, ánh lạnh); yêu thú → hum | ho | meo | moc (55-hinh-yeu); thiếu thì dùng bộ phận Cinderwatch cũ. scale. Người: tint [r,g,b] = màu áo chủ đạo, tint2 = màu quần; khe phụ kiện hat (non_me | non_chop | mu_tru | khan_mo_qua | khan | khan_meo | tram | tram_go) · coat (giap_bua | giap_nang | tu_than | ao_the | ao_cham | ao_vien | ao_ngan | ca_sa | ao_dai | ao_la) · bald (đầu trọc, tuần 9) · back (den_long | dan_nguyet | ong_ten) · wrist (chi_do) · beard · flute (sáo thổi ngang) · xbow (nỏ tay); weapon (sword | blade | greatsword | club | staff | dai_dao | giao), shield (shieldR | shieldH), lantern ('blue': lửa xanh, ở đèn lồng sau lưng nếu có back; có đèn điểm thật + quầng sáng dưới chân; lửa vẽ bằng shader riêng, quân đã đi thì dịu, 57-skillfx + 58-anhsang), fireflies (số đom đóm vàng ấm luôn bay quanh quân, THREE.Points, 58-anhsang), torch, bow; cờ cũ: helm, plate, robe, hood, drum, wraps, crown, shamble, claw, heavy. Mọi hình dáng là thiết kế gốc theo dân gian Việt (GDD 7), u ám không ghê rợn.",
+  "_look": "look (phần vẽ, 55-units.js, tuần 7): rig chọn NHÓM tạo hình — người: foot (kit nguoi, 55-hinh-nguoi) | ogre | skel | golem · ma: wraith | wisp · yêu thú: wolf | toad | spider | bat | rat | slime. form chọn dạng trong nhóm: ma → da | tranh | de | troi | quy | xac | dau (55-hinh-ma: bán trong suốt, lướt nổi, ánh lạnh); yêu thú → hum | ho | meo | moc (55-hinh-yeu); thiếu thì dùng bộ phận Cinderwatch cũ. scale. Người: tint [r,g,b] = màu áo chủ đạo, tint2 = màu quần; khe phụ kiện hat (non_me | non_chop | mu_tru | khan_mo_qua | khan | khan_meo | tram | tram_go) · coat (giap_bua | giap_nang | tu_than | ao_the | ao_cham | ao_vien | ao_ngan | ca_sa | ao_dai | ao_la) · bald (đầu trọc, tuần 9) · back (den_long | dan_nguyet | ong_ten) · wrist (chi_do) · beard · flute (sáo thổi ngang) · xbow (nỏ tay); weapon (sword | blade | greatsword | club | staff | dai_dao | giao), shield (shieldR | shieldH), lantern ('blue': lửa xanh, ở đèn lồng sau lưng nếu có back; có đèn điểm thật + quầng sáng dưới chân; lửa vẽ bằng shader riêng, quân đã đi thì dịu, 57-skillfx + 58-anhsang), fireflies (số đom đóm vàng ấm luôn bay quanh quân, THREE.Points, 58-anhsang), torch, bow; cờ cũ: helm, plate, robe, hood, drum, wraps, crown, shamble, claw, heavy. Mọi hình dáng là thiết kế gốc theo dân gian Việt (GDD 7), u ám không ghê rợn.",
   "traitTypes": {
     "_doc": "Cơ chế riêng của quái (GDD 8). live: true = chạy thật (tuần 8 mục 1–3, logic 35-status + 36-combat, AI 38-ai). Tham số khai báo ở từng mẫu (units.json → traits).",
     "keo_nuoc":       { "live": true, "tuan": 8, "_doc": "Kéo (Ma da): cuối một trận mà Ma da còn sống và đánh TRÚNG (đánh hoặc phản đòn) một quân còn sống đứng ô cạn kề ô nước → kéo quân đó xuống ô nước kề mà nó đứng được (quân bộ: nước nông), trống, không rương/cháy, không cao hơn; nhiều ô thì ô gần Ma da nhất. Quân bay / bị Trói không bị kéo. Xuống nước → water (Ướt) waterTurns lượt (trừ nhãn Thủy; noStatus chặn). dist: hiện chỉ 1. Core.pullPreview / Core.afterFight." },
@@ -9,6 +9,8 @@
     "den_gia":        { "live": true, "tuan": 8, "_doc": "Đèn giả (Ma trơi, tuần 8 mục 4): khi chương có sương, quân mang trait toả ánh sáng giả bán kính radius quanh ô nó đứng — nhìn như đèn (xanh lục lạnh, chập chờn) nhưng KHÔNG xua sương, không cho ai thấy gì; ô của nó bị đèn thật soi thì tắt. Đèn giả hút AI phe kia khi chúng không thấy địch nào (Core.attractors); hành vi nhu_den đặt đèn giả ở chỗ đồng đội phục sẵn. Core.fakeLights." },
     "gay_trang_thai": { "live": true,  "tuan": 8, "_doc": "Đánh trúng (bằng vũ khí, cả khi phản đòn) mà mục tiêu còn sống thì gây trạng thái status (GDD 2.7, data/status.json) trong turns lượt; chance 0–100 (thiếu = luôn gây). Chạy thật từ tuần 8 mục 1 (36-combat)." },
     "re_lan":         { "live": true, "tuan": 10, "_doc": "Rễ lan (Mộc tinh, tuần 10 mục 1, 35-moc): cuối lượt phe nó lan per ô (kề chủ rễ / ô rễ, về phía quân thù địch gần nhất; hòa: gần chủ rễ, rồi thứ tự đọc), tổng ≤ max; không mọc lên vách / nước / tháp / miếu / rương / ô cháy. Rồi quân thù địch (không bay) đứng trên ô rễ bị status (Trói) turns lượt — trừ quân vừa bị quấn ở lần lan trước (u.rootT). Chủ rễ ngã → rễ héo. Phá rễ: Chặt rễ, Hỏa, Dựng Vách / Đá Lở." },
+    "hut_mau":        { "live": true, "tuan": 10, "_doc": "Hút máu (Đầu bay, tuần 10 mục 2, 36-combat): mỗi đòn trúng (cả khi phản đòn) hồi pct% sát thương gây ra (làm tròn xuống, không quá HP tối đa); nhật ký đòn ghi drain / srcHp để phát lại thanh HP. Không gọi RNG." },
+    "xuyen":          { "live": true, "tuan": 10, "_doc": "Đi xuyên (Đầu bay, tuần 10 mục 2, 34-core reachable): bay qua ô có quân mọi phe — quân ta đứng chặn ngõ hẹp không cản được; vẫn không dừng ở ô có quân, không qua vách." },
     "goi_xac":        { "live": true, "tuan": 10, "_doc": "Gọi xác (Miêu quỷ, tuần 10 mục 1, 35-moc): đi qua / dừng trên ô có xác (corpses của chương + quân Người phe địch / NPC đã ngã) → xác dậy thành tpl cùng phe (ô đó nếu trống, không thì ô kề trống đầu tiên), lượt sau mới đi; mỗi Miêu quỷ tối đa max xác." }
   },
   "templates": {
@@ -323,6 +325,18 @@
       "base": {},
       "look": { "rig": "wraith", "form": "xac", "scale": 1.0 }
     },
+    "dau_bay": {
+      "_doc": "Đầu bay (ma lai, dân gian Việt — tuần 10 mục 2, chỉ ở chương đêm): cái đầu tóc dài bay lơ lửng tìm người mà hút máu. Ma + Bay (Trừ tà và nỏ / cung khắc), đi xuyên qua ô có quân (bỏ qua điểm nghẽn), hút máu 50% sát thương gây ra.",
+      "tags": ["Ma", "Bay"],
+      "moveType": "bay",
+      "lv": 3,
+      "weapons": ["rang_ma"],
+      "ranks": { "vuot": "E" },
+      "class": "dau_bay",
+      "base": {},
+      "traits": [{ "type": "hut_mau", "pct": 50 }, { "type": "xuyen" }],
+      "look": { "rig": "wraith", "form": "dau", "scale": 0.9 }
+    },
     "vo_minh": {
       "unique": true,
       "boss": true,
@@ -345,6 +359,19 @@
       "class": "phap_su",
       "base": {},
       "look": { "rig": "foot", "tint": [0.5, 0.12, 0.1], "tint2": [0.14, 0.1, 0.1], "hat": "khan", "coat": "ao_vien", "torch": true, "weapon": "staff" }
+    },
+    "vien_phap_xa": {
+      "_doc": "Pháp sư Viện tầm xa (tuần 10 mục 2, Ch.7): bắn lửa tầm 2–3 từ trong bóng tối, không mang đuốc (vô hình trong đêm), mắt quen bóng tối (+2 tầm nhìn trong sương).",
+      "tags": ["Nguoi"],
+      "moveType": "bo",
+      "lv": 5,
+      "vision": 2,
+      "ai": { "type": "giu_vi_tri", "radius": 2 },
+      "weapons": ["lua_xa"],
+      "ranks": { "lua_den": "E" },
+      "class": "phap_su",
+      "base": {},
+      "look": { "rig": "foot", "tint": [0.22, 0.08, 0.12], "tint2": [0.1, 0.08, 0.1], "hood": true, "coat": "ao_vien", "weapon": "staff" }
     },
     "dan_lang": {
       "tags": ["Nguoi"],

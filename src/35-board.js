@@ -108,7 +108,9 @@ function buildGridBoard(S, seed) {
         land.cone(1.05, .7, cx, y0 + 1.42, cz, COL.thatch, { n: 4, l: L_THATCH, r: [0, PI / 4, 0] });
         land.box(.5, .35, .3, cx, y0 + .17, cz - .3, COL.woodD, { l: L_WOOD });
         fires.push({ x: cx, y: y0 + .42, z: cz - .3, size: .14 });
-        env.push({ x: cx, y: y0 + .8, z: cz - .2, c: 0xff8a3a, d: 6, I: 6, flick: true });
+        // Cổng âm (Ch.7 đêm rằm, tuần 10 mục 2): miếu là ô chặn viện binh trong chương tối hoàn toàn → thêm quầng tím lạnh dưới mái.
+        const am = S.rules && S.rules.fog === 'toi' && (S.reinforce || []).some(w => (w.block || []).some(b => b[0] === t.x && b[1] === t.y));
+        env.push(am ? { x: cx, y: y0 + .9, z: cz, c: 0x9a5cff, d: 7, I: 8, flick: true } : { x: cx, y: y0 + .8, z: cz - .2, c: 0xff8a3a, d: 6, I: 6, flick: true });
         break;
       }
       case '#': if (D.wall === 'pho') {   // nhà phố mái ngói (map D chợ ma): tường vôi vàng đất, cửa gỗ, mái hai mái ngói nâu đỏ, đầu đao cong

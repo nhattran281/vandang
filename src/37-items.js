@@ -35,7 +35,7 @@ Object.assign(Core, (() => {
           out.push({ x, y }); continue;
         }
         const o = (x === fx && y === fy) ? u : Core.unitAt(S, x, y);
-        if (!o || o.hp <= 0 || (o === u && (x !== fx || y !== fy)) || hostile(u, o)) continue;
+        if (!o || o.hp <= 0 || (o === u && (x !== fx || y !== fy)) || hostile(u, o) || (Core.isHeld && Core.isHeld(o))) continue;   // bị giữ (tuần 10 mục 2): không dùng lên được
         if (!useful(k, o, data)) continue;
         out.push({ x, y, unit: o });
       }

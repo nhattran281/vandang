@@ -84,7 +84,7 @@ const HUD = {
       if (Play.chestsOf && Play.chestsOf(P).length) acts.push([T('btn.open'), 'moruong']);
       if (Play.towerOf && Play.towerOf(P)) acts.push([T('btn.light'), 'thap']);   // Thắp tháp (tuần 9 mục 2, Linh đứng trên tháp chưa thắp)
       if (Play.rootsOf && Play.rootsOf(P).length) acts.push([T('btn.cut'), 'chatre']);   // Chặt rễ (tuần 10 mục 1, Ch.6)
-      if (Play.talksOf && Play.talksOf(P).length) acts.push([T('btn.talk'), 'noichuyen']);   // chiêu mộ bằng hội thoại (tuần 9, Sư Không)   // mở rương (quân moRuong, móc nối cho Mèo — tuần 8 mục 5)
+      if (Play.talksOf && Play.talksOf(P).length) { const o = Play.talksOf(P)[0], r = (P.S.recruit || []).find(q => q.tpl === o.tpl); acts.push([T(r && r.rescue ? 'btn.rescue' : 'btn.talk'), 'noichuyen']); }   // Giải cứu (Ch.7, tuần 10 mục 2)   // chiêu mộ bằng hội thoại (tuần 9, Sư Không)   // mở rương (quân moRuong, móc nối cho Mèo — tuần 8 mục 5)
       if (Play.targets(P).length) acts.push([T('btn.attack'), 'danh']);
       this.row(c, acts, bottom, sl, sr, W, pad, d); top = rowTop;
     }
@@ -619,7 +619,7 @@ const HUD = {
     for (const e of P.sfx || []) {
       const u = P.S.units.find(o => o.uid === e.uid); if (!u || !Core.inside(P.S, u.x, u.y) || !this.shown(u)) continue;
       const QK = { pull: 'status.pull', dive: 'status.dive', surface: 'status.surface', ambush: 'status.ambush', spot: 'status.spot',   // cơ chế quái (tuần 8 mục 3): bị kéo, lặn, nổi lên; sương (mục 4): bị chặn, lộ địch
-        open: 'status.open', escape: 'status.escape', loot: 'status.loot', reinforce: 'status.reinforce', rblock: 'status.rblock', recruit: 'status.recruit',
+        open: 'status.open', escape: 'status.escape', loot: 'status.loot', reinforce: 'status.reinforce', rblock: 'status.rblock', recruit: 'status.recruit', rescue: 'status.rescue',
         thap: 'status.thap', thapBreak: 'status.thapBreak', thapLit: 'status.thapLit', promote: 'status.promoteStory',
         cut: 'status.cut', rise: 'status.rise', item: 'status.item', heal: 'status.heal', torch: 'status.torch', drop: 'status.drop', chain: 'status.chain', chainMiss: 'status.chainMiss' };   // Sét Ướt lan (tuần 9 mục 4)   // vật phẩm (tuần 9 mục 3)   // Thắp tháp + thăng theo cốt truyện (tuần 9 mục 2)   // + chiêu mộ (tuần 9)   // đạo tặc, viện binh (mục 5)
       const QC = { cut: '#b8e08a', rise: '#c8b0ff', chain: '#9fd8ff', chainMiss: 'rgba(220,210,190,.9)', drop: '#9fe08a', item: '#ffd27a', heal: '#9fe08a', torch: '#ffb070', ambush: '#ffcf6a', spot: '#ffcf6a', open: '#ffd86a', escape: '#ff8f74', loot: '#9fe08a', reinforce: '#d79bff', rblock: '#9fe08a', recruit: '#8fc4ff', thap: '#ffd27a', thapBreak: '#ff8f74', thapLit: '#ffe08a', promote: '#ffe08a' };
@@ -909,7 +909,9 @@ const HUD = {
       if (u.aura) out.push({ segs: [['buff', T('info.aura', { list: this.auraList(u), n: u.aura.n })]] });   // tiếp sức (tuần 8 mục 3)
       if (u.items && u.items.length) out.push(u.side === 'ta' ? T('info.items', { list: u.items.map(Txt.item).join(', ') }) : { segs: [['map.chest', T('info.drops', { list: u.items.map(Txt.item).join(', ') })]] });   // túi vật phẩm; địch: hạ được thì rơi (tuần 9 mục 3)
       if (u.loot && u.loot.length) out.push({ segs: [['map.chest', T('info.loot', { list: u.loot.map(Txt.item).join(', ') })]] });
-      if (u.side === 'npc' && S.recruit && S.recruit.some(r => r.tpl === u.tpl)) out.push(T('info.recruit'));   // chiêu mộ được (tuần 9)   // đang mang đồ (tuần 8 mục 5)
+      if (u.side === 'npc' && S.recruit && S.recruit.some(r => r.tpl === u.tpl)) out.push(T(Core.isHeld && Core.isHeld(u) ? 'info.held' : 'info.recruit'));   // bị giữ → Giải cứu (Ch.7, tuần 10 mục 2)
+      if (Core.traitOf(u, 'hut_mau')) out.push({ segs: [['status.bong', T('info.drain', { p: Core.traitOf(u, 'hut_mau').pct || 50 })]] });   // Đầu bay (tuần 10 mục 2)
+      if (Core.traitOf(u, 'xuyen')) out.push(T('info.xuyen'));   // chiêu mộ được (tuần 9)   // đang mang đồ (tuần 8 mục 5)
       if (Core.isHidden(S, u)) out.push({ segs: [['status.uot', T('info.hidden')]] });                        // Ma da đang lặn
       const rl = Core.traitOf(u, 're_lan'), gx = Core.traitOf(u, 'goi_xac');   // Mộc tinh / Miêu quỷ (tuần 10 mục 1)
       if (rl) out.push({ segs: [['status.troi', T('info.rootsLeft', { n: (S.roots || []).length, m: rl.max || 99, p: rl.per })]] });

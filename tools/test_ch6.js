@@ -1,7 +1,7 @@
 // Kiểm thử tuần 10 mục 1 (Ch.6 "Rễ Mộc Tinh", map C dùng lại) không cần trình duyệt: node tools/test_ch6.js
 // Dữ liệu Ch.6 (chapters.json ghi đè địa hình / quân của map C, tháp 2, xác + rễ đặt sẵn, i18n) · Sơn Nhạn: Dựng Vách, Nâng Đất, Thạch Giáp, Đá Lở ·
 // rễ Mộc tinh lan + Trói (nguồn Trói đầu tiên của địch), miễn quấn, chặt / đốt / đè rễ, rễ héo · Miêu quỷ đi qua xác → Quỷ nhập tràng ·
-// thắng chỉ bằng thắp tháp 2 · kết chương ghi mốc 'linh_bi_bat', "còn tiếp" Ch.7 · AI · lưu tạm · tất định theo seed · AI vs AI 100 trận Ch.6.
+// thắng chỉ bằng thắp tháp 2 · kết chương ghi mốc 'linh_bi_bat', nối sang Ch.7 (tuần 10 mục 2: Ch.7 đã có) · AI · lưu tạm · tất định theo seed · AI vs AI 100 trận Ch.6.
 // Giới hạn cứng: mỗi trận ≤ 30 lượt (hòa); cả file tự dừng sau 330 s.
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 setTimeout(() => { console.error('test_ch6: quá 330 s, dừng'); process.exit(2); }, 330000).unref();
@@ -24,10 +24,10 @@ const st = (u, id) => Core.hasStatus(u, id);
 const has = (L, x, y) => (L || []).some(p => p[0] === x && p[1] === y);
 
 // ---------- Dữ liệu ----------
-t('Ch.6 trong chapters.json: map C dùng lại (ghi đè địa hình + quân), Sơn Nhạn gia nhập, thắng = thắp tháp 2 (2 lượt), mốc linh_bi_bat, còn tiếp Ch.7; mọi chương hợp lệ; i18n đủ', () => {
+t('Ch.6 trong chapters.json: map C dùng lại (ghi đè địa hình + quân), Sơn Nhạn gia nhập, thắng = thắp tháp 2 (2 lượt), mốc linh_bi_bat, more = ch8; mọi chương hợp lệ; i18n đủ', () => {
   eq(Save.validateCampaign(DATA), []);
   const c = Save.chapters(DATA)[CH6];
-  eq([CH6, c.id, c.map, c.join, c.win, c.towers, c.story, DATA.chapters.more, c.rules.fog], [5, 'ch6', 'rung_co_thu', ['son_nhan'], { type: 'light', textKey: 'ch6_thap' }, { turns: 2, radius: 3 }, ['linh_bi_bat'], 'ch7', false]);
+  eq([CH6, c.id, c.map, c.join, c.win, c.towers, c.story, DATA.chapters.more, c.rules.fog], [5, 'ch6', 'rung_co_thu', ['son_nhan'], { type: 'light', textKey: 'ch6_thap' }, { turns: 2, radius: 3 }, ['linh_bi_bat'], 'ch8', false]);
   eq(Core.validateMap(Save.chapterMap ? Save.chapterMap(c, DATA) : DATA.maps.rung_co_thu, DATA), []); eq(Core.validateSkills(DATA), []); eq(Core.validateAi(DATA), []); eq(Core.validateStatus(DATA), []);
   for (const k of ['ch.ch6.title', 'goal.custom.ch6_thap', 'class.phap_son', 'class.yeu_moc', 'class.yeu_meo', 'class.quy_xac', 'wtype.dat', 'weapon.da_phep', 'weapon.re_quat', 'weapon.vuot_meo', 'status.cong_thu', 'btn.cut', 'status.cut', 'status.rise', 'fx.wall', 'fx.wallBehind', 'fx.raise', 'info.root', 'info.rootNext', 'info.corpse', 'save.more', 'title.more'])
     for (const L of ['vi', 'en']) assert.ok(DATA.i18n[L][k], L + ' ' + k);
@@ -196,7 +196,7 @@ t('Play: Miêu quỷ do máy chạy đi qua xác → Quỷ nhập tràng dậy (
 });
 
 // ---------- Thắng / kết chương / lưu ----------
-t('Ch.6 thắng chỉ bằng thắp tháp 2 (2 lượt liên tiếp, trụ qua lượt địch); hạ Mộc tinh KHÔNG thắng (rễ héo); kết chương ghi mốc ch6:linh_bi_bat, "còn tiếp" Ch.7', () => {
+t('Ch.6 thắng chỉ bằng thắp tháp 2 (2 lượt liên tiếp, trụ qua lượt địch); hạ Mộc tinh KHÔNG thắng (rễ héo); kết chương ghi mốc ch6:linh_bi_bat, nối sang Ch.7 (tuần 10 mục 2: Ch.7 đã có)', () => {
   const { C, S } = ch6(); only(S, ['linh', 'dang', 'moc_tinh']); const mt = byTpl(S, 'moc_tinh'), l = at(byTpl(S, 'linh'), 5, 6); at(byTpl(S, 'dang'), 0, 15);
   mt.hp = 0; eq(Core.outcome(S), null); eq(Core.hazardPhaseEnd(S, 'dich', DATA).some(e => e.kind === 'rootWither'), true);
   for (let turn = 1; turn <= 3; turn++) {
@@ -205,7 +205,7 @@ t('Ch.6 thắng chỉ bằng thắp tháp 2 (2 lượt liên tiếp, trụ qua l
   }
   eq([S.towers[0].lit, Core.outcome(S) && Core.outcome(S).type], [true, 'light']);
   const N = Save.finishChapter(C, S, DATA);
-  assert.ok(N.story.includes('ch6:linh_bi_bat')); eq([N.chapter, N.done, N.more], [6, true, 'ch7']);
+  assert.ok(N.story.includes('ch6:linh_bi_bat')); eq([N.chapter, N.done, N.more], [6, false, undefined]);   // tuần 10 mục 2: Ch.7 đã có → Ch.6 không còn là chương cuối
   assert.ok(Save.parse(JSON.stringify(Save.envChapter(N, 1)), 'chapter', DATA).ok);
 });
 t('lưu tạm giữ rễ, vách, đất nâng, xác, số xác đã gọi, miễn quấn; nạp lại chạy tiếp ra cùng kết quả', () => {

@@ -125,6 +125,22 @@ const BIOMES = [
     mobs: {}, early: {}, boss: [], tints: {}, wispHex: 0x80ffb0,
     trees: [], stumps: 0, rocks: 0, tufts: 0, webs: 0,
   },
+  // Tuần 10 mục 2 (GDD 9.1, 9.2): Ch.7 dùng lại map D — ĐÊM RẰM THÁNG BẢY (Vu Lan, xá tội vong nhân). Trăng tròn bạc lạnh treo cao, ánh
+  // trăng trắng xanh rọi gắt nhưng sương tối hoàn toàn nuốt gần hết (rules.fog 'toi'); quầng tím của cổng âm ở 3 miếu; ngói đỏ ngả nâu tím;
+  // hạt bay: tàn giấy vàng mã cháy dở đỏ cam bay lên chậm. Chương ghi đè biome của map (chapters.json → biome).
+  {
+    key: 'ram_thang_bay', name: 'Ghost Market (7th-month full moon)',
+    col: { stone: 0x666270, stoneD: 0x403c4a, stoneL: 0x8a8698, earth: 0x423a3e, earthD: 0x2c2628, grass: 0x34403a, grassD: 0x28342e, moss: 0x344438, road: 0x625e68, roadD: 0x44404a, mud: 0x2a2428, bark: 0x34282a, tuftA: 0x3c4a40, tuftB: 0x5e6056, leaf: 0x22342a, leafL: 0x324a3a, thatch: 0x5e5244 },
+    strata: [0x423a3e, 0x342c30, 0x544a50, 0x2c2428, 0x4c4248, 0x3a3034, 0x5e5258, 0x342a2e],
+    hemi: [0x8a98d0, 0x281e30, 1.3], moon: [0xe4ecff, 2.0], fill: [0x8a4aa8, .4], moonPos: [-10, 52, -24],
+    clear: [.006, .005, .014], mistAmb: [.1, .07, .15], mist: [-.3, .4, .6, .24], sky: [.024, .02, .045], lift: [.014, .01, .026], sat: .88, expo: 1.18, sprAmb: [.1, .085, .15],
+    cover: [0, .55, .3, .5], coverCol: [1, 1, 1], coverP: [.7, .6, 0, 0],
+    wat: [0, 1, 1, 0], watA: [.012, .02, .03], watB: [.3, .4, .5], fall: [0, 1, 1, 0], fallA: [.022, .034, .054], fallB: [.2, .27, .38], spray: 'water',
+    relief: [1.2, .3, .8, 0], puddles: 6, ponds: 0, sway: .4, wind: .5, beacon: 0,
+    wx: { n: [.045, 0], velA: [.06, .3, .04], swayA: [1.2, .7], sizeA: [.025, .045], colA: [1.6, .7, .22, 1], alA: [.6, .5, 0], yA: [-.3, 7], velB: [0, 0, 0], swayB: [0, 0], sizeB: [.03, .03], colB: [1, 1, 1, 1], alB: [0, 0, 0], yB: [0, 1], amb: [.12, .09, .17] },
+    mobs: {}, early: {}, boss: [], tints: {}, wispHex: 0xc080ff,
+    trees: [], stumps: 0, rocks: 0, tufts: 0, webs: 0,
+  },
   // Tuần 9 mục 4 (GDD 9.1, 3.3, 6): Map E — đầm Hồ tinh lúc chạng vạng sau mưa (Ch.5, sương nhẹ). Trời xám lục nhạt, nước đầm xanh rêu sẫm,
   // bùn nâu tím, lau sậy vàng úa, sen hồng điểm xuyết — u ám nhưng ấm nhờ ánh hoàng hôn cam nhạt xiên thấp. Hạt bay: đom đóm lục nhạt lơ lửng thấp.
   {

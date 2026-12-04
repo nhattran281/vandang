@@ -7,7 +7,7 @@
 // Giới hạn cứng: 30 lượt mỗi chương ('hòa'), 3 phút mỗi lần chạy ('treo', đổi bằng BOT_MAX_MS); quá thì ghi báo cáo và dừng.
 // Chạy (luôn kèm timeout ngoài): CHROME=/usr/bin/google-chrome timeout 240 node tools/bot_play.js [seed=42] [w,h=390,844]
 // Chạy từng chương (tuần 8 mục 5, giữ giới hạn 3 phút/lần): BOT_CH=ch2 … (tuần 9: thêm ch4 — Mở rương, Nói chuyện, hội thoại chạm để sang câu;
-//   ch5 (mục 4) — Linh Thắp tháp, khoảnh khắc tháp sáng chạm để bỏ qua; ch6 (tuần 10 mục 1) — nút Chặt rễ, tháp 2 thắp 2 lượt; chương thắng bằng thắp tháp dùng Tới đích cho phe ta như chương 'area') → vào thẳng #ch=ch2 (chiến dịch tạm trong bộ nhớ, đội theo mẫu,
+//   ch5 (mục 4) — Linh Thắp tháp, khoảnh khắc tháp sáng chạm để bỏ qua; ch6 (tuần 10 mục 1) — nút Chặt rễ, tháp 2 thắp 2 lượt; ch7 (mục 2) — tối hoàn toàn, nút Giải cứu (Linh bị giữ), quân ta chặn miếu (AI); chương thắng bằng thắp tháp dùng Tới đích cho phe ta như chương 'area') → vào thẳng #ch=ch2 (chiến dịch tạm trong bộ nhớ, đội theo mẫu,
 //   không đụng bản lưu thật), chơi đúng 1 chương; thua thì tải lại #ch=…; báo cáo tools/shots/bot-report-ch2.json.
 const path = require('path'), fs = require('fs');
 const { chromium } = require('playwright');
@@ -35,7 +35,7 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
     M.status = status; if (note) M.note = note; M.seconds = Math.round((Date.now() - T0) / 1000);
     M.pass = status === 'xong' && !M.errors.length && !M.softlocks.length;
     fs.writeFileSync(path.join(OUT, ONLY ? `bot-report-${ONLY}.json` : 'bot-report.json'), JSON.stringify(M, null, 1));
-    console.log(`[${status}] thắng ${M.chapters.filter(c => c.win).length}/${CHAPTERS} chương · ${M.seconds}s · chạm ${M.taps} (hụt ${M.missTaps}, kéo ${M.drags}) · kẹt ${M.softlocks.length} · lệch nhịp ${M.desync.length} · lỗi console ${M.errors.length}${note ? ' · ' + note : ''}`);
+    console.log(`[${status}] thắng ${M.chapters.filter(c => c.win).length}/${CHAPTERS} chương · ${M.seconds}s · chạm ${M.taps} (hụt ${M.missTaps}, kéo ${M.drags}) · kẹt ${M.softlocks.length} · lệch nhịp ${M.desync.length} · bị chặn trong sương ${M.ambush | 0} · lỗi console ${M.errors.length}${note ? ' · ' + note : ''}`);
     if (M.errors.length) console.log('lỗi:\n  ' + M.errors.slice(0, 10).join('\n  '));
     try { await Promise.race([browser.close(), sleep(5000)]); } catch (e) {}
     process.exit(M.pass ? 0 : 1);
@@ -108,7 +108,9 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
     let s = await state(); if (s.mode !== 'chon') { D(`chọn quân ${uid}: mode ${s.mode}`); return false; }
     await tapTile(plan.tx, plan.ty); await tapTile(plan.tx, plan.ty);
     s = await until(s => s.mode === 'menu' && !s.busy, 'đi tới ô đích', 30); if (!s) return false;
-    const a = plan.a;
+    // Sương (tuần 10 mục 2, Ch.7 tối hoàn toàn): đi đụng quân chưa thấy thì dừng sớm (bị chặn) → bỏ hành động, chỉ Chờ (như AI vs AI).
+    const pos = await ev(uid => { const u = window.__vd.G.play.S.units.find(o => o.uid === uid); return u && [u.x, u.y]; }, uid);
+    const a = pos && (pos[0] !== plan.tx || pos[1] !== plan.ty) ? (M.ambush = (M.ambush || 0) + 1, null) : plan.a;
     if (a && a.type === 'attack' && await tapBtn('danh', false)) {
       await tapTile(plan.tg[0], plan.tg[1]);
       for (let i = 0; i < 4 && await ev(() => { const P = window.__vd.G.play; return P.mode === 'muctieu' && window.__botW && P.wpn && P.wpn !== window.__botW && P.wpns.includes(window.__botW); }); i++) await tapBtn('vukhisau');
@@ -123,6 +125,7 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
     } else if (a && a.type === 'cut' && await tapBtn('chatre', false)) {   // Chặt rễ Mộc tinh (tuần 10 mục 1, Ch.6)
     } else await tapBtn('cho');
     s = await until(s => s.over || (s.mode !== 'menu' && s.mode !== 'muctieu' && s.mode !== 'danh' && !s.busy) || s.phase !== 'ta', 'sau hành động', 60);
+    if (!s) D('kẹt sau ' + JSON.stringify(plan.a) + ' · ' + JSON.stringify(await ev(() => { const V = window.__vd, P = V.G.play; return { mode: P.mode, unit: P.unit && [P.unit.tpl, P.unit.x, P.unit.y], acts: V.HUD.btns.map(b => b.act), tg: V.Play.targets(P).map(o => [o.tpl, o.x, o.y]) }; })));   // tuần 10 mục 2: ghi lý do kẹt
     return !!s;
   }
 

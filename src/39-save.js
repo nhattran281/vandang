@@ -36,7 +36,7 @@ const Save = (() => {
   const RULES = ['noSkills', 'noStatus', 'fog', 'deadZone'];
   const HINT_KEYS = ['cho', 'chon', 'dich', 'menu', 'menuDanh', 'muctieu', 'dubao'];
   const LINE_MAX = 140;
-  const MAP_OVERRIDE = ['terrain', 'height', 'biome', 'decor', 'corpses', 'roots'];
+  const MAP_OVERRIDE = ['terrain', 'height', 'biome', 'decor', 'corpses', 'roots', 'lights'];   // + lights (tuần 10 mục 2: Ch.7 tối hoàn toàn, chỉ còn ánh cổng âm)
   // Map của chương: map gốc + lớp quân / roster ghi đè.
   function chapterMap(ch, data) {
     const m = data.maps[ch.map]; if (!m) return null;
@@ -134,6 +134,8 @@ const Save = (() => {
     S.goal = Core.normalizeGoal(ch.win, ch.lose); S.rules = rules;
     S.win = typeof ch.win === 'string' ? ch.win : 'goal';   // giữ trường cũ cho bản lưu tạm cũ; điều kiện thật ở S.goal
     S.units = S.units.filter(u => {
+      // Quân bị giữ (NPC held, tuần 10 mục 2 — Linh ở Ch.7) đã có trong đội: lấy bản ghi đội hình (cấp, class, túi đồ) như quân ta.
+      if (u.side === 'npc' && u.held) { const m = C.party.find(p => p.tpl === u.tpl && p.status !== 'dead'); if (m) applyMember(u, m, data); return true; }
       if (u.side !== 'ta') return true;
       const m = C.party.find(p => p.tpl === u.tpl);
       if (m && m.status === 'dead') return false;

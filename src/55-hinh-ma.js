@@ -1,7 +1,7 @@
 // ===== Vân Đăng · Tạo hình nhóm MA (tuần 7 mục 1, GDD 7 + 8) =====
 // Chỉ là phần vẽ. Ma: bán trong suốt (vật liệu riêng MAT.ma), ánh lạnh, LƯỚT NỔI trên mặt đất / mặt nước — không có chân,
 // không dáng đi bộ; thân dưới tan thành dải khói. U ám chứ không ghê rợn: không máu me, mặt bị tóc/bóng che.
-// Dạng theo look.form (data/units.json): da (Ma da) · tranh (Ma trành) · de (Ma đè) · troi (Ma trơi) · quy (Ngạ quỷ, tuần 9) · xac (Quỷ nhập tràng, tuần 10 mục 1). Mỗi dạng = thân + tay + đuôi khói.
+// Dạng theo look.form (data/units.json): da (Ma da) · tranh (Ma trành) · de (Ma đè) · troi (Ma trơi) · quy (Ngạ quỷ, tuần 9) · xac (Quỷ nhập tràng, tuần 10 mục 1) · dau (Đầu bay, tuần 10 mục 2). Mỗi dạng = thân + tay + đuôi khói.
 const HM = {};
 
 function initHinhMa() {
@@ -98,6 +98,23 @@ function initHinhMa() {
       arm: B(S => { S.seg([0, 0, 0], [0, -.02, .36], .055, .045, liem, { n: 5, emis: .1 }); S.seg([0, -.02, .36], [0, -.05, .48], .04, .03, sk, { n: 4, emis: .12 });
         for (let k = -1; k <= 1; k++) S.seg([k * .02, -.05, .48], [k * .03, -.08, .56], .01, .006, skD, { n: 3 }); }, 16, .1),
       o: { hover: .06, shX: .22, shY: .84, shZ: .04, tailY: .32, arm: -.05 },
+    };
+  }
+  // Đầu bay (tuần 10 mục 2, Ch.7 — ma lai trong dân gian): cái đầu lơ lửng cao, mặt tái xanh bị mái tóc đen dài rũ che gần kín, hai đốm mắt đỏ
+  // le lói sau tóc; thay thân là dải tóc rối và làn khói đỏ sẫm kéo dài phía dưới. U ám, không máu me, không lộ ruột gan.
+  {
+    const sk = C(0xb8c8bc), hair = C(0x0a0b10), hairL = C(0x1c1e28), eye = C(0xff4a2a), mist = C(0x6a1c2a);
+    HM.dau = {
+      body: B(S => {
+        S.sph(.2, 0, .82, 0, sk, { emis: .14, w: 8, h: 6 });                                            // đầu
+        S.add(gDome(8, 4), { s: [.23, .2, .23], p: [0, .9, -.01], c: hair, emis: .08 });               // tóc trùm đỉnh
+        for (let i = -4; i <= 4; i++) S.box(.05, .34 + (i & 1) * .06, .03, i * .045, .7, .17 - Math.abs(i) * .012, hair, { jit: .12, sway: .5 });   // tóc rũ che mặt
+        for (let i = -4; i <= 4; i++) S.box(.05, .4, .03, i * .048, .68, -.16, hairL, { jit: .12, sway: .5 });
+        for (const sd of [-1, 1]) S.box(.035, .022, .02, sd * .065, .84, .205, eye, { emis: 1.4, jit: 0 });   // mắt đỏ sau tóc
+      }, 8, .3),
+      tail: B(S => { tail(S, .36, .7, -.05, mist, 11); for (const a of [.3, 1.4, 2.6, 3.8, 5.0]) S.box(.04, .5, .02, Math.sin(a) * .1, -.1, Math.cos(a) * .09, hair, { r: [0, a, 0], sway: .7, jit: .1 }); }, 8, .3),
+      arm: B(S => { S.seg([0, 0, 0], [0, -.26, .04], .025, .01, hair, { n: 3, sway: .6 }); }, 16, .1),
+      o: { hover: .6, shX: .17, shY: .76, shZ: 0, tailY: .62, arm: .25 },
     };
   }
   // Ma trơi (tuần 8 mục 4): đốm lửa ma lơ lửng cao — lõi tròn xanh lục lạnh trong suốt, vài tàn lửa nhỏ quay quanh (khe "tay"),

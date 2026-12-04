@@ -23,14 +23,14 @@ const mkP = (S, seed) => { const P = Play.create(S, DATA, seed || 7); Play.updat
 const run = (P, sec) => { for (let k = 0; k < sec * 30 && !P.over; k++) { if (P.levelUp) Play.dismissLevel(P); Play.update(P, 1 / 30); } };
 
 // ---------- Dữ liệu ----------
-t('status.json: 11 loại (6 trạng thái GDD 2.7 + −Thủ, −Trúng, +Sức, Khiên + Tịnh tâm tuần 9), hợp lệ; có icon tuần 7 và tên vi/en', () => {
-  eq(Object.keys(ST), ['ngu', 'choang', 'me_hoac', 'bong', 'uot', 'troi', 'tru_thu', 'tru_trung', 'cong_suc', 'khien', 'tinh_tam']);
+t('status.json: 12 loại (6 trạng thái GDD 2.7 + −Thủ, −Trúng, +Sức, +Thủ (Thạch Giáp, tuần 10 mục 1), Khiên + Tịnh tâm tuần 9), hợp lệ; có icon tuần 7 và tên vi/en', () => {
+  eq(Object.keys(ST), ['ngu', 'choang', 'me_hoac', 'bong', 'uot', 'troi', 'tru_thu', 'tru_trung', 'cong_suc', 'cong_thu', 'khien', 'tinh_tam']);
   eq(Core.validateStatus(DATA), []);
   eq(Object.keys(ST).filter(k => ST[k].group === 'status'), Core.STATUS_IDS);
   for (const k in ST) { assert.ok(DATA.icons.icons[ST[k].icon], k + ' icon'); for (const L of ['vi', 'en']) assert.ok(I18N[L]['status.' + k], L + ' status.' + k); }
   // Số liệu theo GDD 2.7 / 2.6
   eq([ST.ngu.turns, ST.choang.turns, ST.me_hoac.turns, ST.bong.turns, ST.bong.dot, ST.uot.turns, ST.choang.avo], [2, 1, 1, 3, 3, 2, -20]);
-  eq(DATA.status.fromEffect, { 'debuff.def': 'tru_thu', 'debuff.hit': 'tru_trung', 'buff.str': 'cong_suc', shield: 'khien' });
+  eq(DATA.status.fromEffect, { 'debuff.def': 'tru_thu', 'debuff.hit': 'tru_trung', 'buff.str': 'cong_suc', 'buff.def': 'cong_thu', shield: 'khien' });
 });
 t('validateStatus bắt lỗi: stack lạ, turns 0, stat lạ, dot hạ gục, hiệu ứng kỹ năng không ứng trạng thái, icon lạ', () => {
   const bad = [D => { D.status.statuses.ngu.stack = 'x'; }, D => { D.status.statuses.choang.turns = 0; }, D => { D.status.statuses.tru_thu.stat = 'tai'; },

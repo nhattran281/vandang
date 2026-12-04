@@ -81,6 +81,64 @@ function initHinhYeu() {
       for (const s of [-1, 1]) S.seg(p, [s * .07, p[1] + .1, p[2] - .05], .022, .006, tim2, { n: 3 }); }, 4, .2, { shadow: false }),   // chót đuôi chẻ đôi ánh tím
     smoke: B(S => { S.ico(.06, 0, 0, 0, C(0x3a2050), { d: 0, jit: 0, emis: .4 }); }, 16, .07, { mat: MAT.ma, shadow: false }),
   };
+  // Ngư tinh (boss cuối Ch.8, tuần 10 mục 3b-2): cá thành tinh cổ dưới biển làng chài — đầu bẹt rộng, miệng ngoác (răng nhỏ, không máu me),
+  // 2 râu dài như râu cá trê đầu râu phát sáng lam ngọc, vảy chàm sẫm viền đồng, vây lưng gai rách màu nâu đỏ, hà bám + rong trên lưng,
+  // mắt vàng đục phát sáng. Nổi nửa người trên mặt nước, đuôi vẫy; đánh = trồi lên, há miệng. Thiết kế gốc theo truyền thuyết Ngư Tinh biển Đông.
+  const chamN = C(0x3a7280), chamL = C(0x5a98a0), dong = C(0xd8a850), bungN = C(0xe8e2c4), vay = C(0xb84c38), matN = C(0xffe070), rau = C(0x70ffd8), ha = C(0xe8e0c8), rong = C(0x4a8a3a);   // sáng hơn để đọc rõ trong đêm Trung Thu
+  HY.ngu = {
+    fish: true,
+    body: B(S => {
+      S.ico(.3, 0, 0, 0, chamN, { sc: [.95, .72, 1.5], d: 1, c2: [bungN[0], bungN[1], bungN[2], v => smooth(-.06, -.22, v.y)] });
+      for (let r = 0; r < 3; r++) for (let k = 0; k < 5; k++) for (const s of [-1, 1]) {   // vảy: hàng tấm viền đồng hai bên sườn
+        const z = .3 - k * .16, y = .1 - r * .08; S.box(.012, .07, .1, s * (.27 - r * .02) * Math.cos(z * 1.1), y, z, (r + k) & 1 ? dong : chamL, { jit: 0, r: [0, s * .25, 0], emis: (r + k) & 1 ? .35 : 0 }); }
+      for (let k = 0; k < 6; k++) for (const s of [-1, 1]) S.ico(.022, s * .265 * Math.cos((.32 - k * .13) * 1.1), .02, .32 - k * .13, rau, { d: 0, jit: 0, emis: 2 });   // đường bên phát sáng lam ngọc
+      for (const [x, z] of [[.1, .05], [-.06, -.15], [.04, .25], [-.12, .18]]) S.ico(.035, x, .2, z, ha, { d: 0, sc: [1, .6, 1] });   // hà bám
+      for (const [x, z] of [[-.08, -.05], [.12, -.25]]) S.seg([x, .18, z], [x * 1.6, .05, z - .12], .02, .006, rong, { n: 3 });         // rong
+    }, 2, .45),
+    head: B(S => {
+      S.ico(.27, 0, 0, 0, chamL, { sc: [1.15, .62, 1], d: 1, c2: [bungN[0], bungN[1], bungN[2], v => smooth(-.02, -.16, v.y)] });
+      S.box(.42, .05, .08, 0, -.05, .25, C(0x14100e), { jit: 0 });   // khe miệng
+      for (let i = 0; i < 6; i++) S.cone(.012, .04, -.16 + i * .064, -.02, .27, ha, { n: 3, r: [PI, 0, 0] });   // răng nhỏ
+      for (const s of [-1, 1]) {
+        S.ico(.05, s * .19, .08, .12, matN, { d: 0, jit: 0, emis: 2.2, sc: [1, .8, .8] }); S.box(.03, .015, .02, s * .19, .1, .16, C(0x1a1208), { jit: 0 });   // mắt + đồng tử
+        let p = [s * .2, -.04, .2]; for (let k = 1; k <= 4; k++) { const q = [s * (.2 + k * .1), -.06 - k * .05 + Math.sin(k) * .03, .2 + k * .05 - k * k * .02]; S.seg(p, q, .018 - k * .003, .014 - k * .003, k < 4 ? chamL : rau, { n: 3, emis: k < 4 ? 0 : 1.6 }); p = q; }
+        S.ico(.035, p[0], p[1], p[2], rau, { d: 0, jit: 0, emis: 2.6 });   // đầu râu phát sáng
+      }
+    }, 2, .35),
+    jaw: B(S => { S.box(.4, .05, .22, 0, -.025, .1, chamN, { jit: 0 }); for (let i = 0; i < 5; i++) S.cone(.012, .035, -.13 + i * .065, .01, .19, ha, { n: 3 }); }, 2, .25),
+    dorsal: B(S => {   // vây lưng: gai xương + màng rách
+      for (let i = 0; i < 6; i++) { const z = .28 - i * .13, h = .26 - Math.abs(i - 2) * .04; S.seg([0, .18, z], [0, .18 + h, z - .06], .022, .006, ha, { n: 3 }); S.box(.012, h * (i % 2 ? .7 : .9), .12, 0, .18 + h * .4, z - .06, vay, { jit: 0, r: [-.3, 0, 0], emis: .25 }); }
+    }, 2, .35),
+    tail: B(S => { S.ico(.2, 0, 0, -.14, chamN, { sc: [.8, .65, 1.4], d: 1, c2: [bungN[0], bungN[1], bungN[2], v => smooth(-.05, -.16, v.y)] }); for (const z of [-.05, -.2]) S.box(.18, .012, .05, 0, .12, z, dong, { jit: 0 }); }, 2, .3),
+    fin: B(S => { for (const s of [-1, 1]) S.box(.012, .34, .22, 0, s * .16, -.14, vay, { jit: 0, r: [s * .55, 0, 0] }); S.box(.014, .1, .1, 0, 0, -.04, chamN, { jit: 0 }); }, 2, .3),
+    pec: B(S => { S.box(.2, .012, .14, .1, 0, 0, vay, { jit: 0 }); for (let i = 0; i < 3; i++) S.box(.18, .016, .012, .1, .006, -.05 + i * .05, ha, { jit: 0 }); }, 4, .15),
+  };
+  // Thuồng luồng (boss phụ Ch.8, tuần 10 mục 3b-2): rắn nước khổng lồ của sông — thân dài ô liu sẫm loang đốm, bụng vàng nhạt có khía,
+  // gai sống lưng xanh ngọc, đầu dẹt có 2 sừng ngắn màu xương + râu, mắt cam phát sáng. Thân uốn thành các khúc trồi lên khỏi mặt nước,
+  // đầu ngẩng cao; đánh = đầu mổ tới. Thiết kế gốc theo truyện thuồng luồng sông nước Việt (không theo rồng / thủy quái có bản quyền).
+  const oliu = C(0x5a7a5a), oliuL = C(0x7a9a70), bungL = C(0xe4d496), ngoc = C(0x5ae0a8), xuong = C(0xeee2c4), matL = C(0xff8a3a);   // sáng hơn để đọc rõ trong đêm
+  HY.luong = {
+    serpent: true, segs: 11,
+    seg: B(S => {
+      S.ico(.17, 0, 0, 0, oliu, { sc: [1, .85, 1.45], d: 1, c2: [bungL[0], bungL[1], bungL[2], v => smooth(-.03, -.12, v.y)] });
+      for (const [x, z] of [[.08, .05], [-.07, -.08]]) S.ico(.04, x, .08, z, oliuL, { d: 0, sc: [1, .4, 1.3] });   // đốm loang
+      S.cone(.035, .13, 0, .15, .02, ngoc, { n: 4, r: [-.4, 0, 0], emis: .9 });   // gai sống lưng (ánh ngọc)
+      for (const z of [-.12, 0, .12]) S.box(.16, .01, .012, 0, -.115, z, C(0x8a7a48), { jit: 0 });   // khía bụng
+      for (const s of [-1, 1]) S.ico(.02, s * .13, .04, 0, ngoc, { d: 0, jit: 0, emis: 1.6 });   // đốm ngọc hai bên sườn (đọc rõ thân trong đêm)
+    }, 12, .25),
+    head: B(S => {
+      S.ico(.17, 0, 0, 0, oliuL, { sc: [1, .7, 1.25], d: 1, c2: [bungL[0], bungL[1], bungL[2], v => smooth(-.02, -.1, v.y)] });
+      S.ico(.1, 0, -.03, .17, oliu, { sc: [1.1, .7, 1.2], d: 1 });   // mõm
+      S.box(.16, .02, .12, 0, -.07, .18, C(0x16100c), { jit: 0 });
+      for (const s of [-1, 1]) {
+        S.ico(.045, s * .1, .06, .07, matL, { d: 0, jit: 0, emis: 3 });
+        S.seg([s * .07, .1, -.04], [s * .12, .26, -.16], .025, .008, xuong, { n: 4 });   // sừng ngắn
+        S.seg([s * .07, -.05, .25], [s * .24, -.12, .2], .008, .003, xuong, { n: 3 }); S.seg([s * .24, -.12, .2], [s * .32, -.22, .1], .005, .002, xuong, { n: 3 });   // râu
+        S.box(.012, .1, .08, s * .13, .02, -.1, ngoc, { jit: 0, r: [0, s * .5, s * .3] });   // mang / vây tai
+      }
+      for (let i = 0; i < 3; i++) S.cone(.03, .1, 0, .12, -.06 - i * .08, ngoc, { n: 4, r: [-.6, 0, 0], emis: .9 });
+    }, 2, .3),
+  };
   // Mộc tinh (boss Ch.6, tuần 10 mục 1): cây cổ thụ thành tinh — thân xù xì vặn xoắn phủ rêu, hốc mắt hổ phách phát sáng trên mắt gỗ,
   // miệng là vết nứt tối; hai cành lớn làm tay, tán lá sẫm u ám; 6 rễ to bám đất (đứng yên, không có chân). Thiết kế gốc theo truyện Mộc tinh.
   const vo = C(0x5a4636), voD = C(0x33281e), reu = C(0x4a6a30), la = C(0x3e2e4e), laL = C(0x56426c), matM = C(0xffb040);   // tán tím sẫm u ám — khác hẳn cây rừng thường
@@ -123,6 +181,8 @@ function veMoc(e, K) {
 // Đi bốn chân (chéo nhau), đuôi quất; đánh = chồm lên vồ (thân ngửa, hai chân trước vươn); trúng đòn = giật đầu.
 function veYeu(e, look) {
   if (HY[look.form] && HY[look.form].tree) return veMoc(e, HY[look.form]);   // Mộc tinh (tuần 10 mục 1)
+  if (HY[look.form] && HY[look.form].fish) return veNgu(e, HY[look.form]);      // Ngư tinh (tuần 10 mục 3b-2)
+  if (HY[look.form] && HY[look.form].serpent) return veLuong(e, HY[look.form]); // Thuồng luồng (tuần 10 mục 3b-2)
   const K = HY[look.form] || HY.hum, s = e.scale || 1, fl = e.flash || 0, d = e.dim || null, ph = e.ph, mv = e.mv, g = Math.sin(ph * 2), t = SH.uTime.value + (e.lseed || 0);
   const at = e.atk >= 0 ? Math.sin(e.atk * PI) : 0, fz = e.flinch || 0, fw = at * .22 * s;
   const breathe = Math.sin(t * 1.6) * .012;
@@ -148,5 +208,42 @@ function veYeu(e, look) {
     const u = ((t * .35 + k * .25) % 1), sc = (1 - u) * (.6 + .5 * u);
     K.smoke.put(xf(_M[9], M0, Math.sin(k * 2.4) * .14, .22 + u * .7, -.3 + k * .18, 0, 0, 0, sc, sc, sc), 0, d);
   }
+  return M0;
+}
+
+// Ngư tinh: nổi nửa người trên mặt nước, thân lắc nhẹ, đuôi vẫy; đánh = trồi lên + ngửa đầu, hàm há; trúng đòn = giật, lặn nhẹ.
+function veNgu(e, K) {
+  const s = e.scale || 1, fl = e.flash || 0, d = e.dim || null, t = SH.uTime.value + (e.lseed || 0);
+  const at = e.atk >= 0 ? Math.sin(e.atk * PI) : 0, fz = e.flinch || 0, sw = Math.sin(t * 1.6) * (1 + (e.mv || 0)), bob = Math.sin(t * 1.1) * .03;
+  const M0 = xf(_M[0], null, e.x + Math.sin(e.yaw) * at * .25 * s, e.y + (.12 + bob + at * .3 - fz * .08) * s, e.z + Math.cos(e.yaw) * at * .25 * s, -at * .45 + fz * .2, e.yaw + sw * .06, Math.sin(t * .9) * .05, s, s, s);
+  K.body.put(M0, fl, d);
+  const MH = xf(_M[1], M0, 0, .02, .5, -at * .15 + Math.sin(t * .7) * .03, sw * -.05, 0); K.head.put(MH, fl, d);
+  K.jaw.put(xf(_M[2], MH, 0, -.05, .1, at * .55 + .05 + Math.max(0, Math.sin(t * .6)) * .06, 0, 0), fl, d);
+  K.dorsal.put(M0, fl, d);
+  const MT = xf(_M[3], M0, 0, 0, -.38, 0, sw * .3, 0); K.tail.put(MT, fl, d);
+  K.fin.put(xf(_M[4], MT, 0, .02, -.3, 0, sw * .55, 0), fl, d);
+  for (const sd of [-1, 1]) K.pec.put(xf(_M[sd > 0 ? 5 : 6], M0, sd * .25, -.06, .2, 0, sd > 0 ? 0 : PI, sd * (.25 + Math.sin(t * 2 + sd) * .2)), fl, d);
+  return M0;
+}
+// Thuồng luồng: đầu ngẩng cao trên cổ cong, thân sau uốn sóng — các khúc trồi lên / chìm xuống nước theo nhịp; đánh = đầu mổ tới.
+const _LP = []; for (let i = 0; i < 12; i++) _LP.push([0, 0, 0]);
+function veLuong(e, K) {
+  const s = e.scale || 1, fl = e.flash || 0, d = e.dim || null, t = SH.uTime.value + (e.lseed || 0), N = K.segs;
+  const at = e.atk >= 0 ? Math.sin(e.atk * PI) : 0, fz = e.flinch || 0, mv = e.mv || 0;
+  const M0 = xf(_M[0], null, e.x, e.y + .02 * s, e.z, 0, e.yaw, 0, s, s, s);
+  const hx = Math.sin(t * .8) * .06, hy = .62 - at * .28 + fz * .1 + Math.sin(t * 1.3) * .03, hz = .28 + at * .42 - fz * .12;
+  // điểm sống lưng: 3 khúc cổ nối đầu xuống mặt nước, rồi thân uốn sóng ra sau
+  for (let i = 0; i < N; i++) {
+    const P = _LP[i];
+    if (i < 3) { const k = (i + 1) / 4; P[0] = hx * (1 - k); P[1] = hy - .12 + (0 - (hy - .12)) * k * k; P[2] = hz - .05 + (-.02 - (hz - .05)) * k; continue; }
+    const j = i - 3, ph = t * (1.4 + mv * 2) - j * .9;
+    P[0] = Math.sin(ph) * .16 * (.5 + j / 8); P[1] = Math.max(-.04, Math.sin(j * 1.15 - t * 1.2) * .3) + .1; P[2] = -.06 - j * .17;
+  }
+  for (let i = 0; i < N; i++) {
+    const a = _LP[Math.max(0, i - 1)], b = _LP[Math.min(N - 1, i + 1)], P = _LP[i], dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+    const yaw = Math.atan2(-dx, -dz), pitch = Math.atan2(dy, Math.hypot(dx, dz)), r = i < 3 ? .85 : 1 - (i - 3) * .07;
+    K.seg.put(xf(_M[2 + i], M0, P[0], P[1], P[2], pitch, yaw, 0, r, r, r), fl, d);
+  }
+  K.head.put(xf(_M[1], M0, hx, hy, hz, .25 - at * .5 + fz * .3 + Math.sin(t * .9) * .05, Math.sin(t * .6) * .15, 0, 1, 1, 1), fl, d);
   return M0;
 }

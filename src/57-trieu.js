@@ -6,7 +6,7 @@
 //   - Báo nước lên: ô sắp ngập nhấp nháy viền lam (lượt ta, khi rảnh tay) — ô vuông tô màu ở 56-overlay, đây chỉ thêm gợn sóng.
 //   - Đèn lồng của dân: cột tre + đèn ông sao 5 cánh (vàng = soi sương, đỏ = +Sức, lam = +Thủ), quầng ấm chập chờn; đèn soi sương
 //     có đèn điểm (bể đèn đuốc) + vòng sáng trên đất bán kính soi.
-const TRIEU = { B: null, key: '', water: null, lamps: null, lights: [] };
+const TRIEU = { B: null, key: '', water: null, lamps: null, lights: [], broke: null, brokeKey: '', seen: {} };
 const TRIEU_COL = { sang: [1, .78, .32], suc: [1, .32, .2], thu: [.4, .7, 1] };
 
 // Hai lớp nước (nông / sâu): mặt phẳng màu chàm trong suốt — vật liệu riêng không ánh sáng, vì MAT.water của bàn cờ đọc bản đồ độ sâu dựng
@@ -18,7 +18,7 @@ function trieuMat(k) {
 function trieuWater(S) {
   const out = { nong: [], sau: [] };
   for (let y = 0; y < S.h; y++) for (let x = 0; x < S.w; x++) {
-    const down = (S.bridgesDown || []).some(b => b[0] === x && b[1] === y);   // cầu đã sập (tuần 10 mục 3b): phủ nước sâu (hình cầu gãy ở mục 3b-2)
+    const down = (S.bridgesDown || []).some(b => b[0] === x && b[1] === y);   // cầu đã sập (tuần 10 mục 3b): phủ nước sâu + xác cầu gãy (trieuBroken, 3b-2)
     const st = down ? 'sau' : Core.tideAt(S, x, y); if (st !== 'nong' && st !== 'sau') continue;
     const p = tileWorld(S, x, y), top = (Core.tile(S, x, y).h | 0) * HS + (st === 'sau' ? (down ? .55 : .4) : .14), hf = TS / 2 + .02;
     const a = [p.x - hf, p.z - hf], b = [p.x + hf, p.z - hf], c = [p.x + hf, p.z + hf], d = [p.x - hf, p.z + hf];
@@ -44,7 +44,8 @@ function trieuDispose(m) { if (!m) return; if (m.parent) m.parent.remove(m); m.g
 
 function trieuFX(S, P, t, A) {
   if (typeof G === 'undefined' || !G.B || (!S.tide && !S.lanterns)) return;
-  if (TRIEU.B !== G.B) { TRIEU.B = G.B; TRIEU.key = ''; TRIEU.water = TRIEU.shade = null; TRIEU.lamps = null; }
+  if (TRIEU.B !== G.B) { TRIEU.B = G.B; TRIEU.key = ''; TRIEU.water = TRIEU.shade = null; TRIEU.lamps = null; TRIEU.broke = null; TRIEU.brokeKey = ''; TRIEU.seen = {}; }
+  if (S.bridgesDown && S.bridgesDown.length) trieuBrokenFX(S, t, A);   // cầu gãy (tuần 10 mục 3b-2)
   // mặt nước triều: dựng lại khi mức nước / ô ngập đổi
   if (S.tide) {
     const key = S.tide.level + ':' + S.tiles.map(q => q.c === '~' || q.c === 'W' ? q.c : '').join('');
@@ -90,5 +91,53 @@ function trieuFX(S, P, t, A) {
         Lt.lx = sx; Lt.ly = sy; Lt.lz = sz; Lt.lI = 7 * fl; Lt.lCol = 0xffc070; Lt.lseed = sd; Lt.alive = true; UNITS.torch.push(Lt);
       }
     }
+  }
+}
+
+// Cầu gãy (tuần 10 mục 3b-2): ô cầu đã sập (S.bridgesDown) — mặt nước sâu đã phủ ở trieuWater; thêm xác cầu trên mặt nước: hai nửa sàn tre gãy
+// chúc xuống nước từ hai đầu, cọc gãy nham nhở nhô lên, đoạn lan can lủng lẳng, 2 tấm ván trôi bập bềnh. Lúc vừa sập: nước bắn tung + bọt loang 1,2 s.
+// Hướng cầu theo lối đi: hai ô kề không phải nước sâu ở trục nào thì sàn chạy theo trục đó (cầu Ch.8 bắc ngang lạch cột 9 → trục x).
+function trieuBroken(S) {
+  const L = new Soup(), wood = C(0xa07a48), woodD = C(0x6a5232), rope = COL.rope, out = [];
+  for (const [bx, by] of S.bridgesDown) {
+    const p = tileWorld(S, bx, by), wy = (Core.tile(S, bx, by).h | 0) * HS + .55;
+    const land = (x, y) => Core.inside(S, x, y) && !['W', 'B'].includes((S.tide && S.tide.base[y * S.w + x]) || Core.tile(S, x, y).c);
+    const ax = land(bx - 1, by) || land(bx + 1, by) || !(land(bx, by - 1) || land(bx, by + 1));   // true: sàn chạy theo x
+    const P = (u, v, h) => ax ? [p.x + u, h, p.z + v] : [p.x + v, h, p.z + u], R = r => ax ? [0, 0, r] : [-r, 0, 0];
+    for (const sd of [-1, 1]) {   // nửa sàn gãy từ mỗi đầu chúc xuống nước
+      for (let k = 0; k < 3; k++) { const u = sd * (.95 - k * .26), h = wy + .32 - k * .14, q = P(u, (k - 1) * .05, h);
+        L.box(ax ? .26 : TS * .62, .07, ax ? TS * .62 : .26, q[0], q[1], q[2], k & 1 ? woodD : wood, { l: L_WOOD, r: R(sd * .45) }); }
+      for (const v of [-.8, .8]) { const q = P(sd * .9, v, wy + .05); L.box(.11, 1.05 + (v > 0 ? .15 : 0), .11, q[0], q[1], q[2], woodD, { l: L_WOOD, r: R(sd * .2 * (v > 0 ? 1 : -.6)) }); }   // cọc đầu cầu
+    }
+    for (const [u, v, h] of [[-.25, -.75, .8], [.3, .7, .6]]) { const q = P(u, v, wy + h / 2 - .05); L.box(.1, h, .1, q[0], q[1], q[2], woodD, { l: L_WOOD, r: R(u * .8) }); }   // cọc gãy giữa lạch
+    { const a = P(-.9, .8, wy + .55), b = P(-.15, .8, wy + .05); L.seg(a, b, .035, .03, woodD, { l: L_WOOD, n: 4 }); const c = P(-.15, .8, wy + .05), e = P(-.1, .78, wy - .1); L.seg(c, e, .01, .01, rope, { n: 3, jit: 0 }); }   // lan can lủng lẳng
+    out.push({ x: bx, y: by, p, wy, ax });
+  }
+  return { L, out };
+}
+function trieuBrokenFX(S, t, A) {
+  const key = S.bridgesDown.map(b => b.join(',')).join(';');
+  if (key !== TRIEU.brokeKey) {
+    TRIEU.brokeKey = key; trieuDispose(TRIEU.broke && TRIEU.broke.mesh); for (const f of (TRIEU.broke && TRIEU.broke.float) || []) trieuDispose(f.m);
+    const { L, out } = trieuBroken(S), m = new THREE.Mesh(L.build(), MAT.world); m.castShadow = true; G.B.group.add(m);
+    const float = [];
+    out.forEach((b, i) => { for (let k = 0; k < 2; k++) {   // ván trôi: mesh riêng để nhấp nhô theo đồng hồ game
+      const F = new Soup(); F.box(.7, .08, .26, 0, 0, 0, C(0xa07a48), { l: L_WOOD }); const fm = new THREE.Mesh(F.build(), MAT.world); G.B.group.add(fm);
+      float.push({ m: fm, b, k, sd: i * 3.1 + k * 1.7 }); } });
+    TRIEU.broke = { mesh: m, float, out };
+  }
+  for (const f of TRIEU.broke.float) {
+    const b = f.b, u = (f.k ? .35 : -.4) + Math.sin(t * .4 + f.sd) * .12, v = (f.k ? -.35 : .45) + Math.cos(t * .3 + f.sd) * .1;
+    f.m.position.set(b.p.x + (b.ax ? u : v), b.wy + .06 + Math.sin(t * 1.6 + f.sd) * .035, b.p.z + (b.ax ? v : u)); f.m.rotation.set(Math.sin(t * 1.3 + f.sd) * .08, f.sd + t * .05, Math.cos(t * 1.1 + f.sd) * .06);
+  }
+  for (const b of TRIEU.broke.out) for (const [u, v] of [[-.9, -.8], [-.9, .8], [.9, -.8], [.9, .8], [-.25, -.75], [.3, .7]]) {   // bọt quanh cọc gãy: đọc rõ chỗ cầu gãy
+    const x = b.p.x + (b.ax ? u : v), z = b.p.z + (b.ax ? v : u), k = .6 + .3 * Math.sin(t * 2 + u * 5 + v * 3);
+    A.push(x, b.wy + .02, z, .7, .7, 0, 0, .8 * k, .9 * k, 1 * k, .55, 4, 0, (t * .5 + u + v) % 1, 1);
+  }
+  for (const b of TRIEU.broke.out) {   // vừa sập: nước bắn + bọt loang (thời điểm = lần đầu thấy, theo đồng hồ game)
+    const k = b.x + ',' + b.y, t0 = TRIEU.seen[k] != null ? TRIEU.seen[k] : (TRIEU.seen[k] = t), age = (t - t0) / 1.2; if (age >= 1) continue;
+    for (let i = 0; i < 14; i++) { const a = i / 14 * TAU, r = .3 + age * 1.6, h = Math.sin(age * PI) * (1.2 + (i % 3) * .4);
+      A.push(b.p.x + Math.cos(a) * r, b.wy + h, b.p.z + Math.sin(a) * r, .35, .35, 0, 0, .85, .95, 1.1, (1 - age) * .9, 0, 0, 0, 0); }
+    A.push(b.p.x, b.wy + .03, b.p.z, TS * (1 + age * 1.5), TS * (1 + age * 1.5), 0, 0, .7, .85, 1, (1 - age) * .7, 4, 0, age, 1);
   }
 }

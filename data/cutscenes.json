@@ -1,0 +1,21 @@
+{
+  "_doc": "Cutscene (hoạt cảnh diễn, GDD 9.3; tuần 10 mục 3b-2). Mỗi cutscene: dur (giây), pose (vị trí đầu của nhân vật theo mẫu: [cột, hàng]), procession (đèn của dân: from = ô xuất phát, via = ô đi qua (chọn ô gần nhất), to = ô tháp), steps = [{ t, cam: [cột, hàng, zoom (1 = cả bàn cờ)], who: mẫu | null (lời kể), act, line }]. act: procession · sparks · flare · rise · walk:x,y · face:x,y · null. line = số thứ tự câu → i18n cut.<id>.<line>. Phát bằng GSAP Timeline theo đồng hồ game (src/58-cut.js), Bỏ qua được; không có logic trận. Kịch bản ruoc_den: nháp do ChatGPT viết theo đề bài của Claude (04/12), đã chỉnh lời xưng hô.",
+  "ruoc_den": {
+    "dur": 20,
+    "pose": { "linh": [5, 9], "dang": [5, 10], "cuoi": [6, 10] },
+    "procession": { "from": [[3, 2], [5, 3], [7, 2], [2, 3], [6, 3], [3, 14], [5, 15], [7, 14], [2, 13], [8, 13], [4, 15], [6, 15]], "via": [[5, 6], [5, 12]], "to": [5, 9] },
+    "steps": [
+      { "t": 0, "cam": [5, 3, 1.6], "who": null, "act": "procession", "line": null },
+      { "t": 2.2, "cam": [5, 13, 1.6], "who": null, "act": null, "line": null },
+      { "t": 4.4, "cam": [5, 9, 1.4], "who": null, "act": null, "line": null },
+      { "t": 6, "cam": [5, 10, 2.6], "who": "linh", "act": "face:5,12", "line": 0 },
+      { "t": 8.5, "cam": [5, 9, 2.2], "who": null, "act": "sparks", "line": null },
+      { "t": 10.5, "cam": [5, 9, 2.8], "who": null, "act": "flare", "line": null },
+      { "t": 11.5, "cam": [6, 10, 2.6], "who": "cuoi", "act": "face:5,9", "line": 1 },
+      { "t": 13.5, "cam": [5, 10, 2.8], "who": "dang", "act": "face:5,9", "line": 2 },
+      { "t": 14.8, "cam": [5, 11, 2.2], "who": "dang", "act": "walk:5,12", "line": null },
+      { "t": 15.3, "cam": null, "who": "linh", "act": "walk:4,12", "line": null },
+      { "t": 16.5, "cam": [5, 9, 1.3], "who": null, "act": "rise", "line": 3 }
+    ]
+  }
+}

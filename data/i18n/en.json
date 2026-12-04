@@ -697,5 +697,16 @@
  "info.bridgeWarn": "Bridge about to collapse (enemy phase): units here are thrown into the water + Wet",
  "info.bridgeDown": "Collapsed bridge: deep water",
  "status.bridgeDown": "Bridge down!",
- "status.surge": "Surge!"
+ "status.surge": "Surge!",
+ "cut.ruoc_den.0": "Uncle Lucian, look. They're bringing their fire.",
+ "cut.ruoc_den.1": "Tonight our village has light till dawn. And this time I'm telling the truth.",
+ "cut.ruoc_den.2": "Let's go home, kid.",
+ "cut.ruoc_den.3": "From that night on, the lamp on the hill never went out, and the village children simply grew up.",
+ "end.title": "Campaign complete",
+ "end.lanterns": "Villagers' lanterns: {n}",
+ "end.turns": "Total turns: {n} ({k} chapters)",
+ "end.party": "Party remaining: {a}/{b}",
+ "end.lost": "Lost: {list}",
+ "end.money": "Coins: {n}",
+ "end.thanks": "Thank you for playing."
 }

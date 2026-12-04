@@ -697,5 +697,16 @@
  "info.bridgeWarn": "Cầu sắp sập (đầu lượt địch): quân đứng đây bị hất xuống nước + Ướt",
  "info.bridgeDown": "Cầu đã sập: nước sâu",
  "status.bridgeDown": "Cầu sập!",
- "status.surge": "Triều cường!"
+ "status.surge": "Triều cường!",
+ "cut.ruoc_den.0": "Chú Đăng, nhìn kìa. Họ mang lửa đến.",
+ "cut.ruoc_den.1": "Đêm nay làng mình có đèn đến sáng. Lần này tôi nói thật đấy.",
+ "cut.ruoc_den.2": "Về thôi, con.",
+ "cut.ruoc_den.3": "Từ đêm ấy, đèn trên đồi không tắt nữa, và trẻ con trong làng cứ thế lớn lên.",
+ "end.title": "Hết chiến dịch",
+ "end.lanterns": "Đèn lồng của dân: {n}",
+ "end.turns": "Tổng số lượt: {n} ({k} chương)",
+ "end.party": "Quân còn lại: {a}/{b}",
+ "end.lost": "Đã mất: {list}",
+ "end.money": "Quan tiền: {n}",
+ "end.thanks": "Cảm ơn đã chơi Vân Đăng."
 }

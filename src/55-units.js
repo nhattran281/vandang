@@ -72,9 +72,12 @@ function drawUnits(S, t, P) {
     // Sương (tuần 8 mục 4, 59-suong): quân địch đứng ô phe ta không thấy → không vẽ (đèn giả của Ma trơi vẽ bằng sương tự sáng, không vẽ ở đây).
     if (!fogShow(u)) { v.hidden = true; if (v.flame) v.flame.on = 0; if (v.light) v.light.alive = false; continue; }
     v.hidden = false;
+    const cp = G.cs && typeof cutPose === 'function' ? cutPose(u) : null;   // cutscene (58-cut, tuần 10 mục 3b-2): quân không phải phe ta ẩn, nhân vật có pose đi theo Timeline
+    if (cp && cp.hide) { if (v.flame) v.flame.on = 0; if (v.light) v.light.alive = false; continue; }
     // Đang đi: tư thế do Timeline đi (54-anim) tính — giữa hai ô, nảy nhẹ khi đổi bậc, quay mặt theo hướng bước.
     const a = Anim.walk(P, u), picked = !a && P.mode === 'chon' && P.unit === u;
-    if (a) { v.x = a.x; v.z = a.z; v.y = a.y; v.yaw = a.yaw; }
+    if (cp) { v.x = cp.x; v.z = cp.z; v.y = cp.y; v.yaw = cp.yaw; }
+    else if (a) { v.x = a.x; v.z = a.z; v.y = a.y; v.yaw = a.yaw; }
     else { const p = unitWorld(S, u, bv); v.x = p.x; v.z = p.z; v.y = p.y + (picked ? .12 + .08 * Math.sin(t * 6) : 0); }
     v.hx = v.x; v.hy = v.y; v.hz = v.z;   // chỗ đặt nhãn HUD (trước khi lao / chìm)
     // Đánh (Timeline trận, 54-anim): quay mặt vào đối thủ, lao tới + vung vũ khí (rig.atk) rồi lùi về; bên bị trúng giật lùi + chớp,
@@ -114,7 +117,7 @@ function drawUnits(S, t, P) {
     const t0 = look.tint || null, tint = t0 && dim ? t0.map((c, i) => c * dim[i]) : (t0 || dim);
     const breath = Math.sin(t * 1.8 + v.seed) * .04;
     const e = {
-      x: v.x, y: v.y, z: v.z, yaw: v.yaw + Math.sin(t * .4 + v.seed) * .08, mv: a ? 1 : picked ? .25 : 0, ph: t * (a ? 9 : 4) + v.seed, atk, flinch, flash,
+      x: v.x, y: v.y, z: v.z, yaw: v.yaw + Math.sin(t * .4 + v.seed) * .08, mv: cp ? cp.mv : a ? 1 : picked ? .25 : 0, ph: t * (a || (cp && cp.mv > .5) ? 9 : 4) + v.seed, atk, flinch, flash,
       scale: (look.scale || 1) * 1.8, tint, dim, lseed: v.seed,
       weapon: look.weapon ? I[look.weapon] : null, wScale: look.weapon === 'greatsword' ? .8 : 1,
       shield: look.shield ? I[look.shield] : null,

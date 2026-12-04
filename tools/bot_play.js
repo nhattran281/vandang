@@ -9,6 +9,8 @@
 // Chạy từng chương (tuần 8 mục 5, giữ giới hạn 3 phút/lần): BOT_CH=ch2 … (tuần 9: thêm ch4 — Mở rương, Nói chuyện, hội thoại chạm để sang câu;
 //   ch5 (mục 4) — Linh Thắp tháp, khoảnh khắc tháp sáng chạm để bỏ qua; ch6 (tuần 10 mục 1) — nút Chặt rễ, tháp 2 thắp 2 lượt; ch7 (mục 2) — tối hoàn toàn, nút Giải cứu (Linh bị giữ), quân ta chặn miếu (AI); chương thắng bằng thắp tháp dùng Tới đích cho phe ta như chương 'area') → vào thẳng #ch=ch2 (chiến dịch tạm trong bộ nhớ, đội theo mẫu,
 //   không đụng bản lưu thật), chơi đúng 1 chương; thua thì tải lại #ch=…; báo cáo tools/shots/bot-report-ch2.json.
+// Tuần 10 mục 3b-2: ch8 — 2 hiệp: thắng hiệp 1 → hội thoại kết → nút Sang hiệp 2 (tải lại #ch=ch8&cont=1, lưu tạm trong sessionStorage) → hiệp 2
+//   (Linh thắp tháp cuối) → hội thoại kết → cutscene rước đèn (xem ~3 s, chạm Bỏ qua) → màn Hết chiến dịch (ghi số liệu vào báo cáo).
 const path = require('path'), fs = require('fs');
 const { chromium } = require('playwright');
 const ROOT = path.dirname(__dirname), OUT = path.join(__dirname, 'shots'); fs.mkdirSync(OUT, { recursive: true });
@@ -35,7 +37,7 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
     M.status = status; if (note) M.note = note; M.seconds = Math.round((Date.now() - T0) / 1000);
     M.pass = status === 'xong' && !M.errors.length && !M.softlocks.length;
     fs.writeFileSync(path.join(OUT, ONLY ? `bot-report-${ONLY}.json` : 'bot-report.json'), JSON.stringify(M, null, 1));
-    console.log(`[${status}] thắng ${M.chapters.filter(c => c.win).length}/${CHAPTERS} chương · ${M.seconds}s · chạm ${M.taps} (hụt ${M.missTaps}, kéo ${M.drags}) · kẹt ${M.softlocks.length} · lệch nhịp ${M.desync.length} · bị chặn trong sương ${M.ambush | 0} · lỗi console ${M.errors.length}${note ? ' · ' + note : ''}`);
+    console.log(`[${status}] thắng ${M.chapters.filter(c => c.win && !c.round).length}/${CHAPTERS} chương · ${M.seconds}s · chạm ${M.taps} (hụt ${M.missTaps}, kéo ${M.drags}) · kẹt ${M.softlocks.length} · lệch nhịp ${M.desync.length} · bị chặn trong sương ${M.ambush | 0} · lỗi console ${M.errors.length}${note ? ' · ' + note : ''}`);
     if (M.errors.length) console.log('lỗi:\n  ' + M.errors.slice(0, 10).join('\n  '));
     try { await Promise.race([browser.close(), sleep(5000)]); } catch (e) {}
     process.exit(M.pass ? 0 : 1);
@@ -55,7 +57,8 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
   const ev = (fn, arg) => page.evaluate(fn, arg).catch(e => { if (/context was destroyed|navigation/i.test(e.message)) return null; throw e; });   // tải lại trang giữa chừng (Chơi mới / Chương sau)
   const state = () => ev(() => { const V = window.__vd; if (!V || !V.G.play) return null; const G = V.G, P = G.play, S = P.S;
     return { title: !!G.title, intro: !!G.intro, settings: !!G.settings, outro: !!(G.outro && G.outro.i < G.outro.lines.length), over: P.over, levelUp: !!P.levelUp, talk: !!P.talk, cut: !!P.cut,
-      busy: V.Play.busy(P), mode: P.mode, phase: S.phase, turn: S.turn, ch: S.chapter || null, ff: P.ff, frame: Math.round(G.t * 30), done: !!(G.campaign && G.campaign.done) }; });
+      busy: V.Play.busy(P), mode: P.mode, phase: S.phase, turn: S.turn, ch: S.chapter || null, ff: P.ff, frame: Math.round(G.t * 30), done: !!(G.campaign && G.campaign.done),
+      round: S.round | 0, cs: !!G.cs, ending: G.ending || null, next: !!(P.over && P.over.saved && P.over.saved.round) }; });   // hiệp, cutscene, màn Hết chiến dịch (tuần 10 mục 3b-2)
   // Toạ độ CSS của nút HUD theo tên hành động (null nếu không có trên màn hình).
   const btn = act => ev(a => { const V = window.__vd, k = V.R.cssW / V.R.dw; V.HUD.draw(); const b = V.HUD.btns.find(b => b.act === a); return b ? [(b.x + b.w / 2) * k, (b.y + b.h / 2) * k] : null; }, act);
   const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((p, i) => ({ x: p[0], y: p[1], id: i })) });
@@ -135,7 +138,8 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
   await sleep(800); await page.screenshot({ path: path.join(OUT, ONLY ? `bot-${ONLY}-dau.png` : 'bot-title.png') });
   if (!ONLY && !await tapBtn('moi_casual')) throw new Error('không chạm được Chơi mới');
   let retries = 0, guard = 0;
-  while (M.chapters.filter(c => c.win).length < CHAPTERS && guard++ < 40) {
+  const wins = () => M.chapters.filter(c => c.win && !c.round).length;   // thắng hiệp chưa cuối (chương nhiều hiệp, Ch.8) không tính là thắng chương
+  while (wins() < CHAPTERS && guard++ < 40) {
     await page.waitForFunction(() => window.__vd && window.__vd.G.play, null, { timeout: 60000 }).catch(() => {});
     await sleep(800);
     let s = await state(); if (!s) { M.softlocks.push({ label: 'không nạp được trang' }); break; }
@@ -164,17 +168,21 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
     s = await state(); const over = s && s.over;
     if (process.env.BOT_DEBUG && over && !over.win) console.log(JSON.stringify(await ev(() => { const S = window.__vd.G.play.S; return S.units.map(u => [u.tpl, u.side, u.x, u.y, u.hp, u.ai && u.ai.type]); })));
     await sleep(600); await page.screenshot({ path: path.join(OUT, `bot-${ch}-${over && over.win ? 'thang' : 'thua'}.png`) });
-    M.chapters.push({ ch, win: !!(over && over.win), reason: over ? over.type : 'kẹt', turns: over ? over.turns || s.turn : s && s.turn, frames: s ? s.frame - f0 : 0, taps: M.taps - taps0, seconds: Math.round((Date.now() - t0) / 1000) });
+    M.chapters.push({ ch, ...(s && s.next ? { round: s.round + 1 } : {}), win: !!(over && over.win), reason: over ? over.type : 'kẹt', turns: over ? over.turns || s.turn : s && s.turn, frames: s ? s.frame - f0 : 0, taps: M.taps - taps0, seconds: Math.round((Date.now() - t0) / 1000) });
     console.log(JSON.stringify(M.chapters[M.chapters.length - 1]));
     if (!over) break;
     // Hội thoại kết: Tiếp một câu rồi Bỏ qua; sau đó Chương sau / Chơi lại (tải lại trang).
     if (over.win) { for (let i = 0; i < 3 && (await state()).levelUp; i++) { await tapXY(VW / 2, VH / 2); await sleep(300); }   // bảng Lên cấp sau đòn cuối (Ch.4) che hội thoại kết
-      if ((await state()).outro) { await tapBtn('tiep_ket'); if ((await state()).outro) await tapBtn('boqua_ket'); } if (M.chapters.filter(c => c.win).length >= CHAPTERS) break; await tapBtn('chuongsau'); }
+      if ((await state()).outro) { await tapBtn('tiep_ket'); if ((await state()).outro) await tapBtn('boqua_ket'); }
+      // Hết chiến dịch (tuần 10 mục 3b-2): cutscene rước đèn → xem ~3 s rồi chạm Bỏ qua → màn Hết chiến dịch có nút Màn chính.
+      const se = await until(s => s.cs || s.ending || !s.done, 'chờ cutscene kết', 20);
+      if (se && se.cs) { M.cutscene = true; await sleep(3000); await tapBtn('bo_cs'); const e = await until(s => s.ending, 'chờ màn Hết chiến dịch', 20); M.ending = e && e.ending; await sleep(500); await page.screenshot({ path: path.join(OUT, `bot-${ch}-het-chien-dich.png`) }); if (!await btn('manchinh')) D('màn Hết chiến dịch thiếu nút Màn chính'); }
+      if (wins() >= CHAPTERS) break; await tapBtn('chuongsau'); }
     else { if (++retries > MAX_RETRY) break; if (ONLY) { await page.goto(URL + '&r=' + retries); await page.reload(); } else await tapBtn('choilai'); }
     await sleep(1500);
   }
   // Kết thúc: về màn chính để chắc nút Màn chính chạy; ghi báo cáo.
   if (!ONLY) { await tapBtn('manchinh', false); await sleep(1500); }
   const fin = await state(); M.titleAfter = !!(fin && fin.title);
-  await finish(M.chapters.filter(c => c.win).length >= CHAPTERS ? 'xong' : 'thua');
+  await finish(wins() >= CHAPTERS ? 'xong' : 'thua');
 })().catch(e => { if (!finished) { console.error(e); process.exit(2); } });

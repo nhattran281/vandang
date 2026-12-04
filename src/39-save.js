@@ -258,6 +258,39 @@ const Save = (() => {
     return N;
   }
 
+  // Số liệu màn Hết chiến dịch (tuần 10 mục 3b-2): đèn lồng của dân, tổng lượt + số chương đã thắng, quân còn lại / cả đội, người đã mất, quan tiền.
+  // Bỏ bản ghi công cụ ('thu', #den=N). Thuần dữ liệu.
+  const dead = p => p.status === 'dead';   // memberOf ghi status 'dead' (Classic / Vùng Chết)
+  function campaignStats(C) {
+    const rec = (C.record || []).filter(r => r.chapter && r.chapter !== 'thu'), party = C.party || [];
+    return { lanterns: lanterns(C), turns: rec.reduce((a, r) => a + (r.turns | 0), 0), chapters: rec.length, alive: party.filter(p => !dead(p)).length, total: party.length,
+      lost: party.filter(dead).map(p => p.tpl), money: C.money | 0 };
+  }
+  // Kiểm tra data/cutscenes.json (GDD 9.3): bước theo thứ tự t trong [0, dur], cam [cột, hàng, zoom], act đúng cú pháp, who là mẫu đơn vị,
+  // câu có ở mọi ngôn ngữ (≤ 140 ký tự), pose / procession trong map 12×16. Trả về mảng lỗi.
+  const CUT_ACTS = /^(procession|sparks|flare|rise|(walk|face):\d+,\d+)$/;
+  function validateCutscenes(data) {
+    const errs = [], D = data.cutscenes || {}, U = data.units.templates, I = data.i18n || {}, inMap = a => Array.isArray(a) && a[0] >= 0 && a[0] < 12 && a[1] >= 0 && a[1] < 16;
+    for (const id in D) {
+      if (id[0] === '_') continue;
+      const c = D[id], p = 'cutscenes.' + id;
+      if (!(c.dur > 0)) errs.push(p + ': thiếu dur');
+      for (const w in c.pose || {}) { if (!U[w]) errs.push(`${p}.pose: mẫu lạ ${w}`); if (!inMap(c.pose[w])) errs.push(`${p}.pose.${w} ngoài map`); }
+      if (c.procession) for (const k of ['from', 'via']) for (const a of c.procession[k] || []) if (!inMap(a)) errs.push(`${p}.procession.${k} ngoài map`);
+      let t0 = -1;
+      (c.steps || []).forEach((s, i) => {
+        const q = `${p}.steps[${i}]`;
+        if (!(s.t >= t0 && s.t <= c.dur)) errs.push(q + ': t phải tăng dần, trong [0, dur]'); t0 = s.t;
+        if (s.cam != null && !(inMap(s.cam) && s.cam[2] >= .5 && s.cam[2] <= 4)) errs.push(q + ': cam [cột, hàng, zoom 0,5–4]');
+        if (s.who != null && !U[s.who]) errs.push(q + ': who lạ ' + s.who);
+        if (s.act != null && !CUT_ACTS.test(s.act)) errs.push(q + ': act lạ ' + s.act);
+        if (s.act && /^(walk|face)/.test(s.act) && !s.who) errs.push(q + ': walk / face cần who');
+        if (s.line != null) for (const L in I) { const v = I[L]['cut.' + id + '.' + s.line]; if (typeof v !== 'string' || !v) errs.push(`${q}: thiếu câu ${L} cut.${id}.${s.line}`); else if (v.length > 140) errs.push(`${q}: câu ${L} dài quá 140 ký tự`); }
+      });
+    }
+    return errs;
+  }
+
   // ----- Đóng gói trạng thái trận -----
   // S gần như là dữ liệu thuần; chỉ u.weapon trỏ vào một món trong u.inventory → ghi thành chỉ số (wslot).
   function packBattle(S) {
@@ -491,5 +524,5 @@ const Save = (() => {
     };
   }
 
-  return { roundOf, roundCount, outroOf, nextRound, shopList, buy, sell, give, stash, sellPrice, promotable, promote, VERSION, KEYS, MODES, RULES, HINT_KEYS, validateCampaign, validateChapters: validateCampaign, chapterMap, chapters, newCampaign, chapterOf, chapterSeed, lanterns, memberOf, applyMember, startChapter, finishChapter, packBattle, unpackBattle, parse, begin, envChapter, envSuspend, memory, local, store };
+  return { campaignStats, validateCutscenes, roundOf, roundCount, outroOf, nextRound, shopList, buy, sell, give, stash, sellPrice, promotable, promote, VERSION, KEYS, MODES, RULES, HINT_KEYS, validateCampaign, validateChapters: validateCampaign, chapterMap, chapters, newCampaign, chapterOf, chapterSeed, lanterns, memberOf, applyMember, startChapter, finishChapter, packBattle, unpackBattle, parse, begin, envChapter, envSuspend, memory, local, store };
 })();

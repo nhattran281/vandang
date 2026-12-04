@@ -90,10 +90,19 @@ const SETUP = {
   trieu8: `(() => { const V = __vd, P = V.G.play, S = P.S; V.hudAction('vaotran'); P.banner = null;
     for (const k of [2, 3]) { S.turn = k; V.Core.envPhaseStart(S, 'ta', V.DATA); } P.ver++; V.selectTile({ x: 1, y: 6 }); V.HUD.draw();
     return { ok: S.tide.level === 2 && V.Core.tideAt(S, 1, 6) === 'nong', focus: [[1, 6]] }; })()`,
+  // Ch.8 hiệp 2 + kết game (tuần 10 mục 3b-2): trận hiệp 2 · kết quả hiệp 1 với nút Sang hiệp 2 · cutscene rước đèn (có câu thoại) · màn Hết chiến dịch
+  hiep2: `(() => { const V = __vd, P = V.G.play, S = P.S; V.hudAction('vaotran'); P.banner = null; const l = S.units.find(o => o.tpl === 'linh'); V.tapTile(l);
+    return { ok: S.round === 1 && S.units.some(o => o.tpl === 'ngu_tinh') && S.units.some(o => o.tpl === 'thuong_luong'), focus: [[l.x, l.y]] }; })()`,
+  chuyenhiep: `(() => { const V = __vd, P = V.G.play; V.hudAction('vaotran'); P.banner = null; P.over = { win: true, type: 'boss', turns: 7 }; V.step(1 / 30);
+    if (V.G.outro) V.G.outro.i = V.G.outro.lines.length; V.HUD.draw(); return { ok: !!(P.over.saved && P.over.saved.round === 2) && V.HUD.btns.some(b => b.act === 'chuongsau') }; })()`,
+  cutscene: `(() => { const V = __vd, G = V.G; V.hudAction('vaotran'); G.play.banner = null; G.campaign = V.Save.finishChapter(G.campaign, G.map, V.DATA); V.cutStart('ruoc_den');
+    G.cs.t = 6.2; G.cs.tl.totalTime(6.2); V.HUD.draw(); return { ok: !!G.cs && V.HUD.btns.some(b => b.act === 'bo_cs') }; })()`,
+  hetchiendich: `(() => { const V = __vd, G = V.G; V.hudAction('vaotran'); G.play.banner = null; G.campaign = V.Save.finishChapter(G.campaign, G.map, V.DATA); V.cutStart('ruoc_den');
+    V.hudAction('bo_cs'); V.HUD.draw(); return { ok: !G.cs && !!G.ending && G.ending.total > 0 && V.HUD.btns.some(b => b.act === 'manchinh') }; })()`,
   caidat: `(() => { const V = __vd; V.hudAction('vaotran'); V.G.play.banner = null; V.hudAction('caidat'); return { ok: V.G.settings }; })()`,
   ketqua: `(() => { const V = __vd, P = V.G.play; V.hudAction('vaotran'); P.banner = null; P.over = { win: true, type: 'rout', turns: 7 }; V.G.ended = true; return { ok: true }; })()`,
 };
-const PAGES = { title: '', intro: 'ch=ch1', chon: 'ch=ch1', menu: 'ch=ch1', dubao: 'ch=ch1', kynang: 'ch=ch2', tran: 'ch=ch1', noichuyen: 'ch=ch4', thoai: 'ch=ch4', thap: 'map=thu_thap', thapsang: 'map=thu_thap', kynang5: 'ch=ch5', dubao5: 'ch=ch5', kynang6: 'ch=ch6', chatre6: 'ch=ch6', giaicuu7: 'ch=ch7', daubay7: 'ch=ch7', intro8: 'ch=ch8&den=6', trieu8: 'ch=ch8&den=6', vatpham: 'ch=ch1', dubaovp: 'ch=ch1', caidat: 'ch=ch1', ketqua: 'ch=ch1' };
+const PAGES = { title: '', intro: 'ch=ch1', chon: 'ch=ch1', menu: 'ch=ch1', dubao: 'ch=ch1', kynang: 'ch=ch2', tran: 'ch=ch1', noichuyen: 'ch=ch4', thoai: 'ch=ch4', thap: 'map=thu_thap', thapsang: 'map=thu_thap', kynang5: 'ch=ch5', dubao5: 'ch=ch5', kynang6: 'ch=ch6', chatre6: 'ch=ch6', giaicuu7: 'ch=ch7', daubay7: 'ch=ch7', intro8: 'ch=ch8&den=6', trieu8: 'ch=ch8&den=6', hiep2: 'ch=ch8&round=2&den=6', chuyenhiep: 'ch=ch8&den=6', cutscene: 'ch=ch8&round=2&den=6', hetchiendich: 'ch=ch8&round=2&den=6', vatpham: 'ch=ch1', dubaovp: 'ch=ch1', caidat: 'ch=ch1', ketqua: 'ch=ch1' };
 
 // Ghi lại mọi cỡ chữ vẽ lên #hud trong một khung hình.
 const INIT = `(() => { const d = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'font');
@@ -142,7 +151,7 @@ const MEASURE = `(() => { const V = __vd, R = V.R, HUD = V.HUD, k = R.cssW / R.d
       const portrait = m.H > m.W;
       if (portrait && ['menu', 'dubao', 'chon', 'noichuyen', 'thap', 'dubaovp', 'chatre6', 'giaicuu7'].includes(st)) for (const b of m.btns.filter(b => !['luutam', 'tua', 'caidat'].includes(b.act)))   // Hết lượt cũng ở vùng ngón cái (GDD 1.1)
         if (b.y < m.H * 2 / 3) bad.push(`nút ${b.act} không ở 1/3 dưới (y=${b.y.toFixed(0)})`);
-      if (['dubao', 'tran', 'chon', 'menu', 'noichuyen', 'thap', 'thapsang', 'dubaovp', 'dubao5', 'chatre6', 'giaicuu7', 'daubay7', 'trieu8'].includes(st)) for   // danh sách kỹ năng / vật phẩm là bảng chọn tạm thời: chỉ ghi nhận, không tính lỗi
+      if (['dubao', 'tran', 'chon', 'menu', 'noichuyen', 'thap', 'thapsang', 'dubaovp', 'dubao5', 'chatre6', 'giaicuu7', 'daubay7', 'trieu8', 'hiep2'].includes(st)) for   // danh sách kỹ năng / vật phẩm là bảng chọn tạm thời: chỉ ghi nhận, không tính lỗi
          (const [fx, fy] of m.focus) for (const p of m.panels)
         if (fx >= p[0] && fx <= p[0] + p[2] && fy >= p[1] - 8 && fy <= p[1] + p[3]) bad.push(`bảng che ô (${fx},${fy}) bảng [${p.map(v => v.toFixed(0))}]`);
       if (st !== 'kynang' && st !== 'kynang5' && st !== 'kynang6' && st !== 'vatpham') for (const [fx, fy] of m.focus) for (const b of m.btns) if (fx >= b.x && fx <= b.x + b.w && fy >= b.y - 8 && fy <= b.y + b.h) bad.push(`nút ${b.act} che ô (${fx},${fy})`);

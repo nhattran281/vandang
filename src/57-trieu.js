@@ -18,8 +18,9 @@ function trieuMat(k) {
 function trieuWater(S) {
   const out = { nong: [], sau: [] };
   for (let y = 0; y < S.h; y++) for (let x = 0; x < S.w; x++) {
-    const st = Core.tideAt(S, x, y); if (st !== 'nong' && st !== 'sau') continue;
-    const p = tileWorld(S, x, y), top = (Core.tile(S, x, y).h | 0) * HS + (st === 'sau' ? .4 : .14), hf = TS / 2 + .02;
+    const down = (S.bridgesDown || []).some(b => b[0] === x && b[1] === y);   // cầu đã sập (tuần 10 mục 3b): phủ nước sâu (hình cầu gãy ở mục 3b-2)
+    const st = down ? 'sau' : Core.tideAt(S, x, y); if (st !== 'nong' && st !== 'sau') continue;
+    const p = tileWorld(S, x, y), top = (Core.tile(S, x, y).h | 0) * HS + (st === 'sau' ? (down ? .55 : .4) : .14), hf = TS / 2 + .02;
     const a = [p.x - hf, p.z - hf], b = [p.x + hf, p.z - hf], c = [p.x + hf, p.z + hf], d = [p.x - hf, p.z + hf];
     for (const q of [a, d, c, a, c, b]) out[st].push(q[0], top, q[1]);
   }

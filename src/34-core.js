@@ -298,7 +298,8 @@ const Core = (() => {
   const terrainOf = (S, x, y, data) => { const t = tile(S, x, y); return t ? data.terrain.tiles[t.c] : null; };
   // Chi phí bước vào ô (x,y) với loại quân; null = không vào được.
   // Ô đang cháy (Hỏa đốt rừng, tuần 8 mục 2) chặn mọi loại quân; quân đang đứng trên đó vẫn đi ra được (ô xuất phát không tính chi phí).
-  function moveCost(S, x, y, moveType, data) { const t = terrainOf(S, x, y, data); if (!t || fireAt(S, x, y)) return null; const c = t.cost[moveType]; return c === undefined ? null : c; }
+  // Loại 'song' (Thuồng luồng, tuần 10 mục 3b): chỉ nước sâu GỐC — ô thủy triều (S.tide mask) có ngập sâu cũng không vào được.
+  function moveCost(S, x, y, moveType, data) { const t = terrainOf(S, x, y, data); if (!t || fireAt(S, x, y)) return null; const c = t.cost[moveType]; if (c != null && moveType === 'song' && Core.tideDepth && Core.tideDepth(S, x, y)) return null; return c === undefined ? null : c; }
   // Môi trường trong trận (tuần 8 mục 2, GDD 2.8, 3.3): S.fires = [{ x, y, until }] ô đang cháy · S.lights = [{ x, y, r, until, uid }] nguồn sáng (Soi).
   //   until = số lượt (S.turn) mà ở ĐẦU lượt ta đó thì tắt (Core.envPhaseStart, 37-skills). Lưu tạm giữ nguyên (S là dữ liệu thuần).
   const fireAt = (S, x, y) => !!(S.fires && S.fires.some(f => f.x === x && f.y === y));

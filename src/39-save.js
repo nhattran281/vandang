@@ -37,6 +37,27 @@ const Save = (() => {
   const HINT_KEYS = ['cho', 'chon', 'dich', 'menu', 'menuDanh', 'muctieu', 'dubao'];
   const LINE_MAX = 140;
   const MAP_OVERRIDE = ['terrain', 'height', 'biome', 'decor', 'corpses', 'roots', 'lights', 'tide', 'lanterns'];   // + thủy triều, đèn lồng của dân (tuần 10 mục 3a, Ch.8)   // + lights (tuần 10 mục 2: Ch.7 tối hoàn toàn, chỉ còn ánh cổng âm)
+  // ----- Chương nhiều hiệp (tuần 10 mục 3b, Ch.8) -----
+  // rounds: [{ id, units?, roster?, reinforce?, recruit?, towers?, win, lose?, reward?, intro?, outro? }, ...] — các hiệp LIÊN TIẾP trên cùng
+  //   bàn cờ (map, địa hình, thủy triều, đèn lồng, luật của chương dùng chung). Hiệp i = chương + ghi đè của rounds[i] (roundOf).
+  //   Hiệp 0 dựng như chương thường (startChapter). Thắng hiệp i < cuối → Save.nextRound: GIỮ NGUYÊN HP, túi đồ, tài nguyên, trạng thái,
+  //   quân ngã, mức nước, địa hình, đèn lồng, rương; quân địch / NPC hiệp trước rời bàn cờ, quân của hiệp mới vào; không đổi đồ / cửa hàng.
+  //   S.round = chỉ số hiệp (lưu tạm giữ). Thắng hiệp cuối = thắng chương (finishChapter; thưởng = reward của chương + mọi hiệp).
+  //   Câu hội thoại riêng của hiệp: ch.<id>.<id hiệp>.<intro|outro>.<i>; intro / outro ở cấp chương: ch.<id>.<intro|outro>.<i>.
+  const ROUND_KEYS = ['id', '_doc', 'units', 'roster', 'reinforce', 'recruit', 'towers', 'win', 'lose', 'reward', 'intro', 'outro'];
+  function roundOf(ch, i) {
+    if (!ch || !ch.rounds) return ch;
+    const r = ch.rounds[i]; if (!r) return null;
+    const o = Object.assign({}, ch, r, { id: ch.id, round: i, roundId: r.id });
+    delete o.rounds; return o;
+  }
+  const roundCount = ch => (ch && ch.rounds ? ch.rounds.length : 1);
+  // Câu hội thoại kết của hiệp `i` (hoặc chương thường): { lines, kind } — kind cho Txt.line ('outro' | '<id hiệp>.outro').
+  function outroOf(ch, i) {
+    if (!ch) return { lines: [], kind: 'outro' };
+    const r = ch.rounds && ch.rounds[i | 0];
+    return r ? { lines: r.outro || [], kind: r.id + '.outro' } : { lines: ch.outro || [], kind: 'outro' };
+  }
   // Map của chương: map gốc + lớp quân / roster ghi đè.
   function chapterMap(ch, data) {
     const m = data.maps[ch.map]; if (!m) return null;
@@ -57,17 +78,42 @@ const Save = (() => {
       if (ch.name !== undefined) errs.push(`${p}: tên chương chuyển sang data/i18n (ch.${ch.id}.title)`);
       text(`ch.${ch.id}.title`);
       if (!ch.id || ids.has(ch.id)) errs.push(`chương ${i}: thiếu id hoặc trùng id`); ids.add(ch.id);
-      const m = chapterMap(ch, data);
-      if (!m) { errs.push(`${p}: không có map '${ch.map}'`); return; }
-      for (const e of Core.validateMap(m, data)) errs.push(`${p}: ${e}`);
-      if (!Array.isArray(m.units)) { errs.push(`${p}: map không có lớp quân`); return; }
-      const A = ((m.roster || {}).A || []).map(Core.rosterTpl);
-      if (!A.length) errs.push(`${p}: roster A trống`);
-      const R = (m.recruit || []).map(r => r.tpl);   // tuần 9: quân gia nhập bằng hội thoại (recruit) đứng ở roster N
-      for (const id of ch.join || []) if (!A.includes(id) && !R.includes(id)) errs.push(`${p}: join '${id}' không có trong roster A hay recruit`);
+      // Chương nhiều hiệp (tuần 10 mục 3b): mỗi hiệp kiểm như một chương (map + quân của hiệp); quân ta chỉ khai báo ở hiệp đầu.
+      if (ch.rounds !== undefined) {
+        if (!Array.isArray(ch.rounds) || ch.rounds.length < 2) { errs.push(`${p}: rounds phải là mảng ≥ 2 hiệp`); return; }
+        const rid = new Set();
+        ch.rounds.forEach((r, j) => {
+          if (!r || typeof r !== 'object' || !/^[a-z0-9_]+$/.test(r.id || '') || rid.has(r.id)) errs.push(`${p}: rounds[${j}] thiếu id / trùng id`); else rid.add(r.id);
+          for (const k in r || {}) if (!ROUND_KEYS.includes(k)) errs.push(`${p}: rounds[${j}].${k} không ghi đè theo hiệp được (dùng chung cả chương)`);
+          if (j > 0 && r && r.units && r.units.some(row => /A/.test(row))) errs.push(`${p}: rounds[${j}] không đặt quân ta (quân ta mang từ hiệp trước)`);
+          if (r && !r.win) errs.push(`${p}: rounds[${j}] thiếu win`);
+        });
+        for (const k of ['units', 'roster', 'win', 'lose', 'towers', 'reinforce', 'recruit', 'outro']) if (ch[k] !== undefined) errs.push(`${p}: chương nhiều hiệp ghi ${k} trong từng hiệp`);
+      }
+      const views = ch.rounds && Array.isArray(ch.rounds) ? ch.rounds.map((r, j) => roundOf(ch, j)) : [ch];
+      for (const v of views) {
+        const q = v.roundId ? `${p} · hiệp ${v.roundId}` : p, first = !v.round;   // [dev]
+        const m = chapterMap(v, data);
+        if (!m) { errs.push(`${q}: không có map '${v.map}'`); return; }
+        for (const e of Core.validateMap(m, data)) errs.push(`${q}: ${e}`);
+        if (!Array.isArray(m.units)) { errs.push(`${q}: map không có lớp quân`); return; }
+        if (first) {
+          const A = ((m.roster || {}).A || []).map(Core.rosterTpl);
+          if (!A.length) errs.push(`${q}: roster A trống`);
+          const R = (m.recruit || []).map(r => r.tpl);   // tuần 9: quân gia nhập bằng hội thoại (recruit) đứng ở roster N
+          for (const id of ch.join || []) if (!A.includes(id) && !R.includes(id)) errs.push(`${q}: join '${id}' không có trong roster A hay recruit`);
+        }
+        for (const e of Core.validateGoal(v.win, v.lose, m, data, q)) errs.push(e);
+        if (v.roundId) for (const k of ['intro', 'outro']) {
+          const r = ch.rounds[v.round]; if (r[k] === undefined) continue;
+          if (!Array.isArray(r[k])) { errs.push(`${q}: ${k} phải là mảng`); continue; }
+          r[k].forEach((l, j) => { if (!l || typeof l !== 'object') return errs.push(`${q}: ${k}[${j}] phải là { who }`); if (l.who != null && !data.units.templates[l.who]) errs.push(`${q}: ${k}[${j}] who lạ '${l.who}'`); text(`ch.${ch.id}.${r.id}.${k}.${j}`); });
+        }
+        if (v.reward !== undefined && !(v.reward && typeof v.reward === 'object' && (v.reward.tien === undefined || (Number.isInteger(v.reward.tien) && v.reward.tien >= 0)))) errs.push(`${q}: reward phải là { tien: số nguyên ≥ 0, items? }`);
+      }
       if (ch.deadzone !== undefined) errs.push(`${p}: deadzone chuyển vào rules.deadZone`);
       for (const k in ch.rules || {}) { if (!RULES.includes(k)) errs.push(`${p}: luật lạ '${k}' (${RULES.join('/')})`); else if (k === 'fog' ? !Core.FOG_RULES.includes(ch.rules[k]) : typeof ch.rules[k] !== 'boolean') errs.push(`${p}: rules.${k} phải là ${k === 'fog' ? Core.FOG_RULES.join('/') : 'true/false'}`); }
-      for (const e of Core.validateGoal(ch.win, ch.lose, m, data, p)) errs.push(e);
+      if (ch.bridges !== undefined && !(Array.isArray(ch.bridges) && ch.bridges.every(b => Array.isArray(b) && ((ch.terrain || (data.maps[ch.map] || {}).terrain || [])[b[1]] || '')[b[0]] === 'B'))) errs.push(`${p}: bridges phải là [[x,y],...] trên ô cầu 'B'`);   // tuần 10 mục 3b
       if (ch.story !== undefined && !(Array.isArray(ch.story) && ch.story.every(k => typeof k === 'string' && /^[a-z0-9_]+$/.test(k)))) errs.push(`${p}: story phải là mảng id mốc cốt truyện`);   // tuần 10 mục 1
       if (ch.reward !== undefined && !(ch.reward && typeof ch.reward === 'object' && (ch.reward.tien === undefined || (Number.isInteger(ch.reward.tien) && ch.reward.tien >= 0)))) errs.push(`${p}: reward phải là { tien: số nguyên ≥ 0, items? }`);   // tuần 9 mục 3
       for (const k of ['intro', 'outro']) {
@@ -128,9 +174,12 @@ const Save = (() => {
   // - Chế độ tử vong của trận: chương Vùng Chết (rules.deadZone) → 'deadzone'; còn lại theo chiến dịch.
   // - S.goal (điều kiện thắng/thua), S.rules (luật chương) lấy từ chapters.json.
   function startChapter(C, data) {
-    const ch = chapterOf(C, data); if (!ch) throw new Error('chiến dịch đã hết chương');
+    const ch0 = chapterOf(C, data); if (!ch0) throw new Error('chiến dịch đã hết chương');
+    const ch = roundOf(ch0, 0);   // chương nhiều hiệp: hiệp đầu (tuần 10 mục 3b)
     const S = Core.loadMap(chapterMap(ch, data), data), rules = Object.assign({}, ch.rules);
     S.mode = rules.deadZone ? 'deadzone' : C.mode; S.chapter = ch.id;
+    if (ch0.rounds) S.round = 0;
+    if (ch.bridges) S.bridges = ch.bridges.map(b => [b[0], b[1]]);   // cầu Thuồng luồng sập được (tuần 10 mục 3b, 35-trieu)
     S.goal = Core.normalizeGoal(ch.win, ch.lose); S.rules = rules;
     S.win = typeof ch.win === 'string' ? ch.win : 'goal';   // giữ trường cũ cho bản lưu tạm cũ; điều kiện thật ở S.goal
     S.units = S.units.filter(u => {
@@ -145,7 +194,39 @@ const Save = (() => {
     for (const u of S.units) { u.hp = u.stats.hp; u.res = Object.assign({}, u.resMax); u.done = false; }
     if (Core.monsterInit) Core.monsterInit(S, data);   // tiếp sức + Ma da lặn (tuần 8 mục 3)
     if (S.lanternCfg && Core.lanternInit) Core.lanternInit(S, lanterns(C), data);   // đèn lồng của dân = rương + làng giữ được (GDD 9, tuần 10 mục 3a)
-    return { S, seed: chapterSeed(C, C.chapter), chapter: ch };
+    if (ch.towers && ch.towers.lanternStep && Core.initTowers) Core.initTowers(S, chapterMap(ch, data));   // tháp rút ngắn theo đèn (tuần 10 mục 3b)
+    if (Core.tideSurgeInit) Core.tideSurgeInit(S);   // triều cường của Ngư tinh (tuần 10 mục 3b)
+    return { S, seed: chapterSeed(C, C.chapter), chapter: ch0 };
+  }
+
+  // Sang hiệp kế (tuần 10 mục 3b): trận S vừa thắng hiệp S.round → trận mới của hiệp S.round + 1 (không sửa S), hoặc null nếu hết hiệp.
+  // Giữ quân ta y nguyên (HP, túi đồ, tài nguyên, trạng thái, quân ngã, vị trí), bàn cờ (địa hình, thủy triều, đèn, rương, sương đã khám phá);
+  // quân địch / NPC hiệp trước rời bàn cờ; quân hiệp mới đặt theo lớp quân của hiệp (ô bị chiếm / không đứng được → ô gần nhất đứng được);
+  // mục tiêu, tháp, viện binh của hiệp mới. Rồi sang LƯỢT TA MỚI (lượt + 1): trạng thái cuối lượt ta, đầu lượt (nước đổi, đèn buff…).
+  // Không gọi RNG → trạng thái RNG của trận chạy tiếp (lưu tạm như thường).
+  function nextRound(C, S, data) {
+    const ch0 = chapterOf(C, data), i = (S.round | 0) + 1;
+    if (!ch0 || !ch0.rounds || i >= ch0.rounds.length) return null;
+    const ch = roundOf(ch0, i), m = chapterMap(ch, data), N = unpackBattle(packBattle(S)), T = Core.loadMap(m, data);
+    N.units = N.units.filter(u => u.side === 'ta');
+    let uid = N.units.reduce((a, u) => Math.max(a, u.uid | 0), 0) + 1;
+    for (const u of T.units) {
+      if (u.side === 'ta') continue;
+      u.uid = uid++;
+      if (Core.unitAt(N, u.x, u.y) || Core.moveCost(N, u.x, u.y, u.moveType, data) === null) { const to = Core.shoreTile ? Core.shoreTile(N, u, data) : null; if (to) { u.x = to[0]; u.y = to[1]; u.home = [u.x, u.y]; } }
+      N.units.push(u);
+    }
+    for (const k of ['reinforce', 'recruit']) { if (T[k]) N[k] = T[k]; else delete N[k]; }
+    N.round = i; N.goal = Core.normalizeGoal(ch.win, ch.lose); N.win = 'goal';
+    delete N.towers; delete N.towerCut; if (ch.towers && Core.initTowers) Core.initTowers(N, m);
+    delete N.bridgeWarn;
+    Core.statusPhaseEnd(N, 'ta');
+    N.turn = (N.turn | 0) + 1; N.phase = 'ta'; for (const u of N.units) u.done = false;
+    if (Core.monsterInit) Core.monsterInit(N, data);
+    if (Core.tideSurgeInit) Core.tideSurgeInit(N, N.turn);
+    Core.envPhaseStart(N, 'ta', data); Core.statusPhaseStart(N, 'ta');
+    N.roundStart = N.turn;
+    return N;
   }
 
   // Kết thúc chương (thắng): ghi đội hình, rương giữ được, đồ lấy được → chiến dịch mới (không sửa C).
@@ -162,6 +243,7 @@ const Save = (() => {
     // Thưởng hết chương (tuần 9 mục 3, GDD 5.5): reward { tien?, items? } — tiền cộng vào quan tiền, vật phẩm vào kho đồ.
     const R = (ch && ch.reward) || {};
     money += R.tien | 0; for (const it of R.items || []) N.convoy.push(it);
+    for (const r of (ch && ch.rounds) || []) { const q = r.reward || {}; money += q.tien | 0; for (const it of q.items || []) N.convoy.push(it); }   // thưởng từng hiệp (tuần 10 mục 3b)
     N.money = (C.money | 0) + money;
     const escaped = new Set(S.units.filter(u => u.escaped).map(u => u.uid));
     const stolen = S.chests.filter(c => c.takenBy && c.takenBy.side !== 'ta' && escaped.has(c.takenBy.uid)).length;
@@ -409,5 +491,5 @@ const Save = (() => {
     };
   }
 
-  return { shopList, buy, sell, give, stash, sellPrice, promotable, promote, VERSION, KEYS, MODES, RULES, HINT_KEYS, validateCampaign, validateChapters: validateCampaign, chapterMap, chapters, newCampaign, chapterOf, chapterSeed, lanterns, memberOf, applyMember, startChapter, finishChapter, packBattle, unpackBattle, parse, begin, envChapter, envSuspend, memory, local, store };
+  return { roundOf, roundCount, outroOf, nextRound, shopList, buy, sell, give, stash, sellPrice, promotable, promote, VERSION, KEYS, MODES, RULES, HINT_KEYS, validateCampaign, validateChapters: validateCampaign, chapterMap, chapters, newCampaign, chapterOf, chapterSeed, lanterns, memberOf, applyMember, startChapter, finishChapter, packBattle, unpackBattle, parse, begin, envChapter, envSuspend, memory, local, store };
 })();

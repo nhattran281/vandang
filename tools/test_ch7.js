@@ -27,7 +27,7 @@ const GATES = [[1, 4], [9, 1], [11, 6]];
 t('Ch.7 trong chapters.json: map D dùng lại (3 miếu, tối hoàn toàn, bảng màu đêm rằm, ánh tím cổng âm), thắng = giải cứu Linh, thua quá 12 lượt, còn tiếp Ch.8; mọi chương hợp lệ; i18n đủ', () => {
   eq(Save.validateCampaign(DATA), []); eq(Core.validateAi(DATA), []); eq(Core.validateStatus(DATA), []); eq(Core.validateUnits(DATA), []);
   const c = Save.chapters(DATA)[CH7];
-  eq([CH7, c.id, c.map, c.biome, c.rules.fog, c.rules.deadZone, c.win, c.lose, c.story, DATA.chapters.more], [6, 'ch7', 'cho_ma', 'ram_thang_bay', 'toi', false, { type: 'rescue', tpl: 'linh', textKey: 'ch7_cuu' }, { type: 'turns', turns: 12 }, ['linh_duoc_cuu'], 'ch8_2']);
+  eq([CH7, c.id, c.map, c.biome, c.rules.fog, c.rules.deadZone, c.win, c.lose, c.story, DATA.chapters.more], [6, 'ch7', 'cho_ma', 'ram_thang_bay', 'toi', false, { type: 'rescue', tpl: 'linh', textKey: 'ch7_cuu' }, { type: 'turns', turns: 12 }, ['linh_duoc_cuu'], undefined]);
   eq(c.recruit, [{ tpl: 'linh', rescue: true, lines: ['_by', 'linh', '_by', 'linh'] }]);
   eq(c.lights.map(l => [l.x, l.y, l.kind]), GATES.map(g => [g[0], g[1], 'am']));
   for (const k of ['ch.ch7.title', 'goal.custom.ch7_cuu', 'goal.win.rescue', 'outcome.win.rescue', 'btn.rescue', 'status.rescue', 'info.held', 'info.drain', 'info.xuyen', 'class.dau_bay', 'weapon.rang_ma', 'weapon.lua_xa', 'unit.dau_bay.name', 'unit.vien_phap_xa.name'])

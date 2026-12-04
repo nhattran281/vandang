@@ -97,12 +97,22 @@ function newGame(mode) {
 // Kết thúc trận (gọi một lần): thắng → ghi chiến dịch sang chương sau + xoá lưu tạm.
 function onBattleEnd(over) {
   if (!G.campaign || !over.win) return;
+  // Chương nhiều hiệp (tuần 10 mục 3b): thắng hiệp chưa cuối → dựng trận hiệp sau (giữ nguyên trạng thái), lưu tạm, hội thoại kết hiệp;
+  //   nút "Sang hiệp N" tải lại trang → Tiếp tục từ lưu tạm (như nạp lưu tạm thường). Không đổi chiến dịch, không cửa hàng.
+  const nr = Save.nextRound(G.campaign, G.map, DATA);
+  if (nr) {
+    const w = G.store.saveSuspend(G.campaign, { S: nr, rng: G.play.rng });
+    over.saved = { ok: w.ok, round: nr.round + 1 };
+    const o = Save.outroOf(G.chapter, G.map.round);
+    if (o.lines.length) G.outro = { lines: o.lines, i: 0, ch: G.chapter.id, kind: o.kind };
+    return;
+  }
   const C = G.campaign = Save.finishChapter(G.campaign, G.map, DATA);
   G.store.clear('suspend'); const w = G.store.saveChapter(C), next = Save.chapterOf(C, DATA);
   over.saved = { ok: w.ok, done: !!C.done, more: C.done ? C.more || null : null, lanterns: C.done ? Save.lanterns(C) : 0, next: next ? next.id : null };   // more: còn tiếp (tuần 10 mục 1)   // chữ: HUD.savedText
   const rec = C.record[C.record.length - 1]; over.saved.money = { gain: (rec && rec.money) | 0, total: C.money | 0 };   // quan tiền nhận ở chương (tuần 9 mục 3)
-  const lines = (G.chapter && G.chapter.outro) || [];
-  if (lines.length) G.outro = { lines, i: 0, ch: G.chapter.id };
+  const o = Save.outroOf(G.chapter, G.map.round);
+  if (o.lines.length) G.outro = { lines: o.lines, i: 0, ch: G.chapter.id, kind: o.kind };
 }
 // Màn chương → vào trận: băng chữ đầu trận hiện tên chương + mục tiêu.
 function startBattle() { G.intro = null; const b = G.play.banner; if (b) b.t = 0; }
@@ -342,6 +352,8 @@ function boot() {
     if (HASH.den) C.record = [{ chapter: 'thu', turns: 0, chests: +HASH.den | 0, kept: +HASH.den | 0, villages: 0, money: 0 }];   // #den=N: thử với N đèn lồng của dân (Ch.8, tuần 10 mục 3a)
     const st = Save.begin(Save.envChapter(C), DATA);
     G.campaign = C; S = st.S; seed = st.rng; G.chapter = st.chapter;
+    // #round=N (chương nhiều hiệp, tuần 10 mục 3b): vào thẳng hiệp N (dựng hiệp trước rồi Save.nextRound — công cụ chụp / thử).
+    for (let k = 1; HASH.round && k < +HASH.round; k++) { const n = Save.nextRound(C, S, DATA); if (!n) break; S = n; }
     if (!HASH.skip) G.intro = { ch: G.chapter, i: 0 };
   } else {
     const r = G.store.resume(), usable = r.ok && !r.done;

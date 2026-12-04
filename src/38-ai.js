@@ -37,6 +37,7 @@ Object.assign(Core, (() => {
     mo_ruong: { then: 'toi_dich' },      // Mở rương (tuần 9, Mèo — AI phe ta / AI vs AI): như đạo tặc nhưng mở xong KHÔNG bỏ chạy; hết rương thì dùng 'then'
     chua_tri: { radius: 2 },             // Chữa trị: hồi đồng minh máu thấp; không ai bị thương thì đi theo đội, chọn ô an toàn
     nhu_den: { far: 4 },                 // Nhử bằng đèn giả (Ma trơi, tuần 8 mục 4): không có nước đánh tốt thì tới ô nhử (xem lureTile)
+    pha_cau: {},                         // Phá cầu (Thuồng luồng, tuần 10 mục 3b): không đánh được từ ô kề cầu thì tiến về ô kề cầu còn nguyên gần nhất (trait sap_cau); hết cầu = Lao vào
     toi_dich: {}                         // Tới đích (tuần 5 mục 5, chủ yếu cho AI phe ta / AI vs AI): không có nước đánh tốt thì tiến về vùng đích của chương
   };
   const FOES = { ta: ['dich'], dich: ['ta', 'npc'], npc: ['dich'] };   // giống 36-play.js / 37-skills.js
@@ -468,6 +469,8 @@ Object.assign(Core, (() => {
     }
     let fb = here;
     const zone = B.type === 'toi_dich' ? goalZone(S, u) : null;
+    const brk = B.type === 'pha_cau' && !charm && Core.bridgesIntact ? Core.bridgesIntact(S) : [], brTr = (u.traits || []).find(t => t.type === 'sap_cau');
+    const bridgeGoal = brk.length && brTr ? ([x, y]) => brk.some(b => dist(x, y, b.x, b.y) <= (brTr.range || 1)) : null;
     if (B.type === 'dung_yen') fb = here;
     else if (zone) {
       fb = settle(zone);
@@ -488,6 +491,7 @@ Object.assign(Core, (() => {
       if (goalA) fb = settle(near(goalA, hurtA && hi ? hi : B.radius));
       else if (wpns.length) fb = lunge(S, u, data, wpns, foes, mov) || here;
     } else if (B.type === 'nhu_den' && !charm) fb = lureTile(B);
+    else if (bridgeGoal) fb = settle(bridgeGoal);
     else {
       fb = lunge(S, u, data, wpns, foes, mov) || here;
       // Sương (tuần 8 mục 4): không thấy địch nào → bị ánh sáng phe kia hút tới (đèn giả của Ma trơi nhử quân ta).
@@ -543,6 +547,8 @@ Object.assign(Core, (() => {
     // Miêu quỷ: ô dừng có đường đi qua nhiều xác nhất (hòa: rủi ro thấp hơn, rồi gặp trước) làm phương án không đánh, cộng điểm gọi xác.
     if (caller) { const c = stops.filter(([x, y]) => goi(x, y) > 0); if (c.length) fb = c.reduce((b, p) => goi(p[0], p[1]) - wTile * risk0(p) > goi(b[0], b[1]) - wTile * risk0(b) ? p : b); }
     // Mê hoặc: đánh được thì luôn đánh (kể cả khi thiệt), không thì tiến về đồng đội gần nhất.
+    // Phá cầu: tới được ô kề cầu thì không bỏ ô đó để đánh từ chỗ khác (đánh được ngay từ ô kề cầu thì vẫn đánh).
+    if (bridgeGoal && best && !charm && bridgeGoal(fb) && !bridgeGoal([best.x, best.y])) best = null;
     const fbScore = -wTile * risk0(fb) + goi(fb[0], fb[1]), w8 = wake ? { wake: true } : {};
     if (best && (charm || best.score - fbScore > minScore)) return plan(best.x, best.y, best, Object.assign({ score: best.score }, w8));
     return plan(fb[0], fb[1], null, Object.assign({ score: fbScore }, w8));

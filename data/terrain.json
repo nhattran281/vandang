@@ -1,21 +1,21 @@
 {
   "_doc": "Bảng địa hình theo GDD 3.1. cost: chi phí di chuyển theo loại quân (null = không đi được). avo = cộng Né, def = cộng Thủ. Giá trị khởi điểm, chỉnh ở tuần 2. Tên địa hình: data/i18n (terrain.<id>).",
-  "moveTypes": ["bo", "nhe", "bay", "thuy"],
+  "moveTypes": ["bo", "nhe", "bay", "thuy", "song"],
   "height": { "_doc": "GDD 3.2. cliff: chênh từ ngần này bậc trở lên thì không đi được (lên lẫn xuống), trừ khi ô đi hoặc ô đến là dốc. climbCost: chi phí cộng thêm cho mỗi bậc đi lên (xuống không tốn); có thể ghi đè theo độ khó. Quân bay bỏ qua cả hai.", "cliff": 2, "climbCost": 1 },
   "fog": { "_doc": "Sương ma (GDD 3.3, tuần 8 mục 4, 35-suong). Bật bằng luật chương rules.fog: true = suong (Ch.4) · 'nhe' (Ch.5) · 'toi' = tối hoàn toàn (Ch.7). levels.<mức>.vision = tầm nhìn gốc (khoảng cách ô) của mỗi quân; cộng u.vision (mẫu) và vision của ô đang đứng (núi +1). Ô có cờ cover (rừng) chỉ lộ khi đứng cách ≤ coverRange, trừ khi ô được soi. Ô được nguồn sáng thật soi: mọi phe đều thấy. Số liệu tạm, chỉnh ở tuần 11.", "levels": { "suong": { "vision": 3 }, "nhe": { "vision": 4 }, "toi": { "vision": 1 } }, "cover": "cheTamNhin", "coverRange": 1 },
-  "_flags": "flags: cheTamNhin (che tầm nhìn) · dotDuoc (đốt được) · nuoc (ô nước: kéo / đẩy xuống thì Ướt) · dan (dẫn sét: Sét Ướt lan qua — nước, đầm lầy; tuần 9 mục 4) · nguonSang · chanTamBan · doc.",
+  "_song": "song (tuần 10 mục 3b): loại di chuyển của Thuồng luồng — chỉ bơi nước sâu GỐC (lạch, biển, cầu đã sập); ô nước sâu do thủy triều tạo ra không tính (34-core moveCost).", "_flags": "flags: cheTamNhin (che tầm nhìn) · dotDuoc (đốt được) · nuoc (ô nước: kéo / đẩy xuống thì Ướt) · dan (dẫn sét: Sét Ướt lan qua — nước, đầm lầy; tuần 9 mục 4) · nguonSang · chanTamBan · doc.",
   "tiles": {
-    ".": { "id": "dong",      "cost": { "bo": 1,    "nhe": 1,    "bay": 1, "thuy": null }, "avo": 0,   "def": 0 },
-    "=": { "id": "duong",     "cost": { "bo": 1,    "nhe": 1,    "bay": 1, "thuy": null }, "avo": 0,   "def": 0 },
-    "F": { "id": "rung",      "cost": { "bo": 2,    "nhe": 1,    "bay": 1, "thuy": null }, "avo": 20,  "def": 1, "flags": ["cheTamNhin", "dotDuoc"] },
-    "M": { "id": "nui",       "cost": { "bo": 3,    "nhe": 2,    "bay": 1, "thuy": null }, "avo": 30,  "def": 1, "vision": 1 },
-    "~": { "id": "nuocNong",  "cost": { "bo": 2,    "nhe": 2,    "bay": 1, "thuy": 1 },    "avo": -10, "def": 0, "flags": ["nuoc", "dan"] },
-    "W": { "id": "nuocSau",   "cost": { "bo": null, "nhe": null, "bay": 1, "thuy": 1 },    "avo": 0,   "def": 0, "flags": ["nuoc", "dan"] },
-    "B": { "id": "cau",       "cost": { "bo": 1,    "nhe": 1,    "bay": 1, "thuy": null }, "avo": 0,   "def": 0 },
-    "S": { "id": "damLay",    "cost": { "bo": 3,    "nhe": 2,    "bay": 1, "thuy": 1 },    "avo": -10, "def": 0, "flags": ["dan"] },
-    "T": { "id": "thapDen",   "cost": { "bo": 1,    "nhe": 1,    "bay": 1, "thuy": null }, "avo": 20,  "def": 2, "heal": 20, "flags": ["nguonSang"] },
-    "P": { "id": "mieu",      "cost": { "bo": 1,    "nhe": 1,    "bay": 1, "thuy": null }, "avo": 20,  "def": 2, "heal": 20 },
-    "#": { "id": "vach",      "cost": { "bo": null, "nhe": null, "bay": null, "thuy": null }, "avo": 0, "def": 0, "flags": ["chanTamBan"] },
-    "^": { "id": "doc",       "cost": { "bo": 1,    "nhe": 1,    "bay": 1, "thuy": null }, "avo": 0,   "def": 0, "flags": ["doc"] }
+    ".": { "id": "dong",      "cost": { "bo": 1,    "nhe": 1,    "bay": 1, "thuy": null, "song": null }, "avo": 0,   "def": 0 },
+    "=": { "id": "duong",     "cost": { "bo": 1,    "nhe": 1,    "bay": 1, "thuy": null, "song": null }, "avo": 0,   "def": 0 },
+    "F": { "id": "rung",      "cost": { "bo": 2,    "nhe": 1,    "bay": 1, "thuy": null, "song": null }, "avo": 20,  "def": 1, "flags": ["cheTamNhin", "dotDuoc"] },
+    "M": { "id": "nui",       "cost": { "bo": 3,    "nhe": 2,    "bay": 1, "thuy": null, "song": null }, "avo": 30,  "def": 1, "vision": 1 },
+    "~": { "id": "nuocNong",  "cost": { "bo": 2,    "nhe": 2,    "bay": 1, "thuy": 1, "song": null },    "avo": -10, "def": 0, "flags": ["nuoc", "dan"] },
+    "W": { "id": "nuocSau",   "cost": { "bo": null, "nhe": null, "bay": 1, "thuy": 1, "song": 1 },    "avo": 0,   "def": 0, "flags": ["nuoc", "dan"] },
+    "B": { "id": "cau",       "cost": { "bo": 1,    "nhe": 1,    "bay": 1, "thuy": null, "song": null }, "avo": 0,   "def": 0 },
+    "S": { "id": "damLay",    "cost": { "bo": 3,    "nhe": 2,    "bay": 1, "thuy": 1, "song": null },    "avo": -10, "def": 0, "flags": ["dan"] },
+    "T": { "id": "thapDen",   "cost": { "bo": 1,    "nhe": 1,    "bay": 1, "thuy": null, "song": null }, "avo": 20,  "def": 2, "heal": 20, "flags": ["nguonSang"] },
+    "P": { "id": "mieu",      "cost": { "bo": 1,    "nhe": 1,    "bay": 1, "thuy": null, "song": null }, "avo": 20,  "def": 2, "heal": 20 },
+    "#": { "id": "vach",      "cost": { "bo": null, "nhe": null, "bay": null, "thuy": null, "song": null }, "avo": 0, "def": 0, "flags": ["chanTamBan"] },
+    "^": { "id": "doc",       "cost": { "bo": 1,    "nhe": 1,    "bay": 1, "thuy": null, "song": null }, "avo": 0,   "def": 0, "flags": ["doc"] }
   }
 }

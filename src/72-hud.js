@@ -329,10 +329,10 @@ const HUD = {
     const bottom = H - sb - pad, Q = G.outro;
     if (Q && Q.i < Q.lines.length) {
       this.row(c, [[T('btn.skip'), 'boqua_ket'], [T('btn.next'), 'tiep_ket']], bottom, sl, sr, W, pad, d);
-      this.talk(c, { who: Q.lines[Q.i].who, text: Txt.line(Q.ch, 'outro', Q.i) }, bottom - 50 * d - pad * 2, W, d, sl, sr, pad);
+      this.talk(c, { who: Q.lines[Q.i].who, text: Txt.line(Q.ch, Q.kind || 'outro', Q.i) }, bottom - 50 * d - pad * 2, W, d, sl, sr, pad);
       return;
     }
-    if (G.campaign) this.row(c, O.win ? (G.campaign.done ? [[T('btn.mainMenu'), 'manchinh']] : [[T('btn.mainMenu'), 'manchinh'], [T('btn.nextChapter'), 'chuongsau']]) : [[T('btn.mainMenu'), 'manchinh'], [T('btn.retry'), 'choilai']], bottom, sl, sr, W, pad, d);
+    if (G.campaign) this.row(c, O.win ? (O.saved && O.saved.round ? [[T('btn.mainMenu'), 'manchinh'], [T('btn.nextRound', { n: O.saved.round }), 'chuongsau']] : G.campaign.done ? [[T('btn.mainMenu'), 'manchinh']] : [[T('btn.mainMenu'), 'manchinh'], [T('btn.nextChapter'), 'chuongsau']]) : [[T('btn.mainMenu'), 'manchinh'], [T('btn.retry'), 'choilai']], bottom, sl, sr, W, pad, d);   // + Sang hiệp N (tuần 10 mục 3b)
   },
   // Gợi ý hướng dẫn của chương (tutorial.hints) theo trạng thái Play, chỉ trong tutorial.turns lượt đầu và khi đang tới lượt ta.
   tutorial() {
@@ -625,8 +625,8 @@ const HUD = {
       const QK = { pull: 'status.pull', dive: 'status.dive', surface: 'status.surface', ambush: 'status.ambush', spot: 'status.spot',   // cơ chế quái (tuần 8 mục 3): bị kéo, lặn, nổi lên; sương (mục 4): bị chặn, lộ địch
         open: 'status.open', escape: 'status.escape', loot: 'status.loot', reinforce: 'status.reinforce', rblock: 'status.rblock', recruit: 'status.recruit', rescue: 'status.rescue',
         thap: 'status.thap', thapBreak: 'status.thapBreak', thapLit: 'status.thapLit', promote: 'status.promoteStory',
-        tidePush: 'status.tidePush', cut: 'status.cut', rise: 'status.rise', item: 'status.item', heal: 'status.heal', torch: 'status.torch', drop: 'status.drop', chain: 'status.chain', chainMiss: 'status.chainMiss' };   // Sét Ướt lan (tuần 9 mục 4)   // vật phẩm (tuần 9 mục 3)   // Thắp tháp + thăng theo cốt truyện (tuần 9 mục 2)   // + chiêu mộ (tuần 9)   // đạo tặc, viện binh (mục 5)
-      const QC = { tidePush: '#7fc8ff', cut: '#b8e08a', rise: '#c8b0ff', chain: '#9fd8ff', chainMiss: 'rgba(220,210,190,.9)', drop: '#9fe08a', item: '#ffd27a', heal: '#9fe08a', torch: '#ffb070', ambush: '#ffcf6a', spot: '#ffcf6a', open: '#ffd86a', escape: '#ff8f74', loot: '#9fe08a', reinforce: '#d79bff', rblock: '#9fe08a', recruit: '#8fc4ff', thap: '#ffd27a', thapBreak: '#ff8f74', thapLit: '#ffe08a', promote: '#ffe08a' };
+        tidePush: 'status.tidePush', bridgeDown: 'status.bridgeDown', surge: 'status.surge', cut: 'status.cut', rise: 'status.rise', item: 'status.item', heal: 'status.heal', torch: 'status.torch', drop: 'status.drop', chain: 'status.chain', chainMiss: 'status.chainMiss' };   // Sét Ướt lan (tuần 9 mục 4)   // vật phẩm (tuần 9 mục 3)   // Thắp tháp + thăng theo cốt truyện (tuần 9 mục 2)   // + chiêu mộ (tuần 9)   // đạo tặc, viện binh (mục 5)
+      const QC = { tidePush: '#7fc8ff', bridgeDown: '#7fc8ff', surge: '#7fc8ff', cut: '#b8e08a', rise: '#c8b0ff', chain: '#9fd8ff', chainMiss: 'rgba(220,210,190,.9)', drop: '#9fe08a', item: '#ffd27a', heal: '#9fe08a', torch: '#ffb070', ambush: '#ffcf6a', spot: '#ffcf6a', open: '#ffd86a', escape: '#ff8f74', loot: '#9fe08a', reinforce: '#d79bff', rblock: '#9fe08a', recruit: '#8fc4ff', thap: '#ffd27a', thapBreak: '#ff8f74', thapLit: '#ffe08a', promote: '#ffe08a' };
       if (QK[e.kind]) { this.floatLabel(c, u, T(QK[e.kind], { item: e.item ? Txt.item(e.item) : '', n: e.amount, m: e.need, cls: e.cls ? Txt.cls(e.cls) : '' }), QC[e.kind] || '#7fc8ff', e.t / TT, per[e.uid] = (per[e.uid] || 0) + 1, d); continue; }
       const k = per[e.uid] = (per[e.uid] || 0) + 1, D = this.stDef(e.id), name = e.kind === 'bump' || e.kind === 'again' ? '' : Txt.status(e.id);
       // tuần 8 mục 2: 'bump' = va khi bị đẩy vào vật cản, 'again' = Hát Xẩm cho hành động thêm
@@ -721,7 +721,7 @@ const HUD = {
   // Dòng "đã lưu" ở màn kết quả (90-main gắn O.saved = { ok, done, lanterns, next }).
   // Chương / hiệp còn tiếp (chapters.json → more): chữ riêng more.<id> nếu có (vd 'ch8_2' → "8 · Hiệp 2"), không thì bỏ tiền tố ch.
   moreText(id) { return I18N.has('more.' + id) || I18N.has('more.' + id, I18N.BASE) ? T('more.' + id) : String(id).replace(/^ch/, ''); },
-  savedText(v) { return !v.ok ? T('save.err.write') : v.done && v.more ? T('save.more', { ch: this.moreText(v.more) }) : v.done ? T('save.done', { n: v.lanterns }) : T('save.next', { ch: Txt.chapter(v.next) }); },
+  savedText(v) { return !v.ok ? T('save.err.write') : v.round ? T('save.round', { n: v.round }) : v.done && v.more ? T('save.more', { ch: this.moreText(v.more) }) : v.done ? T('save.done', { n: v.lanterns }) : T('save.next', { ch: Txt.chapter(v.next) }); },
   // Một hiệu ứng (kỹ năng / vũ khí, dạng dữ liệu skills.json) thành chữ ngắn.
   fxText(e, f) {
     const sg = v => (v > 0 ? '+' : '') + v;
@@ -894,7 +894,9 @@ const HUD = {
     if (P.mode === 'chon') return T(P.target ? 'hint.goTap' : G.last === 'quaduoc' ? 'hint.passOnly' : 'hint.pickTile');
     const rw = Core.reinforceDue ? Core.reinforceDue(P.S).filter(w => !w.blocked.length).length : 0;   // viện binh cuối lượt địch này (tuần 8 mục 5)
     const rt = P.S.roots && P.S.turn <= 2 && Core.rootOwners && Core.rootOwners(P.S).length ? ' ' + T('hint.roots') : '';   // rễ Mộc tinh (tuần 10 mục 1): nhắc 2 lượt đầu
-    const tp = P.S.tide && Core.tidePlan ? Core.tidePlan(P.S) : [], th = tp.length ? T(tp.some(c => c.to === 'sau') ? 'hint.tideDeep' : 'hint.tide') : '';   // nước lên lượt sau (tuần 10 mục 3a)
+    const tp = P.S.tide && Core.tidePlan ? Core.tidePlan(P.S) : [], tw = tp.filter(c => !c.bridge);
+    const th = (tw.length ? T(tw.some(c => c.to === 'sau') ? 'hint.tideDeep' : 'hint.tide') : '')   // nước lên lượt sau (tuần 10 mục 3a)
+      + (Core.surgeNext && Core.surgeNext(P.S) ? T('hint.surge') : '') + (tp.some(c => c.bridge) ? T('hint.bridge') : '');   // triều cường, cầu sắp sập (tuần 10 mục 3b)
     return (n ? T('hint.idle', { n: P.S.turn, k: n }) : T('hint.allDone', { n: P.S.turn })) + (rw ? T('hint.reinf') : '') + rt + th;
   },
   describe(S, x, y) {
@@ -943,7 +945,9 @@ const HUD = {
       const st = Core.tideAt(S, x, y), nx = Core.tideNext(S, x, y), dp = Core.tideDepth(S, x, y);
       out.push(T('info.tideLevel', { n: Core.tideLevel(S), m: Core.tideLevel(S, S.turn + 1) }));
       if (st === 'nong' || st === 'sau') out.push({ segs: [['status.uot', T(st === 'sau' ? 'info.tideDeep' : 'info.tideShallow')]] });
-      if (nx) out.push({ segs: [['status.uot', T(nx === 'sau' ? 'info.tideNextSau' : 'info.tideNextNong')]] });
+      if (Core.bridgeWarnAt && Core.bridgeWarnAt(S, x, y)) out.push({ segs: [['status.uot', T('info.bridgeWarn')]] });   // cầu sắp sập (tuần 10 mục 3b)
+      else if (nx) out.push({ segs: [['status.uot', T(nx === 'sau' ? 'info.tideNextSau' : 'info.tideNextNong')]] });
+      if ((S.bridgesDown || []).some(b => b[0] === x && b[1] === y)) out.push(T('info.bridgeDown'));
       else if (dp && st === 'kho') out.push(T('info.tideMask', { d: dp }));
     }
     const ln = Core.lanternAt && Core.lanternAt(S, x, y);

@@ -26,7 +26,7 @@ t('items.json hợp lệ: Thuốc / Nước gừng / Đuốc có giá, tên + m�
   eq(Object.keys(ITEMS), ['thuoc', 'nuoc_gung', 'duoc']); eq([DATA.items.bagMax, DATA.items.sellRate], [4, .5]);
   for (const id in ITEMS) for (const L of ['vi', 'en']) assert.ok(DATA.i18n[L]['item.' + id] && DATA.i18n[L]['item.' + id + '.desc'], L + ' ' + id);
   eq(ITEMS.thuoc.fx, 'tung_kinh'); eq(ITEMS.nuoc_gung.fx, 'tinh_tam'); eq(ITEMS.duoc.fx, 'soi');   // dùng lại hiệu ứng kỹ năng
-  for (const ch of Save.chapters(DATA)) assert.ok(ch.reward && ch.reward.tien > 0, ch.id + ' thiếu reward');
+  for (const ch of Save.chapters(DATA)) assert.ok(ch.rounds ? ch.rounds.every(r => r.reward && r.reward.tien > 0) : ch.reward && ch.reward.tien > 0, ch.id + ' thiếu reward');   // chương nhiều hiệp: thưởng từng hiệp (tuần 10 mục 3b)
   eq(DATA.maps.cho_ma.roster.C.slice(3), [{ tien: 200 }, 'duoc']);
   // validateItems bắt lỗi
   const D = clone(DATA); D.items.items.thuoc.effects.push({ type: 'bay' }); D.items.items.duoc.range = [0, 9]; D.items.shops.x = { items: ['khong_co'] };

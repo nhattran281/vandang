@@ -21,6 +21,17 @@
 //   - Đèn `light` = nguồn sáng cố định (S.lights kind 'den') → soi tan sương bán kính đó. Đèn `status` = ĐẦU mỗi lượt ta (và lúc dựng trận) quân
 //     ta còn sống đứng trong bán kính r nhận trạng thái đó (vd +2 Sức) — cùng luật đếm lượt của 35-status (gắn trong lượt ta: còn hết lượt địch
 //     và lượt ta kế). Đèn không chiếm ô, không bị phá; S.lanterns lưu tạm giữ nguyên (dữ liệu thuần).
+//
+// TRIỀU CƯỜNG — trait `trieu_cuong` (Ngư tinh, tuần 10 mục 3b): { every, add, max }. Core.tideSurgeInit(S) gắn S.tide.surge = { uid, from, every,
+//   add, max } (from = lượt bắt đầu trận / hiệp). Lượt t > from có (t − from) chia hết cho every mà chủ triều còn sống → mức nước lượt đó
+//   = min(max, mức theo cycle + add) (không thấp hơn cycle). Vì vậy tidePlan / tideNext tự BÁO TRƯỚC suốt lượt trước (ô xanh, AI né).
+//   Chủ triều ngã → hết triều cường, nước theo cycle gốc. Core.surgeNext(S) = lượt ta kế có triều cường không (HUD báo).
+//
+// SẬP CẦU — trait `sap_cau` (Thuồng luồng, tuần 10 mục 3b): { range }. Đầu lượt ta (sau khi nước đổi): quân mang trait còn sống, đứng cách
+//   ô cầu 'B' còn nguyên ≤ range → BÁO cầu đó (S.bridgeWarn [{ x, y, uid, turn }]): tidePlan / tideNext coi ô cầu là "sắp ngập sâu" (HUD tô,
+//   AI phe ta né). Đầu lượt địch kế: chủ còn sống VÀ vẫn cách ≤ range → cầu SẬP: ô thành nước sâu 'W' (S.bridgesDown, giữ tới hết trận),
+//   quân đứng trên cầu bị đẩy lên ô gần nhất đứng được (luật shoreTile như nước lên) + Ướt (`water` của trait, mặc định uot, 2 lượt);
+//   quân bay / Thủy không sao. Chủ ngã hoặc bị đẩy ra xa → huỷ báo, cầu còn nguyên. Loại di chuyển 'song' bơi được qua cầu đã sập.
 Object.assign(Core, (() => {
   const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
   const dist = (ax, ay, bx, by) => Math.abs(ax - bx) + Math.abs(ay - by);
@@ -28,7 +39,11 @@ Object.assign(Core, (() => {
   const lexLess = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i]; return false; };
 
   // ----- Thủy triều -----
-  const levelAt = (S, turn) => { const c = S.tide.cycle, n = c.length; return c[(((turn - 1) % n) + n) % n] | 0; };
+  const baseAt = (S, turn) => { const c = S.tide.cycle, n = c.length; return c[(((turn - 1) % n) + n) % n] | 0; };
+  const alive = (S, uid) => S.units.some(u => u.uid === uid && u.hp > 0 && !u.escaped);
+  // Lượt `turn` có triều cường không (chủ triều còn sống ở thời điểm xét).
+  const surgeOn = (S, turn) => { const g = S.tide && S.tide.surge; return !!(g && turn > g.from && (turn - g.from) % g.every === 0 && alive(S, g.uid)); };
+  const levelAt = (S, turn) => { const L = baseAt(S, turn), g = S.tide.surge; return surgeOn(S, turn) ? Math.max(L, Math.min(g.max, L + g.add)) : L; };
   const depthOf = (S, x, y) => { const ch = S.tide.mask[y][x]; return ch >= '1' && ch <= '9' ? +ch : 0; };
   const stateOf = (d, L) => !d || L < d ? 'kho' : L === d ? 'nong' : 'sau';
   const RANK = { kho: 0, nong: 1, sau: 2 };
@@ -50,11 +65,14 @@ Object.assign(Core, (() => {
   // Báo trước: ô NGẬP THÊM ở đầu lượt ta kế (turn mặc định = S.turn + 1). Không đổi trạng thái.
   function tidePlan(S, turn) {
     if (!S.tide) return [];
-    return changes(S, S.tide.level | 0, levelAt(S, turn != null ? turn : (S.turn | 0) + 1)).filter(c => c.up);
+    const out = changes(S, S.tide.level | 0, levelAt(S, turn != null ? turn : (S.turn | 0) + 1)).filter(c => c.up);
+    for (const b of S.bridgeWarn || []) out.push({ x: b.x, y: b.y, from: 'kho', to: 'sau', up: true, bridge: true });   // cầu sắp sập (Thuồng luồng)
+    return out;
   }
   // Ô (x,y) có ngập thêm ở lần đổi kế không; trả về trạng thái sẽ thành ('nong' | 'sau') hay null.
   function tideNext(S, x, y) {
     if (!S.tide) return null;
+    if (bridgeWarnAt(S, x, y)) return 'sau';
     const d = depthOf(S, x, y); if (!d) return null;
     const a = stateOf(d, S.tide.level | 0), b = stateOf(d, levelAt(S, (S.turn | 0) + 1));
     return RANK[b] > RANK[a] ? b : null;
@@ -105,9 +123,63 @@ Object.assign(Core, (() => {
   }
   // Đầu lượt phe side (37-skills envPhaseStart): chỉ đầu lượt ta mới đổi mức nước.
   function tidePhaseStart(S, side, data) {
-    if (!S.tide || side !== 'ta') return [];
-    const L = levelAt(S, S.turn);
-    return L === (S.tide.level | 0) ? [] : applyLevel(S, L, data);
+    if (!S.tide) return [];
+    if (side === 'dich') return bridgeCollapse(S, data);
+    if (side !== 'ta') return [];
+    const L = levelAt(S, S.turn), ev = L === (S.tide.level | 0) ? [] : applyLevel(S, L, data);
+    if (surgeOn(S, S.turn)) ev.push({ kind: 'surge', id: 'surge', uid: S.tide.surge.uid, level: L });   // nhãn nổi "Triều cường!" trên Ngư tinh
+    ev.push(...bridgeWarnPhase(S));
+    return ev;
+  }
+
+  // ----- Triều cường (Ngư tinh) -----
+  const traitOf = (u, type) => ((u && u.traits) || []).find(t => t.type === type) || null;
+  // Gắn triều cường cho chủ triều đầu tiên còn sống (thứ tự S.units). from mặc định = S.turn. Không có chủ → bỏ S.tide.surge.
+  function tideSurgeInit(S, from) {
+    if (!S.tide) return S;
+    const u = S.units.find(o => o.hp > 0 && !o.escaped && traitOf(o, 'trieu_cuong'));
+    if (!u) { delete S.tide.surge; return S; }
+    const t = traitOf(u, 'trieu_cuong');
+    S.tide.surge = { uid: u.uid, from: from != null ? from : S.turn | 0, every: t.every || 3, add: t.add || 1, max: t.max != null ? t.max : 9 };
+    return S;
+  }
+  const surgeNext = S => !!(S.tide && surgeOn(S, (S.turn | 0) + 1));
+
+  // ----- Sập cầu (Thuồng luồng) -----
+  const bridgeWarnAt = (S, x, y) => (S.bridgeWarn || []).find(b => b.x === x && b.y === y) || null;
+  // Cầu sập được: S.bridges (chương khai báo `bridges` [[x,y],...], vd 2 cầu tre của lạch Ch.8 — không tính bến tàu) còn là 'B'; không khai báo = mọi ô 'B'.
+  const bridgesIntact = S => (S.bridges ? S.bridges.map(([x, y]) => Core.tile(S, x, y)).filter(Boolean) : S.tiles).filter(t => t.c === 'B').map(t => ({ x: t.x, y: t.y }));
+  const near = (S, uid, b) => { const u = S.units.find(o => o.uid === uid); const t = u && traitOf(u, 'sap_cau'); return !!(u && u.hp > 0 && !u.escaped && t && dist(u.x, u.y, b.x, b.y) <= (t.range || 1)); };
+  // Đầu lượt ta: cầu còn nguyên trong tầm một quân sap_cau còn sống → báo (mỗi cầu một lần).
+  function bridgeWarnPhase(S) {
+    const ev = [];
+    for (const u of S.units) {
+      const t = traitOf(u, 'sap_cau'); if (!t || u.hp <= 0 || u.escaped) continue;
+      for (const b of bridgesIntact(S)) {
+        if (dist(u.x, u.y, b.x, b.y) > (t.range || 1) || bridgeWarnAt(S, b.x, b.y)) continue;
+        (S.bridgeWarn = S.bridgeWarn || []).push({ x: b.x, y: b.y, uid: u.uid, turn: S.turn | 0 });
+        ev.push({ kind: 'bridgeWarn', x: b.x, y: b.y, by: u.uid });
+      }
+    }
+    return ev;
+  }
+  // Đầu lượt địch: cầu đã báo sập nếu chủ còn sống + còn trong tầm; không thì huỷ báo.
+  function bridgeCollapse(S, data) {
+    const ev = []; if (!S.bridgeWarn) return ev;
+    const list = S.bridgeWarn.slice().sort((a, b) => a.y - b.y || a.x - b.x); delete S.bridgeWarn;
+    const noStatus = !!(S.rules && S.rules.noStatus);
+    for (const b of list) {
+      if (!near(S, b.uid, b) || Core.tile(S, b.x, b.y).c !== 'B') { ev.push({ kind: 'bridgeSafe', x: b.x, y: b.y }); continue; }
+      Core.tile(S, b.x, b.y).c = 'W'; (S.bridgesDown = S.bridgesDown || []).push([b.x, b.y]);
+      ev.push({ kind: 'bridgeDown', id: 'bridgeDown', uid: b.uid, x: b.x, y: b.y });   // uid = Thuồng luồng → nhãn nổi "Cầu sập!"
+      const owner = S.units.find(o => o.uid === b.uid), tr = traitOf(owner, 'sap_cau') || {};
+      const u = Core.unitAt(S, b.x, b.y);
+      if (!u || u.hp <= 0 || immune(u)) continue;
+      if (data && !standOk(S, u, u.x, u.y, data)) { const to = shoreTile(S, u, data); if (to) { ev.push({ uid: u.uid, id: 'tidePush', kind: 'tidePush', from: [u.x, u.y], to, bridge: true }); u.x = to[0]; u.y = to[1]; } }
+      if (data && data.status) { const v = Core.applyStatus(u, { id: tr.water || 'uot', turns: tr.waterTurns || 2 }, data, { phase: 'dich', noStatus }); if (v) ev.push(Object.assign(v, { tide: true, bridge: true })); }
+    }
+    if (data && Core.dive) ev.push(...Core.dive(S, null, data));
+    return ev;
   }
   // Dựng map (34-core loadMap): chép cấu hình, lưu địa hình gốc các ô có mask, áp mức nước lượt 1 (không báo).
   function tideInit(S, m) {
@@ -184,5 +256,5 @@ Object.assign(Core, (() => {
   }
 
   const tideDepth = (S, x, y) => S.tide ? depthOf(S, x, y) : 0;
-  return { tideAt, tideDepth, tideLevel, tidePlan, tideNext, tidePhaseStart, tideInit, shoreTile, lanternInit, lanternAt, lanternsOver, lanternBuff, lanternPhaseStart, validateTide };
+  return { tideAt, tideDepth, tideLevel, tidePlan, tideNext, tidePhaseStart, tideInit, tideSurgeInit, surgeNext, bridgeWarnAt, bridgesIntact, shoreTile, lanternInit, lanternAt, lanternsOver, lanternBuff, lanternPhaseStart, validateTide };
 })());

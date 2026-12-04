@@ -5,6 +5,8 @@
 //   turns    số lượt liên tiếp phải Thắp (≥ 1) · radius = bán kính xua sương khi tháp sáng (số nguyên ≥ 0) hoặc "map" (cả map)
 //   at       ô tháp [[x,y],...] (phải là ô T); không ghi = mọi ô T chưa có đèn kind 'thap' trong lights của map
 //   cutscene id hoạt cảnh khi tháp sáng (móc nối cho khung cutscene tuần 10, GDD 9.3); không ghi = 'thap'
+//   lanternStep (tuần 10 mục 3b, Ch.8 tháp cuối): mỗi lanternStep đèn lồng của dân đang có (S.lanterns, 35-trieu) bớt 1 lượt thắp,
+//            tối thiểu `min` (mặc định 1): need = max(min, turns − floor(số đèn / lanternStep)). Đèn phải dựng trước tháp (Save.nextRound).
 // Trạng thái trận: S.towers = [{ x, y, lit, prog, by, last, hp, need, r }] (dữ liệu thuần → lưu tạm giữ nguyên).
 //
 // Luật (chốt tuần 9 mục 2):
@@ -87,7 +89,8 @@ Object.assign(Core, (() => {
     const pre = (m.lights || []).filter(l => l.kind === 'thap');
     const at = T.at || (() => { const o = []; for (let y = 0; y < S.h; y++) for (let x = 0; x < S.w; x++) if (Core.tile(S, x, y).c === 'T' && !pre.some(l => l.x === x && l.y === y)) o.push([x, y]); return o; })();
     const r = T.radius === RADIUS_MAP ? S.w + S.h : T.radius | 0;
-    S.towers = at.map(([x, y]) => ({ x, y, lit: false, prog: 0, by: null, last: 0, hp: 0, need: T.turns, r, side: null }));
+    const need = T.lanternStep ? Math.max(T.min || 1, T.turns - Math.floor((S.lanterns || []).length / T.lanternStep)) : T.turns;   // đèn lồng của dân rút ngắn (tuần 10 mục 3b)
+    S.towers = at.map(([x, y]) => ({ x, y, lit: false, prog: 0, by: null, last: 0, hp: 0, need, r, side: null }));
     if (T.cutscene) S.towerCut = T.cutscene;
     return S;
   }
@@ -98,6 +101,8 @@ Object.assign(Core, (() => {
     if (!(Number.isInteger(T.turns) && T.turns >= 1)) errs.push(p + 'towers.turns phải là số nguyên ≥ 1');
     if (!(T.radius === RADIUS_MAP || (Number.isInteger(T.radius) && T.radius >= 0))) errs.push(p + `towers.radius phải là số nguyên ≥ 0 hoặc "${RADIUS_MAP}"`);
     if (T.cutscene !== undefined && !(typeof T.cutscene === 'string' && T.cutscene)) errs.push(p + 'towers.cutscene phải là id (chuỗi)');
+    if (T.lanternStep !== undefined && !(Number.isInteger(T.lanternStep) && T.lanternStep >= 1)) errs.push(p + 'towers.lanternStep phải là số nguyên ≥ 1');
+    if (T.min !== undefined && !(Number.isInteger(T.min) && T.min >= 1 && T.min <= T.turns)) errs.push(p + 'towers.min phải là số nguyên 1–turns');
     const pre = (m.lights || []).filter(l => l.kind === 'thap');
     let list = T.at;
     if (list !== undefined) {

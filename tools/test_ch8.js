@@ -1,9 +1,11 @@
-// Kiểm thử tuần 10 mục 3a (Ch.8 "Đêm Trung Thu" — hiệp 1, map A dùng lại đêm, ngập) không cần trình duyệt: node tools/test_ch8.js
+// Kiểm thử tuần 10 mục 3a + 3b (Ch.8 "Đêm Trung Thu" — 2 hiệp, map A dùng lại đêm, ngập) không cần trình duyệt: node tools/test_ch8.js
 // Dữ liệu Ch.8 (chapters.json ghi đè địa hình map A: lạch + 2 cầu, đồi giữa làng, thềm Nam; bảng màu đêm Trung Thu; sương nhẹ; i18n) ·
 // thủy triều theo lượt (mức theo cycle, ô thấp ngập nông / sâu, báo trước, đẩy lên ô khô gần nhất + Ướt, miễn cho quân bay / Thủy,
 // Triều + vách đè lên ô triều, quái nước mắc cạn) · đèn lồng của dân (số đèn = Save.lanterns, soi sương, buff đầu lượt ta) ·
-// hiệp 1 thắng = hạ Vô Minh, còn tiếp hiệp 2 · lưu tạm · AI né nước lên · tất định theo seed · AI vs AI 100 trận.
-// Giới hạn cứng: mỗi trận ≤ 30 lượt; cả file tự dừng sau 330 s.
+// hiệp 1 thắng = hạ Vô Minh → sang hiệp 2 · lưu tạm · AI né nước lên · tất định theo seed.
+// Mục 3b: chương nhiều hiệp (rounds, Save.nextRound giữ nguyên trạng thái, không đổi đồ) · Thuồng luồng (bơi lạch, báo + sập cầu) ·
+// Ngư tinh (triều cường) · tháp cuối (đèn lồng rút ngắn, thắp = thắng, hạ Ngư tinh không thắng) · kết chiến dịch · lưu tạm hiệp 2 · AI vs AI 100 trận cả 2 hiệp.
+// Giới hạn cứng: mỗi trận ≤ 40 lượt; cả file tự dừng sau 330 s.
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 setTimeout(() => { console.error('test_ch8: quá 330 s, dừng'); process.exit(2); }, 330000).unref();
 const ROOT = path.dirname(__dirname);
@@ -14,7 +16,7 @@ const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), c
 for (const f of fs.readdirSync(path.join(ROOT, 'data/maps'))) if (f.endsWith('.json')) { const m = rd('data/maps/' + f); DATA.maps[m.id] = m; }
 I18N.load(DATA.i18n); I18N.setLang('vi');
 const eq = (a, b, m) => assert.strictEqual(JSON.stringify(a), JSON.stringify(b), m);
-let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
+let n = 0; const ONLY = process.env.CH8_ONLY; const t = (name, fn) => { if (ONLY && !name.includes(ONLY)) return; fn(); n++; console.log('ok', name); };   // CH8_ONLY=<chuỗi>: chỉ chạy bài có tên chứa chuỗi đó (đo cân bằng)
 const CH8 = Save.chapters(DATA).findIndex(c => c.id === 'ch8');
 // record: số rương / làng giữ được của các chương trước → số đèn lồng
 const ch8 = (opts) => { opts = opts || {}; const C = Save.newCampaign(DATA, { mode: opts.mode || 'casual', seed: opts.seed || 8 }); C.chapter = CH8; C.record = opts.record || [{ kept: 3, villages: 0 }, { kept: 3, villages: 0 }]; const r = Save.startChapter(C, DATA); return { C, S: r.S, seed: r.seed }; };
@@ -25,14 +27,17 @@ const turnTo = (S, turn) => { S.turn = turn; return Core.envPhaseStart(S, 'ta', 
 const c8 = () => Save.chapters(DATA)[CH8];
 
 // ---------- Dữ liệu ----------
-t('Ch.8 trong chapters.json: map A dùng lại (đêm Trung Thu, sương nhẹ), thủy triều + đèn lồng khai báo, thắng hiệp 1 = hạ Vô Minh, còn tiếp hiệp 2; mọi dữ liệu hợp lệ; i18n đủ', () => {
+t('Ch.8 trong chapters.json: map A dùng lại (đêm Trung Thu, sương nhẹ), thủy triều + đèn lồng khai báo, 2 hiệp (hạ Vô Minh → thắp tháp cuối), hết "còn tiếp"; mọi dữ liệu hợp lệ; i18n đủ', () => {
   eq(Save.validateCampaign(DATA), []); eq(Core.validateAi(DATA), []); eq(Core.validateStatus(DATA), []); eq(Core.validateUnits(DATA), []); eq(Core.validateWeapons(DATA), []);
   const c = c8();
-  eq([CH8, c.id, c.map, c.biome, c.rules.fog, c.win, DATA.chapters.more, c.tide.cycle], [7, 'ch8', 'lang_chai', 'trung_thu', 'nhe', { type: 'boss', tpl: 'vo_minh', textKey: 'ch8_vo_minh' }, 'ch8_2', [0, 1, 2, 3, 2, 1]]);
-  for (const k of ['ch.ch8.title', 'goal.custom.ch8_vo_minh', 'unit.ho_dang.name', 'more.ch8_2', 'intro.tide', 'intro.tideTxt', 'intro.lanterns', 'intro.lanternsN', 'intro.lanterns0', 'hint.tide', 'hint.tideDeep',
+  eq([CH8, c.id, c.map, c.biome, c.rules.fog, c.rounds.map(r => r.id), c.rounds[0].win, c.rounds[1].win, DATA.chapters.more, c.win, c.tide.cycle], [7, 'ch8', 'lang_chai', 'trung_thu', 'nhe', ['r1', 'r2'], { type: 'boss', tpl: 'vo_minh', textKey: 'ch8_vo_minh' }, { type: 'light', textKey: 'ch8_thap' }, undefined, undefined, [0, 1, 2, 3, 2, 1]]);
+  for (const k of ['ch.ch8.title', 'goal.custom.ch8_vo_minh', 'goal.custom.ch8_thap', 'unit.ho_dang.name', 'unit.ngu_tinh.name', 'unit.thuong_luong.name', 'class.yeu_ngu', 'class.yeu_luong', 'weapon.song_du', 'weapon.duoi_luong',
+    'save.round', 'btn.nextRound', 'hint.surge', 'hint.bridge', 'info.bridgeWarn', 'info.bridgeDown', 'status.bridgeDown', 'status.surge', 'intro.tide', 'intro.tideTxt', 'intro.lanterns', 'intro.lanternsN', 'intro.lanterns0', 'hint.tide', 'hint.tideDeep',
     'info.tideLevel', 'info.tideShallow', 'info.tideDeep', 'info.tideMask', 'info.tideNextNong', 'info.tideNextSau', 'info.lantern', 'info.lanternLight', 'info.lanternBuff', 'status.tidePush', 'lantern.fx.sang', 'lantern.fx.suc', 'lantern.fx.thu'])
     for (const L of ['vi', 'en']) assert.ok(DATA.i18n[L][k], L + ' ' + k);
-  for (const L of ['vi', 'en']) for (const k of ['intro', 'outro']) c[k].forEach((_, i) => { const s = DATA.i18n[L][`ch.ch8.${k}.${i}`]; assert.ok(s && s.length <= 140, `${L} ${k} ${i}`); });
+  for (const L of ['vi', 'en']) { c.intro.forEach((_, i) => { const s = DATA.i18n[L][`ch.ch8.intro.${i}`]; assert.ok(s && s.length <= 140, `${L} intro ${i}`); });
+    for (const r of c.rounds) r.outro.forEach((_, i) => { const s = DATA.i18n[L][`ch.ch8.${r.id}.outro.${i}`]; assert.ok(s && s.length <= 140, `${L} ${r.id} outro ${i}`); }); }
+  assert.ok(!DATA.i18n.vi['more.ch8_2'] && !DATA.i18n.vi['ch.ch8.outro.0'], 'khóa cũ đã bỏ');
   // map A gốc không đổi (Ch.1 vẫn như cũ): không thủy triều, không lạch
   const A = DATA.maps.lang_chai; eq([A.tide, A.lanterns, A.biome, A.terrain[6]], [undefined, undefined, 'lang_chai', '....====....']);
   // validateTide bắt lỗi
@@ -45,7 +50,7 @@ t('Ch.8 trong chapters.json: map A dùng lại (đêm Trung Thu, sương nhẹ),
 });
 t('map Ch.8: lạch sâu cột 9 + 2 cầu, đồi giữa làng (cao 2), thềm Nam cao 1; 9 quân ta ở thềm Nam; Vô Minh giữ đê bến cá + 2 Hộ Đăng + lính Viện; đường đê / cầu / nhà / đất cao không bao giờ ngập', () => {
   const { S } = ch8();
-  eq([S.w, S.h, S.biome, S.rules.fog, Core.tile(S, 9, 6).c, Core.tile(S, 9, 10).c, Core.tile(S, 9, 8).c, Core.tile(S, 5, 9).h, Core.tile(S, 2, 14).h], [12, 16, 'trung_thu', 'nhe', 'B', 'B', 'W', 2, 1]);
+  eq([S.w, S.h, S.biome, S.rules.fog, Core.tile(S, 9, 6).c, Core.tile(S, 9, 10).c, Core.tile(S, 9, 8).c, Core.tile(S, 5, 9).h, Core.tile(S, 5, 9).c, Core.tile(S, 2, 14).h, S.round, S.towers], [12, 16, 'trung_thu', 'nhe', 'B', 'B', 'W', 2, 'T', 1, 0, undefined]);
   eq(S.units.filter(u => u.side === 'ta').map(u => u.tpl).sort(), ['cuoi', 'dang', 'hung_no', 'lam_thuy', 'linh', 'meo', 'son_nhan', 'su_khong', 'tran']);
   assert.ok(S.units.filter(u => u.side === 'ta').every(u => u.y >= 14 && Core.tile(S, u.x, u.y).h === 1));
   eq(S.units.filter(u => u.side === 'dich').map(u => u.tpl).sort(), ['ho_dang', 'ho_dang', 'vien_cung', 'vien_cung', 'vien_giao', 'vien_kiem', 'vien_phap', 'vien_phap_xa', 'vien_y', 'vo_minh']);
@@ -148,13 +153,14 @@ t('đèn buff: đầu lượt ta (và lúc vào trận) quân ta trong bán kín
 });
 
 // ---------- Hiệp 1: thắng / kết ----------
-t('hiệp 1: hạ Vô Minh thì thắng (boss); Linh / Đăng ngã thì thua; kết: thưởng, ghi chương, còn tiếp "Ch.8 · Hiệp 2"', () => {
+t('hiệp 1: hạ Vô Minh thì thắng hiệp (boss); Linh / Đăng ngã thì thua; thắng hiệp 1 → có hiệp sau (Save.nextRound), hội thoại kết của hiệp 1', () => {
   const { C, S } = ch8(); eq(Core.outcome(S), null);
   byTpl(S, 'linh').hp = 0; eq(Core.outcome(S).win, false); byTpl(S, 'linh').hp = 5;
   byTpl(S, 'vo_minh').hp = 0; eq(Core.outcome(S), { win: true, type: 'boss' });
-  const N = Save.finishChapter(C, S, DATA); eq([N.chapter, N.done, N.more, N.money], [8, true, 'ch8_2', (C.money | 0) + 300]);
   eq(Txt.goal(S.goal).win, 'Hiệp 1: hạ Vô Minh (nước lên theo lượt, giữ đất cao)');
-  assert.ok(Save.parse(JSON.stringify(Save.envChapter(N, 1)), 'chapter', DATA).ok);
+  const N = Save.nextRound(C, S, DATA); assert.ok(N && N.round === 1);
+  const o = Save.outroOf(c8(), 0); eq([o.kind, o.lines.length, Txt.line('ch8', o.kind, 2).slice(0, 12)], ['r1.outro', 4, 'Mặt biển sôi']);
+  eq(Save.nextRound(C, N, DATA), null, 'hết hiệp');
 });
 t('lưu tạm giữ mức nước, địa hình ngập, đèn lồng; nạp lại chạy tiếp ra cùng kết quả', () => {
   const { C, S } = ch8(); turnTo(S, 2); turnTo(S, 3);
@@ -173,59 +179,207 @@ t('AI né nước lên: có ô tương đương thì không đứng ô sắp ng�
   eq([P.S.turn, P.S.tide.level], [3, 2]); assert.ok(P.sfx.some(e => e.kind === 'tidePush' && e.uid === byTpl(r.S, 'tran').uid) || byTpl(r.S, 'tran').y !== 4);
 });
 
+// ---------- Mục 3b: chương nhiều hiệp ----------
+// Hiệp 2 dựng từ hiệp 1 (bỏ qua chơi hiệp 1): ch8() rồi Save.nextRound.
+const r2 = (opts) => { const o = ch8(opts); const S = Save.nextRound(o.C, o.S, DATA); return Object.assign(o, { S1: o.S, S }); };
+t('chuyển hiệp (Save.nextRound): giữ nguyên HP, túi đồ, tài nguyên, trạng thái, quân ngã, vị trí, mức nước + địa hình, đèn lồng, rương; quân địch hiệp 1 rời bàn cờ, quân hiệp 2 vào; lượt + 1; không đổi chiến dịch (không đổi đồ / cửa hàng)', () => {
+  const { C, S } = ch8(); turnTo(S, 2); turnTo(S, 3);   // nước đang lên (mức 2)
+  const tr = byTpl(S, 'tran'), lt = byTpl(S, 'lam_thuy'), cu = byTpl(S, 'cuoi');
+  tr.hp = 7; tr.items = ['thuoc']; tr.inventory[0].uses = 5; lt.res.linh_luc = 1; Core.applyStatus(tr, { id: 'uot', turns: 2 }, DATA, { phase: 'ta' });
+  cu.hp = 0; cu.retreated = true; at(tr, 4, 12); byTpl(S, 'vo_minh').hp = 0; S.chests.push({ x: 0, y: 15, item: 'thuoc', open: true, takenBy: { uid: tr.uid, side: 'ta' } });
+  const C0 = JSON.stringify(C), S0 = JSON.stringify(S);
+  const N = Save.nextRound(C, S, DATA);
+  eq([JSON.stringify(C), JSON.stringify(S)], [C0, S0], 'không sửa chiến dịch / trận cũ');
+  const T = byTpl(N, 'tran'), L = byTpl(N, 'lam_thuy'), K = byTpl(N, 'cuoi');
+  eq([N.round, N.turn, N.phase, T.hp, T.items, T.inventory[0].uses, L.res.linh_luc, Core.hasStatus(T, 'uot'), K.hp, K.retreated, [T.x, T.y]], [1, 4, 'ta', 7, ['thuoc'], 5, 1, true, 0, true, [4, 12]]);
+  eq(N.units.filter(u => u.side === 'ta').map(u => u.uid), S.units.filter(u => u.side === 'ta').map(u => u.uid), 'cùng quân ta, cùng uid');
+  eq(N.units.filter(u => u.side !== 'ta').map(u => [u.tpl, u.x, u.y]), [['ma_da', 10, 3], ['thuong_luong', 9, 4], ['ngu_tinh', 9, 8], ['ma_da', 9, 12]]);
+  assert.ok(N.units.every(u => u.done === false)); eq(new Set(N.units.map(u => u.uid)).size, N.units.length, 'uid không trùng');
+  eq([N.tide.level, N.tide.level === Core.tideLevel(N, 4)], [3, true], 'nước theo lượt tiếp tục (lượt 4 = mức 3)');
+  eq(N.lanterns, S.lanterns); eq(N.chests, S.chests); eq(N.explored, S.explored);
+  eq([JSON.stringify(N.goal), N.towers.length, N.towers[0].x, N.towers[0].y, N.roundStart], [JSON.stringify({ win: [{ type: 'light', textKey: 'ch8_thap' }], lose: [] }), 1, 5, 9, 4]);
+  // quân hiệp mới không đứng ô không đứng được / chồng ô
+  for (const u of N.units) if (u.hp > 0) assert.ok(Core.moveCost(N, u.x, u.y, u.moveType, DATA) !== null, `${u.tpl} (${u.x},${u.y})`);
+  // lưu chương không có gì đổi: chiến dịch vẫn ở Ch.8, tiền chưa cộng
+  eq([C.chapter, C.money | 0], [CH8, 0]);
+});
+t('Thuồng luồng: chỉ bơi nước sâu GỐC (lạch cột 9, biển) — không vào ô nước triều dù ngập sâu, không qua cầu còn nguyên; cầu sập thì bơi qua', () => {
+  const { S } = r2(); S.units = S.units.filter(u => u.tpl !== 'ngu_tinh'); const L = byTpl(S, 'thuong_luong'); eq([L.moveType, L.tags, L.x, L.y], ['song', ['Yeu', 'Thuy'], 9, 4]); at(L, 9, 8);
+  S.tide.level = 3; for (const k of Object.keys(S.tide.base)) { const x = k % S.w, y = (k / S.w) | 0; Core.tile(S, x, y).c = Core.tideAt(S, x, y) === 'sau' ? 'W' : Core.tideAt(S, x, y) === 'nong' ? '~' : S.tide.base[k]; }
+  const R = Core.reachable(S, L, DATA, { mov: 99 }), cells = [...R.cost.keys()].map(i => [i % S.w, (i / S.w) | 0]);
+  eq(cells.map(([x, y]) => x + ',' + y).sort(), ['9,7', '9,8', '9,9'], 'lạch giữa bị 2 cầu chặn');
+  assert.ok(Core.moveCost(S, 2, 4, 'song', DATA) === null && Core.tile(S, 2, 4).c === 'W', 'ô triều ngập sâu không bơi');
+  Core.tile(S, 9, 6).c = 'W'; S.bridgesDown = [[9, 6]];
+  const R2 = Core.reachable(S, L, DATA, { mov: 99 });
+  assert.ok(R2.cost.has(3 * S.w + 9) && R2.cost.has(0 * S.w + 3), 'cầu (9,6) sập → ra lạch Bắc + biển');
+});
+t('sập cầu: đầu lượt ta Thuồng luồng kề cầu → báo (tidePlan / tideNext coi ô cầu sắp ngập sâu); đầu lượt địch kế → cầu thành nước sâu, quân trên cầu bị đẩy lên ô gần nhất + Ướt; chủ ngã / bị đẩy xa → huỷ báo', () => {
+  const { S } = r2(); const L = at(byTpl(S, 'thuong_luong'), 9, 7), tr = at(byTpl(S, 'tran'), 9, 6), md = at(byTpl(S, 'dang'), 8, 6);
+  S.phase = 'ta'; let ev = Core.envPhaseStart(S, 'ta', DATA);
+  assert.ok(ev.some(e => e.kind === 'bridgeWarn' && e.x === 9 && e.y === 6)); eq(S.bridgeWarn.map(b => [b.x, b.y]), [[9, 6]]);
+  eq([Core.tideNext(S, 9, 6), Core.tidePlan(S).some(c => c.bridge && c.x === 9 && c.y === 6), Core.bridgeWarnAt(S, 9, 10)], ['sau', true, null]);
+  // lượt ta không đổi gì; đầu lượt địch → sập
+  S.phase = 'dich'; ev = Core.envPhaseStart(S, 'dich', DATA);
+  eq([Core.tile(S, 9, 6).c, S.bridgesDown, S.bridgeWarn], ['W', [[9, 6]], undefined]);
+  const push = ev.find(e => e.kind === 'tidePush' && e.uid === tr.uid); assert.ok(push && push.bridge, 'Trấn bị hất khỏi cầu');
+  assert.ok(Core.moveCost(S, tr.x, tr.y, 'bo', DATA) !== null && Core.hasStatus(tr, 'uot')); assert.ok(ev.some(e => e.kind === 'bridgeDown' && e.uid === L.uid));
+  eq(Core.bridgesIntact(S).map(b => [b.x, b.y]), [[9, 10]]); void md;
+  // huỷ báo: Thuồng luồng bị đẩy ra xa trước lượt địch
+  const { S: B } = r2(); const L2 = at(byTpl(B, 'thuong_luong'), 9, 9); Core.envPhaseStart(B, 'ta', DATA); eq(B.bridgeWarn.map(b => [b.x, b.y]), [[9, 10]]);
+  at(L2, 9, 7); B.phase = 'dich'; ev = Core.envPhaseStart(B, 'dich', DATA);
+  eq([Core.tile(B, 9, 10).c, ev.some(e => e.kind === 'bridgeSafe')], ['B', true]);
+  // huỷ báo: chủ ngã
+  const { S: D } = r2(); at(byTpl(D, 'thuong_luong'), 9, 7); Core.envPhaseStart(D, 'ta', DATA); assert.ok(D.bridgeWarn && D.bridgeWarn.length);
+  byTpl(D, 'thuong_luong').hp = 0; D.phase = 'dich'; Core.envPhaseStart(D, 'dich', DATA); eq([Core.tile(D, 9, 6).c, Core.tile(D, 9, 10).c], ['B', 'B']);
+  // quân bay / Thủy trên cầu: không bị đẩy, không Ướt
+  const { S: F } = r2(); at(byTpl(F, 'thuong_luong'), 9, 7); const lam = at(byTpl(F, 'lam_thuy'), 9, 6); lam.tags = ['Thuy'];
+  Core.envPhaseStart(F, 'ta', DATA); F.phase = 'dich'; Core.envPhaseStart(F, 'dich', DATA); eq([lam.x, lam.y, Core.hasStatus(lam, 'uot')], [9, 6, false]);
+});
+t('AI Thuồng luồng (pha_cau): tiến về ô kề cầu còn nguyên, ở đó thì không bỏ đi đánh chỗ khác; hết cầu thì như Lao vào; AI phe ta né cầu sắp sập', () => {
+  const { S } = r2(); only(S, ['dang', 'linh', 'thuong_luong']); at(byTpl(S, 'dang'), 0, 15); at(byTpl(S, 'linh'), 1, 15);
+  const L = at(byTpl(S, 'thuong_luong'), 9, 8); S.phase = 'dich';
+  let p = Core.planTurn(S, L, DATA); assert.ok(Math.abs(p.y - 6) === 1 || Math.abs(p.y - 10) === 1, `đứng (${p.x},${p.y})`);
+  // đứng kề cầu, có quân ta trong tầm từ ô khác → vẫn ở ô kề cầu
+  at(L, 9, 7); const k = at(byTpl(S, 'dang'), 10, 9); void k; p = Core.planTurn(S, L, DATA); assert.ok(p.y === 7 || p.y === 9, `giữ ô kề cầu (${p.x},${p.y})`);
+  // phe ta né cầu sắp sập
+  const { S: A } = r2(); only(A, ['dang', 'linh', 'tran', 'thuong_luong']); at(byTpl(A, 'thuong_luong'), 9, 7); at(byTpl(A, 'dang'), 0, 15); at(byTpl(A, 'linh'), 1, 15);
+  const tr = at(byTpl(A, 'tran'), 9, 6); tr.ai = { type: 'toi_dich' }; Core.envPhaseStart(A, 'ta', DATA); assert.ok(A.bridgeWarn);
+  p = Core.planTurn(A, tr, DATA); assert.ok(!(p.x === 9 && p.y === 6), 'Trấn rời cầu sắp sập');
+});
+t('Ngư tinh (triều cường): còn sống thì cứ 3 lượt (tính từ đầu hiệp) mức nước = min(3, cycle + 1), báo trước suốt lượt trước (tidePlan, surgeNext); Ngư tinh ngã → nước theo cycle gốc', () => {
+  const { S } = r2(); const F = byTpl(S, 'ngu_tinh'); eq([F.moveType, F.tags, F.boss, S.turn, S.tide.surge.from, S.tide.surge.every], ['thuy', ['Yeu', 'Thuy'], true, 2, 2, 3]);
+  const lv = []; for (let k = 2; k <= 14; k++) lv.push(Core.tideLevel(S, k));
+  // cycle lượt 2..14: 1 2 3 2 1 0 1 2 3 2 1 0 1; triều cường ở lượt 5, 8, 11, 14 (+1, tối đa 3)
+  eq(lv, [1, 2, 3, 3, 1, 0, 2, 2, 3, 3, 1, 0, 2]);
+  S.turn = 4; S.tide.level = Core.tideLevel(S, 4); eq([Core.surgeNext(S), Core.surgeNext(Object.assign({}, S, { turn: 5 }))], [true, false], 'lượt 4 báo triều cường lượt 5');
+  S.turn = 7; S.tide.level = Core.tideLevel(S, 7); eq([Core.surgeNext(S), Core.tidePlan(S).filter(c => !c.bridge).length > 0], [true, true], 'lượt 7: nước lên lượt 8 nhờ triều cường (cycle 0 → 1 mà lên 2)');
+  // đầu lượt 8 có sự kiện surge (nhãn nổi trên Ngư tinh), nước lên mức 2
+  S.turn = 8; const ev = Core.envPhaseStart(S, 'ta', DATA); assert.ok(ev.some(e => e.kind === 'surge' && e.uid === F.uid)); eq(S.tide.level, 2);
+  F.hp = 0; eq([Core.tideLevel(S, 8), Core.tideLevel(S, 11), Core.surgeNext(S)], [1, 2, false], 'Ngư tinh ngã: hết triều cường');
+  // hiệp 1 không có triều cường
+  const { S: S1 } = ch8(); eq(S1.tide.surge, undefined);
+});
+t('tháp cuối: thời gian thắp = 4 lượt, cứ 3 đèn lồng bớt 1 (tối thiểu 1); chỉ thắp tháp mới thắng — hạ Ngư tinh / hạ hết địch không thắng; Linh thắp đủ → tháp sáng đầu lượt sau → thắng', () => {
+  const need = n => r2({ record: [{ kept: n }] }).S.towers[0].need;
+  eq([0, 2, 3, 5, 6, 8, 9, 10, 20].map(need), [4, 4, 3, 3, 2, 2, 1, 1, 1]);
+  const { S } = r2({ record: [{ kept: 6 }] }); eq(S.towers[0].need, 2);
+  byTpl(S, 'ngu_tinh').hp = 0; eq(Core.outcome(S), null, 'hạ Ngư tinh không thắng');
+  for (const u of S.units) if (u.side === 'dich') u.hp = 0; eq(Core.outcome(S), null, 'hạ hết địch không thắng');
+  const L = at(byTpl(S, 'linh'), 5, 9), t0 = S.turn;
+  let r = Core.lightTower(S, L); eq([r.ok, r.prog, r.need, r.ready], [true, 1, 2, false]);
+  Core.statusPhaseEnd(S, 'ta'); S.turn = t0 + 1; Core.envPhaseStart(S, 'ta', DATA); L.done = false;
+  r = Core.lightTower(S, L); eq([r.prog, r.ready], [2, true]); Core.statusPhaseEnd(S, 'ta');
+  S.turn = t0 + 2; const ev = Core.envPhaseStart(S, 'ta', DATA);
+  assert.ok(ev.some(e => e.kind === 'thapLit' && e.cutscene === 'thap_cuoi')); eq(Core.outcome(S), { win: true, type: 'light' });
+  assert.ok(Core.litAt(S, 0, 0) && Core.litAt(S, 11, 15), 'tháp cuối xua sương cả map');
+});
+t('kết chiến dịch: thắng hiệp 2 = thắng Ch.8 → done, không còn "còn tiếp", thưởng 300 (hiệp 1) + 500 (hiệp 2), ghi lượt tổng; outro hiệp 2 (Cuội: chuyện phét hóa thật) vi + en', () => {
+  const { C, S } = r2(); S.towers[0].lit = true; eq(Core.outcome(S).win, true);
+  const N = Save.finishChapter(C, S, DATA);
+  eq([N.chapter, N.done, N.more, N.money, N.record[N.record.length - 1].turns], [8, true, undefined, 800, S.turn]);
+  assert.ok(Save.parse(JSON.stringify(Save.envChapter(N, 1)), 'chapter', DATA).ok);
+  const o = Save.outroOf(c8(), 1); eq([o.kind, o.lines.map(l => l.who)], ['r2.outro', [null, 'linh', 'dang', null, 'cuoi', 'tran']]);
+  assert.ok(/chuyện phét/.test(Txt.line('ch8', o.kind, 4))); I18N.setLang('en'); assert.ok(/tall tale/.test(Txt.line('ch8', o.kind, 4))); I18N.setLang('vi');
+  // màn chính sau khi xong: Tiếp tục báo đã xong (begin → done)
+  const b = Save.begin(Save.envChapter(N, 1), DATA); eq([b.ok, b.done], [true, true]);
+});
+t('lưu tạm giữa hiệp 2: phong bì suspend giữ hiệp (S.round), tháp đang thắp, cầu đã báo / đã sập, triều cường; nạp lại (Save.begin) chạy tiếp ra cùng kết quả', () => {
+  const { C, S } = r2(); at(byTpl(S, 'thuong_luong'), 9, 7); at(byTpl(S, 'linh'), 5, 9); Core.lightTower(S, byTpl(S, 'linh'));
+  S.phase = 'dich'; Core.envPhaseStart(S, 'dich', DATA); S.phase = 'ta'; Core.envPhaseStart(S, 'ta', DATA);
+  const env = JSON.parse(JSON.stringify(Save.envSuspend(C, { S, rng: Core.rng(5) }, 1)));
+  const p = Save.parse(JSON.stringify(env), 'suspend', DATA); assert.ok(p.ok);
+  const b = Save.begin(p.data, DATA); eq([b.ok, b.resumed, b.S.round, b.chapter.id, b.S.tide.surge, b.S.towers, b.S.bridgeWarn, b.S.roundStart], [true, true, 1, 'ch8', S.tide.surge, S.towers, S.bridgeWarn, S.roundStart]);
+  const go = X => { const out = []; for (let k = 0; k < 4; k++) { X.phase = 'dich'; out.push(...Core.envPhaseStart(X, 'dich', DATA).map(e => e.kind)); X.turn++; X.phase = 'ta'; out.push(...Core.envPhaseStart(X, 'ta', DATA).map(e => e.kind)); } return [out, X.tiles.map(q => q.c).join(''), X.units.map(u => [u.x, u.y, u.hp])]; };
+  eq(go(b.S), go(S));
+});
+t('Play: hết lượt ở hiệp 2 → đầu lượt địch cầu sập (nhãn "Cầu sập!" trên Thuồng luồng); đầu lượt ta triều cường (nhãn "Triều cường!")', () => {
+  const { S } = r2(); only(S, ['dang', 'linh', 'tran', 'thuong_luong', 'ngu_tinh']); at(byTpl(S, 'thuong_luong'), 9, 7); at(byTpl(S, 'dang'), 0, 15); at(byTpl(S, 'linh'), 1, 15); at(byTpl(S, 'tran'), 2, 15);
+  byTpl(S, 'thuong_luong').ai = { type: 'dung_yen' }; byTpl(S, 'ngu_tinh').ai = { type: 'dung_yen' };
+  Core.envPhaseStart(S, 'ta', DATA); S.tide.surge.from = S.turn - 2;   // lượt sau có triều cường
+  const P = Play.create(S, DATA, 3); P.banner = null; for (const u of P.S.units) if (u.side === 'ta') u.done = true;
+  Play.endTurn(P); assert.ok(P.sfx.some(e => e.kind === 'bridgeDown'), 'nhãn cầu sập');
+  for (let i = 0; i < 600 && P.S.phase !== 'ta'; i++) Play.update(P, .1);
+  assert.ok(P.sfx.some(e => e.kind === 'surge'), 'nhãn triều cường'); eq(Core.tile(P.S, 9, 6).c, 'W');
+});
+
 // ---------- AI vs AI ----------
+// Cả Ch.8: hiệp 1 → (thắng) Save.nextRound → hiệp 2, tới khi thắng hiệp 2 / thua / quá MAX lượt (tính cả 2 hiệp).
+const MAX = 40;
 function sim(seed, record) {
   const C = Save.newCampaign(DATA, { mode: 'casual', seed }); C.chapter = CH8; C.record = record || [{ kept: 2 }, { kept: 2 }, { kept: 1, villages: 1 }];
-  const r = Save.startChapter(C, DATA), S = r.S, rng = Core.rng(r.seed), log = [];
-  const s = { push: 0, wet: 0, buff: 0, skill: {}, voMinhTurn: null };
+  const r = Save.startChapter(C, DATA), rng = Core.rng(r.seed), log = [];
+  let S = r.S;
+  const s = { push: 0, wet: 0, buff: 0, skill: {}, r1: null, surge: 0, warn: 0, down: 0, bridgePush: 0, lit: 0, brk: 0, nguDown: false, luongDown: false };
   for (const u of S.units) if (u.side === 'ta' && !DATA.units.templates[u.tpl].ai) u.ai = { type: 'toi_dich' };
-  let out = null;
-  loop: for (S.turn = 1; S.turn <= 30; S.turn++) for (const side of ['ta', 'dich', 'npc']) {
-    S.phase = side; for (const u of S.units) if (u.side === side) u.done = false;
-    for (const e of Core.envPhaseStart(S, side, DATA)) { if (e.kind === 'tidePush') s.push++; if (e.tide && e.id === 'uot') s.wet++; if (e.lantern) s.buff++; }
-    Core.statusPhaseStart(S, side); Core.fogExplore(S, DATA);
-    if ((out = Core.outcome(S))) break loop;
-    const queue = S.units.filter(o => o.side === side);
-    while (queue.length) {
-      const u = queue.shift();
-      if (u.hp <= 0 || u.done || u.side !== side) continue;
-      const p = Core.planTurn(S, u, DATA);
-      if (p.wake) u.awake = true;
-      const w = Core.walkPath(S, u, p.path), end = w.path[w.path.length - 1]; if (w.ambush != null) p.action = null;
-      u.x = end[0]; u.y = end[1]; u.done = true;
-      const a = p.action, res = a ? Core.aiAct(S, u, a, DATA, { rng, mode: S.mode }) : null;
-      if (a) assert.ok(res.ok, `seed ${seed}: ${a.type} lỗi ${res.error}`);
-      if (a && a.type === 'skill') s.skill[a.skill] = (s.skill[a.skill] || 0) + 1;
-      const again = res && (res.effects || []).find(e => e.type === 'refresh' && e.applied);
-      if (again) queue.unshift(S.units.find(o => o.uid === again.target));
-      log.push([S.turn, u.uid, p.x, p.y, a ? a.type : '-', res && res.combat ? res.combat.strikes.map(q => q.damage) : []]);
-      const pos = S.units.filter(o => o.hp > 0 && Core.inside(S, o.x, o.y) && !o.escaped).map(o => o.x + ',' + o.y); assert.strictEqual(new Set(pos).size, pos.length, `seed ${seed}: chồng ô`);
-      for (const o of S.units) if (o.hp > 0 && Core.inside(S, o.x, o.y)) assert.ok(Core.terrainOf(S, o.x, o.y, DATA).cost[o.moveType] != null, `seed ${seed}: ${o.tpl} đứng ô không đứng được (${o.x},${o.y}) ${Core.tile(S, o.x, o.y).c}`);
-      if ((out = Core.outcome(S))) break loop;
+  let out = null, side = 'ta', fresh = true;
+  main: while (S.turn <= MAX) {
+    if (fresh) {
+      S.phase = side; for (const u of S.units) if (u.side === side) u.done = false;
+      for (const e of Core.envPhaseStart(S, side, DATA)) {
+        if (e.kind === 'tidePush') { s.push++; if (e.bridge) s.bridgePush++; } if (e.tide && e.id === 'uot') s.wet++; if (e.lantern) s.buff++;
+        if (e.kind === 'surge') s.surge++; if (e.kind === 'bridgeWarn') s.warn++; if (e.kind === 'bridgeDown') s.down++; if (e.kind === 'thapLit') s.lit++; if (e.kind === 'thapBreak') s.brk++;
+      }
+      Core.statusPhaseStart(S, side); Core.fogExplore(S, DATA);
+    }
+    fresh = true;
+    let ended = (out = Core.outcome(S));
+    if (!ended) {
+      const queue = S.units.filter(o => o.side === side);
+      while (queue.length) {
+        const u = queue.shift();
+        if (u.hp <= 0 || u.done || u.side !== side) continue;
+        const p = Core.planTurn(S, u, DATA);
+        if (p.wake) u.awake = true;
+        const w = Core.walkPath(S, u, p.path), end = w.path[w.path.length - 1]; if (w.ambush != null) p.action = null;
+        u.x = end[0]; u.y = end[1]; u.done = true;
+        const a = p.action, res = a ? Core.aiAct(S, u, a, DATA, { rng, mode: S.mode }) : null;
+        if (a) assert.ok(res.ok, `seed ${seed}: ${a.type} lỗi ${res.error}`);
+        if (a && a.type === 'skill') s.skill[a.skill] = (s.skill[a.skill] || 0) + 1;
+        const again = res && (res.effects || []).find(e => e.type === 'refresh' && e.applied);
+        if (again) queue.unshift(S.units.find(o => o.uid === again.target));
+        log.push([S.round, S.turn, u.uid, p.x, p.y, a ? a.type : '-', res && res.combat ? res.combat.strikes.map(q => q.damage) : []]);
+        const pos = S.units.filter(o => o.hp > 0 && Core.inside(S, o.x, o.y) && !o.escaped).map(o => o.x + ',' + o.y); assert.strictEqual(new Set(pos).size, pos.length, `seed ${seed}: chồng ô`);
+        for (const o of S.units) if (o.hp > 0 && Core.inside(S, o.x, o.y)) assert.ok(Core.moveCost(S, o.x, o.y, o.moveType, DATA) !== null || (Core.unitAt(S, o.x, o.y) === o && o.x === u.x && o.y === u.y && false) || Core.terrainOf(S, o.x, o.y, DATA).cost[o.moveType] != null, `seed ${seed}: ${o.tpl} đứng ô không đứng được (${o.x},${o.y}) ${Core.tile(S, o.x, o.y).c}`);
+        if ((ended = (out = Core.outcome(S)))) break;
+      }
+    }
+    if (ended) {
+      if (out.win && S.round === 0) {   // thắng hiệp 1 → hiệp 2 (đã ở đầu lượt ta mới)
+        s.r1 = S.turn; S = Save.nextRound(C, S, DATA); out = null; side = 'ta'; fresh = false; continue main;
+      }
+      break;
     }
     Core.statusPhaseEnd(S, side);
     Core.reinforce(S, side, DATA); Core.hazardPhaseEnd(S, side, DATA);
+    side = { ta: 'dich', dich: 'npc', npc: 'ta' }[side]; if (side === 'ta') S.turn++;
   }
-  return { result: out ? (out.win ? 'ta' : 'dich') : 'hoa', type: out && out.type, turns: Math.min(S.turn, 30), s, log,
+  const nt = byTpl(S, 'ngu_tinh'), tl = byTpl(S, 'thuong_luong');
+  if (S.round === 1) { s.nguDown = nt.hp <= 0; s.luongDown = tl.hp <= 0; }
+  return { result: out ? (out.win ? 'ta' : 'dich') : 'hoa', type: out && out.type, round: S.round, turns: Math.min(S.turn, MAX), r2turns: s.r1 ? Math.min(S.turn, MAX) - s.r1 : 0, s, log, S,
     fallen: S.units.filter(u => u.hp <= 0 && !u.escaped).map(u => u.tpl + ':' + u.side) };
 }
-t('AI vs AI Ch.8: tất định theo seed (cùng seed → cùng nhật ký); ít đèn / nhiều đèn đều chạy', () => { eq(sim(7).log, sim(7).log); eq(sim(11).s, sim(11).s); sim(3, []); sim(3, [{ kept: 20 }]); });
-t('AI vs AI 100 trận trên Ch.8 hiệp 1: không lỗi, không ai đứng ô không đứng được; in tỷ lệ thắng, lượt, quân ngã, nước cuốn / Ướt, buff đèn', () => {
-  const T = { ta: 0, dich: 0, hoa: 0 }, types = {}, fall = {}, turns = [], sk = {};
-  let push = 0, wet = 0, buff = 0;
+t('AI vs AI Ch.8 (2 hiệp): tất định theo seed (cùng seed → cùng nhật ký); ít đèn / nhiều đèn đều chạy', () => { eq(sim(7).log, sim(7).log); eq(sim(11).s, sim(11).s); sim(3, []); sim(3, [{ kept: 20 }]); });
+t('AI vs AI 100 trận cả Ch.8 (hiệp 1 + hiệp 2): không lỗi, không ai đứng ô không đứng được; in tỷ lệ thắng từng hiệp, lượt, quân ngã, triều / cầu / tháp', () => {
+  const T = { ta: 0, dich: 0, hoa: 0 }, types = {}, fall = {}, turns = [], r1 = [], r2t = [], sk = {}, lost = { r1: 0, r2: 0 }, draw = { r1: 0, r2: 0 };
+  let push = 0, wet = 0, buff = 0, surge = 0, warn = 0, down = 0, bpush = 0, lit = 0, brk = 0, ngu = 0, luong = 0, reached = 0;
   for (let q = 1; q <= 100; q++) {
-    const r = sim(q); T[r.result]++; types[r.type] = (types[r.type] || 0) + 1; turns.push(r.turns);
-    push += r.s.push; wet += r.s.wet; buff += r.s.buff;
+    const r = sim(q); T[r.result]++; types[r.type] = (types[r.type] || 0) + 1;
+    if (r.s.r1) { reached++; r1.push(r.s.r1); } if (r.result === 'ta') { turns.push(r.turns); r2t.push(r.r2turns); }
+    if (r.result === 'dich') lost[r.round ? 'r2' : 'r1']++; if (r.result === 'hoa') draw[r.round ? 'r2' : 'r1']++;
+    push += r.s.push; wet += r.s.wet; buff += r.s.buff; surge += r.s.surge; warn += r.s.warn; down += r.s.down; bpush += r.s.bridgePush; lit += r.s.lit; brk += r.s.brk; ngu += r.s.nguDown ? 1 : 0; luong += r.s.luongDown ? 1 : 0;
     for (const k in r.s.skill) sk[k] = (sk[k] || 0) + r.s.skill[k];
     for (const f of r.fallen) fall[f] = (fall[f] || 0) + 1;
   }
-  const avg = a => (a.reduce((x, y) => x + y, 0) / a.length).toFixed(2);
+  const avg = a => a.length ? (a.reduce((x, y) => x + y, 0) / a.length).toFixed(2) : '-', rg = a => a.length ? `(${Math.min(...a)}–${Math.max(...a)})` : '';
   const side = sd => Object.fromEntries(Object.entries(fall).filter(([k]) => k.endsWith(':' + sd)).map(([k, v]) => [k.split(':')[0], v]));
-  console.log('   Ch.8 hiệp 1 · 100 trận:', JSON.stringify(T), '· kiểu kết thúc:', JSON.stringify(types), '· lượt TB', avg(turns), `(${Math.min(...turns)}–${Math.max(...turns)})`);
-  console.log('   quân ta ngã (số trận):', JSON.stringify(side('ta')), '· địch ngã:', JSON.stringify(side('dich')));
-  console.log('   nước cuốn (đẩy):', push, '· Ướt do triều:', wet, '· buff đèn:', buff);
+  console.log('   Ch.8 cả 2 hiệp · 100 trận:', JSON.stringify(T), '· kiểu kết thúc:', JSON.stringify(types), '· thua hiệp 1/2:', lost.r1 + '/' + lost.r2, '· hòa (quá ' + MAX + ' lượt) hiệp 1/2:', draw.r1 + '/' + draw.r2);
+  console.log('   qua hiệp 1:', reached, '· lượt hạ Vô Minh TB', avg(r1), rg(r1), '· thắng chương: tổng lượt TB', avg(turns), rg(turns), '· lượt hiệp 2 TB', avg(r2t), rg(r2t));
+  console.log('   quân ta ngã (số trận, cả 2 hiệp):', JSON.stringify(side('ta')), '· địch ngã:', JSON.stringify(side('dich')));
+  console.log('   nước cuốn (đẩy):', push, '· Ướt do triều / sập cầu:', wet, '· buff đèn:', buff, '· triều cường:', surge, '· báo sập cầu:', warn, '· cầu sập:', down, '· hất khỏi cầu:', bpush);
+  console.log('   tháp cuối sáng:', lit, '· thắp gián đoạn:', brk, '· Ngư tinh bị hạ:', ngu, '· Thuồng luồng bị hạ:', luong);
   console.log('   kỹ năng:', JSON.stringify(sk));
-  assert.ok(T.ta + T.dich + T.hoa === 100); assert.ok(T.ta > 0, 'có trận thắng'); assert.ok(push > 0 && wet > 0 && buff > 0, 'triều + đèn có chạy');
+  assert.ok(T.ta + T.dich + T.hoa === 100); assert.ok(reached > 0 && T.ta > 0, 'có trận qua hiệp 1 và thắng chương'); assert.ok(push > 0 && wet > 0 && buff > 0, 'triều + đèn có chạy');
+  assert.ok(surge > 0 && down > 0 && lit > 0, 'triều cường, sập cầu, tháp cuối có chạy');
 });
 
-console.log(`\n${n} bài kiểm thử Ch.8 (hiệp 1) đều qua.`);
+console.log(`\n${n} bài kiểm thử Ch.8 (2 hiệp + kết game) đều qua.`);

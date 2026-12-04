@@ -13,6 +13,8 @@ function worldTile(S, wx, wz) { return { x: Math.round(wx / TS + (S.w - 1) / 2),
 function standY(S, x, y) {
   const t = Core.tile(S, x, y); if (!t) return 0;
   const g = t.h * HS;
+  // Ô ngập do thủy triều (tuần 10 mục 3a, 35-trieu): vẫn là mặt đất cũ, quân lội trong nước (57-trieu vẽ mặt nước phía trên).
+  if (S.tide && (t.c === '~' || t.c === 'W')) { const b = S.tide.base[y * S.w + x]; if (b && b !== '~' && b !== 'W') return g - .05; }
   switch (t.c) {
     case '~': return -.3;
     case 'W': return WATER_Y;

@@ -1,6 +1,6 @@
 {
-  "_doc": "Chương của chiến dịch theo thứ tự (GDD 9, 9.2; tuần 5 mục 4). map = id trong data/maps; units/roster (tùy chọn) ghi đè lớp quân + roster của map để dùng lại map. join = quân ta gia nhập ở chương (phải có trong roster A). win = điều kiện thắng (một hoặc mảng, khớp cái nào cũng thắng): 'rout' hạ hết địch · { type:'reach', units:[id mẫu], tiles? } tới ô đích (mặc định exits của map) · { type:'boss', tpl? } hạ boss · { type:'area', rect:[x0,y0,x1,y1] | tiles } đưa cả đội tới vùng · { type:'survive', turns } giữ sống N lượt. lose = điều kiện thua thêm (Đăng/Linh ngã luôn thua, GDD 2.9): { type:'turns', turns } · { type:'protect', tpl }. rules: noSkills · noStatus · fog · deadZone (Vùng Chết); noStatus chạy thật từ tuần 8 mục 1 (chặn 6 trạng thái GDD 2.7; chỉ số tạm −Thủ/−Trúng/+Sức/Khiên vẫn có), fog mới ghi cờ. intro/outro: hội thoại ngắn [{ who: id mẫu hoặc null = lời kể }]; câu ở data/i18n (ch.<id>.intro.<i> / ch.<id>.outro.<i>, mỗi câu ≤ 140 ký tự ở mọi ngôn ngữ). recruit (tuần 9): chiêu mộ bằng hội thoại [{ tpl (quân NPC ở roster N của map), by?: [id mẫu được nói], lines: ['_by' = người nói | id mẫu, ...] }] — câu ở data/i18n talk.<tpl>.<i>; quân trong recruit được ghi ở join. reinforce (tuần 8 mục 5): viện binh, xem 35-status. tutorial: { turns, hints: [trạng thái] } — câu gợi ý (ch.<id>.hint.<trạng thái>) thay dòng gợi ý thường trong turns lượt đầu; trạng thái: cho · chon · dich · menu · menuDanh · muctieu · dubao. Tên chương: ch.<id>.title. Điều kiện thắng/thua có câu riêng thì ghi textKey → goal.custom.<textKey>. reward (tuần 9 mục 3, GDD 5.5): thưởng hết chương { tien: quan tiền, items?: [vật phẩm vào kho đồ] } — số TẠM, cân bằng tuần 11. Tuần 10 mục 1: terrain / height / biome / decor (ghi đè map, dùng lại map với địa hình khác — vd tháp đèn 2 ở map C cho Ch.6), corpses (xác đặt sẵn) / roots (rễ đặt sẵn) — 35-moc; story = mốc cốt truyện ghi vào chiến dịch khi thắng chương (vd 'linh_bi_bat' cho Ch.7). more (cấp trên cùng) = chương kế trong lộ trình chưa làm: hết chương có sẵn thì báo \"Còn tiếp\" thay vì \"Hết chiến dịch\".",
-  "more": "ch8",
+  "_doc": "Chương của chiến dịch theo thứ tự (GDD 9, 9.2; tuần 5 mục 4). map = id trong data/maps; units/roster (tùy chọn) ghi đè lớp quân + roster của map để dùng lại map. join = quân ta gia nhập ở chương (phải có trong roster A). win = điều kiện thắng (một hoặc mảng, khớp cái nào cũng thắng): 'rout' hạ hết địch · { type:'reach', units:[id mẫu], tiles? } tới ô đích (mặc định exits của map) · { type:'boss', tpl? } hạ boss · { type:'area', rect:[x0,y0,x1,y1] | tiles } đưa cả đội tới vùng · { type:'survive', turns } giữ sống N lượt. lose = điều kiện thua thêm (Đăng/Linh ngã luôn thua, GDD 2.9): { type:'turns', turns } · { type:'protect', tpl }. rules: noSkills · noStatus · fog · deadZone (Vùng Chết); noStatus chạy thật từ tuần 8 mục 1 (chặn 6 trạng thái GDD 2.7; chỉ số tạm −Thủ/−Trúng/+Sức/Khiên vẫn có), fog mới ghi cờ. intro/outro: hội thoại ngắn [{ who: id mẫu hoặc null = lời kể }]; câu ở data/i18n (ch.<id>.intro.<i> / ch.<id>.outro.<i>, mỗi câu ≤ 140 ký tự ở mọi ngôn ngữ). recruit (tuần 9): chiêu mộ bằng hội thoại [{ tpl (quân NPC ở roster N của map), by?: [id mẫu được nói], lines: ['_by' = người nói | id mẫu, ...] }] — câu ở data/i18n talk.<tpl>.<i>; quân trong recruit được ghi ở join. reinforce (tuần 8 mục 5): viện binh, xem 35-status. tutorial: { turns, hints: [trạng thái] } — câu gợi ý (ch.<id>.hint.<trạng thái>) thay dòng gợi ý thường trong turns lượt đầu; trạng thái: cho · chon · dich · menu · menuDanh · muctieu · dubao. Tên chương: ch.<id>.title. Điều kiện thắng/thua có câu riêng thì ghi textKey → goal.custom.<textKey>. reward (tuần 9 mục 3, GDD 5.5): thưởng hết chương { tien: quan tiền, items?: [vật phẩm vào kho đồ] } — số TẠM, cân bằng tuần 11. Tuần 10 mục 1: terrain / height / biome / decor (ghi đè map, dùng lại map với địa hình khác — vd tháp đèn 2 ở map C cho Ch.6), corpses (xác đặt sẵn) / roots (rễ đặt sẵn) — 35-moc; story = mốc cốt truyện ghi vào chiến dịch khi thắng chương (vd 'linh_bi_bat' cho Ch.7). more (cấp trên cùng) = chương / hiệp kế trong lộ trình chưa làm (chữ: more.<id> trong i18n, không có thì bỏ tiền tố ch): hết chương có sẵn thì báo \"Còn tiếp\" thay vì \"Hết chiến dịch\".",
+  "more": "ch8_2",
   "chapters": [
     {
       "id": "ch1",
@@ -425,6 +425,128 @@
         { "who": "dang" },
         { "who": "su_khong" },
         { "who": "son_nhan" },
+        { "who": "linh" }
+      ]
+    },
+    {
+      "id": "ch8",
+      "map": "lang_chai",
+      "_doc": "Ch.8 dùng lại map A làng chài đêm Trung Thu, ngập (GDD 9, 9.1, 9.2; tuần 10 mục 3a). Ghi đè địa hình: lạch nước sâu chảy từ biển xuống giữa làng ở cột 9 (cầu tre (9,6), (9,10) — Thuồng luồng hiệp 2 bơi dọc lạch, đánh sập cầu), đồi giữa làng (cao 1–2, chỗ tháp cuối hiệp 2) và bậc thềm phía Nam (cao 1, chỗ xuất phát). Thủy triều (35-trieu): mức nước theo cycle, mask '1'–'3' = ô thấp ngập dần (bãi ven biển trước, rồi đồng giữa làng, rồi sát đồi); đường đê '=', cầu, nhà, đất cao không ngập. Đèn lồng của dân (lanterns): số đèn = Save.lanterns, lấy theo thứ tự at; sang = soi tan sương bán kính 2, suc / thu = +Sức / +Thủ cho quân ta trong bán kính 1 đầu mỗi lượt ta. Hiệp 1: Vô Minh (boss) giữ đê bến cá + 2 Hộ Đăng + lính Viện. Hiệp 2 (Ngư tinh, Thuồng luồng, thắp tháp cuối) làm ở mục 3b.",
+      "biome": "trung_thu",
+      "terrain": [
+        "WWWWWWWWWWWW",
+        "WWWWWBBWWWWW",
+        "WW~~~BB~~~WW",
+        "~~...==..WW~",
+        ".#...==..W#.",
+        "##...==..W##",
+        "....=====B==",
+        ".F.==..=.W.F",
+        "..#=...=.W#.",
+        "..#=..F=.W#.",
+        "....=..==B=.",
+        ".##.=....W#.",
+        "....==..=W..",
+        "F....====~.F",
+        ".....==.....",
+        "...........F"
+      ],
+      "height": [
+        "000000000000",
+        "000000000000",
+        "000000000000",
+        "000000000000",
+        "000000000000",
+        "000000000000",
+        "000000000000",
+        "000000000000",
+        "000111110000",
+        "000122210000",
+        "000111110000",
+        "000000000000",
+        "000000000000",
+        "111111111011",
+        "111111111111",
+        "111111111111"
+      ],
+      "tide": {
+        "_doc": "Mức nước lượt t = cycle[(t − 1) mod 6]: khô → lên dần tới 3 (bãi + đồng ngập sâu, sát đồi ngập nông) → rút. Ô mask d: mức = d nước nông, mức > d nước sâu.",
+        "cycle": [0, 1, 2, 3, 2, 1],
+        "water": "uot",
+        "waterTurns": 2,
+        "mask": [
+          "............",
+          "............",
+          "............",
+          "..111..11...",
+          "1.111..11..1",
+          "..111..11...",
+          "2222........",
+          "222..22.2.22",
+          "33......2..2",
+          "33......2..2",
+          "333........2",
+          "3..3.3332..2",
+          "3333..33..23",
+          "............",
+          "............",
+          "............"
+        ]
+      },
+      "lanterns": {
+        "_doc": "Đèn lồng của dân (GDD 9): đèn thứ i có mặt nếu Save.lanterns > i. fx: light = bán kính soi tan sương · status + r = trạng thái cho quân ta trong bán kính r đầu mỗi lượt ta.",
+        "fx": { "sang": { "light": 2 }, "suc": { "status": "cong_suc", "r": 1 }, "thu": { "status": "cong_thu", "r": 1 } },
+        "at": [[5, 14, "sang"], [4, 10, "suc"], [7, 10, "thu"], [4, 6, "sang"], [8, 12, "suc"], [2, 12, "thu"], [7, 6, "sang"], [0, 10, "sang"], [10, 10, "thu"], [5, 9, "suc"]]
+      },
+      "units": [
+        "............",
+        "............",
+        "......E.....",
+        ".....EE.....",
+        "....E......E",
+        "............",
+        "....E...E.E.",
+        "..E.........",
+        ".......E....",
+        "............",
+        "............",
+        "............",
+        "............",
+        "............",
+        "..AAA..AAA..",
+        "...AA..A...."
+      ],
+      "roster": {
+        "A": ["dang", "tran", "hung_no", "lam_thuy", "son_nhan", "cuoi", "meo", "linh", "su_khong"],
+        "E": [
+          { "tpl": "vien_cung", "lv": 6, "ai": { "type": "giu_vi_tri", "radius": 1 } },
+          { "tpl": "vo_minh", "ai": { "type": "giu_vi_tri", "radius": 2 } },
+          { "tpl": "vien_y", "lv": 6 },
+          { "tpl": "ho_dang", "ai": { "type": "giu_vi_tri", "radius": 2 } },
+          { "tpl": "vien_phap_xa", "lv": 6 },
+          { "tpl": "vien_kiem", "lv": 6, "items": ["thuoc"] },
+          { "tpl": "vien_giao", "lv": 6 },
+          { "tpl": "vien_cung", "lv": 6, "ai": { "type": "giu_vi_tri", "radius": 2 } },
+          { "tpl": "vien_phap", "lv": 6, "ai": { "type": "giu_vi_tri", "radius": 2 } },
+          { "tpl": "ho_dang", "ai": { "type": "giu_vi_tri", "radius": 3 } }
+        ]
+      },
+      "join": [],
+      "win": { "type": "boss", "tpl": "vo_minh", "textKey": "ch8_vo_minh" },
+      "reward": { "tien": 300 },
+      "rules": { "noSkills": false, "noStatus": false, "fog": "nhe", "deadZone": false },
+      "intro": [
+        { "who": null },
+        { "who": "dang" },
+        { "who": "vo_minh" },
+        { "who": "linh" },
+        { "who": "cuoi" },
+        { "who": "tran" }
+      ],
+      "outro": [
+        { "who": null },
+        { "who": "vo_minh" },
+        { "who": null },
         { "who": "linh" }
       ]
     }

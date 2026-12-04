@@ -37,6 +37,7 @@
     "chain": 1,
     "cohesion": 2,
     "root": 4,
+    "tide": 3,
     "cut": 2,
     "thief": 8,
     "wall": 3,

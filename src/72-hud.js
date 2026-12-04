@@ -212,6 +212,8 @@ const HUD = {
     for (const k in this.RULE_TEXT) { const r = this.RULE_TEXT[k], v = (rules || {})[k]; if (v === true) out.push(T(r[1])); else if (v === false && r[2]) out.push(T(r[2])); else if (k === 'fog' && this.FOG_TEXT[v]) out.push(T(this.FOG_TEXT[v])); }
     return out.join(' · ');
   },
+  // Đèn lồng của dân theo loại: "2 soi sương · 1 +Sức" (thứ tự khai báo fx).
+  lanternList(S) { const n = {}; for (const l of S.lanterns || []) n[l.fx] = (n[l.fx] | 0) + 1; return Object.keys(S.lanternCfg.fx).filter(k => n[k]).map(k => n[k] + ' ' + T('lantern.fx.' + k)).join(' · '); },
   speaker(who) { return who ? Txt.unit(who) : null; },
   // Hộp hội thoại ở đáy: tên người nói (hoặc lời kể in nghiêng) + câu. Trả về mép trên.
   talk(c, line, bottom, W, d, sl, sr, pad) {
@@ -233,6 +235,8 @@ const HUD = {
     const w = Math.min(W - sl - sr - pad * 2, 460 * d), x = (W - w) / 2;
     const rows = [[T('intro.goal'), g.win], [T('intro.lose'), g.lose]], rt = this.rulesText(S.rules);
     if (rt) rows.push([T('intro.rules'), rt, 'rules']);
+    if (S.tide) rows.push([T('intro.tide'), T('intro.tideTxt')]);   // thủy triều (tuần 10 mục 3a, Ch.8)
+    if (S.lanternCfg) rows.push([T('intro.lanterns'), (S.lanterns || []).length ? T('intro.lanternsN', { n: S.lanterns.length, list: this.lanternList(S) }) : T('intro.lanterns0')]);   // đèn lồng của dân
     if ((ch.join || []).length) rows.push([T('intro.join'), ch.join.map(id => this.speaker(id)).join(T('join.list'))]);
     if (G.campaign) rows.push([T('intro.money'), T('money.n', { n: G.campaign.money | 0 })]);   // quan tiền (tuần 9 mục 3)
     c.font = `400 ${fs}px system-ui, sans-serif`;
@@ -346,7 +350,7 @@ const HUD = {
     c.font = `700 ${40 * d}px system-ui, sans-serif`; c.fillStyle = '#e8b04a'; c.fillText(T('game.title'), W / 2, y, W - 24 * d); y += 56 * d;   // tên dài (en) ép vừa bề ngang
     const C = G.campaign, ch = C && Save.chapterOf(C, DATA), info = [];
     if (TI.hasSave && ch) info.push(T('title.saveInfo', { ch: Txt.chapter(ch.id), mode: T(C.mode === 'classic' ? 'mode.classic' : 'mode.casual') }) + (TI.resumed ? T('title.resumed', { n: G.map.turn }) : ''));
-    if (TI.done) info.push(TI.more ? T('title.more', { ch: TI.more.replace(/^ch/, '') }) : T('title.done', { n: TI.lanterns }));   // còn tiếp (tuần 10 mục 1)
+    if (TI.done) info.push(TI.more ? T('title.more', { ch: this.moreText(TI.more) }) : T('title.done', { n: TI.lanterns }));   // còn tiếp (tuần 10 mục 1)
     for (const e of TI.codes || []) info.push(T('title.loadFail', { e: T('save.err.' + (e === 'version' ? 'version' : e === 'write' ? 'write' : 'corrupt')) }));
     c.font = `400 ${14 * d}px system-ui, sans-serif`;
     for (const l of info) { c.fillStyle = l[0] === '⚠' ? '#ff8f74' : 'rgba(230,220,200,.9)'; c.fillText(l, W / 2, y, W - 24 * d); y += 22 * d; }
@@ -621,8 +625,8 @@ const HUD = {
       const QK = { pull: 'status.pull', dive: 'status.dive', surface: 'status.surface', ambush: 'status.ambush', spot: 'status.spot',   // cơ chế quái (tuần 8 mục 3): bị kéo, lặn, nổi lên; sương (mục 4): bị chặn, lộ địch
         open: 'status.open', escape: 'status.escape', loot: 'status.loot', reinforce: 'status.reinforce', rblock: 'status.rblock', recruit: 'status.recruit', rescue: 'status.rescue',
         thap: 'status.thap', thapBreak: 'status.thapBreak', thapLit: 'status.thapLit', promote: 'status.promoteStory',
-        cut: 'status.cut', rise: 'status.rise', item: 'status.item', heal: 'status.heal', torch: 'status.torch', drop: 'status.drop', chain: 'status.chain', chainMiss: 'status.chainMiss' };   // Sét Ướt lan (tuần 9 mục 4)   // vật phẩm (tuần 9 mục 3)   // Thắp tháp + thăng theo cốt truyện (tuần 9 mục 2)   // + chiêu mộ (tuần 9)   // đạo tặc, viện binh (mục 5)
-      const QC = { cut: '#b8e08a', rise: '#c8b0ff', chain: '#9fd8ff', chainMiss: 'rgba(220,210,190,.9)', drop: '#9fe08a', item: '#ffd27a', heal: '#9fe08a', torch: '#ffb070', ambush: '#ffcf6a', spot: '#ffcf6a', open: '#ffd86a', escape: '#ff8f74', loot: '#9fe08a', reinforce: '#d79bff', rblock: '#9fe08a', recruit: '#8fc4ff', thap: '#ffd27a', thapBreak: '#ff8f74', thapLit: '#ffe08a', promote: '#ffe08a' };
+        tidePush: 'status.tidePush', cut: 'status.cut', rise: 'status.rise', item: 'status.item', heal: 'status.heal', torch: 'status.torch', drop: 'status.drop', chain: 'status.chain', chainMiss: 'status.chainMiss' };   // Sét Ướt lan (tuần 9 mục 4)   // vật phẩm (tuần 9 mục 3)   // Thắp tháp + thăng theo cốt truyện (tuần 9 mục 2)   // + chiêu mộ (tuần 9)   // đạo tặc, viện binh (mục 5)
+      const QC = { tidePush: '#7fc8ff', cut: '#b8e08a', rise: '#c8b0ff', chain: '#9fd8ff', chainMiss: 'rgba(220,210,190,.9)', drop: '#9fe08a', item: '#ffd27a', heal: '#9fe08a', torch: '#ffb070', ambush: '#ffcf6a', spot: '#ffcf6a', open: '#ffd86a', escape: '#ff8f74', loot: '#9fe08a', reinforce: '#d79bff', rblock: '#9fe08a', recruit: '#8fc4ff', thap: '#ffd27a', thapBreak: '#ff8f74', thapLit: '#ffe08a', promote: '#ffe08a' };
       if (QK[e.kind]) { this.floatLabel(c, u, T(QK[e.kind], { item: e.item ? Txt.item(e.item) : '', n: e.amount, m: e.need, cls: e.cls ? Txt.cls(e.cls) : '' }), QC[e.kind] || '#7fc8ff', e.t / TT, per[e.uid] = (per[e.uid] || 0) + 1, d); continue; }
       const k = per[e.uid] = (per[e.uid] || 0) + 1, D = this.stDef(e.id), name = e.kind === 'bump' || e.kind === 'again' ? '' : Txt.status(e.id);
       // tuần 8 mục 2: 'bump' = va khi bị đẩy vào vật cản, 'again' = Hát Xẩm cho hành động thêm
@@ -715,7 +719,9 @@ const HUD = {
     return '';
   },
   // Dòng "đã lưu" ở màn kết quả (90-main gắn O.saved = { ok, done, lanterns, next }).
-  savedText(v) { return !v.ok ? T('save.err.write') : v.done && v.more ? T('save.more', { ch: v.more.replace(/^ch/, '') }) : v.done ? T('save.done', { n: v.lanterns }) : T('save.next', { ch: Txt.chapter(v.next) }); },
+  // Chương / hiệp còn tiếp (chapters.json → more): chữ riêng more.<id> nếu có (vd 'ch8_2' → "8 · Hiệp 2"), không thì bỏ tiền tố ch.
+  moreText(id) { return I18N.has('more.' + id) || I18N.has('more.' + id, I18N.BASE) ? T('more.' + id) : String(id).replace(/^ch/, ''); },
+  savedText(v) { return !v.ok ? T('save.err.write') : v.done && v.more ? T('save.more', { ch: this.moreText(v.more) }) : v.done ? T('save.done', { n: v.lanterns }) : T('save.next', { ch: Txt.chapter(v.next) }); },
   // Một hiệu ứng (kỹ năng / vũ khí, dạng dữ liệu skills.json) thành chữ ngắn.
   fxText(e, f) {
     const sg = v => (v > 0 ? '+' : '') + v;
@@ -888,7 +894,8 @@ const HUD = {
     if (P.mode === 'chon') return T(P.target ? 'hint.goTap' : G.last === 'quaduoc' ? 'hint.passOnly' : 'hint.pickTile');
     const rw = Core.reinforceDue ? Core.reinforceDue(P.S).filter(w => !w.blocked.length).length : 0;   // viện binh cuối lượt địch này (tuần 8 mục 5)
     const rt = P.S.roots && P.S.turn <= 2 && Core.rootOwners && Core.rootOwners(P.S).length ? ' ' + T('hint.roots') : '';   // rễ Mộc tinh (tuần 10 mục 1): nhắc 2 lượt đầu
-    return (n ? T('hint.idle', { n: P.S.turn, k: n }) : T('hint.allDone', { n: P.S.turn })) + (rw ? T('hint.reinf') : '') + rt;
+    const tp = P.S.tide && Core.tidePlan ? Core.tidePlan(P.S) : [], th = tp.length ? T(tp.some(c => c.to === 'sau') ? 'hint.tideDeep' : 'hint.tide') : '';   // nước lên lượt sau (tuần 10 mục 3a)
+    return (n ? T('hint.idle', { n: P.S.turn, k: n }) : T('hint.allDone', { n: P.S.turn })) + (rw ? T('hint.reinf') : '') + rt + th;
   },
   describe(S, x, y) {
     const TR = Core.terrainOf(S, x, y, DATA), t = Core.tile(S, x, y), out = [];
@@ -931,6 +938,16 @@ const HUD = {
       } }
     const tw = Core.towerAt && Core.towerAt(S, x, y);   // tháp đèn cần thắp (tuần 9 mục 2)
     if (tw) out.push({ segs: [['map.lantern', tw.lit ? (tw.r >= S.w + S.h ? T('info.towerLitAll') : T('info.towerLit', { r: tw.r })) : tw.prog ? T('info.towerProg', { a: tw.prog, b: tw.need }) : T('info.tower', { n: tw.need })]] });
+    // Tuần 10 mục 3a (Ch.8, 35-trieu): thủy triều ở ô (nông / sâu / sắp ngập / ô thấp) · đèn lồng của dân.
+    if (S.tide && Core.tideAt) {
+      const st = Core.tideAt(S, x, y), nx = Core.tideNext(S, x, y), dp = Core.tideDepth(S, x, y);
+      out.push(T('info.tideLevel', { n: Core.tideLevel(S), m: Core.tideLevel(S, S.turn + 1) }));
+      if (st === 'nong' || st === 'sau') out.push({ segs: [['status.uot', T(st === 'sau' ? 'info.tideDeep' : 'info.tideShallow')]] });
+      if (nx) out.push({ segs: [['status.uot', T(nx === 'sau' ? 'info.tideNextSau' : 'info.tideNextNong')]] });
+      else if (dp && st === 'kho') out.push(T('info.tideMask', { d: dp }));
+    }
+    const ln = Core.lanternAt && Core.lanternAt(S, x, y);
+    if (ln) { const f = S.lanternCfg.fx[ln.fx]; out.push({ segs: [['map.lantern', T('info.lantern', { fx: f.light ? T('info.lanternLight', { r: f.light }) : T('info.lanternBuff', { status: Txt.status(f.status), r: f.r | 0 }) })]] }); }
     // Tuần 10 mục 1 (Ch.6, 35-moc): rễ / rễ sắp lan · vách / đá lở · đất nâng · xác.
     if (Core.rootAt) {
       if (Core.rootAt(S, x, y)) out.push({ segs: [['status.troi', T('info.root')]] });

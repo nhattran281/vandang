@@ -74,6 +74,8 @@ Object.assign(Core, (() => {
       S.floods = S.floods.filter(f => S.turn < f.until); if (!S.floods.length) delete S.floods;
     }
     if (side === 'ta' && S.walls && Core.wallExpire) ev.push(...Core.wallExpire(S));   // vách / đá lở hết hạn (tuần 10 mục 1, 35-moc)
+    if (S.tide && Core.tidePhaseStart) ev.push(...Core.tidePhaseStart(S, side, data));   // thủy triều đổi mức đầu lượt ta: ngập / đẩy lên ô cao / Ướt (tuần 10 mục 3a, 35-trieu)
+    if (S.lanterns && Core.lanternPhaseStart) ev.push(...Core.lanternPhaseStart(S, side, data));   // đèn lồng của dân: buff quân ta trong bán kính (sau khi nước đẩy)
     if (side === 'ta') for (const k of ['fires', 'lights']) {
       if (!S[k]) continue;
       const out = f => f.until != null && S.turn >= f.until;   // until null: nguồn sáng cố định của map (đuốc, tháp đã thắp — tuần 8 mục 4)

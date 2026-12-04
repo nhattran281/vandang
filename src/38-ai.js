@@ -24,7 +24,7 @@
 //   ngoài tầm nhìn của quân địch đã biết, không quá xa chúng.
 // Tất định: không dùng RNG; duyệt ô theo chỉ số tăng dần, quân theo thứ tự S.units, vũ khí theo thứ tự túi; hòa điểm giữ nước gặp trước.
 Object.assign(Core, (() => {
-  const DEF = { weights: { flood: 3, chain: 1, damage: 1, kill: 15, counter: 1, death: 25, tile: .5, skillCost: 2, heal: 1, low: 2, guard: 1, lordTile: 3, lordDeath: 4, wake: 12, dot: .5, push: 1, stun: 4, shield: 1, debuff: 1, charm: 1, buff: 1, extra: 1,
+  const DEF = { weights: { tide: 3, flood: 3, chain: 1, damage: 1, kill: 15, counter: 1, death: 25, tile: .5, skillCost: 2, heal: 1, low: 2, guard: 1, lordTile: 3, lordDeath: 4, wake: 12, dot: .5, push: 1, stun: 4, shield: 1, debuff: 1, charm: 1, buff: 1, extra: 1,
     pull: 6, keo: 4, tiepSuc: 2, sleep: 6, reveal: 3, scout: .25, lure: 3, lureSeen: 4, lureFar: .25, cure: 8, cohesion: 2, thief: 8 }, minScore: 0 };
   // Hành vi gắn theo đơn vị (GDD 4) và tham số mặc định; data/ai.json → behaviors ghi đè, u.ai (mẫu / roster) ghi đè tiếp.
   const BEHAVIORS = {
@@ -206,7 +206,11 @@ Object.assign(Core, (() => {
     const owners = Core.rootOwners ? Core.rootOwners(S).filter(o => hostile(o, u)) : [];
     const rootSet = owners.length && u.moveType !== 'bay' && u.rootT !== S.turn - 1 ? new Set([...(S.roots || []), ...Core.rootPlan(S, data)].map(r => r[1] * S.w + r[0])) : null;
     const rootRisk = (x, y) => rootSet && rootSet.has(y * S.w + x) ? W.root || 0 : 0;
-    const tileRisk = (x, y, tg, pKill, cap) => Math.min(cap != null ? cap : u.hp, threats.reduce((s, t) => s + hurt(t, u, x, y) * (t.o === tg ? 1 - pKill : 1), 0)) + pullRisk(x, y, tg, pKill) + rootRisk(x, y);
+    // Thủy triều (tuần 10 mục 3a, 35-trieu): ô sẽ ngập ở đầu lượt ta kế → + tide (ngập sâu: bị đẩy + Ướt) / tide × 0,3 (ngập nông: Ướt).
+    //   Quân bay / Thủy / đi nước không sợ.
+    const tideSafe = !S.tide || u.moveType === 'bay' || u.moveType === 'thuy' || (u.tags || []).includes('Thuy');
+    const tideRisk = (x, y) => { if (tideSafe) return 0; const nx = Core.tideNext(S, x, y); return nx === 'sau' ? W.tide || 0 : nx === 'nong' ? (W.tide || 0) * .3 : 0; };
+    const tileRisk = (x, y, tg, pKill, cap) => Math.min(cap != null ? cap : u.hp, threats.reduce((s, t) => s + hurt(t, u, x, y) * (t.o === tg ? 1 - pKill : 1), 0)) + pullRisk(x, y, tg, pKill) + rootRisk(x, y) + tideRisk(x, y);
     // Đồng đội cần che: Đăng/Linh (×lordTile) và người được Hộ vệ (×protect). guardOf(tg) = sát thương kỳ vọng tg sẽ gây cho họ.
     const wards = allies.filter(o => isLord(o) || o === ward).map(o => [o, (isLord(o) ? W.lordTile : 1) * (o === ward ? B.protect : 1)]);
     const guardOf = tg => { const t = threats.find(q => q.o === tg); return t ? wards.reduce((s, [o, m]) => s + m * Math.min(o.hp, hurt(t, o, o.x, o.y)), 0) : 0; };
@@ -490,6 +494,13 @@ Object.assign(Core, (() => {
       if (grid && !foes.length && wpns.length && !charm) fb = seekLight() || fb;
       // Đăng/Linh: ô tiến tới có rủi ro thì lùi về ô an toàn nhất (hòa thì ô tiến tới, rồi ô hiện tại).
       if (lord && risk0(fb) > 0) fb = safest([fb, ...withHere(stops)]);
+    }
+    // Thủy triều (tuần 10 mục 3a): ô dự phòng sắp ngập → ô đi được (trong vùng hành vi cho phép) ít nước nhất, gần ô dự phòng nhất.
+    if (!tideSafe && tideRisk(fb[0], fb[1]) > 0) {
+      const ok = withHere(stops).filter(p => R.stops.includes(p[1] * S.w + p[0]) && (B.type !== 'giu_vi_tri' || allowed(p)));
+      let best = null;
+      for (const p of ok) { const k = [tideRisk(p[0], p[1]), dist(p[0], p[1], fb[0], fb[1])]; if (!best || k[0] < best.k[0] || (k[0] === best.k[0] && k[1] < best.k[1])) best = { p, k }; }
+      if (best && best.k[0] < tideRisk(fb[0], fb[1])) fb = best.p;
     }
     // Giữ đội hình trong sương (tuần 10 mục 0): ô dự phòng của Đăng/Linh ngoài đội hình (đèn hút, tiến về đích…) → ô trong đội hình
     //   gần ô đó nhất (hòa thì ô rủi ro thấp hơn, rồi ô gặp trước), không tệ hơn ô đang đứng về rủi ro thì mới đi.

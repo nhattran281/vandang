@@ -27,7 +27,7 @@ const GATES = [[1, 4], [9, 1], [11, 6]];
 t('Ch.7 trong chapters.json: map D dùng lại (3 miếu, tối hoàn toàn, bảng màu đêm rằm, ánh tím cổng âm), thắng = giải cứu Linh, thua quá 12 lượt, còn tiếp Ch.8; mọi chương hợp lệ; i18n đủ', () => {
   eq(Save.validateCampaign(DATA), []); eq(Core.validateAi(DATA), []); eq(Core.validateStatus(DATA), []); eq(Core.validateUnits(DATA), []);
   const c = Save.chapters(DATA)[CH7];
-  eq([CH7, c.id, c.map, c.biome, c.rules.fog, c.rules.deadZone, c.win, c.lose, c.story, DATA.chapters.more], [6, 'ch7', 'cho_ma', 'ram_thang_bay', 'toi', false, { type: 'rescue', tpl: 'linh', textKey: 'ch7_cuu' }, { type: 'turns', turns: 12 }, ['linh_duoc_cuu'], 'ch8']);
+  eq([CH7, c.id, c.map, c.biome, c.rules.fog, c.rules.deadZone, c.win, c.lose, c.story, DATA.chapters.more], [6, 'ch7', 'cho_ma', 'ram_thang_bay', 'toi', false, { type: 'rescue', tpl: 'linh', textKey: 'ch7_cuu' }, { type: 'turns', turns: 12 }, ['linh_duoc_cuu'], 'ch8_2']);
   eq(c.recruit, [{ tpl: 'linh', rescue: true, lines: ['_by', 'linh', '_by', 'linh'] }]);
   eq(c.lights.map(l => [l.x, l.y, l.kind]), GATES.map(g => [g[0], g[1], 'am']));
   for (const k of ['ch.ch7.title', 'goal.custom.ch7_cuu', 'goal.win.rescue', 'outcome.win.rescue', 'btn.rescue', 'status.rescue', 'info.held', 'info.drain', 'info.xuyen', 'class.dau_bay', 'weapon.rang_ma', 'weapon.lua_xa', 'unit.dau_bay.name', 'unit.vien_phap_xa.name'])
@@ -185,7 +185,7 @@ t('kết chương: Linh về đội (bản ghi mới), rương giữ được, m
   const { C, S } = ch7(); const l = byTpl(S, 'linh'), m = byTpl(S, 'meo'); at(m, 7, 1);
   assert.ok(Core.talk(S, m, 6, 1, DATA).ok); eq(Core.outcome(S).type, 'rescue');
   const N = Save.finishChapter(C, S, DATA);
-  assert.ok(N.story.includes('ch7:linh_duoc_cuu')); eq([N.chapter, N.done, N.more], [7, true, 'ch8']);
+  assert.ok(N.story.includes('ch7:linh_duoc_cuu')); eq([N.chapter, N.done, N.more], [7, false, undefined]);   // tuần 10 mục 3a: Ch.8 đã có → Ch.7 không còn là chương cuối
   const lm = N.party.find(p => p.tpl === 'linh'); eq([lm.lv, lm.status], [l.lv, 'ok']);
   eq(N.record[N.record.length - 1].kept, 4); eq(N.money, (C.money | 0) + 400);
   assert.ok(Save.parse(JSON.stringify(Save.envChapter(N, 1)), 'chapter', DATA).ok);

@@ -141,6 +141,24 @@ const BIOMES = [
     mobs: {}, early: {}, boss: [], tints: {}, wispHex: 0xc080ff,
     trees: [], stumps: 0, rocks: 0, tufts: 0, webs: 0,
   },
+  // Tuần 10 mục 3a (GDD 9.1, 9.2): Ch.8 dùng lại map A — ĐÊM TRUNG THU (rằm tháng Tám). Trăng tròn vàng ấm treo thấp trên biển, trời chàm
+  // sâu, ánh trăng vàng nhạt rọi xiên; đèn lồng của dân đỏ / vàng điểm khắp làng (57-trieu); nước triều xanh thẫm phản trăng; sương nhẹ từ biển
+  // (rules.fog 'nhe'). Hạt bay: đốm lửa đèn lồng vàng cam bay lên chậm. Chương ghi đè biome của map (chapters.json → biome).
+  {
+    key: 'trung_thu', name: 'Fishing Village (Mid-Autumn night)',
+    col: { stone: 0x6a6c78, stoneD: 0x44465a, stoneL: 0x8e90a0, earth: 0x4c4440, earthD: 0x342e2e, grass: 0x34483e, grassD: 0x283a32, moss: 0x34483a, road: 0x6e6658, roadD: 0x4e483e, mud: 0x2e2a2a, bark: 0x3a3028, tuftA: 0x3e5244, tuftB: 0x6a6a52, leaf: 0x203a2c, leafL: 0x30523c, thatch: 0x66563c },
+    strata: [0x4c4440, 0x3a3432, 0x5e5450, 0x2e2828, 0x544a46, 0x40383a, 0x665a54, 0x383030],
+    hemi: [0x7c8cc8, 0x2c2430, 1.3], moon: [0xffe0a0, 2.2], fill: [0xff9a50, .38], moonPos: [22, 34, -30],
+    clear: [.008, .01, .026], mistAmb: [.12, .12, .2], mist: [-.3, .4, .5, .28], sky: [.028, .032, .075], lift: [.016, .012, .02], sat: .92, expo: 1.18, sprAmb: [.14, .13, .2],
+    cover: [0, .55, .3, .5], coverCol: [1, 1, 1], coverP: [.7, .6, 0, 0],
+    wat: [0, .7, 1.1, 0], watA: [.006, .02, .045], watB: [.25, .34, .5],
+    depth: { shal: [.05, .12, .2], foam: [.45, .5, .62], k: [1, 1, .6, .4] },   // biển đêm: nông xanh thẫm, bọt bạc ánh trăng
+    fall: [0, 1, 1, 0], fallA: [.016, .03, .05], fallB: [.2, .28, .4], spray: 'water',
+    relief: [1.3, .3, .8, .3], puddles: 4, ponds: 1, sway: .8, wind: .8, beacon: 0,
+    wx: { n: [.04, 0], velA: [.05, .16, .03], swayA: [1, .6], sizeA: [.02, .04], colA: [1.7, 1.05, .4, 1], alA: [.55, .45, 0], yA: [-.3, 6.5], velB: [0, 0, 0], swayB: [0, 0], sizeB: [.03, .03], colB: [1, 1, 1, 1], alB: [0, 0, 0], yB: [0, 1], amb: [.14, .13, .2] },
+    mobs: {}, early: {}, boss: [], tints: {}, wispHex: 0xffc070,
+    trees: [], stumps: 0, rocks: 0, tufts: 0, webs: 0,
+  },
   // Tuần 9 mục 4 (GDD 9.1, 3.3, 6): Map E — đầm Hồ tinh lúc chạng vạng sau mưa (Ch.5, sương nhẹ). Trời xám lục nhạt, nước đầm xanh rêu sẫm,
   // bùn nâu tím, lau sậy vàng úa, sen hồng điểm xuyết — u ám nhưng ấm nhờ ánh hoàng hôn cam nhạt xiên thấp. Hạt bay: đom đóm lục nhạt lơ lửng thấp.
   {

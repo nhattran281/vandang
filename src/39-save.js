@@ -36,7 +36,7 @@ const Save = (() => {
   const RULES = ['noSkills', 'noStatus', 'fog', 'deadZone'];
   const HINT_KEYS = ['cho', 'chon', 'dich', 'menu', 'menuDanh', 'muctieu', 'dubao'];
   const LINE_MAX = 140;
-  const MAP_OVERRIDE = ['terrain', 'height', 'biome', 'decor', 'corpses', 'roots', 'lights'];   // + lights (tuần 10 mục 2: Ch.7 tối hoàn toàn, chỉ còn ánh cổng âm)
+  const MAP_OVERRIDE = ['terrain', 'height', 'biome', 'decor', 'corpses', 'roots', 'lights', 'tide', 'lanterns'];   // + thủy triều, đèn lồng của dân (tuần 10 mục 3a, Ch.8)   // + lights (tuần 10 mục 2: Ch.7 tối hoàn toàn, chỉ còn ánh cổng âm)
   // Map của chương: map gốc + lớp quân / roster ghi đè.
   function chapterMap(ch, data) {
     const m = data.maps[ch.map]; if (!m) return null;
@@ -144,6 +144,7 @@ const Save = (() => {
     });
     for (const u of S.units) { u.hp = u.stats.hp; u.res = Object.assign({}, u.resMax); u.done = false; }
     if (Core.monsterInit) Core.monsterInit(S, data);   // tiếp sức + Ma da lặn (tuần 8 mục 3)
+    if (S.lanternCfg && Core.lanternInit) Core.lanternInit(S, lanterns(C), data);   // đèn lồng của dân = rương + làng giữ được (GDD 9, tuần 10 mục 3a)
     return { S, seed: chapterSeed(C, C.chapter), chapter: ch };
   }
 

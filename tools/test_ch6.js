@@ -27,7 +27,7 @@ const has = (L, x, y) => (L || []).some(p => p[0] === x && p[1] === y);
 t('Ch.6 trong chapters.json: map C dùng lại (ghi đè địa hình + quân), Sơn Nhạn gia nhập, thắng = thắp tháp 2 (2 lượt), mốc linh_bi_bat, more = ch8; mọi chương hợp lệ; i18n đủ', () => {
   eq(Save.validateCampaign(DATA), []);
   const c = Save.chapters(DATA)[CH6];
-  eq([CH6, c.id, c.map, c.join, c.win, c.towers, c.story, DATA.chapters.more, c.rules.fog], [5, 'ch6', 'rung_co_thu', ['son_nhan'], { type: 'light', textKey: 'ch6_thap' }, { turns: 2, radius: 3 }, ['linh_bi_bat'], 'ch8', false]);
+  eq([CH6, c.id, c.map, c.join, c.win, c.towers, c.story, DATA.chapters.more, c.rules.fog], [5, 'ch6', 'rung_co_thu', ['son_nhan'], { type: 'light', textKey: 'ch6_thap' }, { turns: 2, radius: 3 }, ['linh_bi_bat'], 'ch8_2', false]);
   eq(Core.validateMap(Save.chapterMap ? Save.chapterMap(c, DATA) : DATA.maps.rung_co_thu, DATA), []); eq(Core.validateSkills(DATA), []); eq(Core.validateAi(DATA), []); eq(Core.validateStatus(DATA), []);
   for (const k of ['ch.ch6.title', 'goal.custom.ch6_thap', 'class.phap_son', 'class.yeu_moc', 'class.yeu_meo', 'class.quy_xac', 'wtype.dat', 'weapon.da_phep', 'weapon.re_quat', 'weapon.vuot_meo', 'status.cong_thu', 'btn.cut', 'status.cut', 'status.rise', 'fx.wall', 'fx.wallBehind', 'fx.raise', 'info.root', 'info.rootNext', 'info.corpse', 'save.more', 'title.more'])
     for (const L of ['vi', 'en']) assert.ok(DATA.i18n[L][k], L + ' ' + k);

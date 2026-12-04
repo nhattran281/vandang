@@ -349,6 +349,14 @@
       "base": { "hp": 10, "str": 4, "mag": 4, "skl": 5, "spd": 4, "lck": 3, "def": 4, "res": 4 },
       "look": { "rig": "foot", "tint": [0.12, 0.1, 0.14], "tint2": [0.08, 0.07, 0.09], "coat": "giap_bua", "hat": "non_chop", "back": "den_long", "weapon": "sword" }
     },
+    "ho_dang": {
+      "_doc": "Hộ Đăng (tuần 10 mục 3a, Ch.8 hiệp 1 — 'Đăng Sư Viện' của GDD 9.2): Đăng Sư tinh nhuệ hộ vệ Vô Minh, đại đao + lửa đèn, giáp đan bùa đỏ sẫm, đèn lồng sau lưng. Số tạm, chỉnh tuần 11.",
+      "tags": ["Nguoi"], "moveType": "bo", "lv": 7,
+      "ai": { "type": "giu_vi_tri", "radius": 2 },
+      "weapons": ["dao_sat", "lua_den"], "ranks": { "dao": "C", "lua_den": "E" },
+      "class": "dang_su", "base": { "hp": 4, "str": 2, "def": 2, "res": 1 },
+      "look": { "rig": "foot", "tint": [0.42, 0.08, 0.08], "tint2": [0.12, 0.08, 0.08], "coat": "giap_bua", "hat": "non_chop", "back": "den_long", "weapon": "dai_dao" }
+    },
     "vien_phap": {
       "tags": ["Nguoi"],
       "moveType": "bo",

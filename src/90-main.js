@@ -338,7 +338,9 @@ function boot() {
     // Chạy thẳng một chương (công cụ chụp/thử): chiến dịch mới trong bộ nhớ tạm, không đụng bản lưu thật.
     const i = Save.chapters(DATA).findIndex(c => c.id === HASH.ch); if (i < 0) throw new Error('không có chương ' + HASH.ch);
     G.store = Save.store(Save.memory(), DATA);
-    const C = Object.assign(Save.newCampaign(DATA, { seed }), { chapter: i }), st = Save.begin(Save.envChapter(C), DATA);
+    const C = Object.assign(Save.newCampaign(DATA, { seed }), { chapter: i });
+    if (HASH.den) C.record = [{ chapter: 'thu', turns: 0, chests: +HASH.den | 0, kept: +HASH.den | 0, villages: 0, money: 0 }];   // #den=N: thử với N đèn lồng của dân (Ch.8, tuần 10 mục 3a)
+    const st = Save.begin(Save.envChapter(C), DATA);
     G.campaign = C; S = st.S; seed = st.rng; G.chapter = st.chapter;
     if (!HASH.skip) G.intro = { ch: G.chapter, i: 0 };
   } else {

@@ -55,6 +55,7 @@ const Core = (() => {
     }
     if (m.recruit !== undefined && Core.validateRecruit) Core.validateRecruit(m.recruit, m, data, 'map').forEach(e => fail(errs, e));   // chiêu mộ bằng hội thoại (tuần 9)
     if ((m.corpses !== undefined || m.roots !== undefined) && Core.validateMoc) Core.validateMoc(m, data, 'map').forEach(e => fail(errs, e));   // tuần 10 mục 1
+    if ((m.tide !== undefined || m.lanterns !== undefined) && Core.validateTide) Core.validateTide(m, data, 'map').forEach(e => fail(errs, e));   // thủy triều + đèn lồng (tuần 10 mục 3a, 35-trieu)
     if (m.reinforce !== undefined && Core.validateReinforce) Core.validateReinforce(m.reinforce, w, h, data, 'map').forEach(e => fail(errs, e));   // viện binh (tuần 8 mục 5)
     // decor (chỉ cho phần vẽ): wall = cách vẽ ô vách '#' ('nha' = nhà tranh), boats = ô có thuyền neo.
     if (m.decor !== undefined) {
@@ -285,6 +286,8 @@ const Core = (() => {
       }
     }
     if (Core.mocInit) Core.mocInit(S, m);   // xác / rễ đặt sẵn (tuần 10 mục 1, 35-moc)
+    if (Core.tideInit) Core.tideInit(S, m);   // thủy triều: áp mức nước lượt 1 (tuần 10 mục 3a, 35-trieu)
+    if (m.lanterns) S.lanternCfg = JSON.parse(JSON.stringify(m.lanterns));   // đèn lồng của dân: số đèn theo chiến dịch → 39-save startChapter (Core.lanternInit)
     if (Core.initTowers) Core.initTowers(S, m);   // tháp đèn cần thắp (tuần 9 mục 2, 35-thap)
     if (Core.monsterInit) Core.monsterInit(S, data);   // cơ chế quái (tuần 8 mục 3, 35-status): tiếp sức + Ma da lặn
     return S;

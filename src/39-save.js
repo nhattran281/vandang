@@ -342,12 +342,15 @@ const Save = (() => {
     const N = clone(C); N.lore = N.lore || []; if (!N.lore.includes(id)) N.lore.push(id);
     return { ok: true, C: N };
   }
-  // Cảnh TẠM của lần nghỉ (dùng lại bàn cờ có sẵn; cảnh 3D riêng làm tuần 11): trạng thái chỉ để vẽ — đội còn sống và có mặt ngồi ở chỗ của cảnh,
-  // thêm dân làng; không địch, không rương, không luật.
+  // Cảnh của lần nghỉ: trạng thái chỉ để vẽ — đội còn sống và có mặt ngồi ở chỗ của cảnh, thêm dân làng; không địch, không rương, không luật.
+  // Cảnh có `set` (tuần 11 mục 2): map chỉ giữ toạ độ (chỗ ngồi, camera của cutscene) → mọi ô phẳng, bỏ đồ vật của map; cảnh 3D vẽ ở 59-nghi.
+  // Bảng màu: biome của lần nghỉ > của cảnh > của map.
   function restScene(C, data) {
     const r = restOf(C, data); if (!r) return null;
     const sc = restData(data).scenes[r.scene], S = Core.loadMap(data.maps[sc.map], data);
     S.units = []; S.chests = []; S.rules = {}; S.mode = C.mode; delete S.towers; delete S.reinforce; delete S.recruit;
+    if (sc.set) { const g = data.terrain.tiles['.'].id; for (const t of S.tiles) { t.c = '.'; t.id = g; t.h = 0; } delete S.decor; delete S.lights; delete S.exits; S.set = sc.set; }
+    if (r.biome || sc.biome) S.biome = r.biome || sc.biome;
     let uid = 1;
     for (const p of restParty(C, r)) {
       const at = sc.sit[p.tpl]; if (p.dead || p.away || !at) continue;

@@ -606,7 +606,7 @@ const AU = (function () {
   // Tiếng nền theo bảng màu (29-biome) + nhạc ngày / đêm; Nghỉ chân / màn chính dùng bài nghi, thêm lửa trại + côn trùng.
   const BIOME = {   // [nhạc, gió, nước, côn trùng]
     lang_chai: ['ngay', 0.5, 0.6, 0], ben_do: ['ngay', 0.3, 0.65, 0], rung_co_thu: ['ngay', 0.45, 0, 0],
-    cho_ma: ['dem', 0.25, 0, 0.6], ram_thang_bay: ['dem', 0.35, 0, 0.4], trung_thu: ['dem', 0.3, 0.5, 0.5], dam_ho: ['dem', 0.2, 0.35, 0.7],
+    cho_ma: ['dem', 0.25, 0, 0.6], ram_thang_bay: ['dem', 0.35, 0, 0.4], trung_thu: ['dem', 0.3, 0.5, 0.5], dam_ho: ['dem', 0.2, 0.35, 0.7], dem_que: ['dem', 0.2, 0.25, 0.8],
   };
   function setScene(biome, kind) {
     const b = BIOME[biome] || ['ngay', 0.4, 0, 0], rest = kind === 'nghi', title = kind === 'chinh';

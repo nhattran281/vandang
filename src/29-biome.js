@@ -159,6 +159,22 @@ const BIOMES = [
     mobs: {}, early: {}, boss: [], tints: {}, wispHex: 0xffc070,
     trees: [], stumps: 0, rocks: 0, tufts: 0, webs: 0,
   },
+  // Tuần 11 mục 2 (GDD 9.3): đêm đồng quê của cảnh Nghỉ chân (lửa trại Ch.1, 3, 5, 6) — trăng bạc lạnh xiên cao, trời chàm, cỏ và ruộng xanh thẫm;
+  // ấm nhờ đống lửa (đèn điểm của 59-nghi) + đom đóm. Không hạt bay (đom đóm vẽ riêng), nước ruộng phản trăng.
+  {
+    key: 'dem_que', name: 'Countryside night (rest camp)',
+    col: { stone: 0x62666e, stoneD: 0x42464e, stoneL: 0x868a94, earth: 0x4a4038, earthD: 0x322c28, grass: 0x2e4430, grassD: 0x233628, moss: 0x2e4232, road: 0x5c5444, roadD: 0x443e34, mud: 0x2a2622, bark: 0x382e26, tuftA: 0x3a5038, tuftB: 0x5e6248, leaf: 0x1c3426, leafL: 0x2a4a32, thatch: 0x6e5c3e, coThu: 0x3a6a36, coThuL: 0x5a8e44, reCo: 0x6a5642 },
+    strata: [0x4a4038, 0x383230, 0x5a5048, 0x2c2626, 0x50463e, 0x3e3634, 0x625650, 0x342c2c],
+    hemi: [0x6e7ca8, 0x262220, 1.35], moon: [0xc8d4f4, 1.9], fill: [0xff9a50, .42], moonPos: [-20, 34, -26],
+    clear: [.006, .009, .022], mistAmb: [.08, .1, .16], mist: [-.3, .4, .5, .22], sky: [.018, .026, .06], lift: [.012, .014, .024], sat: .95, expo: 1.25, sprAmb: [.12, .13, .2],
+    cover: [0, .55, .3, .5], coverCol: [1, 1, 1], coverP: [.7, .6, 0, 0],
+    wat: [0, .7, 1.1, 0], watA: [.006, .016, .032], watB: [.22, .3, .46],
+    fall: [0, 1, 1, 0], fallA: [.016, .03, .05], fallB: [.2, .28, .4], spray: 'water',
+    relief: [1.1, .3, .7, 0], puddles: 2, ponds: 0, sway: .7, wind: .6, beacon: 0,
+    wx: { n: [0, 0], velA: [0, 0, 0], swayA: [0, 0], sizeA: [.02, .02], colA: [1, 1, 1, 1], alA: [0, 0, 0], yA: [0, 1], velB: [0, 0, 0], swayB: [0, 0], sizeB: [.03, .03], colB: [1, 1, 1, 1], alB: [0, 0, 0], yB: [0, 1], amb: [.12, .13, .2] },
+    mobs: {}, early: {}, boss: [], tints: {}, wispHex: 0xffd070,
+    trees: [], stumps: 0, rocks: 0, tufts: 0, webs: 0,
+  },
   // Tuần 9 mục 4 (GDD 9.1, 3.3, 6): Map E — đầm Hồ tinh lúc chạng vạng sau mưa (Ch.5, sương nhẹ). Trời xám lục nhạt, nước đầm xanh rêu sẫm,
   // bùn nâu tím, lau sậy vàng úa, sen hồng điểm xuyết — u ám nhưng ấm nhờ ánh hoàng hôn cam nhạt xiên thấp. Hạt bay: đom đóm lục nhạt lơ lửng thấp.
   {

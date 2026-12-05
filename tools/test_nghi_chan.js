@@ -1,6 +1,7 @@
 // Kiểm thử tuần 10 mục 4 (GDD 9.3, 5.5, 5.3): Nghỉ chân + cutscene dữ liệu. Không cần trình duyệt: node tools/test_nghi_chan.js
 // data/nghi_chan.json hợp lệ (7 lần nghỉ sau Ch.1–7) · luồng Kết quả → Nghỉ chân → Màn chương (finishChapter hẹn rest, leaveRest) ·
 // talks / lore lưu vào chiến dịch + bản lưu cũ · mua / bán / sắp túi ở Nghỉ chân · thăng class ở Nghỉ chân · cảnh tạm ·
+// cảnh 3D (tuần 11 mục 2: set / props / flies / biome, ô phẳng, chỗ ngồi không rơi xuống ruộng / sông) ·
 // cutscene tất định theo đồng hồ game (tua một lần = nhiều bước nhỏ) + Bỏ qua · khoảnh khắc tháp sáng chạy theo P.cut.t.
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 setTimeout(() => { console.error('test_nghi_chan: quá 120 s, dừng'); process.exit(2); }, 120000).unref();
@@ -17,8 +18,8 @@ vm.runInContext(src('vendor/gsap.min.js'), ctx);
 ctx.DATA = DATA;
 const stub = 'const PI = Math.PI, TAU = PI * 2, TS = 2, G = {}, CAM = { x: 1, z: 2, zoom: 1 };\n' +
   'const tileWorld = (S, c, r) => ({ x: c * 2, z: r * 2 }), worldTile = (S, x, z) => ({ x: Math.round(x / 2), y: Math.round(z / 2) }), standY = () => 0, camReset = () => {};\n';
-const files = ['05-i18n.js', '34-core.js', '35-moc.js', '35-status.js', '35-suong.js', '35-thap.js', '35-trieu.js', '36-combat.js', '36-play.js', '37-skills.js', '37-items.js', '38-ai.js', '39-level.js', '39-save.js', '58-cut.js'];
-const E = vm.runInContext(stub + files.map(f => src('src/' + f)).join('\n') + '\n({ Core, Play, Save, I18N, G, CAM, cutStart, cutStep, cutSkip, cutSync, cutLine, cutPose })', ctx);
+const files = ['05-i18n.js', '34-core.js', '35-moc.js', '35-status.js', '35-suong.js', '35-thap.js', '35-trieu.js', '36-combat.js', '36-play.js', '37-skills.js', '37-items.js', '38-ai.js', '39-level.js', '39-save.js', '58-cut.js', '59-nghi.js'];
+const E = vm.runInContext(stub + files.map(f => src('src/' + f)).join('\n') + '\n({ Core, Play, Save, I18N, G, CAM, cutStart, cutStep, cutSkip, cutSync, cutLine, cutPose, restSet, restGroundH, NGHI3 })', ctx);
 const { Core, Play, Save, I18N, G } = E;
 I18N.load(DATA.i18n); I18N.setLang('vi');
 const clone = o => JSON.parse(JSON.stringify(o)), eq = (a, b, m) => assert.strictEqual(JSON.stringify(a), JSON.stringify(b), m);
@@ -95,6 +96,31 @@ t('cảnh tạm: đội ngồi đúng chỗ, không địch / rương / luật; 
     assert.ok(S.units.length >= 3, r.id); assert.ok(S.units.every(u => u.side === 'ta' || u.tpl === 'dan_lang')); eq([S.chests.length, S.towers], [0, undefined]);
     eq(S, Save.restScene(C, DATA));
   }
+});
+t('cảnh 3D (tuần 11 mục 2): mỗi cảnh có set + props hợp lệ + flies; restScene phẳng, không đồ vật của map, đúng bảng màu; lửa / chỗ ngồi / dân làng ở đất khô', () => {
+  const BIO = new Set([...src('src/29-biome.js').matchAll(/key: '([a-z_]+)'/g)].map(m => m[1]));
+  const want = { nghi_ch1: ['dong_lua', 'dem_que'], nghi_ch2: ['ben_cho', 'lang_chai'], nghi_ch3: ['bai_mia', 'dem_que'], nghi_ch4: ['san_chua', 'lang_chai'], nghi_ch5: ['bo_dam', 'dem_que'], nghi_ch6: ['bai_rung', 'dem_que'], nghi_ch7: ['san_chua', 'trung_thu'] };
+  for (const k in DATA.nghi_chan.scenes) {
+    const sc = DATA.nghi_chan.scenes[k]; assert.ok(typeof sc.set === 'string' && sc.props.length, k);
+    for (const p of sc.props) {
+      assert.ok(E.NGHI3.KINDS.includes(p[0]), k + ': props lạ ' + p[0]);
+      if (['ruong', 'mia', 'nuoc', 'san'].includes(p[0]) || p[0] === 'rung') { const o = p[0] === 'rung' ? 2 : 1; assert.ok(p[o] < p[o + 2] && p[o + 1] < p[o + 3], k + ' khung ' + JSON.stringify(p)); }
+      if (p[0] === 'cay' || p[0] === 'rung') for (const kind of p[0] === 'cay' ? [p[1]] : Object.keys(p[1])) assert.ok(src('src/30-cay.js').includes('  ' + kind + ': { h:'), k + ': cây lạ ' + kind);
+    }
+    for (const f of sc.flies || []) assert.ok(f.length === 4 && f[3] > 0 && f[3] <= 12, k + ' flies');
+    assert.ok((sc.flies || []).reduce((s, f) => s + f[3], 0) <= 60, k + ': tối đa 60 đom đóm');
+  }
+  for (const r of DATA.nghi_chan.rests) {
+    const S = Save.restScene(at(r.after), DATA), sc = DATA.nghi_chan.scenes[r.scene];
+    eq([r.scene, S.biome], want[r.id], r.id); assert.ok(BIO.has(S.biome), r.id + ' bảng màu có trong 29-biome');
+    assert.ok(S.tiles.every(t => t.c === '.' && t.h === 0) && !S.decor && !S.lights && S.set === sc.set, r.id + ' phẳng');
+    const set = E.restSet(S, sc), dry = a => { const w = { x: a[0] * 2, z: a[1] * 2 }; return E.restGroundH(set, w.x, w.z) === 0; };
+    assert.ok(dry(sc.fire || sc.center), r.id + ' lửa');
+    for (const a of Object.values(sc.sit).concat(sc.villagers || [])) assert.ok(dry(a), r.id + ' chỗ ngồi ' + a + ' ở đất khô');
+  }
+  const S1 = Save.restScene(at('ch1'), DATA), s1 = E.restSet(S1, DATA.nghi_chan.scenes.dong_lua), q = s1.pits[0];
+  assert.ok(s1.pits.length >= 10 && E.restGroundH(s1, (q.x0 + q.x1) / 2, (q.z0 + q.z1) / 2) < -.1, 'có thửa ruộng lõm');
+  eq(E.restSet(S1, DATA.nghi_chan.scenes.dong_lua), s1, 'tất định');
 });
 // ---------- Cutscene ----------
 const sceneSetup = ch => { const C = at(ch); G.map = Save.restScene(C, DATA); G.campaign = C; G.cs = null; G.csDone = false; G.ending = null; return Save.restOf(C, DATA); };

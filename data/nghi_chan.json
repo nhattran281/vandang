@@ -1,8 +1,8 @@
 {
-  "_doc": "Nghỉ chân sau chương (GDD 9.3, tuần 10 mục 4). rests: { id, after (id chương), kind: lua_trai | cho | lang, scene (id trong scenes), cutscene (id trong data/cutscenes.json), talks: [{ id, who: [2 mẫu], need?: [mẫu phải còn sống + có mặt; thiếu = who], lines: [{ who }] ≤ 6 }], tale: { lines } | null (chuyện phét của Cuội, cần Cuội), lore: [id thẻ Sổ tay mở ở lần nghỉ này], shop: id cửa hàng (items.json → shops) | null (chợ / làng bắt buộc có), away?: [mẫu vắng mặt] }. Chữ ở data/i18n: nghi.<id>.title · nghi.<id>.talk.<talk>.<i> · nghi.<id>.tale.<i> · lore.<thẻ>.title / .text · cut.<id>.<i>. Mỗi lần nghỉ nghe tối đa talkMax cuộc trò chuyện (chuyện của Cuội không tính). scenes: cảnh TẠM trên bàn cờ có sẵn (cảnh 3D riêng làm tuần 11): map, fire: [cột, hàng] | null, center? (khi không có lửa), sit: chỗ ngồi theo mẫu, villagers: chỗ dân làng. Chữ tạm.",
+  "_doc": "Nghỉ chân sau chương (GDD 9.3, tuần 10 mục 4). rests: { id, after (id chương), kind: lua_trai | cho | lang, scene (id trong scenes), biome? (bảng màu riêng của lần nghỉ), cutscene (id trong data/cutscenes.json), talks: [{ id, who: [2 mẫu], need?: [mẫu phải còn sống + có mặt; thiếu = who], lines: [{ who }] ≤ 6 }], tale: { lines } | null (chuyện phét của Cuội, cần Cuội), lore: [id thẻ Sổ tay mở ở lần nghỉ này], shop: id cửa hàng (items.json → shops) | null (chợ / làng bắt buộc có), away?: [mẫu vắng mặt] }. Chữ ở data/i18n: nghi.<id>.title · nghi.<id>.talk.<talk>.<i> · nghi.<id>.tale.<i> · lore.<thẻ>.title / .text · cut.<id>.<i>. Mỗi lần nghỉ nghe tối đa talkMax cuộc trò chuyện (chuyện của Cuội không tính). scenes: cảnh TẠM trên bàn cờ có sẵn (cảnh 3D riêng làm tuần 11): map, fire: [cột, hàng] | null, center? (khi không có lửa), sit: chỗ ngồi theo mẫu, villagers: chỗ dân làng. Chữ tạm. Cảnh 3D (tuần 11 mục 2): scenes.<id>.set = tên cảnh, biome? = bảng màu, props = đồ vật / ruộng / sông / cây (toạ độ ô lệch so với lửa; mô tả ở src/59-nghi.js), flies = đám đom đóm [x, y, bán kính, số].",
   "talkMax": 2,
   "scenes": {
-    "bai_rung": {
+    "dong_lua": {
       "map": "rung_co_thu",
       "fire": [6, 13],
       "sit": {
@@ -16,10 +16,27 @@
         "lam_thuy": [4, 12],
         "son_nhan": [8, 12]
       },
-      "villagers": []
+      "villagers": [],
+      "biome": "dem_que",
+      "set": "dong_lua",
+      "props": [
+        ["ruong", -7, -9, 7, -2.2, 4, 3],
+        ["ruong", -7, 2.2, 7, 5.5, 4, 2],
+        ["rom", -3.8, -1.4],
+        ["rom", 3.9, 1.3],
+        ["cay", "chuoi", -4.8, 0.7, 1],
+        ["cay", "dua", 4.9, -1.1, 1],
+        ["cay", "dua", -7.6, -0.6, 1.1],
+        ["cay", "chuoi", 7.8, 0.9, 0.9],
+        ["rung", {"tre": 3, "chuoi": 1, "dua": 1}, -14, -15, 14, -11.4, 22],
+        ["rung", {"tre": 1, "dua": 1, "chuoi": 1}, -14, -2, -8.5, 2, 5],
+        ["rung", {"tre": 1, "chuoi": 1}, 8.5, -2, 14, 2, 5]
+      ],
+      "flies": [[0, -4, 3, 10], [-5, -6, 2.5, 7], [5, -5, 2.5, 7], [1, 0, 0.8, 6], [-3, 4, 3, 7], [4, 4, 2.5, 6]]
     },
     "ben_cho": {
       "map": "ben_do",
+      "biome": "lang_chai",
       "sit": {
         "dang": [5, 13],
         "linh": [7, 13],
@@ -32,7 +49,60 @@
         "son_nhan": [8, 12]
       },
       "villagers": [[6, 12], [7, 12]],
-      "center": [6, 13]
+      "center": [6, 13],
+      "set": "ben_cho",
+      "props": [
+        ["nuoc", -16, -13, 16, -3.4],
+        ["ben", 0, -3.2, -7.5],
+        ["thuyen", -2.4, -5.6, 0],
+        ["thuyen", 2.8, -5, 1],
+        ["thuyen", -6.5, -4.6, 1],
+        ["san", -14, -1, 14, 1.6, "duong"],
+        ["sap", -2.6, -1.7],
+        ["sap", 2.8, -1.6],
+        ["sap", -4.3, 1.3],
+        ["sap", 4.4, 1.5],
+        ["den", -1.5, -2.6],
+        ["den", 3.6, -2.6],
+        ["cay", "dua", -6.2, -2.4, 1.1],
+        ["cay", "chuoi", 6.6, -1.2, 1],
+        ["rung", {"tre": 1, "chuoi": 1, "dua": 1}, -14, -1.5, -7.5, 6, 6],
+        ["rung", {"tre": 1, "chuoi": 1}, 7.5, -1.5, 14, 6, 6],
+        ["rung", {"lau": 1}, -15, -3.9, 15, -3.3, 16],
+        ["rung", {"beo": 1}, -14, -12, 14, -5, 12],
+        ["rung", {"tre": 2, "dua": 1}, -14, -15, 14, -13.4, 12]
+      ],
+      "flies": []
+    },
+    "bai_mia": {
+      "map": "rung_co_thu",
+      "fire": [6, 13],
+      "sit": {
+        "dang": [5, 13],
+        "linh": [7, 13],
+        "tran": [6, 14],
+        "cuoi": [4, 14],
+        "hung_no": [8, 14],
+        "meo": [3, 13],
+        "su_khong": [9, 13],
+        "lam_thuy": [4, 12],
+        "son_nhan": [8, 12]
+      },
+      "villagers": [],
+      "biome": "dem_que",
+      "set": "bai_mia",
+      "props": [
+        ["mia", -6, -6.5, 6, -2.5],
+        ["mia", -6, 2.6, -2.4, 4.8],
+        ["mia", 2.4, 2.6, 6, 4.8],
+        ["san", -14, -0.7, 14, 0.7, "duong"],
+        ["cay", "chuoi", -5.2, 1, 1],
+        ["cay", "tre", 5.6, -1.4, 1],
+        ["rung", {"tre": 2, "co_thu": 1}, -14, -15, 14, -10, 16],
+        ["rung", {"tre": 1, "chuoi": 1}, -14, -2, -9, 2, 4],
+        ["rung", {"tre": 1}, 9, -2, 14, 2, 4]
+      ],
+      "flies": [[0, -1.2, 4, 8], [-4, 2, 2, 5], [4, 2, 2, 5]]
     },
     "san_chua": {
       "map": "lang_chai",
@@ -48,7 +118,23 @@
         "lam_thuy": [3, 12],
         "son_nhan": [7, 13]
       },
-      "villagers": [[8, 12], [4, 11]]
+      "villagers": [[8, 12], [4, 11]],
+      "set": "san_chua",
+      "props": [
+        ["san", -5.5, -4.4, 5.5, 2.6, "gach"],
+        ["chua", 0, -5.6],
+        ["lu", 0, -3.1],
+        ["cay", "co_thu", -4.8, -2.7, 1.25],
+        ["cay", "co_thu", 5, -3.2, 1.05],
+        ["sap", -4.4, 0.8],
+        ["sap", 4.6, 1.3],
+        ["den", -3.1, -3.6],
+        ["den", 3.1, -3.6],
+        ["rung", {"tre": 2, "chuoi": 1, "dua": 1}, -14, -13, 14, -8.4, 16],
+        ["rung", {"tre": 1, "chuoi": 1}, -14, -4, -6.5, 5, 6],
+        ["rung", {"tre": 1, "dua": 1}, 6.5, -4, 14, 5, 6]
+      ],
+      "flies": []
     },
     "bo_dam": {
       "map": "dam_ho",
@@ -64,7 +150,44 @@
         "lam_thuy": [5, 14],
         "son_nhan": [10, 15]
       },
-      "villagers": []
+      "villagers": [],
+      "biome": "dem_que",
+      "set": "bo_dam",
+      "props": [
+        ["nuoc", -14, -12, 14, -2.6],
+        ["thap", -1.5, -7.2],
+        ["rung", {"sen": 2, "beo": 1}, -12, -11, 12, -3.6, 22],
+        ["rung", {"lau": 1}, -14, -3.3, 14, -2.3, 16],
+        ["rung", {"tre": 1, "co_thu": 1}, -14, -1, -5.5, 5, 6],
+        ["rung", {"tre": 1, "chuoi": 1}, 5, -1, 14, 5, 6],
+        ["rung", {"tre": 2, "co_thu": 1}, -14, -15, 14, -12.6, 10]
+      ],
+      "flies": [[-3, -5, 3.5, 10], [3, -4.5, 3, 8], [1, 0, 0.8, 5]]
+    },
+    "bai_rung": {
+      "map": "rung_co_thu",
+      "fire": [6, 13],
+      "sit": {
+        "dang": [5, 13],
+        "linh": [7, 13],
+        "tran": [6, 14],
+        "cuoi": [4, 14],
+        "hung_no": [8, 14],
+        "meo": [3, 13],
+        "su_khong": [9, 13],
+        "lam_thuy": [4, 12],
+        "son_nhan": [8, 12]
+      },
+      "villagers": [],
+      "biome": "dem_que",
+      "set": "bai_rung",
+      "props": [
+        ["rung", {"co_thu": 3, "tre": 2, "chuoi": 1}, -10, -12, 10, -2.6, 30, 1.4],
+        ["rung", {"co_thu": 1, "chuoi": 1, "tre": 1}, -9, -2.5, -3.4, 4, 9, 1.4],
+        ["rung", {"co_thu": 1, "chuoi": 1, "tre": 1}, 3.4, -2.5, 9, 4, 9, 1.4],
+        ["rung", {"co_thu": 2, "tre": 1, "chuoi": 1}, -8, 2.2, 8, 6, 10, 1.2]
+      ],
+      "flies": [[0, -4.5, 4, 7]]
     }
   },
   "cards": {
@@ -87,7 +210,7 @@
       "id": "nghi_ch1",
       "after": "ch1",
       "kind": "lua_trai",
-      "scene": "bai_rung",
+      "scene": "dong_lua",
       "cutscene": "nghi_ch1",
       "talks": [
         {"id": "dang_tran", "who": ["dang", "tran"], "lines": [{"who": "dang"}, {"who": "tran"}, {"who": "dang"}]},
@@ -115,7 +238,7 @@
       "id": "nghi_ch3",
       "after": "ch3",
       "kind": "lua_trai",
-      "scene": "bai_rung",
+      "scene": "bai_mia",
       "cutscene": "nghi_ch3",
       "talks": [
         {"id": "dang_hung", "who": ["dang", "hung_no"], "lines": [{"who": "hung_no"}, {"who": "dang"}, {"who": "hung_no"}]},
@@ -172,7 +295,7 @@
       "id": "nghi_ch7",
       "after": "ch7",
       "kind": "lang",
-      "scene": "san_chua",
+      "scene": "san_chua", "biome": "trung_thu",
       "cutscene": "nghi_ch7",
       "talks": [
         {"id": "dang_linh", "who": ["dang", "linh"], "lines": [{"who": "linh"}, {"who": "dang"}, {"who": "linh"}]},

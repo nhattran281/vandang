@@ -15,6 +15,7 @@ const COL_CAY = {
   mia: C(0x7a5a56), miaD: C(0x5e4644), miaLa: C(0x86a84a),
   beo: C(0x4f8a3a), beoD: C(0x3a6a2c), hoaBeo: C(0xa98ad0),
   coThu: C(0x2a4e28), coThuL: C(0x43702f), reCo: C(0x5a4a3a), reCoD: C(0x3c3228),
+  lua: C(0x9ab83e), luaD: C(0x6e9a32), luaV: C(0xc8bc4a),
   sen: C(0x4a7a3a), senD: C(0x355e2c), hoaSen: C(0xf0a0b8), hoaSenL: C(0xffd8e2), lau: C(0x9a9258), lauD: C(0x6e6a40), bongLau: C(0xe8e2d0),
 };
 Object.assign(COL, COL_CAY); Object.assign(COL0, COL_CAY);
@@ -94,6 +95,13 @@ const CAY = {
       for (let j = 0; j < 5; j++) { const a = j * 1.3 + rng() * 1.2; laDai(S, [top[0], top[1] - j * .1, top[2]], Math.cos(a), Math.sin(a), rng.range(.6, .8), .12, .35, .6, COL.miaLa, { n: 2, fold: .1, sway: 1 }); }
     }
   } },
+  // Lúa (tuần 11 mục 2, cảnh Nghỉ chân Ch.1): mảng ruộng ~1×1 đơn vị, 4 khóm lúa, mỗi khóm 5 lá mảnh vươn rồi rủ, gốc ngập nước. Không che gì.
+  lua: { h: 1.1, r: .6, variants: 2, flat: true, build(S, rng, v) {
+    for (let i = 0; i < 4; i++) {
+      const x = (i & 1 ? .25 : -.25) + rng.range(-.08, .08), z = (i & 2 ? .25 : -.25) + rng.range(-.08, .08);
+      for (let j = 0; j < 5; j++) { const a = j * 1.26 + rng.range(-.5, .5) + i; laDai(S, [x, 0, z], Math.cos(a) * .35, Math.sin(a) * .35, rng.range(.3, .42), .08, rng.range(1.0, 1.25), .45, [COL.lua, COL.luaD, COL.luaV][(i + j + v) % 3], { n: 1, fold: 0, sway: 1.1, shape: t => 1 - t * .8 }); }
+    }
+  } },
   // Bèo: cụm lá tròn nổi, vài bông tím. Nằm trên mặt nước, không che gì.
   beo: { h: .1, r: .6, variants: 2, flat: true, build(S, rng, v) {
     const k = v ? 6 : 9;
@@ -159,8 +167,8 @@ function decoSpots(S, rng, groundY) {
 }
 
 // Dựng InstancedMesh cho mỗi (loại, biến thể) có mặt trên map. Hình mỗi loại tất định theo tên (không đổi theo map).
-function buildDeco(S, rng, groundY) {
-  const spots = decoSpots(S, rng, groundY), group = new THREE.Group(), meshes = {}, items = [];
+function buildDeco(S, rng, groundY, given) {   // given: danh sách chỗ đặt có sẵn (cảnh Nghỉ chân, 59-nghi)
+  const spots = given || decoSpots(S, rng, groundY), group = new THREE.Group(), meshes = {}, items = [];
   for (const sp of spots) (meshes[sp.kind + sp.v] = meshes[sp.kind + sp.v] || []).push(sp);
   const keep = soupRng;
   for (const key in meshes) {

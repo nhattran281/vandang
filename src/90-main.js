@@ -399,12 +399,13 @@ function boot() {
     if (!G.title && !G.title_resumed && G.chapter) G.intro = { ch: G.chapter, i: 0 };   // vào chương mới (Chơi mới / Chương sau): màn chương trước
     if (HASH.go) try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
   }
-  // Nghỉ chân đang chờ (tuần 10 mục 4): bàn cờ của lần tải này là cảnh tạm của lần nghỉ, màn chương để lần tải sau (Lên đường).
+  // Nghỉ chân đang chờ (tuần 10 mục 4): lần tải này dựng cảnh của lần nghỉ (cảnh 3D, tuần 11 mục 2), màn chương để lần tải sau (Lên đường).
   const resting = !!(G.campaign && !G.title_resumed && Save.restOf(G.campaign, DATA));
   if (resting) { S = Save.restScene(G.campaign, DATA); G.intro = null; }
   G.map = S;
   if (HASH.biome) S.biome = HASH.biome;
-  const B = G.B = buildGridBoard(S, +(HASH.seed || 1));
+  const rsc = resting && S.set ? DATA.nghi_chan.scenes[Save.restOf(G.campaign, DATA).scene] : null;   // cảnh 3D Nghỉ chân (tuần 11 mục 2, 59-nghi)
+  const B = G.B = rsc ? buildRestBoard(S, rsc, +(HASH.seed || 1)) : buildGridBoard(S, +(HASH.seed || 1));
   R.scene.add(B.group); activateGridBoard(B);
   G.play = Play.create(S, DATA, seed); Play.setSpeed(G.play, loadSpeed());
   setShake(loadPref('shake'), false); setSound(loadPref('sound'), false); setMusic(loadPref('music'), false);

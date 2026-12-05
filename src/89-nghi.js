@@ -1,5 +1,5 @@
 // ===== Vân Đăng · Thao tác màn Nghỉ chân (GDD 9.3, tuần 10 mục 4) =====
-// Luồng: Kết quả → Chương sau (tải lại trang) → Nghỉ chân (G.rest, bàn cờ = cảnh tạm của lần nghỉ) → Lên đường → Màn chương (tải lại).
+// Luồng: Kết quả → Chương sau (tải lại trang) → Nghỉ chân (G.rest, cảnh 3D của lần nghỉ — 59-nghi, tuần 11) → Lên đường → Màn chương (tải lại).
 // Mọi thay đổi đi qua hàm logic của Save (39-save) và lưu chương ngay, nên đóng game giữa chừng vẫn Tiếp tục đúng chỗ. G.rest = { id, view, page, ... }.
 function restEnter() {
   const r = Save.restOf(G.campaign, DATA); if (!r) return false;

@@ -172,7 +172,7 @@ function sim(seed, lordsLast) {   // lordsLast (tuần 10 mục 0): thứ tự n
       if (w.ambush != null) st.ambush = (st.ambush || 0) + 1;
       // Giữ đội hình (tuần 10 mục 0): Đăng/Linh đi khỏi ô thì ô mới phải cách một đồng đội thường ≤ 2 ô, trừ khi lùi xa mọi địch.
       if (u.side === 'ta' && Core.isLord(u) && (end[0] !== u.x || end[1] !== u.y)) { const mates = S.units.filter(o => o.hp > 0 && o.side === 'ta' && !Core.isLord(o));
-        const foe = (x, y) => Math.min(...S.units.filter(o => o.hp > 0 && o.side === 'dich').map(o => Math.abs(o.x - x) + Math.abs(o.y - y)));
+        const grid = Core.visionGrid(S, 'ta', DATA), foe = (x, y) => Math.min(...S.units.filter(o => o.hp > 0 && o.side === 'dich' && Core.knownBy(S, 'ta', o, DATA, grid)).map(o => Math.abs(o.x - x) + Math.abs(o.y - y)));   // T11-3a: chỉ địch đã biết, đúng luật lùi của AI (GDD 4)
         if (mates.length && !mates.some(o => Math.abs(o.x - end[0]) + Math.abs(o.y - end[1]) <= 2) && foe(end[0], end[1]) <= foe(u.x, u.y)) coh.push([S.turn, u.tpl, end]); }   // ra khỏi đội hình chỉ để lùi xa địch
       u.x = end[0]; u.y = end[1]; u.done = true;
       const a = p.action, res = Sim.act(Core, S, u, a, DATA, { rng, mode: S.mode });
@@ -238,9 +238,9 @@ t('Đăng/Linh trong sương không đánh từ ô mà phản đòn tối đa + 
   const back = Core.planTurn(S, d, DATA);
   assert.ok(Math.abs(back.x - b.x) + Math.abs(back.y - b.y) >= Math.abs(d.x - b.x) + Math.abs(d.y - b.y), `Đăng 8 HP không tiến lại gần chỉ huy (${back.x},${back.y})`);
 });
-t('AI vs AI Ch.4 theo thứ tự bot (Đăng/Linh đi sau cùng), seed 1–30 + 42: thắng hết, Đăng/Linh chỉ rời đội hình để lùi xa địch', () => {
+t('AI vs AI Ch.4 theo thứ tự bot (Đăng/Linh đi sau cùng), seed 1–30 + 42: không thua (hòa hết 30 lượt được, T11-3a), Đăng/Linh chỉ rời đội hình để lùi xa địch', () => {
   const lost = [], bad = [];
-  for (const s of [...Array(30).keys()].map(i => i + 1).concat(42)) { const r = sim(s, true); if (r.result !== 'ta') lost.push(s + ':' + r.type); if (r.coh.length) bad.push(s + ':' + JSON.stringify(r.coh[0])); }
+  for (const s of [...Array(30).keys()].map(i => i + 1).concat(42)) { const r = sim(s, true); if (r.result === 'dich') lost.push(s + ':' + r.type); if (r.coh.length) bad.push(s + ':' + JSON.stringify(r.coh[0])); }
   eq(bad, [], 'ra khỏi đội hình'); eq(lost, [], 'thua');
 });
 

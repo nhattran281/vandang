@@ -147,6 +147,7 @@ t('AI phe ta đuổi đạo tặc: cùng đánh được thì ưu tiên đạo t
   const { S } = ch7(); only(S, ['dang', 'tran', 'linh']); const tr = byTpl(S, 'tran'); tr.ai = { type: 'toi_dich' }; at(byTpl(S, 'dang'), 5, 14);
   const g = Core.makeUnit('nga_quy', DATA, 'dich', 3, 12, 90), th = Core.makeUnit('vien_tac', DATA, 'dich', 5, 12, 91); S.units.push(g, th);
   at(tr, 4, 12); th.loot = ['an_den'];
+  th.hp = 12;   // T11-3a: Trấn Sức 10 → 6 chỉ gây 12 sát thương lên đạo tặc → để 12 HP cho cùng tình huống "hạ được" như trước
   const p = Core.planTurn(S, tr, DATA); eq(p.action && p.action.target, 91, 'đánh đạo tặc mang đồ');
   // đuổi: đạo tặc ngoài tầm đánh nhưng trong 2 × Di chuyển
   S.units = S.units.filter(u => u !== g); at(th, 4, 2); th.loot = []; at(tr, 3, 11);

@@ -303,7 +303,7 @@
       ],
       "tale": {"lines": [{"who": "cuoi"}, {"who": "linh"}, {"who": "cuoi"}]},
       "lore": ["trung_thu", "den_ong_sao"],
-      "shop": "cho_chua_lang"
+      "shop": "lang_trung_thu"
     }
   ]
 }

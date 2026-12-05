@@ -88,6 +88,23 @@
         "kinh_tru_ta",
         "ong_thoi"
       ]
+    },
+    "lang_trung_thu": {
+      "_doc": "Làng chài trước Ch.8 (nghỉ chân sau Ch.7, tuần 11 mục 3b): thuốc men + vũ khí đội dùng được ở trận cuối hai hiệp (không đổi đồ giữa hiệp). Tiền Ch.5–7 (~1 350 quan) đủ thuốc + 1–2 vũ khí (Kiếm bạc chỉ Trấn dùng được, Đao sắc thủ cho nhánh Trấn Đăng), không mua hết (~2 180 quan).",
+      "items": [
+        "thuoc",
+        "nuoc_gung",
+        "duoc",
+        "kiem_thep",
+        "giao_nem",
+        "dao_sat_thu",
+        "kiem_bac",
+        "no_tay",
+        "lua_den",
+        "giot_set",
+        "da_phep",
+        "kinh_tru_ta"
+      ]
     }
   },
   "_drops": "Rơi đồ (tuần 9 mục 3): quân không phải phe ta mang vật phẩm (roster { tpl, items } hoặc mẫu items) — AI có thể tự dùng; bị quân ta hạ thì vật phẩm còn lại rơi cho người hạ (vào túi nếu còn chỗ, đầy thì u.loot → kho đồ cuối chương). Icon rương xanh trên đầu + bảng thông tin."

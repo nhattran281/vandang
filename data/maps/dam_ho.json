@@ -71,14 +71,20 @@
    "su_khong"
   ],
   "E": [
-   "vien_phap",
+   {
+    "tpl": "vien_phap",
+    "lv": 4
+   },
    {
     "tpl": "ho_tinh",
     "items": [
      "nuoc_gung"
     ]
    },
-   "vien_phap",
+   {
+    "tpl": "vien_phap",
+    "lv": 4
+   },
    {
     "tpl": "vien_kiem",
     "ai": {
@@ -88,6 +94,7 @@
    },
    {
     "tpl": "vien_cung",
+    "lv": 4,
     "ai": {
      "type": "giu_vi_tri",
      "radius": 1

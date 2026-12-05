@@ -274,7 +274,7 @@
       "weapons": ["mi_ho"],
       "ranks": { "am_khi": "E" },
       "class": "yeu_ho",
-      "base": { "hp": 6, "mag": 2, "skl": 1, "spd": 1, "res": 2 },
+      "base": { "hp": 6, "mag": 0, "skl": 1, "spd": 1, "res": 2 },
       "traits": [{ "type": "gay_trang_thai", "status": "me_hoac", "turns": 1, "chance": 50 }],
       "look": { "rig": "wolf", "form": "ho", "scale": 1.4 }
     },
@@ -348,7 +348,7 @@
       "weapons": ["kiem_sat", "lua_den"],
       "ranks": { "kiem": "A", "lua_den": "C" },
       "class": "dang_su",
-      "base": { "hp": 10, "str": 4, "mag": 4, "skl": 5, "spd": 4, "lck": 3, "def": 4, "res": 4 },
+      "base": { "hp": 10, "str": 4, "mag": 4, "skl": 5, "spd": 2, "lck": 3, "def": 4, "res": 4 },
       "look": { "rig": "foot", "tint": [0.12, 0.1, 0.14], "tint2": [0.08, 0.07, 0.09], "coat": "giap_bua", "hat": "non_chop", "back": "den_long", "weapon": "sword" }
     },
     "ngu_tinh": {"_doc": "Ngư tinh (tuần 10 mục 3b, GDD 8 — boss cuối, Ch.8 hiệp 2): cá tinh khổng lồ dưới biển làng chài, chỉ đi nước (biển, lạch, ô triều ngập). Còn sống thì dâng triều cường. Hình: cá thành tinh nổi nửa người (55-hinh-yeu, form ngu, 3b-2). Số tạm, chỉnh tuần 11.", "unique": true, "boss": true, "tags": ["Yeu", "Thuy"], "moveType": "thuy", "lv": 16, "ai": {"type": "lao_vao"}, "weapons": ["song_du"], "ranks": {"am_khi": "E"}, "class": "yeu_ngu", "base": {}, "traits": [{"type": "trieu_cuong", "every": 3, "add": 1, "max": 3}], "look": {"rig": "toad", "form": "ngu", "scale": 1.6}},

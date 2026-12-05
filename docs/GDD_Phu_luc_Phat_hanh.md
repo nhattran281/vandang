@@ -1,6 +1,6 @@
 # VÂN ĐĂNG — Phụ lục GDD: Thị trường, phát hành & thư viện ngoài
 
-> Phiên bản 1.4 · 04/12/2026 · Bổ sung cho `GDD_Van_Dang.md` (mục 1, 1.1, 7, 10, 12.1, 13). Khi hai tài liệu khác nhau ở các chủ đề dưới đây, phụ lục này là bản mới hơn.
+> Phiên bản 1.5 · 05/12/2026 · Bổ sung cho `GDD_Van_Dang.md` (mục 1, 1.1, 7, 10, 12.1, 13). Khi hai tài liệu khác nhau ở các chủ đề dưới đây, phụ lục này là bản mới hơn.
 
 ---
 
@@ -84,8 +84,8 @@
 | Thư viện / tài nguyên | Dùng cho | Giấy phép | Khi nào |
 |---|---|---|---|
 | **ZzFX** (`KilledByAPixel/ZzFX`) | Hiệu ứng âm thanh sinh bằng code (< 1 KB), bổ sung cho `80-audio`; thiết kế bằng trang ZzFX Sound Designer | MIT | Tuần 6 |
-| **ZzFXM** (`keithclark/ZzFXM`) | **Nhạc nền mặc định** (rất nhẹ, hợp game một file) | MIT | Tuần 11 |
-| **Tone.js** (`Tonejs/Tone.js`) | Chỉ dùng nếu ZzFXM không đủ (ngũ cung, luyến kiểu đàn bầu) | MIT | Tuần 11, nếu cần |
+| ~~**ZzFXM** (`keithclark/ZzFXM`)~~ | ~~Nhạc nền mặc định~~ — **không dùng** (05/12): nhạc tự viết bằng WebAudio trong `80-audio` (nhẹ hơn, có luyến / rung, không dựng sẵn buffer; GDD 1.1) | MIT | — |
+| ~~**Tone.js** (`Tonejs/Tone.js`)~~ | **Không cần** (05/12): WebAudio tự viết đã có ngũ cung, luyến kiểu đàn bầu | MIT | — |
 | **inkjs** (`y-lohse/inkjs`) + trình soạn **Inky** | Hội thoại **rẽ nhánh** (NPC, Support). Thoại tuyến tính vẫn giữ `chapters.json` | MIT | Tuần 9–10, khi có NPC thật |
 | **Font OFL có tiếng Việt** (vd Be Vietnam) | Chữ dài (hội thoại, menu) nếu font pixel thiếu dấu | SIL OFL 1.1 | Kiểm tra ngay, thay ở tuần 6 |
 | **KayKit** (Kay Lousberg) | Thân + chuyển động nhân vật low-poly; phụ kiện Việt (nón, đèn lồng, áo) vẫn dựng bằng code | CC0 | **Thử đầu tuần 7** với 1 nhân vật |

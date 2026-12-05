@@ -1,5 +1,6 @@
 // Kiểm thử AI chấm điểm (GDD 4) không cần trình duyệt: node tools/test_ai.js
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
+const Sim = require('./sim_lib');
 const ROOT = path.dirname(__dirname);
 const src = f => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8');
 const Core = vm.runInNewContext(['34-core.js', '35-status.js', '35-suong.js', '35-thap.js', '35-thap.js', '36-combat.js', '37-skills.js', '37-items.js', '38-ai.js', '39-level.js'].map(src).join('\n') + '\nCore', {});
@@ -248,7 +249,7 @@ function aiVsAi(seed, mapId = 'thu') {
   const S = Core.loadMap(DATA.maps[mapId], DATA), rng = Core.rng(seed), log = [], seen = {};
   let result = 'hoa';
   outer: for (let turn = 1; turn <= 40; turn++) for (const side of ['ta', 'dich', 'npc']) {
-    for (const u of S.units.filter(o => o.side === side)) {
+    for (const u of Sim.phaseQueue(Core, S, side)) {
       if (u.hp <= 0) continue;
       const p = Core.planTurn(S, u, DATA);
       assert.ok(Core.canStopAt(Core.reachable(S, u, DATA), p.x, p.y), `seed ${seed}: ô đứng lỗi`);
@@ -256,7 +257,7 @@ function aiVsAi(seed, mapId = 'thu') {
       if (u.ai.type === 'dung_yen') assert.ok(p.x === u.home[0] && p.y === u.home[1], `seed ${seed}: boss rời ô`);
       if (u.ai.type === 'giu_vi_tri') assert.ok(Math.abs(p.x - u.home[0]) + Math.abs(p.y - u.home[1]) <= 2, `seed ${seed}: giữ vị trí rời bán kính`);
       u.x = p.x; u.y = p.y;
-      const a = p.action, r = a ? Core.aiAct(S, u, a, DATA, { rng }) : null;
+      const a = p.action, r = Sim.act(Core, S, u, a, DATA, { rng });
       if (a) { assert.ok(r.ok, `seed ${seed}: ${a.type} lỗi: ${r.error}`); const k = a.type === 'skill' && r.effects.some(e => e.type === 'heal') ? 'heal' : a.type; seen[k] = (seen[k] || 0) + 1; }
       const res = r && r.combat;
       if (a && a.type === 'attack') assert.ok(res.strikes.length, `seed ${seed}: đánh không ra đòn`);

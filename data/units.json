@@ -52,7 +52,7 @@
       "weapons": ["kiem_thep"],
       "ranks": { "kiem": "A" },
       "class": "cam_ve",
-      "base": { "hp": 8, "str": 4, "skl": 6, "spd": 5, "lck": 4, "def": 2, "res": 3, "con": 1 },
+      "base": { "hp": 8, "str": 0, "skl": 6, "spd": 5, "lck": 4, "def": 0, "res": 3, "con": 1 },
       "growth": { "hp": -60, "str": -40, "skl": -25, "spd": -15, "lck": -10, "def": -40, "res": -5 },
       "look": { "rig": "foot", "tint": [0.5, 0.3, 0.22], "tint2": [0.26, 0.2, 0.18], "scale": 1.12, "coat": "giap_nang", "hat": "mu_tru", "beard": true, "weapon": "sword", "shield": "shieldR" }
     },
@@ -172,7 +172,7 @@
       "weapons": ["nanh_hum"],
       "ranks": { "vuot": "E" },
       "class": "yeu_thu",
-      "base": { "hp": 6, "str": 2, "skl": 1, "spd": 1, "lck": 2, "def": 2, "res": 1 },
+      "base": { "hp": 3, "str": 2, "skl": 1, "spd": 0, "lck": 2, "def": 2, "res": 1 },
       "look": { "rig": "wolf", "form": "hum", "scale": 1.55 }
     },
     "ma_de": {

@@ -83,9 +83,10 @@
      "radius": 1
     }
    },
-   "vien_cung",
+   { "tpl": "vien_cung", "lv": 6 },
    {
     "tpl": "vien_cung",
+    "lv": 6,
     "items": ["nuoc_gung"]
    },
    {
@@ -96,9 +97,9 @@
      "radius": 1
     }
    },
-   "ma_da",
-   "ma_da",
-   "ma_da"
+   { "tpl": "ma_da", "lv": 4 },
+   { "tpl": "ma_da", "lv": 4 },
+   { "tpl": "ma_da", "lv": 4 }
   ]
  }
 }

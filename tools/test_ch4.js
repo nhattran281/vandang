@@ -5,6 +5,7 @@
 // Giới hạn cứng: mỗi trận ≤ 30 lượt (hòa); cả file tự dừng sau 280 s.
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 setTimeout(() => { console.error('test_ch4: quá 280 s, dừng'); process.exit(2); }, 280000).unref();
+const Sim = require('./sim_lib');
 const ROOT = path.dirname(__dirname);
 const src = f => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8');
 const { Core, Play, Save, I18N } = vm.runInNewContext(['05-i18n.js', '34-core.js', '35-status.js', '35-suong.js', '35-thap.js', '35-thap.js', '36-combat.js', '36-play.js', '37-skills.js', '37-items.js', '38-ai.js', '39-level.js', '39-save.js'].map(src).join('\n') + '\n({ Core, Play, Save, I18N })', {});
@@ -167,21 +168,14 @@ function sim(seed, lordsLast) {   // lordsLast (tuần 10 mục 0): thứ tự n
     S.phase = side; for (const u of S.units) if (u.side === side) u.done = false;
     Core.envPhaseStart(S, side, DATA); Core.statusPhaseStart(S, side); Core.fogExplore(S, DATA);
     if ((out = Core.outcome(S))) break loop;
-    const queue = S.units.filter(o => o.side === side);
-    if (lordsLast && side === 'ta') queue.sort((a, b) => (Core.isLord(a) - Core.isLord(b)) || a.uid - b.uid);
-    while (queue.length) {
-      const u = queue.shift();
-      if (u.hp <= 0 || u.done || u.side !== side) continue;
-      const p = Core.planTurn(S, u, DATA);
-      if (p.wake) u.awake = true;
-      // Sương (như Play): đi đụng quân chưa thấy thì dừng ô trống trước đó và bỏ hành động.
-      const w = Core.walkPath(S, u, p.path), end = w.path[w.path.length - 1]; if (w.ambush != null) { p.action = null; st.ambush = (st.ambush || 0) + 1; }
+    for (const { u, p, w, end, queue } of Sim.plannedMoves(Core, S, side, DATA, lordsLast)) {
+      if (w.ambush != null) st.ambush = (st.ambush || 0) + 1;
       // Giữ đội hình (tuần 10 mục 0): Đăng/Linh đi khỏi ô thì ô mới phải cách một đồng đội thường ≤ 2 ô, trừ khi lùi xa mọi địch.
       if (u.side === 'ta' && Core.isLord(u) && (end[0] !== u.x || end[1] !== u.y)) { const mates = S.units.filter(o => o.hp > 0 && o.side === 'ta' && !Core.isLord(o));
         const foe = (x, y) => Math.min(...S.units.filter(o => o.hp > 0 && o.side === 'dich').map(o => Math.abs(o.x - x) + Math.abs(o.y - y)));
         if (mates.length && !mates.some(o => Math.abs(o.x - end[0]) + Math.abs(o.y - end[1]) <= 2) && foe(end[0], end[1]) <= foe(u.x, u.y)) coh.push([S.turn, u.tpl, end]); }   // ra khỏi đội hình chỉ để lùi xa địch
       u.x = end[0]; u.y = end[1]; u.done = true;
-      const a = p.action, res = a ? Core.aiAct(S, u, a, DATA, { rng, mode: S.mode }) : null;
+      const a = p.action, res = Sim.act(Core, S, u, a, DATA, { rng, mode: S.mode });
       if (a) assert.ok(res.ok, `seed ${seed}: ${a.type} lỗi ${res.error}`);
       if (a && a.type === 'talk') { st.recruit++; const g = S.units.find(o => o.uid === res.unit); if (!g.done) queue.unshift(g); }
       if (a && a.type === 'open') st.open[u.side]++;

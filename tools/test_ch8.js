@@ -8,6 +8,7 @@
 // Giới hạn cứng: mỗi trận ≤ 40 lượt; cả file tự dừng sau 330 s.
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 setTimeout(() => { console.error('test_ch8: quá 330 s, dừng'); process.exit(2); }, 330000).unref();
+const Sim = require('./sim_lib');
 const ROOT = path.dirname(__dirname);
 const src = f => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8');
 const { Core, Play, Save, I18N, Txt } = vm.runInNewContext(['05-i18n.js', '34-core.js', '35-moc.js', '35-status.js', '35-suong.js', '35-thap.js', '35-trieu.js', '36-combat.js', '36-play.js', '37-skills.js', '37-items.js', '38-ai.js', '39-level.js', '39-save.js'].map(src).join('\n') + '\n({ Core, Play, Save, I18N, Txt })', {});
@@ -324,15 +325,9 @@ function sim(seed, record) {
     fresh = true;
     let ended = (out = Core.outcome(S));
     if (!ended) {
-      const queue = S.units.filter(o => o.side === side);
-      while (queue.length) {
-        const u = queue.shift();
-        if (u.hp <= 0 || u.done || u.side !== side) continue;
-        const p = Core.planTurn(S, u, DATA);
-        if (p.wake) u.awake = true;
-        const w = Core.walkPath(S, u, p.path), end = w.path[w.path.length - 1]; if (w.ambush != null) p.action = null;
+      for (const { u, p, end, queue } of Sim.plannedMoves(Core, S, side, DATA)) {
         u.x = end[0]; u.y = end[1]; u.done = true;
-        const a = p.action, res = a ? Core.aiAct(S, u, a, DATA, { rng, mode: S.mode }) : null;
+        const a = p.action, res = Sim.act(Core, S, u, a, DATA, { rng, mode: S.mode });
         if (a) assert.ok(res.ok, `seed ${seed}: ${a.type} lỗi ${res.error}`);
         if (a && a.type === 'skill') s.skill[a.skill] = (s.skill[a.skill] || 0) + 1;
         const again = res && (res.effects || []).find(e => e.type === 'refresh' && e.applied);

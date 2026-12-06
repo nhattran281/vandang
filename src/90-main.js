@@ -128,7 +128,7 @@ function pickTile(cssX, cssY) {
   const S = G.map; _ndc.set(cssX / R.cssW * 2 - 1, -(cssY / R.cssH) * 2 + 1); _ray.setFromCamera(_ndc, R.cam);
   // Thử các mặt ô từ cao xuống thấp: mặt đầu tiên tia cắt đúng ô có mặt ở độ cao đó là ô gần camera nhất.
   // (Trước tuần 6 mục 3: bắt đầu từ mặt 0 rồi trả null khi ra ngoài mép map → ô cao sát mép, vd hang Hùm tinh (4,0) ở Ch.3, không chạm được.)
-  const lv = S._pickLv || (S._pickLv = [...new Set(Array.from({ length: S.w * S.h }, (_, i) => standY(S, i % S.w, (i / S.w) | 0)))].sort((a, b) => b - a));
+  const lv = pickLevels(S);   // tính lại mỗi lần chạm: cao độ ô đổi theo triều / đất nâng (tuần 12: bản đệm làm ô ngập không chạm được)
   for (const y of lv) {
     _pl.constant = -y; if (!_ray.ray.intersectPlane(_pl, _hit)) continue;
     const p = worldTile(S, _hit.x, _hit.z);

@@ -2179,6 +2179,10 @@ function standY(S, x, y) {
   }
 }
 
+// Các cao độ mặt ô hiện có, cao → thấp (pickTile thử từng mức). KHÔNG đệm: standY đổi theo trạng thái trận
+// (thủy triều làm ô ngập hạ 0,05; Nâng Đất, vách…) — bản đệm một lần của tuần 6 làm ô ngập không chạm được (bot Ch.8 kẹt, tuần 12).
+function pickLevels(S) { return [...new Set(S.tiles.map(t => standY(S, t.x, t.y)))].sort((a, b) => b - a); }
+
 // Góc ngẩng camera nhỏ nhất (radian, từ e0 tới tối đa eMax) để MỌI ô chạm được ở hướng nhìn yaw (tuần 7 mục 4):
 // mô phỏng đúng pickTile (90-main) — tia song song (camera trực giao) cắt mặt ô từ cao xuống thấp, mặt đầu tiên rơi đúng ô có cao độ đó là ô được chạm.
 // Ô thấp nằm sau sườn cao (vd Ch.3 cột 8 sau sườn 2 bậc cột 9 ở màn ngang) bị che thì nghiêng camera thêm từng 0,5°.
@@ -12338,7 +12342,7 @@ function pickTile(cssX, cssY) {
   const S = G.map; _ndc.set(cssX / R.cssW * 2 - 1, -(cssY / R.cssH) * 2 + 1); _ray.setFromCamera(_ndc, R.cam);
   // Thử các mặt ô từ cao xuống thấp: mặt đầu tiên tia cắt đúng ô có mặt ở độ cao đó là ô gần camera nhất.
   // (Trước tuần 6 mục 3: bắt đầu từ mặt 0 rồi trả null khi ra ngoài mép map → ô cao sát mép, vd hang Hùm tinh (4,0) ở Ch.3, không chạm được.)
-  const lv = S._pickLv || (S._pickLv = [...new Set(Array.from({ length: S.w * S.h }, (_, i) => standY(S, i % S.w, (i / S.w) | 0)))].sort((a, b) => b - a));
+  const lv = pickLevels(S);   // tính lại mỗi lần chạm: cao độ ô đổi theo triều / đất nâng (tuần 12: bản đệm làm ô ngập không chạm được)
   for (const y of lv) {
     _pl.constant = -y; if (!_ray.ray.intersectPlane(_pl, _hit)) continue;
     const p = worldTile(S, _hit.x, _hit.z);

@@ -26,6 +26,10 @@ function standY(S, x, y) {
   }
 }
 
+// Các cao độ mặt ô hiện có, cao → thấp (pickTile thử từng mức). KHÔNG đệm: standY đổi theo trạng thái trận
+// (thủy triều làm ô ngập hạ 0,05; Nâng Đất, vách…) — bản đệm một lần của tuần 6 làm ô ngập không chạm được (bot Ch.8 kẹt, tuần 12).
+function pickLevels(S) { return [...new Set(S.tiles.map(t => standY(S, t.x, t.y)))].sort((a, b) => b - a); }
+
 // Góc ngẩng camera nhỏ nhất (radian, từ e0 tới tối đa eMax) để MỌI ô chạm được ở hướng nhìn yaw (tuần 7 mục 4):
 // mô phỏng đúng pickTile (90-main) — tia song song (camera trực giao) cắt mặt ô từ cao xuống thấp, mặt đầu tiên rơi đúng ô có cao độ đó là ô được chạm.
 // Ô thấp nằm sau sườn cao (vd Ch.3 cột 8 sau sườn 2 bậc cột 9 ở màn ngang) bị che thì nghiêng camera thêm từng 0,5°.

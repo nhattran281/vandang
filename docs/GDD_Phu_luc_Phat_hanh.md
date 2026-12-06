@@ -99,6 +99,8 @@
 
 ---
 
+**PixelFX (tham khảo hiệu ứng).** [Gallery PixelFX](https://patch-gg.github.io/pixelfx/) dùng để xem nhịp chuyển động và thử bảng màu. Ưu tiên tham khảo sét lan cho Sét Ướt, làm rõ mục tiêu đầu tiên và thứ tự lan, rồi tham khảo khiên cho Hộ để phân biệt lúc xuất hiện, hấp thụ đòn và vỡ. Mẫu thử triển khai bằng hệ hiệu ứng 3D hiện có của Vân Đăng. Phạm vi tham khảo là chuyển động và màu sắc.
+
 ## G. Lộ trình mốc 3 (sau bản 1.0)
 
 | Tuần | Việc |

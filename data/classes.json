@@ -105,7 +105,7 @@
     },
     "yeu_ngu": {
       "_fe": "Boss cuối (Yêu, Thủy) — Ngư tinh, phép sóng nước tầm 1–2, dâng triều cường (tuần 10 mục 3b)", "weaponTypes": ["am_khi"],
-      "base":   { "hp": 42, "str": 4, "mag": 9, "skl": 5, "spd": 5, "lck": 5, "def": 7, "res": 9, "con": 14, "mov": 5 },
+      "base":   { "hp": 42, "str": 4, "mag": 6, "skl": 5, "spd": 5, "lck": 5, "def": 6, "res": 6, "con": 14, "mov": 5 },
       "growth": { "hp": 90, "str": 15, "mag": 45, "skl": 35, "spd": 30, "lck": 20, "def": 35, "res": 40, "con": 0, "mov": 0 }
     },
     "yeu_luong": {

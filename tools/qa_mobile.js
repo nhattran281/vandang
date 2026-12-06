@@ -124,17 +124,28 @@ const INIT = `(() => { const d = Object.getOwnPropertyDescriptor(CanvasRendering
   window.__fonts = []; Object.defineProperty(CanvasRenderingContext2D.prototype, 'font', { get() { return d.get.call(this); },
     set(v) { if (this.canvas && this.canvas.id === 'hud') { const m = /(\\d+(?:\\.\\d+)?)px/.exec(v); if (m) window.__fonts.push(+m[1] / (window.devicePixelRatio || 1)); } d.set.call(this, v); } }); })()`;
 
+const CHECK_SQUEEZE = process.env.QA_SQUEEZE === '1';
+// QA_ONLY=tiles chạy riêng phần chạm ô khi chia nhóm để giữ timeout.
+const TILES_ONLY = process.env.QA_ONLY === 'tiles';
 const MEASURE = `(() => { const V = __vd, R = V.R, HUD = V.HUD, k = R.cssW / R.dw;
   window.__fonts = []; window.__panels = []; const p0 = HUD.panel; HUD.panel = function (c, x, y, w, h) { if (c === HUD.ctx) window.__panels.push([x * k, y * k, w * k, h * k]); return p0.apply(this, arguments); };
-  V.applyCamera ? 0 : 0; HUD.draw(); HUD.panel = p0;
+  const ctx = HUD.ctx, fill = ctx.fillText, squeeze = new Map();
+  if (${CHECK_SQUEEZE}) ctx.fillText = function (text, x, y, maxWidth) {
+    if (maxWidth > 0) {
+      const natural = this.measureText(text).width;
+      if (natural > maxWidth + .5) squeeze.set(text, Math.min(squeeze.get(text) || 1, maxWidth / natural));
+    }
+    return fill.apply(this, arguments);
+  };
+  try { HUD.draw(); } finally { HUD.panel = p0; if (${CHECK_SQUEEZE}) ctx.fillText = fill; }
   const safe = R.safe.map(v => v * k);   // [trái, trên, phải, dưới]
   return { W: R.cssW, H: R.cssH, safe, btns: HUD.btns.filter(b => b.act !== 'lencap').map(b => ({ act: b.act, x: b.x * k, y: b.y * k, w: b.w * k, h: b.h * k })),
-    panels: window.__panels, fonts: window.__fonts.slice(), tile: (x, y) => 0 }; })()`;
+    panels: window.__panels, fonts: window.__fonts.slice(), squeeze: [...squeeze] }; })()`;
 
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const report = [], errors = [];
-  for (const V of VIEWS) {
+  for (const V of TILES_ONLY ? [] : VIEWS) {
     for (const st of Object.keys(SETUP).filter(k => !process.env.QA_ONLY || new RegExp(process.env.QA_ONLY).test(k))) {   // QA_ONLY=^nghi: chỉ chạy vài trạng thái
       const ctx = await browser.newContext({ viewport: { width: V.w, height: V.h }, deviceScaleFactor: V.dpr, isMobile: true, hasTouch: true });
       const page = await ctx.newPage(); await ctx.addInitScript(INIT);
@@ -163,6 +174,8 @@ const MEASURE = `(() => { const V = __vd, R = V.R, HUD = V.HUD, k = R.cssW / R.d
         if (Math.max(gx, gy) < MIN_GAP - .5) bad.push(`nút ${a.act} / ${b.act} sát nhau (${Math.max(gx, gy).toFixed(1)} px)`);
       }
       const fmin = Math.min(...m.fonts); if (m.fonts.length && fmin < MIN_FONT - .05) bad.push(`chữ nhỏ nhất ${fmin.toFixed(1)} px < ${MIN_FONT}`);
+      const squeezeMin = Math.min(1, ...m.squeeze.map(([, ratio]) => ratio));
+      if (squeezeMin < .85) bad.push(`ép ngang ${(squeezeMin * 100).toFixed(1)}% < 85%`);
       const portrait = m.H > m.W;
       if (portrait && ['menu', 'dubao', 'chon', 'noichuyen', 'thap', 'dubaovp', 'chatre6', 'giaicuu7', 'nghi', 'nghicho', 'nghilang', 'nghi6'].includes(st)) for (const b of m.btns.filter(b => !['luutam', 'tua', 'caidat'].includes(b.act)))   // Hết lượt cũng ở vùng ngón cái (GDD 1.1)
         if (b.y < m.H * 2 / 3) bad.push(`nút ${b.act} không ở 1/3 dưới (y=${b.y.toFixed(0)})`);
@@ -170,12 +183,13 @@ const MEASURE = `(() => { const V = __vd, R = V.R, HUD = V.HUD, k = R.cssW / R.d
          (const [fx, fy] of m.focus) for (const p of m.panels)
         if (fx >= p[0] && fx <= p[0] + p[2] && fy >= p[1] - 8 && fy <= p[1] + p[3]) bad.push(`bảng che ô (${fx},${fy}) bảng [${p.map(v => v.toFixed(0))}]`);
       if (st !== 'kynang' && st !== 'kynang5' && st !== 'kynang6' && st !== 'vatpham') for (const [fx, fy] of m.focus) for (const b of m.btns) if (fx >= b.x && fx <= b.x + b.w && fy >= b.y - 8 && fy <= b.y + b.h) bad.push(`nút ${b.act} che ô (${fx},${fy})`);
-      report.push({ view: V.id, state: st, fontMin: +fmin.toFixed(1), btns: m.btns.length, bad });
+      report.push({ view: V.id, state: st, fontMin: +fmin.toFixed(1), btns: m.btns.length, bad,
+        ...(CHECK_SQUEEZE ? { squeezeMin, squeeze: m.squeeze } : {}) });
       console.log(`${bad.length ? 'FAIL' : 'ok  '} ${V.id}/${st}  chữ≥${fmin.toFixed(1)}px  nút ${m.btns.length}${bad.length ? '\n       - ' + [...new Set(bad)].join('\n       - ') : ''}`);
     }
   }
   // Mọi ô của Ch.1–8 chạm trúng được (pickTile từ toạ độ màn hình của chính ô đó), màn dọc và ngang — ô cao sát mép cũng vậy.
-  for (const V of VIEWS.slice(0, process.env.QA_ONLY ? 0 : 2)) for (const ch of ['ch1', 'ch2', 'ch3', 'ch4', 'ch5', 'ch6', 'ch7', 'ch8']) {
+  for (const V of VIEWS.slice(0, process.env.QA_ONLY && !TILES_ONLY ? 0 : 2)) for (const ch of ['ch1', 'ch2', 'ch3', 'ch4', 'ch5', 'ch6', 'ch7', 'ch8']) {
     const ctx = await browser.newContext({ viewport: { width: V.w, height: V.h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }), page = await ctx.newPage();
     await page.goto('file://' + ROOT + '/index.html#ch=' + ch + '&skip=1&seed=3'); await page.waitForFunction(() => window.__vd && window.__vd.G.play); await page.waitForTimeout(1500);
     const bad = await page.evaluate(() => { const V = window.__vd, S = V.G.map, out = []; for (let y = 0; y < S.h; y++) for (let x = 0; x < S.w; x++) { const [sx, sy] = V.screenOfTile(x, y);
@@ -188,6 +202,10 @@ const MEASURE = `(() => { const V = __vd, R = V.R, HUD = V.HUD, k = R.cssW / R.d
   await browser.close();
   fs.writeFileSync(path.join(OUT, 'qa-mobile.json'), JSON.stringify({ lang: LANG, report, errors }, null, 1));
   if (errors.length) console.log('LỖI CONSOLE:\n  ' + errors.join('\n  '));
+  if (CHECK_SQUEEZE) {
+    console.log('\n| Cảnh | Khung nhìn | Tỷ lệ thấp nhất |\n|---|---|---:|');
+    for (const r of report.filter(r => r.squeezeMin != null)) console.log(`| ${r.state} | ${r.view} | ${(r.squeezeMin * 100).toFixed(1)}% |`);
+  }
   const nbad = report.filter(r => r.bad.length).length;
   console.log(`${report.length - nbad}/${report.length} trạng thái đạt · lỗi console: ${errors.length}`);
   process.exit(nbad || errors.length ? 1 : 0);

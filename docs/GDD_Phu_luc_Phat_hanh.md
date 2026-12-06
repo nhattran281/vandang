@@ -1,6 +1,6 @@
 # VÂN ĐĂNG — Phụ lục GDD: Thị trường, phát hành & thư viện ngoài
 
-> Phiên bản 1.5 · 05/12/2026 · Bổ sung cho `GDD_Van_Dang.md` (mục 1, 1.1, 7, 10, 12.1, 13). Khi hai tài liệu khác nhau ở các chủ đề dưới đây, phụ lục này là bản mới hơn.
+> Phiên bản 1.7 · 06/12/2026 · Bổ sung cho `GDD_Van_Dang.md` (mục 1, 1.1, 7, 10, 12.1, 13). Khi hai tài liệu khác nhau ở các chủ đề dưới đây, phụ lục này là bản mới hơn.
 
 ---
 
@@ -11,6 +11,7 @@
 - **Không nhắm thị trường Việt Nam ở giai đoạn này:** không làm thủ tục riêng; khi phát hành Android **không bật Việt Nam** trong danh sách quốc gia.
 - Hệ quả cho đa ngôn ngữ: từ Ch.4 trở đi, chữ mới (hội thoại, mô tả) **viết song song vi + en**; bản tiếng Anh phải hoàn chỉnh và chau chuốt ở bản 1.0.
 - Điểm bán quốc tế: **dân gian Việt là nét lạ**. Thêm **chú giải ngắn** (bestiary/glossary) cho mỗi quái vật, lễ hội (rằm tháng Bảy, Trung Thu) — xem được trong game, dùng lại cho mô tả trang game và video ngắn.
+- *(06/12, tuần 11 mục 4)* Chú giải này là **Sổ tay dân gian** (GDD 9.3): đã có **29 thẻ** vi + en; tuần 12 thêm **Kỷ vật** (hạ quái lần đầu mở thẻ ngay trong trận), **thẻ có hình** và chữ thẻ dài.
 
 ---
 
@@ -37,6 +38,8 @@
 - Quảng cáo thưởng: **người chơi tự chọn xem, chọn riêng từng lần**, không tự bật.
 - Quảng cáo giữa màn: **giữa các chương** (sau màn kết quả). **Không bao giờ giữa trận.**
 - Không mời xem quá dồn dập.
+- *(05/12)* **Bảo vệ trải nghiệm đầu game:** **không hiện nút quảng cáo nào trước khi thắng xong Ch.1**. Nút thưởng đầu tiên người chơi gặp nên là "Chơi lại từ đầu lượt" khi thua lần đầu (đúng lúc nó là cứu cánh, không phải phiền nhiễu).
+- *(05/12)* **Không cố ý gây mệt mỏi vì quảng cáo** để ép mua gói bỏ quảng cáo; số điểm đặt quảng cáo thưởng giữ ít (mục C.3).
 
 ### C.3 Phần thưởng (bản đầu, chỉnh khi cân bằng tuần 11)
 | Phần thưởng | Khi nào | Ghi chú |
@@ -47,6 +50,8 @@
 | **+1 đuốc hoặc +1 Dầu đèn** | Màn chương (trước trận) | Chỉ một lần mỗi chương. |
 - **Không làm:** hồi sinh quân ở Classic / Vùng Chết · đổi kết quả quay số · bỏ qua chương · bán sức mạnh vĩnh viễn.
 - **Cân bằng tuần 11** phải đảm bảo chơi trọn game **không cần xem quảng cáo**.
+- *(05/12, ý tưởng còn mở, sau bản 1.0)* **Gói bỏ quảng cáo trả một lần trên Android** (Google Play Billing): tắt quảng cáo giữa chương, phần thưởng của quảng cáo thưởng nhận ngay không cần xem. Chỉ làm khi số liệu bản 1.0 tốt (mục E). Cổng web thường không cho bán gói này → không làm cho web.
+- *Nguồn gợi ý (05/12):* bài "Phân nhóm Reward Ads trong Idle Simulation và RPG". Đã đối chiếu: hồi sinh / cứu màn, nhân thưởng cuối màn = đã có; đổi kết quả ngẫu nhiên, buff vĩnh viễn theo số lần xem, năng lượng, gacha, lượt phó bản ngày = **không làm** (trái quy tắc trên hoặc game không có hệ thống đó).
 
 ---
 
@@ -67,6 +72,7 @@
 
 ## E. Đo lường & quyết định đầu tư
 - Coi bản 1.0 là **phép thử thị trường**. Sau 1–2 tháng trên cổng game, xem: tỷ lệ chơi tiếp, thời gian chơi, tỷ lệ quay lại, doanh thu / 1.000 lượt chơi.
+- *(05/12)* **Chỉ tiêu thời lượng:** mỗi chương (mỗi hiệp với chương nhiều hiệp) **≤ ~12 phút** với người chơi trung bình, để vừa một phiên chơi trên điện thoại. Đo ở chat cân bằng tuần 11: số lượt từ mô phỏng T11-1 + số chạm / thời gian từ bot. Chương dài hơn → rút map, bớt quân, hoặc chia hiệp. *(Nguồn gợi ý: bài phân tích Langrisser Mobile — màn 3–10 phút trên di động.)*
 - **60 giây đầu phải cuốn:** Ch.1 vào trận ngay, đánh được sau vài chạm, chưa cần đọc chữ (xem lại phần hướng dẫn Ch.1 ở tuần 6/12).
 - Nếu số liệu tốt: thêm **nội dung chơi lại** (thử thách hằng ngày, map ngẫu nhiên, chế độ khó), video ngắn về quái vật dân gian, mở rộng kênh.
 
@@ -76,6 +82,13 @@
 - **Lợi ích:** tăng thời gian chơi và lý do quay lại; chỗ tự nhiên cho **quảng cáo thưởng** (vd giảm giá ở chợ, mở thêm một món hàng) — vẫn theo quy tắc mục C.2–C.3, không bán sức mạnh vĩnh viễn.
 - **Điều kiện:** **không** chen vào lộ trình 12 tuần; chỉ cân nhắc khi bản 1.0 có số liệu tốt (mục E). Cần thêm tiền tệ trong game (hiện chưa có) → ảnh hưởng cân bằng ở tuần 11 và phần thưởng rương.
 - *Nguồn gợi ý:* devblog của game Luni (bài về cửa hàng, kinh tế, chế tạo đồ); chỉ lấy ý tưởng, không áp hệ AP/SP của họ.
+
+### E.2 Ý tưởng còn mở: kỹ năng "Hộ vệ" của Trấn (ghi 05/12, **chờ chủ dự án quyết**, thay đổi GDD mục 2.6 / 7)
+- **Ý tưởng:** kỹ năng **bị động** của Trấn (Jagen): khi một đồng minh ở ô kề (ưu tiên Linh, Đăng) bị địch đánh, Trấn **nhảy ra đỡ đòn thay** (nhận trận đấu thay, dùng chỉ số của Trấn). Giới hạn đề xuất: 1 lần mỗi lượt địch; không đỡ kỹ năng diện rộng.
+- **Vì sao:** hợp vai "cái nạng" của Trấn; giải vấn đề "địch nhắm Linh" ở Ch.1 mà không phải để Linh đứng sau tường thịt vật lý; cho người mới một lớp an toàn dễ hiểu.
+- **Rủi ro:** Trấn vốn đã quá mạnh ở Ch.1 (hạ 597/600 địch trong mô phỏng) → nếu làm thì phải **giảm vai trò tấn công** của Trấn cùng lúc; bảng dự báo và AI phải tính đòn được đỡ (forecast/fight, tất định theo seed).
+- **Khi nào:** đưa vào chat cân bằng tuần 11 (**Opus**) để quyết có làm hay không, dựa trên số liệu T11-1. Chưa đổi GDD.
+- *Nguồn gợi ý:* cơ chế Guard trong bài phân tích Langrisser Mobile; chỉ lấy ý tưởng, thiết kế gốc.
 
 ---
 
@@ -87,6 +100,7 @@
 | ~~**ZzFXM** (`keithclark/ZzFXM`)~~ | ~~Nhạc nền mặc định~~ — **không dùng** (05/12): nhạc tự viết bằng WebAudio trong `80-audio` (nhẹ hơn, có luyến / rung, không dựng sẵn buffer; GDD 1.1) | MIT | — |
 | ~~**Tone.js** (`Tonejs/Tone.js`)~~ | **Không cần** (05/12): WebAudio tự viết đã có ngũ cung, luyến kiểu đàn bầu | MIT | — |
 | **inkjs** (`y-lohse/inkjs`) + trình soạn **Inky** | Hội thoại **rẽ nhánh** (NPC, Support). Thoại tuyến tính vẫn giữ `chapters.json` | MIT | Tuần 9–10, khi có NPC thật |
+| **Tranh khắc Henri Oger**, *Technique du peuple annamite* (bản in 1908–1911) *(06/12)* | Hình thẻ Sổ tay loại lễ / tục / tích (GDD 9.3); đen trắng ~300 px, ~15–25 KB/tranh, chấp nhận +250–400 KB | Phạm vi công cộng — **chỉ bản quét bản in gốc** (vd Wikimedia Commons ghi rõ public domain), **không** dùng bản in lại EFEO 2009; ghi nguồn từng ảnh ở README | Tuần 12 |
 | **Font OFL có tiếng Việt** (vd Be Vietnam) | Chữ dài (hội thoại, menu) nếu font pixel thiếu dấu | SIL OFL 1.1 | Kiểm tra ngay, thay ở tuần 6 |
 | **KayKit** (Kay Lousberg) | Thân + chuyển động nhân vật low-poly; phụ kiện Việt (nón, đèn lồng, áo) vẫn dựng bằng code | CC0 | **Thử đầu tuần 7** với 1 nhân vật |
 | three.js examples (nước, bầu trời) | Cảnh quan | MIT (kèm three.js) | Tuần 7 |
@@ -94,8 +108,9 @@
 **Điều kiện cụ thể**
 - **Font:** kiểm tra `70-pixelfont` có hiển thị đủ dấu tiếng Việt (ấ, ợ, ữ, Đ…). Thiếu thì dùng font OFL cho chữ dài, giữ font pixel cho số/tiêu đề tiếng Anh. Chỉ dùng font có giấy phép **cho phép nhúng** vào bản build công khai.
 - **KayKit:** chỉ dùng nếu (1) hợp phong cách ánh sáng/hậu kỳ Cinderwatch, (2) file `index.html` tăng **không quá ~2 MB** cho toàn bộ nhân vật người, (3) gắn được phụ kiện Việt. Không đạt → tự dựng hình như mục 7 GDD. Ma/yêu thú vẫn dựng bằng code (bán trong suốt, lướt nổi).
+- *(06/12)* **Ảnh ngoài trong game:** chỉ ảnh **phạm vi công cộng hoặc có giấy phép rõ** cho phép nhúng vào bản build công khai; ghi nguồn + giấy phép từng ảnh. Không chụp lại từ trang web / sách mới in.
 - **Không dùng:** Yarn Spinner / YarnEditor (chủ yếu C#/Unity, bản JS kém ổn định) · các công cụ lore / mẫu GDD (GDD đã là Markdown) · mô hình/asset **cấm phân phối lại** · repo **không có giấy phép**.
-- **Ghi công thêm:** ZzFX, ZzFXM, inkjs, Tone.js (nếu dùng) — MIT; font OFL — kèm file giấy phép; KayKit — CC0 (không bắt buộc, nên ghi cảm ơn).
+- **Ghi công thêm:** ZzFX, ZzFXM, inkjs, Tone.js (nếu dùng) — MIT; font OFL — kèm file giấy phép; KayKit — CC0 (không bắt buộc, nên ghi cảm ơn); tranh Oger — ghi tên sách, năm in, nguồn quét.
 
 ---
 
@@ -112,7 +127,7 @@
 ### G.1 Công cụ tạo ảnh quảng bá bằng AI: `scenario-labs/skills` (ghi 03/12)
 - **Là gì:** bộ Agent Skills (repo MIT) để AI tạo ảnh, sprite, 3D, texture, nhạc, video qua **máy chủ MCP của Scenario** (cần tài khoản Scenario hoặc API key; **tính phí theo lượt tạo, ngoài gói Claude Pro**). Có skill giữ phong cách nhất quán và huấn luyện model riêng.
 - **Dùng cho Vân Đăng:** **chỉ cho tài liệu quảng bá ở tuần 14** — ảnh đại diện trên cổng game, icon + ảnh bìa Google Play, ảnh bìa video ngắn, cảnh cho trailer. Có thể (không bắt buộc) dùng làm moodboard/concept cho map Ch.4–8.
-- **Không dùng cho đồ họa trong game:** nhân vật, cây cối, icon HUD đều sinh bằng code (mục 7, 9.1 GDD); mô hình GLB/sprite lệch phong cách và làm nặng file. Âm thanh vẫn ưu tiên ZzFX/ZzFXM (mục F); Scenario audio chỉ là dự phòng ở tuần 11.
+- **Không dùng cho đồ họa trong game:** nhân vật, cây cối, icon HUD đều sinh bằng code (mục 7, 9.1 GDD); mô hình GLB/sprite lệch phong cách và làm nặng file. Âm thanh vẫn ưu tiên ZzFX/ZzFXM (mục F); Scenario audio chỉ là dự phòng ở tuần 11. *(06/12, chủ dự án chốt lại)* Ảnh AI **vẫn không dùng trong game** (kể cả hình thẻ Sổ tay); ảnh ngoài trong game chỉ lấy loại **phạm vi công cộng / giấy phép rõ** (mục F).
 - **Điều kiện trước khi dùng:**
   1. Đọc **điều khoản của Scenario** về quyền sở hữu và dùng thương mại ảnh/âm thanh tạo ra (giấy phép MIT của repo chỉ áp cho code/skill, không áp cho sản phẩm tạo ra).
   2. Đọc quy định của từng cổng game / Google Play về nội dung tạo bằng AI (khai báo nếu được yêu cầu).
@@ -159,4 +174,3 @@
 - **Chỉ Claude sửa GDD**; bản sao GDD + Phụ lục nằm ở `docs/`, chat Claude nào sửa GDD thì chép lại vào `docs/` khi commit.
 - Mỗi bên một nhánh (`claude/…`, `codex/…`), không sửa cùng file, gộp qua PR. Codex soát chéo thay cho multi-agent ở bản 1.0.
 - Hạn mức ChatGPT Plus từ 12/2026: Codex + chat + tạo ảnh dùng chung → thẻ việc phải gọn.
-

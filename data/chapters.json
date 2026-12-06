@@ -201,7 +201,7 @@
           "every": 2,
           "until": 6,
           "at": [[2, 4], [1, 5]],
-          "units": ["nga_quy"],
+          "units": [{ "tpl": "nga_quy", "lv": 3 }],
           "block": [[1, 4]]
         }
       ],
@@ -301,14 +301,14 @@
         "A": ["dang", "tran", "hung_no", "lam_thuy", "son_nhan", "linh", "cuoi", "meo", "su_khong"],
         "E": [
           "moc_tinh",
-          { "tpl": "quy_nhap_trang", "ai": { "type": "giu_vi_tri", "radius": 2 } },
-          "meo_quy",
-          { "tpl": "meo_quy", "items": ["thuoc"] },
-          { "tpl": "vien_phap", "lv": 4, "ai": { "type": "giu_vi_tri", "radius": 2 } },
-          { "tpl": "vien_cung", "lv": 4, "ai": { "type": "giu_vi_tri", "radius": 1 } },
-          { "tpl": "vien_kiem", "items": ["nuoc_gung"] },
-          { "tpl": "vien_giao", "lv": 3, "ai": { "type": "giu_vi_tri", "radius": 2 } },
-          { "tpl": "vien_kiem", "lv": 3, "ai": { "type": "giu_vi_tri", "radius": 2 } }
+          { "tpl": "quy_nhap_trang", "lv": 9, "ai": { "type": "giu_vi_tri", "radius": 2 } },
+          { "tpl": "meo_quy", "lv": 10 },
+          { "tpl": "meo_quy", "lv": 10, "items": ["thuoc"] },
+          { "tpl": "vien_phap", "lv": 10, "ai": { "type": "giu_vi_tri", "radius": 2 } },
+          { "tpl": "vien_cung", "lv": 10, "ai": { "type": "giu_vi_tri", "radius": 1 } },
+          { "tpl": "vien_kiem", "lv": 7, "items": ["nuoc_gung"] },
+          { "tpl": "vien_giao", "lv": 9, "ai": { "type": "giu_vi_tri", "radius": 2 } },
+          { "tpl": "vien_kiem", "lv": 9, "ai": { "type": "giu_vi_tri", "radius": 2 } }
         ]
       },
       "corpses": [[1, 8], [5, 10], [8, 12], [3, 5]],
@@ -317,7 +317,7 @@
       "win": { "type": "light", "textKey": "ch6_thap" },
       "reward": { "tien": 350 },
       "rules": { "noSkills": false, "noStatus": false, "fog": false, "deadZone": false },
-      "towers": { "turns": 2, "radius": 3 },
+      "towers": { "turns": 3, "radius": 3 },
       "story": ["linh_bi_bat"],
       "intro": [
         { "who": null },
@@ -384,26 +384,26 @@
       "roster": {
         "A": ["dang", "tran", "hung_no", "lam_thuy", "meo", "son_nhan", "cuoi", "su_khong"],
         "E": [
-          "vien_tac",
-          { "tpl": "vien_giao", "lv": 6, "ai": { "type": "giu_vi_tri", "radius": 1 } },
-          "vien_tac",
-          { "tpl": "vien_kiem", "lv": 6, "items": ["thuoc"], "ai": { "type": "giu_vi_tri", "radius": 1 } },
-          "vien_phap_xa",
-          "nga_quy",
-          "dau_bay",
-          "dau_bay",
-          "nga_quy",
-          "vien_phap_xa",
-          "nga_quy"
+          { "tpl": "vien_tac", "lv": 4 },
+          { "tpl": "vien_giao", "lv": 9, "ai": { "type": "giu_vi_tri", "radius": 1 } },
+          { "tpl": "vien_tac", "lv": 4 },
+          { "tpl": "vien_kiem", "lv": 9, "items": ["thuoc"], "ai": { "type": "giu_vi_tri", "radius": 1 } },
+          { "tpl": "vien_phap_xa", "lv": 8 },
+          { "tpl": "nga_quy", "lv": 4 },
+          { "tpl": "dau_bay", "lv": 6 },
+          { "tpl": "dau_bay", "lv": 6 },
+          { "tpl": "nga_quy", "lv": 4 },
+          { "tpl": "vien_phap_xa", "lv": 8 },
+          { "tpl": "nga_quy", "lv": 4 }
         ],
         "N": [{ "tpl": "linh", "held": true, "ai": { "type": "dung_yen" } }],
         "C": ["an_den", "phach_tre", { "tien": 300 }, "duoc"]
       },
       "reinforce": [
-        { "turn": 1, "every": 1, "at": [[1, 5]], "units": ["nga_quy"], "block": [[1, 4]] },
-        { "turn": 1, "every": 1, "at": [[8, 1]], "units": ["nga_quy"], "block": [[9, 1]] },
-        { "turn": 1, "every": 1, "at": [[11, 7]], "units": ["nga_quy"], "block": [[11, 6]] },
-        { "turn": 4, "every": 4, "at": [[9, 0]], "units": ["dau_bay"], "block": [[9, 1]] }
+        { "turn": 1, "every": 1, "at": [[1, 5]], "units": [{ "tpl": "nga_quy", "lv": 3 }], "block": [[1, 4]] },
+        { "turn": 1, "every": 1, "at": [[8, 1]], "units": [{ "tpl": "nga_quy", "lv": 3 }], "block": [[9, 1]] },
+        { "turn": 1, "every": 1, "at": [[11, 7]], "units": [{ "tpl": "nga_quy", "lv": 3 }], "block": [[11, 6]] },
+        { "turn": 4, "every": 4, "at": [[9, 0]], "units": [{ "tpl": "dau_bay", "lv": 5 }], "block": [[9, 1]] }
       ],
       "recruit": [{ "tpl": "linh", "rescue": true, "lines": ["_by", "linh", "_by", "linh"] }],
       "join": [],
@@ -535,16 +535,16 @@
           "roster": {
             "A": ["dang", "tran", "hung_no", "lam_thuy", "son_nhan", "cuoi", "meo", "linh", "su_khong"],
             "E": [
-              { "tpl": "vien_cung", "lv": 5, "ai": { "type": "giu_vi_tri", "radius": 1 } },
-              { "tpl": "vo_minh", "ai": { "type": "giu_vi_tri", "radius": 2 } },
-              { "tpl": "vien_y", "lv": 5 },
-              { "tpl": "ho_dang", "ai": { "type": "giu_vi_tri", "radius": 2 } },
-              { "tpl": "vien_phap_xa", "lv": 5 },
-              { "tpl": "vien_kiem", "lv": 5, "items": ["thuoc"] },
-              { "tpl": "vien_giao", "lv": 5 },
-              { "tpl": "vien_cung", "lv": 5, "ai": { "type": "giu_vi_tri", "radius": 2 } },
-              { "tpl": "vien_phap", "lv": 5, "ai": { "type": "giu_vi_tri", "radius": 2 } },
-              { "tpl": "ho_dang", "ai": { "type": "giu_vi_tri", "radius": 3 } }
+              { "tpl": "vien_cung", "lv": 9, "ai": { "type": "giu_vi_tri", "radius": 1 } },
+              { "tpl": "vo_minh", "lv": 18, "ai": { "type": "giu_vi_tri", "radius": 2 } },
+              { "tpl": "vien_y", "lv": 9 },
+              { "tpl": "ho_dang", "lv": 11, "ai": { "type": "giu_vi_tri", "radius": 2 } },
+              { "tpl": "vien_phap_xa", "lv": 9 },
+              { "tpl": "vien_kiem", "lv": 9, "items": ["thuoc"] },
+              { "tpl": "vien_giao", "lv": 9 },
+              { "tpl": "vien_cung", "lv": 9, "ai": { "type": "giu_vi_tri", "radius": 2 } },
+              { "tpl": "vien_phap", "lv": 9, "ai": { "type": "giu_vi_tri", "radius": 2 } },
+              { "tpl": "ho_dang", "lv": 11, "ai": { "type": "giu_vi_tri", "radius": 3 } }
             ]
           },
           "win": { "type": "boss", "tpl": "vo_minh", "textKey": "ch8_vo_minh" },
@@ -579,10 +579,10 @@
           ],
           "roster": {
             "E": [
-              { "tpl": "ma_da", "lv": 8, "ai": { "type": "lao_vao" } },
-              { "tpl": "thuong_luong" },
-              { "tpl": "ngu_tinh" },
-              { "tpl": "ma_da", "lv": 8, "ai": { "type": "lao_vao" } }
+              { "tpl": "ma_da", "lv": 12, "ai": { "type": "lao_vao" } },
+              { "tpl": "thuong_luong", "lv": 18 },
+              { "tpl": "ngu_tinh", "lv": 19 },
+              { "tpl": "ma_da", "lv": 12, "ai": { "type": "lao_vao" } }
             ]
           },
           "towers": { "turns": 4, "radius": "map", "lanternStep": 3, "at": [[5, 9]], "cutscene": "thap_cuoi" },

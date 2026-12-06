@@ -9,9 +9,9 @@ Object.assign(HUD, {
     const away = Save.restParty(C, r).filter(p => p.away).map(p => Txt.unit(p.tpl)); if (away.length) info.push(T('nghi.away', { list: away.join(T('join.list')) }));
     const h = pad * 1.4 + 24 * d + info.length * fs * 1.35;
     this.panel(c, x, y, w, h); c.textBaseline = 'top'; c.textAlign = 'left';
-    c.font = `700 ${19 * d}px system-ui, sans-serif`; c.fillStyle = '#e8b04a'; c.fillText(T('nghi.' + r.id + '.title'), x + pad, y + pad * .7, w - pad * 2);
+    c.font = `700 ${19 * d}px system-ui, sans-serif`; c.fillStyle = '#e8b04a'; this.fitText(c, T('nghi.' + r.id + '.title'), x + pad, y + pad * .7, w - pad * 2);
     c.font = `400 ${fs}px system-ui, sans-serif`; c.fillStyle = '#f2e6cc';
-    info.forEach((l, i) => c.fillText(l, x + pad, y + pad * .7 + 26 * d + i * fs * 1.35, w - pad * 2));
+    info.forEach((l, i) => this.fitText(c, l, x + pad, y + pad * .7 + 26 * d + i * fs * 1.35, w - pad * 2));
     return y + h;
   },
   rest(c, W, H, d, sl, st, sr, sb, pad) {
@@ -114,20 +114,20 @@ Object.assign(HUD, {
     const part = rows.slice(G.rest.page * per, (G.rest.page + 1) * per), nr = Math.ceil(part.length / nc);
     const h = headH + nr * (rh + gap) + (pages > 1 ? rh + gap : 0) + pad - gap, y = Math.max(top, floor - h);
     this.panel(c, x, y, w, h); c.textBaseline = 'top'; c.textAlign = 'left';
-    c.font = `700 ${18 * d}px system-ui, sans-serif`; c.fillStyle = '#e8b04a'; c.fillText(title, x + pad, y + pad, w - pad * 2);
-    c.font = `400 ${fs}px system-ui, sans-serif`; c.fillStyle = 'rgba(230,220,200,.92)'; S.forEach((l, i) => c.fillText(l, x + pad, y + pad + 28 * d + i * lh, w - pad * 2));
+    c.font = `700 ${18 * d}px system-ui, sans-serif`; c.fillStyle = '#e8b04a'; this.fitText(c, title, x + pad, y + pad, w - pad * 2);
+    c.font = `400 ${fs}px system-ui, sans-serif`; c.fillStyle = 'rgba(230,220,200,.92)'; S.forEach((l, i) => this.fitText(c, l, x + pad, y + pad + 28 * d + i * lh, w - pad * 2));
     const y0 = y + headH;
     part.forEach((o, i) => {
       const xx = x + pad + (i % nc) * (cw + gap), yy = y0 + ((i / nc) | 0) * (rh + gap);
       if (o.act) return this.button(c, o.label, o.act, xx, yy, cw, rh, !!o.main);
       c.textBaseline = 'top'; c.textAlign = 'left';
       if (o.text) {
-        c.font = `600 ${fs}px system-ui, sans-serif`; c.fillStyle = o.dim ? 'rgba(200,190,170,.55)' : '#ffd27a'; c.fillText(o.text[0], xx, yy + 4 * d, cw);
+        c.font = `600 ${fs}px system-ui, sans-serif`; c.fillStyle = o.dim ? 'rgba(200,190,170,.55)' : '#ffd27a'; this.fitText(c, o.text[0], xx, yy + 4 * d, cw);
         c.font = `400 ${12.5 * d}px system-ui, sans-serif`; c.fillStyle = o.dim ? 'rgba(200,190,170,.5)' : '#f2e6cc';
-        this.wrap(c, o.text[1], cw).slice(0, 2).forEach((l, j) => c.fillText(l, xx, yy + 4 * d + lh + j * 15 * d, cw));
+        this.wrap(c, o.text[1], cw).slice(0, 2).forEach((l, j) => this.fitText(c, l, xx, yy + 4 * d + lh + j * 15 * d, cw));
       } else {
         c.strokeStyle = 'rgba(200,190,170,.3)'; c.strokeRect(xx + .5, yy + .5, cw - 1, rh - 1);
-        c.font = `400 ${fs}px system-ui, sans-serif`; c.fillStyle = 'rgba(200,190,170,.55)'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(o.label, xx + cw / 2, yy + rh / 2, cw - 8 * d);
+        c.font = `400 ${fs}px system-ui, sans-serif`; c.fillStyle = 'rgba(200,190,170,.55)'; c.textAlign = 'center'; c.textBaseline = 'middle'; this.fitText(c, o.label, xx + cw / 2, yy + rh / 2, cw - 8 * d);
       }
     });
     c.textAlign = 'left'; c.textBaseline = 'top';

@@ -36,7 +36,7 @@ const HUD = {
     const cw = two ? bw * 2 + gap : bw;
     this.button(c, T('btn.close'), 'dong_caidat', x + 16 * d, yy, cw, bh, true); yy += bh + 10 * d;
     c.font = `400 ${12 * d}px system-ui, sans-serif`; c.fillStyle = 'rgba(200,190,170,.75)'; c.textAlign = 'center';
-    c.fillText(T('settings.keys'), W / 2, yy, cw); c.textAlign = 'left';
+    this.fitText(c, T('settings.keys'), W / 2, yy, cw); c.textAlign = 'left';
   },
   drawMain() {
     const c = this.ctx; if (!c) return;
@@ -51,7 +51,7 @@ const HUD = {
       this.rest(c, W, H, d, sl, st, sr, sb, pad); if (G.toast) this.banner(c, { text: G.toast.text, side: 'ta', t: G.toast.t, dur: G.toast.dur }, W, H, d); return;
     }
     c.font = `600 ${fs * 1.15}px system-ui, sans-serif`; c.fillStyle = '#e8b04a';
-    c.fillText(T('game.short') + ' · ' + Txt.map(S.id), sl + pad, st + pad, W - sl - sr - pad * 2);   // tên ngắn cho thanh trên (en: Mist & Lantern)
+    this.fitText(c, T('game.short') + ' · ' + Txt.map(S.id), sl + pad, st + pad, W - sl - sr - pad * 2);   // tên ngắn cho thanh trên (en: Mist & Lantern)
     c.font = `400 ${fs * .8}px system-ui, sans-serif`; c.fillStyle = 'rgba(200,190,170,.8)';
     // Gợi ý không được đè cột nút góc trên phải (Lưu tạm · Tua · Cài đặt, rộng 104): xuống dòng trong bề rộng còn lại.
     const hw = W - sl - sr - pad * 3 - 104 * d, tut = !G.title && !G.intro && this.tutorial();
@@ -148,17 +148,24 @@ const HUD = {
   },
   // Bảng thông tin ô / quân (canh đáy tại `bottom`); trả về chiều cao.
   info(c, lines, bx, bottom, bw, fs, pad, d) {
-    const lh = fs * 1.35, bh = lines.length * lh + pad * 1.2, by = bottom - bh;
+    const lh = fs * 1.35, width = bw - pad * 1.6;
+    const rows = lines.flatMap((line, i) => {
+      const font = `${i === 0 && !line.segs ? 600 : 400} ${fs}px system-ui, sans-serif`;
+      c.font = font;
+      if (line.segs && Icons.segsWidth(c, line.segs, fs) <= width) return [{ font, line, i }];
+      const t = line.segs ? line.segs.map(g => g[1]).join(' · ') : typeof line === 'string' ? line : line.t;
+      const wrapped = c.measureText(t).width > width / .85 ? this.wrap(c, t, width) : [t];
+      return wrapped.slice(0, 3).map((text, j) => ({ font, i, text: j === 2 && wrapped.length > 3 ? text + '…' : text, bar: j === wrapped.length - 1 ? line.bar : null }));
+    });
+    const bh = rows.length * lh + pad * 1.2, by = bottom - bh;
     this.panel(c, bx, by, bw, bh);
-    lines.forEach((l, i) => {
-      const txt = typeof l === 'string' ? l : l.t, tx = bx + pad * .8, ty = by + pad * .6 + i * lh;
-      if (l.segs) {   // dòng có icon (tài nguyên, hạng vũ khí, rương — tuần 7 mục 6); không vừa bảng thì vẽ chữ thường
-        c.font = `400 ${fs}px system-ui, sans-serif`;
-        if (Icons.segsWidth(c, l.segs, fs) <= bw - pad * 1.6) { Icons.segs(c, l.segs, tx, ty, fs, '#e6dccb'); return; }
-        c.fillStyle = '#e6dccb'; c.fillText(l.segs.map(g => g[1]).join(' · '), tx, ty, bw - pad * 1.6); return;
-      }
-      c.font = `${i === 0 ? 600 : 400} ${fs}px system-ui, sans-serif`; c.fillStyle = i === 0 ? '#ffd27a' : '#e6dccb'; c.fillText(txt, tx, ty, l.bar != null ? undefined : bw - pad * 1.6);   // ép vừa bảng (chữ tiếng Anh/Việt dài)
-      if (l.bar != null) { const x0 = tx + c.measureText(txt).width + pad * .6; const ww = Math.max(0, bx + bw - pad * .8 - x0); c.fillStyle = 'rgba(255,255,255,.14)'; c.fillRect(x0, ty + fs * .3, ww, 7 * d); c.fillStyle = '#8fc4ff'; c.fillRect(x0, ty + fs * .3, ww * Math.min(1, l.bar), 7 * d); }   // thanh EXP
+    rows.forEach(({font, line, i, text, bar}, j) => {
+      const tx = bx + pad * .8, ty = by + pad * .6 + j * lh;
+      c.font = font;
+      if (line) { Icons.segs(c, line.segs, tx, ty, fs, '#e6dccb'); return; }
+      c.fillStyle = i === 0 ? '#ffd27a' : '#e6dccb';
+      this.fitText(c, text, tx, ty, width);
+      if (bar != null) { const x0 = tx + Math.min(width, c.measureText(text).width) + pad * .6; const ww = Math.max(0, bx + bw - pad * .8 - x0); c.fillStyle = 'rgba(255,255,255,.14)'; c.fillRect(x0, ty + fs * .3, ww, 7 * d); c.fillStyle = '#8fc4ff'; c.fillRect(x0, ty + fs * .3, ww * Math.min(1, bar), 7 * d); }
     });
     return bh;
   },
@@ -218,6 +225,26 @@ const HUD = {
     for (const w of String(text).split(' ')) { const t = line ? line + ' ' + w : w; if (line && c.measureText(t).width > maxW) { out.push(line); line = w; } else line = t; }
     if (line) out.push(line); return out;
   },
+  // Nhãn một dòng: giảm cỡ chữ tới 12 CSS px, rồi rút bằng dấu ba chấm nếu cần.
+  fitText(c, text, x, y, width) {
+    if (width == null) { c.fillText(text, x, y); return; }
+    if (!(width > 0)) return;
+    const font = c.font, size = /(\d+(?:\.\d+)?)px/.exec(font);
+    let natural = c.measureText(text).width;
+    if (natural * .85 > width && size) {
+      const px = +size[1], smaller = Math.min(px, Math.max(12 * R.dpr, px * width / natural));
+      if (smaller < px) c.font = font.replace(size[0], smaller + 'px');
+    }
+    natural = c.measureText(text).width;
+    if (natural * .85 > width) {
+      const letters = Array.from(String(text));
+      if (c.measureText('…').width * .85 > width) { if (c.font !== font) c.font = font; return; }
+      do { letters.pop(); text = letters.join('').trimEnd() + '…'; }
+      while (letters.length && c.measureText(text).width * .85 > width);
+    }
+    c.fillText(text, x, y, width);
+    if (c.font !== font) c.font = font;
+  },
   RULE_TEXT: { noSkills: [true, 'rule.noSkills'], noStatus: [true, 'rule.noStatus'], fog: [null, 'rule.fog', 'rule.noFog'], deadZone: [true, 'rule.deadZone'] },
   FOG_TEXT: { nhe: 'rule.fogLight', toi: 'rule.fogDark' },   // rules.fog = 'nhe' / 'toi' (tuần 8 mục 4)
   rulesText(rules) {
@@ -257,7 +284,7 @@ const HUD = {
     const h = pad * 2 + 34 * d + wrapped.reduce((a, [, L]) => a + L.length * lh + 4 * d, 0);
     const y = Math.max((R.safe ? R.safe[1] : 0) + 92 * d, H * .14);
     this.panel(c, x, y, w, h);
-    c.font = `700 ${22 * d}px system-ui, sans-serif`; c.fillStyle = '#e8b04a'; c.fillText(Txt.chapter(ch.id), x + pad, y + pad, w - pad * 2);
+    c.font = `700 ${22 * d}px system-ui, sans-serif`; c.fillStyle = '#e8b04a'; this.fitText(c, Txt.chapter(ch.id), x + pad, y + pad, w - pad * 2);
     let yy = y + pad + 34 * d;
     for (const [k, L, tag] of wrapped) {
       c.font = `600 ${fs * .85}px system-ui, sans-serif`; c.fillStyle = 'rgba(200,190,170,.8)'; c.fillText(k, x + pad, yy + 1 * d);
@@ -313,7 +340,7 @@ const HUD = {
     }
     const h = pad * 2 + 34 * d + items.reduce((a, it) => a + (it.kind === 'btn' ? bh + gap : lh), 0);
     this.panel(c, x, y, w, h);
-    c.font = `700 ${22 * d}px system-ui, sans-serif`; c.fillStyle = '#e8b04a'; c.textBaseline = 'top'; c.fillText(T('promo.title'), x + pad, y + pad, w - pad * 2);
+    c.font = `700 ${22 * d}px system-ui, sans-serif`; c.fillStyle = '#e8b04a'; c.textBaseline = 'top'; this.fitText(c, T('promo.title'), x + pad, y + pad, w - pad * 2);
     let yy = y + pad + 34 * d;
     for (const it of items) {
       if (it.kind === 'btn') { this.button(c, it.t, it.act, x + pad, yy, w - pad * 2, bh, false); yy += bh + gap; continue; }
@@ -338,7 +365,7 @@ const HUD = {
     c.font = `800 ${28 * d}px system-ui, sans-serif`; c.fillStyle = O.win ? '#8fc4ff' : '#ff8f74'; c.textAlign = 'center';
     c.fillText(T(O.win ? 'result.win' : 'result.lose'), W / 2, y + pad);
     c.font = `400 ${fs}px system-ui, sans-serif`; c.fillStyle = '#f2e6cc';
-    info.forEach((l, i) => c.fillText(l, W / 2, y + pad + 40 * d + i * fs * 1.45, w - pad * 2)); c.textAlign = 'left';
+    info.forEach((l, i) => this.fitText(c, l, W / 2, y + pad + 40 * d + i * fs * 1.45, w - pad * 2)); c.textAlign = 'left';
     const bottom = H - sb - pad, Q = G.outro;
     if (Q && Q.i < Q.lines.length) {
       this.row(c, [[T('btn.skip'), 'boqua_ket'], [T('btn.next'), 'tiep_ket']], bottom, sl, sr, W, pad, d);
@@ -360,13 +387,13 @@ const HUD = {
     const bw = Math.min(W - 48 * d, 320 * d), bx = (W - bw) / 2, bh = 52 * d, gap = 12 * d;
     let y = W > H ? Math.max((R.safe ? R.safe[1] : 0) + 16 * d, H * .06) : H * .2;   // màn ngang thấp: bắt đầu cao hơn để ghi chú dưới không tràn
     c.textAlign = 'center'; c.textBaseline = 'top';
-    c.font = `700 ${40 * d}px system-ui, sans-serif`; c.fillStyle = '#e8b04a'; c.fillText(T('game.title'), W / 2, y, W - 24 * d); y += 56 * d;   // tên dài (en) ép vừa bề ngang
+    c.font = `700 ${40 * d}px system-ui, sans-serif`; c.fillStyle = '#e8b04a'; this.fitText(c, T('game.title'), W / 2, y, W - 24 * d); y += 56 * d;   // tên dài (en) ép vừa bề ngang
     const C = G.campaign, ch = C && Save.chapterOf(C, DATA), info = [];
     if (TI.hasSave && ch) info.push(T('title.saveInfo', { ch: Txt.chapter(ch.id), mode: T(C.mode === 'classic' ? 'mode.classic' : 'mode.casual') }) + (TI.resumed ? T('title.resumed', { n: G.map.turn }) : ''));
     if (TI.done) info.push(TI.more ? T('title.more', { ch: this.moreText(TI.more) }) : T('title.done', { n: TI.lanterns }));   // còn tiếp (tuần 10 mục 1)
     for (const e of TI.codes || []) info.push(T('title.loadFail', { e: T('save.err.' + (e === 'version' ? 'version' : e === 'write' ? 'write' : 'corrupt')) }));
     c.font = `400 ${14 * d}px system-ui, sans-serif`;
-    for (const l of info) { c.fillStyle = l[0] === '⚠' ? '#ff8f74' : 'rgba(230,220,200,.9)'; c.fillText(l, W / 2, y, W - 24 * d); y += 22 * d; }
+    for (const l of info) { c.fillStyle = l[0] === '⚠' ? '#ff8f74' : 'rgba(230,220,200,.9)'; this.fitText(c, l, W / 2, y, W - 24 * d); y += 22 * d; }
     c.textAlign = 'left'; y += 16 * d;
     const btns = [];
     if (TI.hasSave) btns.push([T('btn.continue'), 'tieptuc', true]);
@@ -380,7 +407,9 @@ const HUD = {
       y += rows * (bh + gap);
     } else for (const [label, act, main] of btns) { this.button(c, label, act, bx, y, bw, bh, main); y += bh + gap; }
     c.font = `400 ${12 * d}px system-ui, sans-serif`; c.fillStyle = 'rgba(200,190,170,.7)'; c.textAlign = 'center';
-    c.fillText(T('title.modeNote'), W / 2, y + 4 * d, W - 24 * d); c.textAlign = 'left';
+    this.wrap(c, T('title.modeNote'), W - 24 * d).forEach((line, i) =>
+      this.fitText(c, line, W / 2, y + (4 + 15 * i) * d, W - 24 * d));
+    c.textAlign = 'left';
   },
   // Một hàng nút canh phải, nằm trên mép `bottom`. Nút cuối là nút chính.
   // Cutscene (58-cut): dải tối trên / dưới như điện ảnh, nút Bỏ qua góc trên phải (trong vùng an toàn), hộp hội thoại ở đáy (who null = lời kể).
@@ -408,10 +437,10 @@ const HUD = {
     const lh = fs * 1.5, h = pad * 3 + 40 * d + rows.length * lh + fs * 1.6, y = Math.max((R.safe ? R.safe[1] : 0) + 60 * d, (H - h) * .38);
     this.panel(c, x, y, w, h);
     c.textAlign = 'center'; c.textBaseline = 'top';
-    c.font = `800 ${28 * d}px system-ui, sans-serif`; c.fillStyle = '#ffd27a'; c.fillText(T('end.title'), W / 2, y + pad, w - pad * 2);
+    c.font = `800 ${28 * d}px system-ui, sans-serif`; c.fillStyle = '#ffd27a'; this.fitText(c, T('end.title'), W / 2, y + pad, w - pad * 2);
     c.font = `400 ${fs}px system-ui, sans-serif`; c.fillStyle = '#f2e6cc';
-    rows.forEach((l, i) => c.fillText(l, W / 2, y + pad + 40 * d + i * lh, w - pad * 2));
-    c.font = `italic 400 ${fs * .9}px system-ui, sans-serif`; c.fillStyle = 'rgba(230,220,200,.8)'; c.fillText(T('end.thanks'), W / 2, y + pad * 2 + 40 * d + rows.length * lh, w - pad * 2);
+    rows.forEach((l, i) => this.fitText(c, l, W / 2, y + pad + 40 * d + i * lh, w - pad * 2));
+    c.font = `italic 400 ${fs * .9}px system-ui, sans-serif`; c.fillStyle = 'rgba(230,220,200,.8)'; this.fitText(c, T('end.thanks'), W / 2, y + pad * 2 + 40 * d + rows.length * lh, w - pad * 2);
     c.textAlign = 'left';
     this.row(c, [[T('btn.mainMenu'), 'manchinh']], H - sb - pad, sl, sr, W, pad, d);
   },
@@ -428,7 +457,7 @@ const HUD = {
     const wl = `${Txt.weapon(P.wpn)} · ${i}/${P.wpns.length}`, wk = P.wpn && 'wtype.' + P.wpn.type, is = 20 * d, room = w - bw * 2 - 12 * d;
     if (Icons.has(wk) && c.measureText(wl).width + is + 6 * d <= room) { const x0 = x + w / 2 - (c.measureText(wl).width + is + 6 * d) / 2;   // icon loại vũ khí (tuần 7 mục 6)
       Icons.draw(c, wk, x0, y + (h - is) / 2, is, '#f2e6cc'); c.textAlign = 'left'; c.fillText(wl, x0 + is + 6 * d, y + h / 2 + d); }
-    else c.fillText(wl, x + w / 2, y + h / 2 + d, room);
+    else this.fitText(c, wl, x + w / 2, y + h / 2 + d, room);
     c.textAlign = 'left'; c.textBaseline = 'top';
     return y;
   },
@@ -488,8 +517,8 @@ const HUD = {
     const wi = (wp, sk) => !sk && wp && wp.type && Icons.has('wtype.' + wp.type) ? 'wtype.' + wp.type : null, isz = Math.round(fs * .85 * 1.15), ig = fs * .3;
     const iA = wi(wA, bv && bv.skill || (wa && wa.skill)), iB = wi(wB);
     c.textAlign = 'left'; if (iA) Icons.draw(c, iA, x + pad, yy - fs * .04, isz, DIM);
-    c.fillText(bv && bv.skill ? Txt.skill(bv.skill) : wA ? Txt.weapon(wA) : dash, x + pad + (iA ? isz + ig : 0), yy, w / 2 - pad - (iA ? isz + ig : 0));
-    c.textAlign = 'right'; const tB = wB ? Txt.weapon(wB) : dash; c.fillText(tB, x + w - pad, yy, w / 2 - pad - (iB ? isz + ig : 0));
+    this.fitText(c, bv && bv.skill ? Txt.skill(bv.skill) : wA ? Txt.weapon(wA) : dash, x + pad + (iA ? isz + ig : 0), yy, w / 2 - pad - (iA ? isz + ig : 0));
+    c.textAlign = 'right'; const tB = wB ? Txt.weapon(wB) : dash; this.fitText(c, tB, x + w - pad, yy, w / 2 - pad - (iB ? isz + ig : 0));
     if (iB) Icons.draw(c, iB, x + w - pad - Math.min(c.measureText(tB).width, w / 2 - pad - isz - ig) - ig - isz, yy - fs * .04, isz, DIM);
     yy += fs * 1.15;
     if (stH) { this.statusRow(c, stA, x + pad, yy, fs, 'left', w / 2 - pad); this.statusRow(c, stB, x + w - pad, yy, fs, 'right', w / 2 - pad); yy += stH; }
@@ -727,8 +756,8 @@ const HUD = {
     const ic = this.BTN_ICON[act], is = 20 * d, gap = 6 * d;
     if (ic && Icons.has(ic) && c.measureText(label).width + is + gap <= w - 12 * d) {   // icon (tuần 7 mục 6) + chữ, canh giữa cả cụm; hẹp quá thì chỉ chữ
       const tw = Math.min(c.measureText(label).width, w - is - gap - 12 * d), x0 = x + (w - tw - is - gap) / 2;
-      Icons.draw(c, ic, x0, y + (h - is) / 2, is, c.fillStyle, main ? { flat: true } : null); c.textAlign = 'left'; c.fillText(label, x0 + is + gap, y + h / 2 + d, tw);
-    } else { c.textAlign = 'center'; c.fillText(label, x + w / 2, y + h / 2 + d, w - 8 * d); }
+      Icons.draw(c, ic, x0, y + (h - is) / 2, is, c.fillStyle, main ? { flat: true } : null); c.textAlign = 'left'; this.fitText(c, label, x0 + is + gap, y + h / 2 + d, tw);
+    } else { c.textAlign = 'center'; this.fitText(c, label, x + w / 2, y + h / 2 + d, w - 8 * d); }
     c.textAlign = 'left'; c.textBaseline = 'top';
     this.btns.push({ x, y, w, h, act });
   },
@@ -741,8 +770,8 @@ const HUD = {
     c.fillStyle = `rgba(${col},.9)`; c.fillRect(0, y, W, 2 * d); c.fillRect(0, y + h - 2 * d, W, 2 * d);
     c.font = `700 ${24 * d}px system-ui, sans-serif`; c.fillStyle = '#f2e6cc'; c.textAlign = 'center'; c.textBaseline = 'middle';
     const sub = this.bannerSub(b);
-    c.fillText(this.bannerText(b), W / 2, y + h / 2 - (sub ? 9 * d : 0), W - 16 * d);
-    if (sub) { c.font = `400 ${15 * d}px system-ui, sans-serif`; c.fillStyle = 'rgba(230,220,200,.85)'; c.fillText(sub, W / 2, y + h / 2 + 16 * d, W - 16 * d); }
+    this.fitText(c, this.bannerText(b), W / 2, y + h / 2 - (sub ? 9 * d : 0), W - 16 * d);
+    if (sub) { c.font = `400 ${15 * d}px system-ui, sans-serif`; c.fillStyle = 'rgba(230,220,200,.85)'; this.fitText(c, sub, W / 2, y + h / 2 + 16 * d, W - 16 * d); }
     c.textAlign = 'left'; c.textBaseline = 'top'; c.globalAlpha = 1;
   },
   // Khoảnh khắc tháp đèn sáng (P.cut, tuần 9 mục 2): dải chữ vàng ở 1/5 trên (tháp và sương tan ở giữa màn vẫn thấy), dòng thăng class,
@@ -756,9 +785,9 @@ const HUD = {
     c.fillStyle = g; c.fillRect(0, y, W, h);
     c.fillStyle = 'rgba(255,200,90,.95)'; c.fillRect(0, y, W, 2 * d); c.fillRect(0, y + h - 2 * d, W, 2 * d);
     c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.font = `800 ${20 * d}px system-ui, sans-serif`; c.fillStyle = '#ffe3a0'; c.fillText(T('cut.thap'), W / 2, y + 24 * d, mw);
-    if (sub) { c.font = `700 ${16 * d}px system-ui, sans-serif`; c.fillStyle = '#fff2c8'; c.fillText(sub, W / 2, y + 50 * d, mw); }
-    c.font = `500 ${12 * d}px system-ui, sans-serif`; c.fillStyle = 'rgba(240,225,190,.8)'; c.fillText(T('cut.skip'), W / 2, y + h - 14 * d, mw);
+    c.font = `800 ${20 * d}px system-ui, sans-serif`; c.fillStyle = '#ffe3a0'; this.fitText(c, T('cut.thap'), W / 2, y + 24 * d, mw);
+    if (sub) { c.font = `700 ${16 * d}px system-ui, sans-serif`; c.fillStyle = '#fff2c8'; this.fitText(c, sub, W / 2, y + 50 * d, mw); }
+    c.font = `500 ${12 * d}px system-ui, sans-serif`; c.fillStyle = 'rgba(240,225,190,.8)'; this.fitText(c, T('cut.skip'), W / 2, y + h - 14 * d, mw);
     c.textAlign = 'left'; c.textBaseline = 'top'; c.globalAlpha = 1;
   },
   // Chữ băng: b.text (thông báo) hoặc ghép từ { side, turn, chapter } của Play; dòng phụ: mục tiêu chương / Vùng Chết.
@@ -804,27 +833,37 @@ const HUD = {
   // Bảng chọn kỹ năng ở vùng ngón cái: tiêu đề (tên quân · tài nguyên còn), mỗi kỹ năng một nút (tên · giá · mô tả ngắn); xám nếu thiếu tài nguyên / không có mục tiêu.
   // Canh đáy tại `bottom` (ngay trên nút Quay lại); trả về chiều cao.
   skillMenu(c, P, W, bottom, d, x, pad, ww) {
-    const [sl, , sr] = R.safe || [0, 0, 0, 0], u = P.unit, fs = 15 * d, w = ww || Math.min(W - sl - sr - pad * 2, 420 * d), bh = 58 * d, gap = 8 * d;
+    const [sl, , sr] = R.safe || [0, 0, 0, 0], u = P.unit, fs = 15 * d, w = ww || Math.min(W - sl - sr - pad * 2, 420 * d), gap = 8 * d;
     const resL = Object.keys(u.resMax || {}).map(r => ['res.' + r, T('info.res', { name: Txt.res(r), a: (u.res || {})[r] | 0, b: u.resMax[r] })]), res = resL.map(g => g[1]).join(' · ');
-    const list = P.skills, h = pad * 2 + fs * 1.4 + list.length * (bh + gap), y = bottom - h;
+    const bx = x + pad * .6, bw = w - pad * 1.2, descWidth = bw - pad * 1.4, descStep = 14 * d;
+    const maxLines = W > R.dh ? 2 : 3;
+    c.font = `400 ${fs * .8}px system-ui, sans-serif`;
+    const list = P.skills.map(k => {
+      const why = !k.afford ? T('skill.noRes', { res: Txt.res(k.resource) }) : !k.targets ? T('skill.noTarget') : '';
+      const wrapped = this.wrap(c, why || Txt.skillDesc(k.id), descWidth);
+      const lines = wrapped.slice(0, maxLines);
+      if (wrapped.length > maxLines) lines[maxLines - 1] += '…';
+      return { ...k, why, lines, bh: Math.max(58 * d, 30 * d + lines.length * descStep) };
+    });
+    const h = pad * 2 + fs * 1.4 + list.reduce((total, k) => total + k.bh + gap, 0), y = bottom - h;
     this.panel(c, x, y, w, h);
     c.textBaseline = 'top'; c.textAlign = 'left';
-    c.font = `700 ${fs}px system-ui, sans-serif`; c.fillStyle = '#8fc4ff'; c.fillText(T('skill.menuTitle', { who: Txt.unit(u) }), x + pad, y + pad, w * .5);
+    c.font = `700 ${fs}px system-ui, sans-serif`; c.fillStyle = '#8fc4ff'; this.fitText(c, T('skill.menuTitle', { who: Txt.unit(u) }), x + pad, y + pad, w * .5);
     c.font = `600 ${fs * .85}px system-ui, sans-serif`; c.fillStyle = '#ffd27a';
     { const rw = Icons.segsWidth(c, resL, fs * .85); if (rw <= w * .48) Icons.segs(c, resL, x + w - pad - rw, y + pad + 1 * d, fs * .85, '#ffd27a');   // icon tài nguyên (tuần 7 mục 6)
-      else { c.textAlign = 'right'; c.fillText(res, x + w - pad, y + pad + 1 * d, w * .48); c.textAlign = 'left'; } }
+      else { c.textAlign = 'right'; this.fitText(c, res, x + w - pad, y + pad + 1 * d, w * .48); c.textAlign = 'left'; } }
     let yy = y + pad + fs * 1.4;
     for (const k of list) {
-      const bx = x + pad * .6, bw = w - pad * 1.2, why = !k.afford ? T('skill.noRes', { res: Txt.res(k.resource) }) : !k.targets ? T('skill.noTarget') : '';
+      const { bh, why, lines } = k;
       c.fillStyle = k.ok ? 'rgba(232,176,74,.16)' : 'rgba(255,255,255,.04)'; c.fillRect(bx, yy, bw, bh);
       c.strokeStyle = k.ok ? 'rgba(232,176,74,.85)' : 'rgba(200,190,170,.25)'; c.lineWidth = Math.max(1, d); c.strokeRect(bx + .5, yy + .5, bw - 1, bh - 1);
-      c.font = `700 ${fs}px system-ui, sans-serif`; c.fillStyle = k.ok ? '#ffd27a' : 'rgba(200,190,170,.5)'; c.fillText(Txt.skill(k.id), bx + pad * .7, yy + 7 * d, bw * .6);
+      c.font = `700 ${fs}px system-ui, sans-serif`; c.fillStyle = k.ok ? '#ffd27a' : 'rgba(200,190,170,.5)'; this.fitText(c, Txt.skill(k.id), bx + pad * .7, yy + 7 * d, bw * .6);
       c.font = `600 ${fs * .85}px system-ui, sans-serif`; c.fillStyle = k.ok ? '#f2e6cc' : 'rgba(200,190,170,.5)';
       { const cl = [['res.' + k.resource, T('skill.cost', { n: k.cost, res: Txt.res(k.resource) })]], cw2 = Icons.segsWidth(c, cl, fs * .85);
         if (cw2 <= bw * .38) { if (!k.ok) c.globalAlpha = .5; Icons.segs(c, cl, bx + bw - pad * .7 - cw2, yy + 8 * d, fs * .85, c.fillStyle); c.globalAlpha = 1; }
-        else { c.textAlign = 'right'; c.fillText(cl[0][1], bx + bw - pad * .7, yy + 8 * d, bw * .38); c.textAlign = 'left'; } }
+        else { c.textAlign = 'right'; this.fitText(c, cl[0][1], bx + bw - pad * .7, yy + 8 * d, bw * .38); c.textAlign = 'left'; } }
       c.font = `400 ${fs * .8}px system-ui, sans-serif`; c.fillStyle = why ? '#ff8f74' : 'rgba(220,210,190,.8)';
-      c.fillText(why || Txt.skillDesc(k.id), bx + pad * .7, yy + 7 * d + fs * 1.4, bw - pad * 1.4);
+      lines.forEach((line, i) => this.fitText(c, line, bx + pad * .7, yy + 7 * d + fs * 1.4 + i * descStep, descWidth));
       if (k.ok) this.btns.push({ x: bx, y: yy, w: bw, h: bh, act: 'kn:' + k.id });
       yy += bh + gap;
     }
@@ -848,9 +887,9 @@ const HUD = {
     const h = pad * 2 + fs * 1.4 + wrapped.reduce((s, [, L]) => s + L.length * lh, 0), y = bottom - h;
     this.panel(c, x, y, w, h);
     c.textBaseline = 'top'; c.textAlign = 'left';
-    c.font = `700 ${fs * 1.05}px system-ui, sans-serif`; c.fillStyle = '#8fc4ff'; c.fillText(Txt.skill(P.skill), x + pad, y + pad, w * .5);
+    c.font = `700 ${fs * 1.05}px system-ui, sans-serif`; c.fillStyle = '#8fc4ff'; this.fitText(c, Txt.skill(P.skill), x + pad, y + pad, w * .5);
     c.textAlign = 'right'; c.fillStyle = tg ? ({ ta: '#8fc4ff', dich: '#ff8f74', npc: '#9fd98a' }[tg.side]) : 'rgba(200,190,170,.8)';
-    c.fillText(tg ? Txt.unit(tg) : `(${P.sAim.x},${P.sAim.y})`, x + w - pad, y + pad, w * .45); c.textAlign = 'left';
+    this.fitText(c, tg ? Txt.unit(tg) : `(${P.sAim.x},${P.sAim.y})`, x + w - pad, y + pad, w * .45); c.textAlign = 'left';
     let yy = y + pad + fs * 1.4;
     for (const [a, L] of wrapped) {
       c.font = `600 ${fs * .8}px system-ui, sans-serif`; c.fillStyle = 'rgba(200,190,170,.8)'; c.fillText(a, x + pad, yy + 2 * d);
@@ -865,19 +904,19 @@ const HUD = {
     const list = P.bag, h = pad * 2 + fs * 1.4 + list.length * (bh + gap), y = bottom - h;
     this.panel(c, x, y, w, h);
     c.textBaseline = 'top'; c.textAlign = 'left';
-    c.font = `700 ${fs}px system-ui, sans-serif`; c.fillStyle = '#8fc4ff'; c.fillText(T('item.menuTitle', { who: Txt.unit(u) }), x + pad, y + pad, w * .6);
+    c.font = `700 ${fs}px system-ui, sans-serif`; c.fillStyle = '#8fc4ff'; this.fitText(c, T('item.menuTitle', { who: Txt.unit(u) }), x + pad, y + pad, w * .6);
     c.font = `600 ${fs * .85}px system-ui, sans-serif`; c.fillStyle = '#ffd27a'; c.textAlign = 'right';
-    c.fillText(T('item.bag', { n: (u.items || []).length, m: Core.bagMax(DATA) }), x + w - pad, y + pad + 1 * d, w * .36); c.textAlign = 'left';
+    this.fitText(c, T('item.bag', { n: (u.items || []).length, m: Core.bagMax(DATA) }), x + w - pad, y + pad + 1 * d, w * .36); c.textAlign = 'left';
     let yy = y + pad + fs * 1.4;
     for (const k of list) {
       const bx = x + pad * .6, bw = w - pad * 1.2;
       c.fillStyle = k.ok ? 'rgba(232,176,74,.16)' : 'rgba(255,255,255,.04)'; c.fillRect(bx, yy, bw, bh);
       c.strokeStyle = k.ok ? 'rgba(232,176,74,.85)' : 'rgba(200,190,170,.25)'; c.lineWidth = Math.max(1, d); c.strokeRect(bx + .5, yy + .5, bw - 1, bh - 1);
-      c.font = `700 ${fs}px system-ui, sans-serif`; c.fillStyle = k.ok ? '#ffd27a' : 'rgba(200,190,170,.5)'; c.fillText(Txt.item(k.id), bx + pad * .7, yy + 7 * d, bw * .7);
+      c.font = `700 ${fs}px system-ui, sans-serif`; c.fillStyle = k.ok ? '#ffd27a' : 'rgba(200,190,170,.5)'; this.fitText(c, Txt.item(k.id), bx + pad * .7, yy + 7 * d, bw * .7);
       c.font = `600 ${fs * .85}px system-ui, sans-serif`; c.fillStyle = k.ok ? '#f2e6cc' : 'rgba(200,190,170,.5)'; c.textAlign = 'right';
-      c.fillText(T('item.count', { n: k.count }), bx + bw - pad * .7, yy + 8 * d, bw * .25); c.textAlign = 'left';
+      this.fitText(c, T('item.count', { n: k.count }), bx + bw - pad * .7, yy + 8 * d, bw * .25); c.textAlign = 'left';
       c.font = `400 ${fs * .8}px system-ui, sans-serif`; c.fillStyle = k.ok ? 'rgba(220,210,190,.8)' : '#ff8f74';
-      c.fillText(k.ok ? Txt.itemDesc(k.id) : T('item.noUse'), bx + pad * .7, yy + 7 * d + fs * 1.4, bw - pad * 1.4);
+      this.fitText(c, k.ok ? Txt.itemDesc(k.id) : T('item.noUse'), bx + pad * .7, yy + 7 * d + fs * 1.4, bw - pad * 1.4);
       if (k.ok) this.btns.push({ x: bx, y: yy, w: bw, h: bh, act: 'vp:' + k.id });
       yy += bh + gap;
     }
@@ -895,9 +934,9 @@ const HUD = {
     const h = pad * 2 + fs * 1.4 + wrapped.reduce((s, [, L]) => s + L.length * lh, 0), y = bottom - h;
     this.panel(c, x, y, w, h);
     c.textBaseline = 'top'; c.textAlign = 'left';
-    c.font = `700 ${fs * 1.05}px system-ui, sans-serif`; c.fillStyle = '#ffd27a'; c.fillText(Txt.item(P.item), x + pad, y + pad, w * .5);
+    c.font = `700 ${fs * 1.05}px system-ui, sans-serif`; c.fillStyle = '#ffd27a'; this.fitText(c, Txt.item(P.item), x + pad, y + pad, w * .5);
     c.textAlign = 'right'; c.fillStyle = tg ? ({ ta: '#8fc4ff', dich: '#ff8f74', npc: '#9fd98a' }[tg.side]) : 'rgba(200,190,170,.8)';
-    c.fillText(tg ? Txt.unit(tg) : `(${P.iAim.x},${P.iAim.y})`, x + w - pad, y + pad, w * .45); c.textAlign = 'left';
+    this.fitText(c, tg ? Txt.unit(tg) : `(${P.iAim.x},${P.iAim.y})`, x + w - pad, y + pad, w * .45); c.textAlign = 'left';
     let yy = y + pad + fs * 1.4;
     for (const [a, L] of wrapped) {
       c.font = `600 ${fs * .8}px system-ui, sans-serif`; c.fillStyle = 'rgba(200,190,170,.8)'; c.fillText(a, x + pad, yy + 2 * d);

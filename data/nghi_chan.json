@@ -1,5 +1,5 @@
 {
-  "_doc": "Nghỉ chân sau chương (GDD 9.3, tuần 10 mục 4). rests: { id, after (id chương), kind: lua_trai | cho | lang, scene (id trong scenes), biome? (bảng màu riêng của lần nghỉ), cutscene (id trong data/cutscenes.json), talks: [{ id, who: [2 mẫu], need?: [mẫu phải còn sống + có mặt; thiếu = who], lines: [{ who }] ≤ 6 }], tale: { lines } | null (chuyện phét của Cuội, cần Cuội), lore: [id thẻ Sổ tay mở ở lần nghỉ này], shop: id cửa hàng (items.json → shops) | null (chợ / làng bắt buộc có), away?: [mẫu vắng mặt] }. Chữ ở data/i18n: nghi.<id>.title · nghi.<id>.talk.<talk>.<i> · nghi.<id>.tale.<i> · lore.<thẻ>.title / .text · cut.<id>.<i>. Mỗi lần nghỉ nghe tối đa talkMax cuộc trò chuyện (chuyện của Cuội không tính). scenes: cảnh TẠM trên bàn cờ có sẵn (cảnh 3D riêng làm tuần 11): map, fire: [cột, hàng] | null, center? (khi không có lửa), sit: chỗ ngồi theo mẫu, villagers: chỗ dân làng. Chữ tạm. Cảnh 3D (tuần 11 mục 2): scenes.<id>.set = tên cảnh, biome? = bảng màu, props = đồ vật / ruộng / sông / cây (toạ độ ô lệch so với lửa; mô tả ở src/59-nghi.js), flies = đám đom đóm [x, y, bán kính, số].",
+  "_doc": "Nghỉ chân sau chương (GDD 9.3, tuần 10 mục 4). rests: { id, after (id chương), kind: lua_trai | cho | lang, scene (id trong scenes), biome? (bảng màu riêng của lần nghỉ), cutscene (id trong data/cutscenes.json), talks: [{ id, who: [2 mẫu], need?: [mẫu phải còn sống + có mặt; thiếu = who], lines: [{ who }] ≤ 6 }], tale: { lines } | null (chuyện phét của Cuội, cần Cuội), lore: [id thẻ Sổ tay mở ở lần nghỉ này], shop: id cửa hàng (items.json → shops) | null (chợ / làng bắt buộc có), away?: [mẫu vắng mặt] }. Chữ ở data/i18n: nghi.<id>.title · nghi.<id>.talk.<talk>.<i> · nghi.<id>.tale.<i> · lore.<thẻ>.title / .text · cut.<id>.<i>. Mỗi lần nghỉ nghe tối đa talkMax cuộc trò chuyện (chuyện của Cuội không tính). scenes: cảnh TẠM trên bàn cờ có sẵn (cảnh 3D riêng làm tuần 11): map, fire: [cột, hàng] | null, center? (khi không có lửa), sit: chỗ ngồi theo mẫu, villagers: chỗ dân làng. Chữ chính thức (tuần 11 mục 4). Cảnh 3D (tuần 11 mục 2): scenes.<id>.set = tên cảnh, biome? = bảng màu, props = đồ vật / ruộng / sông / cây (toạ độ ô lệch so với lửa; mô tả ở src/59-nghi.js), flies = đám đom đóm [x, y, bán kính, số].",
   "talkMax": 2,
   "scenes": {
     "dong_lua": {
@@ -192,18 +192,34 @@
   },
   "cards": {
     "den_long": {"kind": "tuc"},
+    "lac_long_quan": {"kind": "tich"},
+    "lua_nuoc": {"kind": "tuc"},
     "ma_da": {"kind": "quai", "tpl": "ma_da"},
+    "chu_cuoi": {"kind": "tich"},
+    "hat_xam": {"kind": "tuc"},
+    "cho_phien": {"kind": "tuc"},
     "ma_tranh": {"kind": "quai", "tpl": "ma_tranh"},
     "hum_tinh": {"kind": "quai", "tpl": "hum_tinh"},
+    "ma_de": {"kind": "quai", "tpl": "ma_de"},
     "no_than": {"kind": "tich"},
     "ma_troi": {"kind": "quai", "tpl": "ma_troi"},
     "nga_quy": {"kind": "quai", "tpl": "nga_quy"},
+    "chua_lang": {"kind": "tuc"},
     "ho_tinh": {"kind": "quai", "tpl": "ho_tinh"},
+    "tran_yem": {"kind": "tuc"},
     "moc_tinh": {"kind": "quai", "tpl": "moc_tinh"},
     "quy_nhap_trang": {"kind": "quai", "tpl": "quy_nhap_trang"},
     "meo_quy": {"kind": "quai", "tpl": "meo_quy"},
+    "son_tinh_thuy_tinh": {"kind": "tich"},
+    "cay_da": {"kind": "tuc"},
+    "ram_thang_bay": {"kind": "le"},
     "trung_thu": {"kind": "le"},
-    "den_ong_sao": {"kind": "tuc"}
+    "den_ong_sao": {"kind": "tuc"},
+    "chi_hang": {"kind": "tich"},
+    "mua_lan": {"kind": "le"},
+    "dau_bay": {"kind": "quai", "tpl": "dau_bay"},
+    "ngu_tinh": {"kind": "quai", "tpl": "ngu_tinh"},
+    "thuong_luong": {"kind": "quai", "tpl": "thuong_luong"}
   },
   "rests": [
     {
@@ -213,11 +229,11 @@
       "scene": "dong_lua",
       "cutscene": "nghi_ch1",
       "talks": [
-        {"id": "dang_tran", "who": ["dang", "tran"], "lines": [{"who": "dang"}, {"who": "tran"}, {"who": "dang"}]},
-        {"id": "dang_linh", "who": ["dang", "linh"], "lines": [{"who": "linh"}, {"who": "dang"}, {"who": "linh"}]}
+        {"id": "dang_tran", "who": ["dang", "tran"], "lines": [{"who": "dang"}, {"who": "tran"}, {"who": "dang"}, {"who": "tran"}, {"who": "dang"}]},
+        {"id": "dang_linh", "who": ["dang", "linh"], "lines": [{"who": "linh"}, {"who": "dang"}, {"who": "linh"}, {"who": "dang"}, {"who": "linh"}]}
       ],
       "tale": null,
-      "lore": ["den_long"],
+      "lore": ["den_long", "lac_long_quan", "lua_nuoc"],
       "shop": null
     },
     {
@@ -227,11 +243,11 @@
       "scene": "ben_cho",
       "cutscene": "nghi_ch2",
       "talks": [
-        {"id": "dang_cuoi", "who": ["dang", "cuoi"], "lines": [{"who": "cuoi"}, {"who": "dang"}, {"who": "cuoi"}]},
-        {"id": "dang_dan", "who": ["dang", "dan_lang"], "need": ["dang"], "lines": [{"who": "dan_lang"}, {"who": "dang"}, {"who": "dan_lang"}]}
+        {"id": "dang_cuoi", "who": ["dang", "cuoi"], "lines": [{"who": "cuoi"}, {"who": "dang"}, {"who": "cuoi"}, {"who": "dang"}, {"who": "cuoi"}]},
+        {"id": "dang_dan", "who": ["dang", "dan_lang"], "need": ["dang"], "lines": [{"who": "dan_lang"}, {"who": "dang"}, {"who": "dan_lang"}, {"who": "dang"}, {"who": "dan_lang"}]}
       ],
-      "tale": {"lines": [{"who": "cuoi"}, {"who": "linh"}, {"who": "cuoi"}]},
-      "lore": ["ma_da"],
+      "tale": {"lines": [{"who": "cuoi"}, {"who": "linh"}, {"who": "cuoi"}, {"who": "cuoi"}, {"who": "linh"}, {"who": "cuoi"}]},
+      "lore": ["ma_da", "chu_cuoi", "hat_xam", "cho_phien"],
       "shop": "cho_ven_song"
     },
     {
@@ -241,11 +257,11 @@
       "scene": "bai_mia",
       "cutscene": "nghi_ch3",
       "talks": [
-        {"id": "dang_hung", "who": ["dang", "hung_no"], "lines": [{"who": "hung_no"}, {"who": "dang"}, {"who": "hung_no"}]},
-        {"id": "linh_tran", "who": ["linh", "tran"], "lines": [{"who": "linh"}, {"who": "tran"}]}
+        {"id": "dang_hung", "who": ["dang", "hung_no"], "lines": [{"who": "hung_no"}, {"who": "dang"}, {"who": "hung_no"}, {"who": "dang"}, {"who": "hung_no"}]},
+        {"id": "linh_tran", "who": ["linh", "tran"], "lines": [{"who": "linh"}, {"who": "tran"}, {"who": "linh"}, {"who": "tran"}, {"who": "linh"}, {"who": "tran"}]}
       ],
-      "tale": {"lines": [{"who": "cuoi"}, {"who": "hung_no"}, {"who": "cuoi"}]},
-      "lore": ["ma_tranh", "hum_tinh", "no_than"],
+      "tale": {"lines": [{"who": "cuoi"}, {"who": "hung_no"}, {"who": "cuoi"}, {"who": "hung_no"}, {"who": "cuoi"}]},
+      "lore": ["ma_tranh", "hum_tinh", "ma_de", "no_than"],
       "shop": null
     },
     {
@@ -255,11 +271,11 @@
       "scene": "san_chua",
       "cutscene": "nghi_ch4",
       "talks": [
-        {"id": "dang_meo", "who": ["dang", "meo"], "lines": [{"who": "meo"}, {"who": "dang"}, {"who": "meo"}]},
-        {"id": "dang_su", "who": ["dang", "su_khong"], "lines": [{"who": "su_khong"}, {"who": "dang"}, {"who": "su_khong"}]}
+        {"id": "dang_meo", "who": ["dang", "meo"], "lines": [{"who": "meo"}, {"who": "dang"}, {"who": "meo"}, {"who": "dang"}, {"who": "meo"}, {"who": "dang"}]},
+        {"id": "dang_su", "who": ["dang", "su_khong"], "lines": [{"who": "su_khong"}, {"who": "dang"}, {"who": "su_khong"}, {"who": "dang"}, {"who": "su_khong"}]}
       ],
-      "tale": {"lines": [{"who": "cuoi"}, {"who": "su_khong"}, {"who": "cuoi"}]},
-      "lore": ["ma_troi", "nga_quy"],
+      "tale": {"lines": [{"who": "cuoi"}, {"who": "su_khong"}, {"who": "cuoi"}, {"who": "su_khong"}, {"who": "cuoi"}]},
+      "lore": ["ma_troi", "nga_quy", "chua_lang"],
       "shop": "cho_chua_lang"
     },
     {
@@ -269,11 +285,11 @@
       "scene": "bo_dam",
       "cutscene": "nghi_ch5",
       "talks": [
-        {"id": "dang_linh", "who": ["dang", "linh"], "lines": [{"who": "linh"}, {"who": "dang"}, {"who": "linh"}]},
-        {"id": "lam_cuoi", "who": ["lam_thuy", "cuoi"], "lines": [{"who": "lam_thuy"}, {"who": "cuoi"}, {"who": "lam_thuy"}]}
+        {"id": "dang_linh", "who": ["dang", "linh"], "lines": [{"who": "linh"}, {"who": "dang"}, {"who": "linh"}, {"who": "dang"}, {"who": "linh"}, {"who": "dang"}]},
+        {"id": "lam_cuoi", "who": ["lam_thuy", "cuoi"], "lines": [{"who": "lam_thuy"}, {"who": "cuoi"}, {"who": "lam_thuy"}, {"who": "cuoi"}, {"who": "lam_thuy"}, {"who": "cuoi"}]}
       ],
-      "tale": {"lines": [{"who": "cuoi"}, {"who": "linh"}, {"who": "cuoi"}]},
-      "lore": ["ho_tinh"],
+      "tale": {"lines": [{"who": "cuoi"}, {"who": "linh"}, {"who": "cuoi"}, {"who": "linh"}, {"who": "cuoi"}, {"who": "linh"}]},
+      "lore": ["ho_tinh", "tran_yem"],
       "shop": null
     },
     {
@@ -283,11 +299,11 @@
       "scene": "bai_rung",
       "cutscene": "nghi_ch6",
       "talks": [
-        {"id": "dang_tran", "who": ["dang", "tran"], "lines": [{"who": "dang"}, {"who": "tran"}, {"who": "dang"}]},
-        {"id": "dang_son", "who": ["dang", "son_nhan"], "lines": [{"who": "son_nhan"}, {"who": "dang"}]}
+        {"id": "dang_tran", "who": ["dang", "tran"], "lines": [{"who": "tran"}, {"who": "dang"}, {"who": "tran"}, {"who": "dang"}, {"who": "tran"}, {"who": "dang"}]},
+        {"id": "dang_son", "who": ["dang", "son_nhan"], "lines": [{"who": "son_nhan"}, {"who": "dang"}, {"who": "son_nhan"}, {"who": "dang"}, {"who": "son_nhan"}]}
       ],
-      "tale": {"lines": [{"who": "cuoi"}, {"who": "cuoi"}]},
-      "lore": ["moc_tinh", "quy_nhap_trang", "meo_quy"],
+      "tale": {"lines": [{"who": "cuoi"}, {"who": "cuoi"}, {"who": "dang"}]},
+      "lore": ["moc_tinh", "quy_nhap_trang", "meo_quy", "son_tinh_thuy_tinh", "cay_da"],
       "shop": null,
       "away": ["linh"]
     },
@@ -295,14 +311,15 @@
       "id": "nghi_ch7",
       "after": "ch7",
       "kind": "lang",
-      "scene": "san_chua", "biome": "trung_thu",
+      "scene": "san_chua",
+      "biome": "trung_thu",
       "cutscene": "nghi_ch7",
       "talks": [
-        {"id": "dang_linh", "who": ["dang", "linh"], "lines": [{"who": "linh"}, {"who": "dang"}, {"who": "linh"}]},
-        {"id": "dang_dan", "who": ["dang", "dan_lang"], "need": ["dang"], "lines": [{"who": "dan_lang"}, {"who": "dang"}, {"who": "dan_lang"}]}
+        {"id": "dang_linh", "who": ["dang", "linh"], "lines": [{"who": "linh"}, {"who": "dang"}, {"who": "linh"}, {"who": "dang"}, {"who": "linh"}, {"who": "dang"}]},
+        {"id": "dang_dan", "who": ["dang", "dan_lang"], "need": ["dang"], "lines": [{"who": "dan_lang"}, {"who": "dang"}, {"who": "dan_lang"}, {"who": "dang"}, {"who": "dan_lang"}]}
       ],
-      "tale": {"lines": [{"who": "cuoi"}, {"who": "linh"}, {"who": "cuoi"}]},
-      "lore": ["trung_thu", "den_ong_sao"],
+      "tale": {"lines": [{"who": "cuoi"}, {"who": "linh"}, {"who": "cuoi"}, {"who": "linh"}, {"who": "cuoi"}, {"who": "linh"}]},
+      "lore": ["ram_thang_bay", "trung_thu", "den_ong_sao", "chi_hang", "mua_lan", "dau_bay", "ngu_tinh", "thuong_luong"],
       "shop": "lang_trung_thu"
     }
   ]

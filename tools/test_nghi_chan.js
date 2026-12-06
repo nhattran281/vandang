@@ -68,7 +68,7 @@ t('trò chuyện: nghe tối đa talkMax cuộc (nghe lại được), chuyện 
   assert.strictEqual(Save.hearTalk(six, 'khong_co', DATA).code, 'none');
 });
 t('Sổ tay dân gian: thẻ mở theo các lần nghỉ đã qua (cộng dồn), đọc thì đánh dấu; thẻ chưa gặp không đọc được', () => {
-  const C = at('ch3'); eq(Save.loreList(C, DATA).map(x => x.id), ['den_long', 'ma_da', 'ma_tranh', 'hum_tinh', 'no_than']);
+  const C = at('ch3'); eq(Save.loreList(C, DATA).map(x => x.id), ['den_long', 'lac_long_quan', 'lua_nuoc', 'ma_da', 'chu_cuoi', 'hat_xam', 'cho_phien', 'ma_tranh', 'hum_tinh', 'ma_de', 'no_than']);
   assert.ok(!Save.readLore(C, 'trung_thu', DATA).ok);
   const R = Save.readLore(C, 'ma_da', DATA); assert.ok(R.ok && Save.loreList(R.C, DATA).find(x => x.id === 'ma_da').seen); eq(C.lore, []);
 });

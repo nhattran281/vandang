@@ -80,9 +80,10 @@ const HUD = {
     if (!P.over) this.button(c, this.speedLabel(P), 'tua', colX, slot(1), 104 * d, 44 * d, Play.ffActive(P));
     // Xoay camera (tuần 12): ↺ ↻ mỗi lần 90°, "Góc gốc" chỉ hiện khi đã xoay. Hiện suốt lượt ta (kể cả lúc chọn mục tiêu) để xoay khi ô bị che.
     if (!P.over && S.phase === 'ta' && !Play.busy(P)) {
-      const bw = 48 * d, y3 = slot(3); this.button(c, '', 'xoay_trai', colX, y3, bw, 44 * d, false); this.rotIcon(c, colX, y3, bw, 44 * d, -1);
-      this.button(c, '', 'xoay_phai', colX + 56 * d, y3, bw, 44 * d, false); this.rotIcon(c, colX + 56 * d, y3, bw, 44 * d, 1);
-      if (camRotated()) this.button(c, T('btn.camReset'), 'xoay_goc', colX, slot(4), 104 * d, 44 * d, false);
+      const bw = 44 * d, gp = 6 * d, y1 = slot(1), xp = colX - gp - bw, xt = xp - gp - bw;   // cùng hàng với nút Tua, nằm bên trái: không kéo dài cột nút nên bảng dự báo vẫn có chỗ ở trên
+      this.button(c, '', 'xoay_trai', xt, y1, bw, 44 * d, false); this.rotIcon(c, xt, y1, bw, 44 * d, -1);
+      this.button(c, '', 'xoay_phai', xp, y1, bw, 44 * d, false); this.rotIcon(c, xp, y1, bw, 44 * d, 1);
+      if (camRotated()) this.button(c, T('btn.camReset'), 'xoay_goc', colX - gp - 104 * d, slot(0), 104 * d, 44 * d, false);
     }
     // Nút Cài đặt (rung camera, âm thanh): ngay dưới nút tua; chỉ hiện ở lượt ta khi rảnh tay để không vướng lúc xem trận.
     if (!P.over && idle) this.button(c, T('btn.settings'), 'caidat', colX, slot(2), 104 * d, 44 * d, false);

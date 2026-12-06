@@ -1,5 +1,5 @@
 // Camera: giữ nguyên từ Cinderwatch (MIT), chỉ thay updateCamera cho bàn cờ.
-const CAM = { yaw: PI / 4, elev: 38 * PI / 180, dist: 90, x: 0, y: 0, z: 0, zoom: 1, fx: 0, fz: 0, sx: 0, sz: 0, man: false, mx: 0, mz: 0, mzoom: 1, base: 27, aspect: 1.6, za: null };
+const CAM = { yaw: PI / 4, elev: 38 * PI / 180, dist: 90, x: 0, y: 0, z: 0, zoom: 1, fx: 0, fz: 0, sx: 0, sz: 0, man: false, mx: 0, mz: 0, mzoom: 1, base: 27, aspect: 1.6, za: null, yawOff: 0, yawTo: 0, twist: false };   // yawOff / yawTo: xoay camera quanh bàn cờ (tuần 12), cộng vào góc mặc định
 const _cr = new THREE.Vector3(), _cu = new THREE.Vector3(), _cd = new THREE.Vector3(), _ct = new THREE.Vector3();
 function applyCamera() {
   const cam = R.cam, e = CAM.elev, sy = Math.sin(CAM.yaw), cy = Math.cos(CAM.yaw);
@@ -29,9 +29,14 @@ function updateCamera(dt) {
   CAM.y = damp(CAM.y, .4, 1, dt);
   // Màn hình dọc: xoay gần thẳng để chiều dài map (16 ô) chạy theo chiều dọc; màn hình ngang: góc isometric 45° như Cinderwatch.
   // Tuần 7 mục 4: nếu ở góc mặc định có ô bị sườn cao che kín (không chạm được) thì ngẩng camera thêm vừa đủ (camElevNeed, 35-board; tính một lần mỗi map).
-  const portrait = R.dw < R.dh, S = G.map; CAM.yaw = portrait ? .22 : PI / 4;
-  const ek = portrait ? '_elevP' : '_elevL'; if (S && S[ek] === undefined) S[ek] = camElevNeed(S, CAM.yaw, (portrait ? 50 : 38) * PI / 180);
-  CAM.elev = S ? S[ek] : (portrait ? 50 : 38) * PI / 180;
+  // Tuần 12: người chơi xoay camera 360° (nút ↺ ↻ mỗi lần 90°, vặn hai ngón, phím Q / E). yawOff bám yawTo; đang vặn tay thì đặt trực tiếp.
+  // Góc ngẩng đủ để mọi ô chạm được tính lại theo từng góc xoay (camElevNeed, đệm theo bậc 3°, bậc 0 giữ _elevP / _elevL như cũ).
+  const portrait = R.dw < R.dh, S = G.map; if (!CAM.twist) CAM.yawOff = Math.abs(CAM.yawTo - CAM.yawOff) < .002 ? CAM.yawTo : damp(CAM.yawOff, CAM.yawTo, 9, dt);
+  if (!CAM.twist && CAM.yawOff === CAM.yawTo) { const k = Math.round(CAM.yawTo / TAU); if (k) { CAM.yawTo -= k * TAU; CAM.yawOff = CAM.yawTo; } }   // đã đứng yên: gộp vòng 360° về 0
+  CAM.yaw = (portrait ? .22 : PI / 4) + CAM.yawOff;
+  const e0 = (portrait ? 50 : 38) * PI / 180, bucket = Math.round(((CAM.yawOff % TAU) + TAU) % TAU / (PI / 60)) % 120, ek = bucket === 0 ? (portrait ? '_elevP' : '_elevL') : (portrait ? '_elevP' : '_elevL') + bucket;
+  if (S && S[ek] === undefined) S[ek] = camElevNeed(S, CAM.yaw, e0);
+  const eT = S ? S[ek] : e0; CAM.elev = CAM.elevT === undefined || Math.abs(CAM.yawTo - CAM.yawOff) < .002 && !CAM.twist ? eT : damp(CAM.elev, eT, 8, dt); CAM.elevT = eT;
   const lk = window.__vd && window.__vd.lock; if (lk) { CAM.x = lk[0]; CAM.z = lk[1]; CAM.zoom = lk[2] || 1; }
   if (G.rest) restCamera();   // Nghỉ chân: camera đứng (59-nghi)
   if (G.cs) cutCamera();   // cutscene (58-cut): camera theo Timeline
@@ -122,6 +127,31 @@ function onBattleEnd(over) {
 // Màn chương → vào trận: băng chữ đầu trận hiện tên chương + mục tiêu.
 function startBattle() { G.intro = null; const b = G.play.banner; if (b) b.t = 0; }
 
+// Xoay camera (tuần 12): mỗi lần bấm nút ±90°; "Góc gốc" về 0 theo đường ngắn nhất. Vặn hai ngón đặt yawOff / yawTo trực tiếp (initInput).
+function camRotate(step) { CAM.yawTo += step; }
+function camRotateReset() { CAM.yawTo = Math.round(CAM.yawTo / TAU) * TAU; }
+const canRotate = () => !!G.play && !G.title && !G.intro && !G.rest && !G.cs && !G.ending && !G.settings;
+const camRotated = () => Math.abs(CAM.yawTo) > .005 || Math.abs(CAM.yawOff) > .005;
+// Chạm vào hình quân (tuần 12): ô bị vật che sát (Ch.8 (5,8) sau tháp (5,9)) chỉ lộ dải hẹp nên chạm ô khó; chạm vào thân quân thì chọn ô quân đứng.
+// Thân quân = đoạn thẳng từ chân tới đầu chiếu lên màn hình, bán kính ~0,3 ô (nhân tỷ lệ quân); quân gần camera hơn thắng. Quân ẩn trong sương không chạm được.
+const _pu = new THREE.Vector3();
+function pickUnit(cssX, cssY) {
+  if (!G.play || !G.map || typeof UNITS === 'undefined') return null;
+  const sc = (x, y, z) => { _pu.set(x, y, z).project(R.cam); return [(_pu.x + 1) / 2 * R.cssW, (1 - _pu.y) / 2 * R.cssH, _pu.z]; };
+  let best = null;
+  for (const v of UNITS.views) {
+    const u = v.u; if (!u || u.hp <= 0 || v.hidden || u.escaped || !Core.inside(G.map, u.x, u.y) || (v.look && v.look.hide)) continue;
+    const k = v.scale || (v.look && v.look.scale) || 1, a = sc(v.x, v.y, v.z), b = sc(v.x, v.y + 1.05 * k, v.z), r = sc(v.x + Math.cos(CAM.yaw) * .3 * k, v.y + .5 * k, v.z - Math.sin(CAM.yaw) * .3 * k), c = sc(v.x, v.y + .5 * k, v.z);
+    const rad = Math.hypot(r[0] - c[0], r[1] - c[1]), vx = b[0] - a[0], vy = b[1] - a[1], L2 = vx * vx + vy * vy || 1, t = clamp(((cssX - a[0]) * vx + (cssY - a[1]) * vy) / L2, 0, 1);
+    const d = Math.hypot(cssX - (a[0] + vx * t), cssY - (a[1] + vy * t)); if (d > rad) continue;
+    if (!best || c[2] < best.z) best = { x: u.x, y: u.y, z: c[2] };
+  }
+  return best && { x: best.x, y: best.y };
+}
+// Toạ độ màn hình (CSS px) giữa thân quân (cho QA / bot nhắm vào quân).
+function unitScreen(u) { const v = UNITS.views.find(o => o.u === u); if (!v || v.hidden) return null; const k = v.scale || (v.look && v.look.scale) || 1; _pu.set(v.x, v.y + .5 * k, v.z).project(R.cam); return [Math.round((_pu.x + 1) / 2 * R.cssW), Math.round((1 - _pu.y) / 2 * R.cssH)]; }
+// Một lần chạm bàn cờ: chạm trúng thân quân thì lấy ô quân đứng, không thì ô theo tia (pickTile).
+function pickAt(cssX, cssY) { return pickUnit(cssX, cssY) || pickTile(cssX, cssY); }
 // Từ toạ độ màn hình (CSS px) ra ô map: chiếu tia camera xuống mặt phẳng, tinh chỉnh theo độ cao ô.
 const _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2(), _pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), _hit = new THREE.Vector3();
 function pickTile(cssX, cssY) {
@@ -160,6 +190,7 @@ function hudAction(act) {
   if (act === 'tieng') { setSound(!G.soundOn); G.last = act; return true; }
   if (act === 'nhac') { setMusic(!G.musicOn); G.last = act; return true; }   // nhạc nền (tuần 11): phím N
   if (act === 'caidat') { G.settings = true; G.last = act; return true; }
+  if (act === 'xoay_trai' || act === 'xoay_phai' || act === 'xoay_goc') { if (!canRotate()) return false; if (act === 'xoay_goc') camRotateReset(); else camRotate(act === 'xoay_phai' ? HPI : -HPI); G.last = act; return true; }   // xoay camera (tuần 12)
   if (act === 'ngonngu') { setLang(nextLang()); G.last = act; return true; }   // màn chính / bảng Cài đặt / phím L
   if (G.settings) { if (act === 'dong_caidat') { G.settings = false; ok = true; } G.last = act; return ok; }
   if (G.cs) { if (act === 'bo_cs' || (act === 'bo_cut' && G.cs.moment)) ok = cutSkip(); G.last = act; return ok; }   // cutscene: chỉ Bỏ qua (tuần 10 mục 3b-2)
@@ -255,16 +286,19 @@ function initInput() {
     const p = pts.get(e.pointerId); if (!p) return;
     if (pts.size === 1) { const dx = e.clientX - p.x, dy = e.clientY - p.y; if (drag || Math.hypot(e.clientX - p.x0, e.clientY - p.y0) > 8) { drag = 1; camPan(dx * R.dpr, dy * R.dpr); } }
     else if (pts.size === 2) {
-      const [a, b] = [...pts.values()], d0 = Math.hypot(a.x - b.x, a.y - b.y); p.x = e.clientX; p.y = e.clientY;
-      const d1 = Math.hypot(a.x - b.x, a.y - b.y); if (d0 > 0) camZoomAt(d1 / d0, (a.x + b.x) / 2 * R.dpr, (a.y + b.y) / 2 * R.dpr); pinch = drag = 1; return;
+      const [a, b] = [...pts.values()], d0 = Math.hypot(a.x - b.x, a.y - b.y), an0 = Math.atan2(b.y - a.y, b.x - a.x); p.x = e.clientX; p.y = e.clientY;
+      const d1 = Math.hypot(a.x - b.x, a.y - b.y), an1 = Math.atan2(b.y - a.y, b.x - a.x);
+      if (d0 > 0) camZoomAt(d1 / d0, (a.x + b.x) / 2 * R.dpr, (a.y + b.y) / 2 * R.dpr);
+      if (d0 > 24 && d1 > 24 && canRotate()) { const da = angDiff(an0, an1); if (Math.abs(da) < 1) { CAM.twist = true; CAM.yawOff += da; CAM.yawTo = CAM.yawOff; } }   // vặn hai ngón: xoay camera (tuần 12), quay cùng chiều ngón
+      pinch = drag = 1; return;
     }
     p.x = e.clientX; p.y = e.clientY;
   });
   // Âm thanh (80-audio): trình duyệt chỉ cho bật sau một thao tác của người chơi. Nhạc + tiếng nền chạy ở AU.update trong frame (tuần 11).
   const sound = () => { try { AU.unlock(); } catch (e) {} };
   el.addEventListener('pointerdown', sound); window.addEventListener('keydown', sound);
-  const up = e => { const p = pts.get(e.pointerId); if (!p) return; pts.delete(e.pointerId); if (!drag && !pinch && pts.size === 0) { const act = HUD.hit(e.clientX, e.clientY); if (act) hudAction(act); else if (G.cs && G.cs.moment) hudAction('bo_cut'); else if (G.rest) { if (!G.cs && G.rest.view === 'dialog') hudAction('nghi_tiep'); } else if (G.intro) hudAction('tiep'); else if (G.cs || G.ending) { /* cutscene / Hết chiến dịch: chỉ nút */ } else if (G.outro && G.play.over) hudAction('tiep_ket'); else if (!G.title && !G.settings) tapTile(pickTile(e.clientX, e.clientY)); } if (pts.size === 0) pinch = 0; };
-  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', e => { pts.delete(e.pointerId); drag = 1; });
+  const up = e => { const p = pts.get(e.pointerId); if (!p) return; pts.delete(e.pointerId); if (pts.size < 2) CAM.twist = false; if (!drag && !pinch && pts.size === 0) { const act = HUD.hit(e.clientX, e.clientY); if (act) hudAction(act); else if (G.cs && G.cs.moment) hudAction('bo_cut'); else if (G.rest) { if (!G.cs && G.rest.view === 'dialog') hudAction('nghi_tiep'); } else if (G.intro) hudAction('tiep'); else if (G.cs || G.ending) { /* cutscene / Hết chiến dịch: chỉ nút */ } else if (G.outro && G.play.over) hudAction('tiep_ket'); else if (!G.title && !G.settings) tapTile(pickAt(e.clientX, e.clientY)); } if (pts.size === 0) pinch = 0; };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', e => { pts.delete(e.pointerId); drag = 1; if (pts.size < 2) CAM.twist = false; });
   el.addEventListener('wheel', e => { e.preventDefault(); camZoomAt(Math.exp(-e.deltaY * .0015), e.clientX * R.dpr, e.clientY * R.dpr); }, { passive: false });
   window.addEventListener('keydown', e => {
     const s = G.sel; let m = null;
@@ -272,6 +306,7 @@ function initInput() {
     if (e.key === 'r' || e.key === 'R') { hudAction('rung'); return; }
     if (e.key === 'm' || e.key === 'M') { hudAction('tieng'); return; }
     if (e.key === 'n' || e.key === 'N') { hudAction('nhac'); return; }
+    if (canRotate() && !G.settings) { if (e.key === 'q' || e.key === 'Q') { hudAction('xoay_trai'); return; } if (e.key === 'e' || e.key === 'E') { hudAction('xoay_phai'); return; } if (e.key === '0') { hudAction('xoay_goc'); return; } }
     if ((e.key === 'l' || e.key === 'L') && (G.title || G.settings)) { hudAction('ngonngu'); return; }
     if (G.settings) { if (e.key === 'Escape' || e.key === 'Enter') hudAction('dong_caidat'); return; }
     if (G.title) return;
@@ -422,7 +457,7 @@ function boot() {
   R.canvas.addEventListener('webglcontextrestored', () => location.reload());
   document.addEventListener('visibilitychange', () => { AU.setPaused(document.hidden); if (!document.hidden) _last = performance.now(); });   // tab ẩn: dừng âm thanh (tuần 11)
   // Móc cho công cụ (tools/cdp.js, tools/record.js): __vd, giữ tên cũ __cw để công cụ Cinderwatch vẫn chạy.
-  window.__vd = window.__cw = { G, R, CAM, UNITS, FOGV, fogShow, fogVisibility, fogDraw, decoHides, LT, FX, AU, Core, Play, Save, OVL, DATA, Anim, restEnter, restAction, step, pickTile, screenOfTile, selectTile, tapTile, hudAction, HUD, seeTargets, cutStart, cutSkip, tick(dt, render) { R.frameDt = dt; step(dt); R.fade = 1; applyCamera(); updateSee(); if (render) renderFrame(); HUD.draw(); } };
+  window.__vd = window.__cw = { G, R, CAM, pickAt, pickUnit, unitScreen, camRotate, UNITS, FOGV, fogShow, fogVisibility, fogDraw, decoHides, LT, FX, AU, Core, Play, Save, OVL, DATA, Anim, restEnter, restAction, step, pickTile, screenOfTile, selectTile, tapTile, hudAction, HUD, seeTargets, cutStart, cutSkip, tick(dt, render) { R.frameDt = dt; step(dt); R.fade = 1; applyCamera(); updateSee(); if (render) renderFrame(); HUD.draw(); } };
   if (HASH.sel) { const [x, y] = HASH.sel.split(',').map(Number); selectTile({ x, y }); }
   if (HASH.ff) { const n = Math.round(+HASH.ff * 30); for (let i = 0; i < n; i++) step(1 / 30); R.fade = 1; }
   if (HASH.cam) window.__vd.lock = HASH.cam.split(',').map(Number);

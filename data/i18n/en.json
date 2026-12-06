@@ -23,6 +23,7 @@
  "btn.endTurn": "End Turn",
  "btn.suspend": "Suspend",
  "btn.settings": "Settings",
+ "btn.camReset": "Reset view",
  "btn.undo": "Undo",
  "btn.wait": "Wait",
  "btn.attack": "Attack",

@@ -78,6 +78,12 @@ const HUD = {
     if (idle && G.campaign && Play.canSuspend(P)) this.button(c, T('btn.suspend'), 'luutam', colX, slot(0), 104 * d, 44 * d, false);
     // Nút tua lượt địch (tuần 6): luôn ở cùng chỗ khi đang trong trận, chỉnh trước được từ lượt ta.
     if (!P.over) this.button(c, this.speedLabel(P), 'tua', colX, slot(1), 104 * d, 44 * d, Play.ffActive(P));
+    // Xoay camera (tuần 12): ↺ ↻ mỗi lần 90°, "Góc gốc" chỉ hiện khi đã xoay. Hiện suốt lượt ta (kể cả lúc chọn mục tiêu) để xoay khi ô bị che.
+    if (!P.over && S.phase === 'ta' && !Play.busy(P)) {
+      const bw = 48 * d, y3 = slot(3); this.button(c, '', 'xoay_trai', colX, y3, bw, 44 * d, false); this.rotIcon(c, colX, y3, bw, 44 * d, -1);
+      this.button(c, '', 'xoay_phai', colX + 56 * d, y3, bw, 44 * d, false); this.rotIcon(c, colX + 56 * d, y3, bw, 44 * d, 1);
+      if (camRotated()) this.button(c, T('btn.camReset'), 'xoay_goc', colX, slot(4), 104 * d, 44 * d, false);
+    }
     // Nút Cài đặt (rung camera, âm thanh): ngay dưới nút tua; chỉ hiện ở lượt ta khi rảnh tay để không vướng lúc xem trận.
     if (!P.over && idle) this.button(c, T('btn.settings'), 'caidat', colX, slot(2), 104 * d, 44 * d, false);
     // Khối dưới (tuần 6 mục 3, GDD 1.1): nút hành động luôn sát đáy (vùng ngón cái); bảng thông tin / dự báo nằm ngay trên nút,
@@ -748,6 +754,15 @@ const HUD = {
   },
   // Icon cho nút HUD (Kenney CC0, data/icons.json); nút khác chỉ có chữ.
   BTN_ICON: { hetluot: 'nut.het_luot', luutam: 'nut.luu_tam', tua: 'nut.tua', caidat: 'nut.cai_dat' },
+  // Mũi tên vòng ↺ (dir −1) / ↻ (dir +1) vẽ bằng nét, không dùng ký tự (phông máy khác nhau).
+  rotIcon(c, x, y, w, h, dir) {
+    const d = R.dpr, cx = x + w / 2, cy = y + h / 2, r = 9 * d, a0 = dir > 0 ? -2.6 : Math.PI + 2.6, a1 = dir > 0 ? .9 : Math.PI - .9;
+    c.save(); c.strokeStyle = c.fillStyle = '#ffd27a'; c.lineWidth = 2.2 * d; c.lineCap = 'round';
+    c.beginPath(); c.arc(cx, cy, r, a0, a1, dir < 0); c.stroke();
+    const px = cx + Math.cos(a1) * r, py = cy + Math.sin(a1) * r, tx = dir > 0 ? -Math.sin(a1) : Math.sin(a1), ty = dir > 0 ? Math.cos(a1) : -Math.cos(a1), nx = -ty, ny = tx;   // đầu mũi tên theo tiếp tuyến
+    c.beginPath(); c.moveTo(px + tx * 6 * d, py + ty * 6 * d); c.lineTo(px + nx * 4.5 * d, py + ny * 4.5 * d); c.lineTo(px - nx * 4.5 * d, py - ny * 4.5 * d); c.closePath(); c.fill();
+    c.restore();
+  },
   button(c, label, act, x, y, w, h, main) {
     const d = R.dpr;
     c.fillStyle = main ? 'rgba(232,176,74,.92)' : 'rgba(8,10,16,.8)'; c.fillRect(x, y, w, h);

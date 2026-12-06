@@ -8,12 +8,14 @@ const shots = path.join(__dirname, 'shots');
 const round = value => Number(value.toFixed(2));
 const count = (table, key, n = 1) => { table[key] = (table[key] || 0) + n; };
 
-function summarize(chapter, seeds, team) {
+function summarize(chapter, seeds, team, lanterns) {
   const game = loadGame();
   const totals = { thắng: 0, thua: 0, hòa: 0 }, losses = {}, units = {}, skills = {}, rounds = [];
-  const turns = [];
+  const turns = [], waiting = [];
   for (let seed = 1; seed <= seeds; seed++) {
-    const match = simulate(game, chapter, seed, team);
+    const match = simulate(game, chapter, seed, team, lanterns);
+    lanterns = match.lanterns;
+    if (match.waits.length) waiting.push({ seed, waits: match.waits });
     count(totals, match.result);
     turns.push(match.turns);
     if (match.cause) count(losses, match.cause);
@@ -40,9 +42,9 @@ function summarize(chapter, seeds, team) {
     row.meanReceived = round(row.received / row.appearances);
   }
   for (const row of rounds) row.meanTurns = round(row.turns / row.reached);
-  return { chapter, team, seeds, totals, winPct: round(100 * totals.thắng / seeds), losses,
+  return { chapter, team, lanterns, seeds, totals, winPct: round(100 * totals.thắng / seeds), losses,
     turns: { mean: round(turns.reduce((sum, n) => sum + n, 0) / seeds), min: turns.reduce((a,b) => Math.min(a,b)), max: turns.reduce((a,b) => Math.max(a,b)) },
-    units, skills, rounds };
+    units, skills, rounds, waiting };
 }
 
 function save(file, content) {
@@ -54,20 +56,28 @@ function save(file, content) {
 const list = obj => Object.entries(obj).map(([key, n]) => key + ' × ' + n).join(', ') || '—';
 
 function writeTable() {
-  const reports = Object.keys(defaults).map(ch => path.join(shots, 'balance-' + ch + '.json'))
-    .filter(file => fs.existsSync(file)).map(file => JSON.parse(fs.readFileSync(file, 'utf8')));
+  const reports = fs.readdirSync(shots).filter(file => /^balance-ch[1-8]-(mau|manh|chuan)-den\d+\.json$/.test(file))
+    .map(file => JSON.parse(fs.readFileSync(path.join(shots, file), 'utf8')));
   const lines = ['# Mô phỏng cân bằng', '', 'Seed từ 1 đến N. Hòa khi hết 40 lượt. Sát thương là số ghi trong nhật ký đòn đánh, phản đòn và kỹ năng, gồm đòn lan. Tỷ lệ ngã và sát thương trung bình tính trên số quân cùng mẫu đã xuất hiện. Boss tính theo từng mẫu đã xuất hiện, gồm các hiệp thực sự tới được.', '',
-    '| Chương | Đội | N | Thắng / thua / hòa | Thắng % | Lượt TB / min / max | Thua do | Boss bị hạ |',
-    '|---|---|---:|---|---:|---|---|---|'];
+    '| Chương | Đội | Đèn | N | Thắng / thua / hòa | Thắng % | Lượt TB / min / max | Thua do | Boss bị hạ |',
+    '|---|---|---:|---:|---|---:|---|---|---|'];
   for (const r of reports) {
     const bosses = Object.entries(r.units).filter(([, u]) => u.boss).map(([k,u]) => k + ' ' + u.fallenPct + '%').join(', ') || '—';
-    lines.push(`| ${r.chapter} | ${r.team} | ${r.seeds} | ${r.totals.thắng}/${r.totals.thua}/${r.totals.hòa} | ${r.winPct} | ${r.turns.mean}/${r.turns.min}/${r.turns.max} | ${list(r.losses)} | ${bosses} |`);
+    lines.push(`| ${r.chapter} | ${r.team} | ${r.lanterns} | ${r.seeds} | ${r.totals.thắng}/${r.totals.thua}/${r.totals.hòa} | ${r.winPct} | ${r.turns.mean}/${r.turns.min}/${r.turns.max} | ${list(r.losses)} | ${bosses} |`);
   }
   for (const r of reports) {
-    lines.push('', '## ' + r.chapter, '', 'Kỹ năng: ' + list(r.skills), '');
+    lines.push('', `## ${r.chapter} · ${r.team} · ${r.lanterns} đèn`, '', 'Kỹ năng: ' + list(r.skills), '');
     r.rounds.forEach((v,i) => lines.push(`- Hiệp ${i+1}: tới ${v.reached}, thắng/thua/hòa ${v.wins}/${v.losses}/${v.draws}, TB ${v.meanTurns} lượt.`));
     lines.push('', '| Phe / mẫu quân | Số quân | Ngã % | ST gây TB | ST nhận TB |', '|---|---:|---:|---:|---:|');
     for (const [key,u] of Object.entries(r.units)) lines.push(`| ${key} | ${u.appearances} | ${u.fallenPct} | ${u.meanDealt} | ${u.meanReceived} |`);
+    if (r.waiting.length) {
+      lines.push('', '### Đứng chờ khi hòa hiệp 1', '');
+      for (const { seed, waits } of r.waiting) {
+        const lastTurn = waits.at(-1).turn;
+        const last = waits.filter(w => w.turn === lastTurn).map(w => `${w.unit} (${w.x},${w.y})`);
+        lines.push(`- Seed ${seed}, lượt ${lastTurn}: ${last.join(', ')}. JSON có toàn bộ lượt đứng chờ.`);
+      }
+    }
   }
   save(path.join(shots, 'balance.md'), lines.join('\n') + '\n');
 }
@@ -76,25 +86,31 @@ function main(args) {
   const flags = args.filter(a => a.startsWith('--'));
   const positional = args.filter(a => !a.startsWith('--'));
   const [chapter = 'all', n] = positional;
-  const team = flags[0]?.slice(7) || 'mau';
-  if (flags.length > 1 || (flags.length && !/^--team=(mau|manh)$/.test(flags[0])) ||
+  const teams = flags.filter(flag => /^--team=(mau|manh|chuan)$/.test(flag));
+  const dens = flags.filter(flag => /^--den=(0|[1-9]\d*)$/.test(flag));
+  const team = teams[0]?.slice(7) || 'mau';
+  const lanterns = dens.length ? Number(dens[0].slice(6)) : undefined;
+  if (flags.length !== teams.length + dens.length || teams.length > 1 || dens.length > 1 ||
+      (dens.length && (!Number.isSafeInteger(lanterns) || lanterns > 0x7fffffff || !['ch8', 'all'].includes(chapter))) ||
       positional.length > 2 || (chapter !== 'all' && !Object.hasOwn(defaults, chapter)) ||
       (n !== undefined && (!/^[1-9]\d*$/.test(n) || !Number.isSafeInteger(Number(n))))) {
-    throw new Error('Cách dùng: node tools/sim_balance.js [ch1..ch8|all] [số seed] [--team=mau|manh]');
+    throw new Error('Cách dùng: node tools/sim_balance.js [ch1..ch8|all] [số seed] [--team=mau|manh|chuan] [--den=N cho ch8]');
   }
   if (chapter === 'all') {
     for (const ch of Object.keys(defaults)) {
-      const params = [__filename, ch, ...(n ? [n] : []), '--team=' + team];
+      const params = [__filename, ch, ...(n ? [n] : []), '--team=' + team, ...(ch === 'ch8' ? dens : [])];
       const child = spawnSync(process.execPath, params, { stdio: 'inherit', timeout: 300000 });
       if (child.error || child.status !== 0) throw child.error || new Error(ch + ' lỗi');
     }
     return;
   }
-  const report = summarize(chapter, Number(n || defaults[chapter]), team);
+  const report = summarize(chapter, Number(n || defaults[chapter]), team, lanterns);
   fs.mkdirSync(shots, { recursive: true });
-  save(path.join(shots, 'balance-' + chapter + '.json'), JSON.stringify(report, null, 2) + '\n');
+  const json = JSON.stringify(report, null, 2) + '\n', file = 'balance-' + chapter;
+  save(path.join(shots, `${file}-${team}-den${report.lanterns}.json`), json);
+  save(path.join(shots, file + '.json'), json);
   writeTable();
-  console.log(chapter, team, report.seeds, 'seed · thắng', report.winPct + '%');
+  console.log(chapter, team, report.lanterns, 'đèn ·', report.seeds, 'seed · thắng', report.winPct + '%');
 }
 
 try { main(process.argv.slice(2)); }

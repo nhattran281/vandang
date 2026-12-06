@@ -49,15 +49,83 @@ function loadGame() {
   return { ...game, data };
 }
 
-// Mẫu: chiến dịch Casual mới ở thẳng chương, không mang bản lưu (như #ch của bot).
-// Mạnh: cộng 2 cấp bằng growth thật cho mỗi quân ta khi gia nhập, dùng RNG riêng theo seed.
-function simulate({ Core, Save, data }, chapter, seed, team) {
-  const campaign = Save.newCampaign(data, { seed, mode: 'casual' });
-  campaign.chapter = Save.chapters(data).findIndex(c => c.id === chapter);
+// Mốc cấp giả định cho từng chương. Cấp sau thăng tính từ cấp 1 của class mới.
+const standard = {
+  ch1: { levels: { dang: 1, linh: 1, tran: 8 } },
+  ch2: { levels: { dang: 3, linh: 2, tran: 8, cuoi: 2 } },
+  ch3: { levels: { dang: 5, linh: 4, tran: 9, cuoi: 3, hung_no: 4 } },
+  ch4: { levels: { dang: 6, linh: 5, tran: 1, cuoi: 5, hung_no: 5, meo: 3 } },
+  ch5: { levels: { dang: 8, linh: 7, tran: 2, cuoi: 7, hung_no: 7, meo: 5, su_khong: 4, lam_thuy: 5 } },
+  ch6: { levels: { dang: 1, linh: 2, tran: 3, cuoi: 8, hung_no: 8, meo: 6, su_khong: 6, lam_thuy: 7, son_nhan: 6 } },
+  ch7: { levels: { dang: 2, linh: 3, tran: 4, cuoi: 9, hung_no: 9, meo: 7, su_khong: 7, lam_thuy: 8, son_nhan: 7 } },
+  ch8: { levels: { dang: 4, linh: 4, tran: 5, cuoi: 10, hung_no: 10, meo: 8, su_khong: 8, lam_thuy: 9, son_nhan: 9 }, lanterns: 4 }
+};
+
+function buildCampaign({ Core, Save, data }, chapter, seed, team, lanterns) {
+  let campaign = Save.newCampaign(data, { seed, mode: 'casual' });
+  const chapters = Save.chapters(data);
+  campaign.chapter = chapters.findIndex(c => c.id === chapter);
+  if (campaign.chapter < 0) throw new Error('Không có chương ' + chapter);
+  const preset = team === 'chuan' ? standard[chapter] : null;
+  const kept = lanterns ?? preset?.lanterns ?? 0;
+  if (preset || kept) {
+    // Rương giữ được giả định phân đều qua các chương đã qua.
+    campaign.record = chapters.slice(0, campaign.chapter).map((c, i) => ({
+      chapter: c.id, kept: Math.floor(kept / campaign.chapter) + Number(i < kept % campaign.chapter), villages: 0
+    }));
+  }
+  if (!preset) return campaign;
+
+  const growth = Core.rng(seed), exp = data.classes.expPerLevel || 100;
+  const levelTo = (unit, level) => Core.gainExp(unit, Math.max(0, (level - unit.lv) * exp - unit.exp), data, growth);
+  const change = result => {
+    if (!result.ok) throw new Error(result.error);
+    campaign = result.C;
+  };
+  const { S } = Save.startChapter(campaign, data);
+  for (const recruit of S.units.filter(u => u.side === 'ta' || u.held)) {
+    // Linh bị giữ ở Ch.7 là NPC trên bản đồ, nhưng vẫn thuộc đội chiến dịch.
+    const unit = recruit.held ? Core.makeUnit(recruit.tpl, data, 'ta', recruit.x, recruit.y, recruit.uid) : recruit;
+    const level = preset.levels[unit.tpl];
+    const branch = unit.tpl === 'tran' && campaign.chapter >= 3 ? 'lao_tuong' :
+      unit.tpl === 'dang' && campaign.chapter >= 5 ? 'dang_tran' : null;
+    const story = unit.tpl === 'linh' && campaign.chapter >= 5;
+    if (story) {
+      // Mô phỏng mốc thắp tháp Ch.5 bằng cùng hàm thăng của cốt truyện.
+      levelTo(unit, standard.ch5.levels.linh);
+      const result = Core.promote(unit, Core.promoPath(unit, data).to[0], data);
+      if (!result.ok) throw new Error(result.error);
+      campaign.story = ['ch5:promote:linh:' + result.to];
+    }
+    levelTo(unit, branch ? data.classes.promotion.lv : level);
+    campaign.party.push(Save.memberOf(unit));
+    if (branch) {
+      const path = Save.promotable(campaign, data).find(p => p.tpl === unit.tpl);
+      if (path.item) campaign.convoy.push(path.item);
+      change(Save.promote(campaign, unit.tpl, branch, data));
+      const member = campaign.party.find(m => m.tpl === unit.tpl);
+      Save.applyMember(unit, member, data);
+      levelTo(unit, level);
+      Object.assign(member, Save.memberOf(unit));
+    }
+    if (campaign.chapter >= 4 && ['dang', 'linh', 'meo'].includes(unit.tpl)) {
+      const item = unit.tpl === 'meo' ? 'nuoc_gung' : 'thuoc';
+      campaign.convoy.push(item);
+      change(Save.give(campaign, unit.tpl, item, data));
+    }
+  }
+  return campaign;
+}
+
+// Mẫu dùng đội của map. Mạnh thêm hai cấp. Chuẩn dùng bản ghi chiến dịch ở trên.
+function simulate(game, chapter, seed, team, lanterns) {
+  const { Core, Save, data } = game;
+  const campaign = buildCampaign(game, chapter, seed, team, lanterns);
   const start = Save.startChapter(campaign, data);
   let S = start.S;
   const rng = Core.rng(start.seed), growth = Core.rng(seed);
-  const units = {}, skills = {}, rounds = [], boosted = new Set();
+  const units = {}, skills = {}, rounds = [], boosted = new Set(), waits = [];
+  const trace = chapter === 'ch8' && team === 'mau' && Save.lanterns(campaign) === 4;
   const unitKey = u => [u.side, u.tpl, u.uid].join('/');
   function observe() {
     for (const u of S.units) {
@@ -100,6 +168,9 @@ function simulate({ Core, Save, data }, chapter, seed, team) {
       if (side === 'ta' && !data.units.templates[u.tpl].ai && (S.rules?.fog || goal.some(g => ['area', 'light'].includes(g.type)))) u.ai = { type: 'toi_dich' };
       const p = Core.planTurn(S, u, data);
       const walk = walkPlan(Core, S, u, p);
+      if (trace && S.round === 0 && side === 'ta' && !p.action && walk.path.length === 1) {
+        waits.push({ turn: S.turn, unit: u.tpl, x: u.x, y: u.y });
+      }
       [u.x, u.y] = walk.path[walk.path.length - 1];
       u.done = true;
       Core.wakeCorpses(S, u, walk.path, data);
@@ -137,6 +208,7 @@ function simulate({ Core, Save, data }, chapter, seed, team) {
   }
   if (!outcome) rounds.push({ result: 'hòa', turns: maxTurns - firstTurn + 1 });
   return { result: outcome ? (outcome.win ? 'thắng' : 'thua') : 'hòa', turns: Math.min(S.turn, maxTurns),
-    cause: outcome && !outcome.win ? S.units.find(u => u.uid === outcome.uid)?.tpl || outcome.type : null, units, rounds, skills };
+    cause: outcome && !outcome.win ? S.units.find(u => u.uid === outcome.uid)?.tpl || outcome.type : null, units, rounds, skills,
+    lanterns: Save.lanterns(campaign), waits: rounds[0].result === 'hòa' ? waits : [] };
 }
-module.exports = { phaseQueue, plannedMoves, act, loadGame, simulate };
+module.exports = { phaseQueue, plannedMoves, act, loadGame, buildCampaign, simulate };

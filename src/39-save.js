@@ -198,6 +198,7 @@ const Save = (() => {
     if (S.lanternCfg && Core.lanternInit) Core.lanternInit(S, lanterns(C), data);   // đèn lồng của dân = rương + làng giữ được (GDD 9, tuần 10 mục 3a)
     if (ch.towers && ch.towers.lanternStep && Core.initTowers) Core.initTowers(S, chapterMap(ch, data));   // tháp rút ngắn theo đèn (tuần 10 mục 3b)
     if (Core.tideSurgeInit) Core.tideSurgeInit(S);   // triều cường của Ngư tinh (tuần 10 mục 3b)
+    if (data.nghi_chan?.cards) S.relicKnown = loreList(C, data).map(card => card.id);
     return { S, seed: chapterSeed(C, C.chapter), chapter: ch0 };
   }
 
@@ -235,6 +236,10 @@ const Save = (() => {
   // Rương giữ được = rương không bị đạo tặc mang thoát khỏi map. Làng: chưa có cơ chế (tuần 8) → 0.
   function finishChapter(C, S, data) {
     const N = clone(C), ch = chapterOf(C, data);
+    if (S.relicFound?.length && Core.outcome(S)?.win) {
+      N.lore = [...new Set([...(N.lore || []), ...S.relicFound])];
+      N.unreadRelics = [...new Set([...(N.unreadRelics || []), ...S.relicFound])];
+    }
     let money = 0;
     for (const u of S.units) {
       if (u.side !== 'ta') continue;
@@ -331,16 +336,37 @@ const Save = (() => {
     const N = clone(C); N.talks = N.talks || []; const k = C.rest + '/' + id; if (!N.talks.includes(k)) N.talks.push(k);
     return { ok: true, C: N, talk: t };
   }
-  // Sổ tay dân gian: thẻ đã mở = lore của mọi lần nghỉ sau chương đã thắng (gồm lần đang nghỉ). seen = đã đọc (C.lore).
+  // Thẻ mở theo lịch Nghỉ chân hoặc từ kỷ vật đã lưu khi thắng chương.
   function loreList(C, data) {
     const done = new Set((C.record || []).map(r => r.chapter)), cards = restData(data).cards || {}, out = [];
-    for (const r of restData(data).rests || []) if (done.has(r.after) || r.id === C.rest) for (const id of r.lore || []) if (cards[id] && !out.some(o => o.id === id)) out.push({ id, kind: cards[id].kind, seen: (C.lore || []).includes(id) });
+    const add = id => {
+      if (cards[id] && !out.some(o => o.id === id)) out.push({ id, kind: cards[id].kind,
+        seen: (C.lore || []).includes(id) && !(C.unreadRelics || []).includes(id) });
+    };
+    for (const r of restData(data).rests || []) if (done.has(r.after) || r.id === C.rest) for (const id of r.lore || []) add(id);
+    for (const id of C.lore || []) if (cards[id]?.relic) add(id);
     return out;
   }
   function readLore(C, id, data) {
     if (!loreList(C, data).some(o => o.id === id)) return { ok: false, code: 'none', error: `chưa mở thẻ '${id}'` };
     const N = clone(C); N.lore = N.lore || []; if (!N.lore.includes(id)) N.lore.push(id);
+    if (N.unreadRelics) N.unreadRelics = N.unreadRelics.filter(card => card !== id);
     return { ok: true, C: N };
+  }
+  // Trạng thái trận đi cùng lưu tạm và chuyển hiệp. Chỉ finishChapter đưa thẻ vào chiến dịch.
+  function collectRelics(S, data) {
+    if (!S.relicKnown) return [];
+    const found = S.relicFound || [], events = [];
+    const ally = S.units.find(u => u.side === 'ta' && u.hp > 0);
+    for (const [id, card] of Object.entries(restData(data).cards || {})) {
+      if (!card.relic || S.relicKnown.includes(id) || found.includes(id)) continue;
+      const fallen = S.units.find(u => u.tpl === card.tpl && u.side === 'dich' && u.hp <= 0 && !u.escaped);
+      if (!fallen) continue;
+      found.push(id);
+      events.push({ uid: (ally || fallen).uid, id: card.relic.name, kind: 'on' });
+    }
+    if (found.length) S.relicFound = found;
+    return events;
   }
   // Cảnh của lần nghỉ: trạng thái chỉ để vẽ — đội còn sống và có mặt ngồi ở chỗ của cảnh, thêm dân làng; không địch, không rương, không luật.
   // Cảnh có `set` (tuần 11 mục 2): map chỉ giữ toạ độ (chỗ ngồi, camera của cutscene) → mọi ô phẳng, bỏ đồ vật của map; cảnh 3D vẽ ở 59-nghi.
@@ -573,7 +599,7 @@ const Save = (() => {
     if (C.story !== undefined && !(Array.isArray(C.story) && C.story.every(k => typeof k === 'string'))) return 'story phải là mảng chuỗi';   // [dev] tuần 9 mục 2
     if (C.more !== undefined && typeof C.more !== 'string') return 'more phải là id chương';   // [dev] tuần 10 mục 1: "còn tiếp"
     if (C.money !== undefined && !(Number.isInteger(C.money) && C.money >= 0)) return 'money phải là số nguyên ≥ 0';   // [dev] tuần 9 mục 3
-    for (const k of ['talks', 'lore']) if (C[k] !== undefined && !(Array.isArray(C[k]) && C[k].every(x => typeof x === 'string'))) return k + ' phải là mảng chuỗi';   // [dev] tuần 10 mục 4
+    for (const k of ['talks', 'lore', 'unreadRelics']) if (C[k] !== undefined && !(Array.isArray(C[k]) && C[k].every(x => typeof x === 'string'))) return k + ' phải là mảng chuỗi';   // [dev] tuần 10 mục 4
     if (C.rest !== undefined && typeof C.rest !== 'string') return 'rest phải là id lần nghỉ chân';   // [dev]
     if (C.chapter > chapters(data).length) return 'chương không tồn tại';   // [dev] lỗi dữ liệu cho người làm game, không hiện cho người chơi
     for (const m of C.party) {
@@ -607,6 +633,7 @@ const Save = (() => {
       if (C.done) return { ok: true, C, done: true };
       if (env.kind === 'suspend') {
         const S = unpackBattle(env.battle);
+        if (data.nghi_chan?.cards && !S.relicKnown) S.relicKnown = loreList(C, data).map(card => card.id);
         for (const u of S.units) if (!data.units.templates[u.tpl]) throw new Error(`mẫu đơn vị lạ '${u.tpl}'`);
         for (const u of S.units) for (const id of u.items || []) if (data.items && !(Core.isItem && Core.isItem(id, data))) throw new Error(`vật phẩm lạ '${id}'`);   // tuần 9 mục 3
         for (const u of S.units) for (const x of u.statuses || []) if (!(x && data.status && data.status.statuses[x.id] && Number.isInteger(x.turns))) throw new Error(`trạng thái lạ '${x && x.id}'`);   // tuần 8
@@ -650,5 +677,5 @@ const Save = (() => {
     };
   }
 
-  return { REST_KINDS, validateRests, restById, restAfter, restOf, restParty, leaveRest, talkList, talkMax, hearTalk, loreList, readLore, restScene, skipTo, campaignStats, validateCutscenes, roundOf, roundCount, outroOf, nextRound, shopList, buy, sell, give, stash, sellPrice, promotable, promote, VERSION, KEYS, MODES, RULES, HINT_KEYS, validateCampaign, validateChapters: validateCampaign, chapterMap, chapters, newCampaign, chapterOf, chapterSeed, lanterns, memberOf, applyMember, startChapter, finishChapter, packBattle, unpackBattle, parse, begin, envChapter, envSuspend, memory, local, store };
+  return { REST_KINDS, validateRests, restById, restAfter, restOf, restParty, leaveRest, talkList, talkMax, hearTalk, loreList, readLore, collectRelics, restScene, skipTo, campaignStats, validateCutscenes, roundOf, roundCount, outroOf, nextRound, shopList, buy, sell, give, stash, sellPrice, promotable, promote, VERSION, KEYS, MODES, RULES, HINT_KEYS, validateCampaign, validateChapters: validateCampaign, chapterMap, chapters, newCampaign, chapterOf, chapterSeed, lanterns, memberOf, applyMember, startChapter, finishChapter, packBattle, unpackBattle, parse, begin, envChapter, envSuspend, memory, local, store };
 })();

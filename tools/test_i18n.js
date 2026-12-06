@@ -170,4 +170,11 @@ t('logic không ghép chữ: đơn vị/vũ khí không có name; outcome không
   S.units.find(u => u.tpl === 'linh').hp = 0; const o = Core.outcome(S); eq(Object.keys(o).sort(), ['type', 'uid', 'win']);
 });
 
+t('audit: hai bản phát hành đủ khóa và khớp tham số', () => {
+  const { audit } = require('./i18n_audit');
+  const { missingEn, missingVi, parameterMismatches } = audit(DICT.vi, DICT.en);
+  assert.deepStrictEqual({ missingEn, missingVi, parameterMismatches },
+    { missingEn: [], missingVi: [], parameterMismatches: [] });
+});
+
 console.log(n + ' bài kiểm thử đạt');

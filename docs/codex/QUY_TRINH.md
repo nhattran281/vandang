@@ -98,3 +98,11 @@ Original designs only, no existing game or brand characters.
 Cells: [1] … [2] … [3] … [4] … [5] … [6] …
 ```
 Sau khi tạo: tải PNG → đưa thẻ việc cho Codex cắt ảnh + nén (không tự chèn vào game nếu chưa chốt ở Phụ lục H.2).
+
+## 7. Giữ phiên làm việc ngắn (thêm 06/12/2026)
+- **Một chat = một thẻ việc = một PR.** Có tiêu chí xong đo được; đạt thì chốt, việc phát sinh ghi thành thẻ mới.
+- **Vòng lặp sửa dùng đường nhanh:** `tools/qa_all.sh nhanh`, hoặc chỉ test/cảnh liên quan (`QA_ONLY='^(tên)$' node tools/qa_mobile.js vi`). QA đầy đủ + bot nhiều seed chỉ chạy một lần cuối, ưu tiên giao Codex chạy.
+- **Không chạy song song** test/QA/bot trên máy ít CPU: chúng làm nhau quá giờ và sinh lỗi giả.
+- **Đọc đúng file** ghi trong thẻ việc; không đọc `index.html` (bản build) hay cả `src/`.
+- **Trước khi chat dài:** nếu một vòng debug chưa ra nguyên nhân sau ~3 lần thử, ghi lại giả thuyết đã loại vào PR/nhánh và mở chat mới thay vì kéo tiếp.
+- Spec Kit (github/spec-kit) đã cân nhắc, không cài: `AGENTS.md` = constitution, GDD + thẻ việc = spec/plan/tasks, tiêu chí xong = converge.

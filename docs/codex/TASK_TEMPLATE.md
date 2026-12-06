@@ -7,10 +7,10 @@ T__-_ · Tuần __
 
 ## Mục tiêu (1 câu)
 
-## Bối cảnh cần đọc
+## Bối cảnh cần đọc (chỉ những file này; không khám phá cả repo)
 - AGENTS.md
 - docs/GDD_Van_Dang.md mục: __
-- File nguồn liên quan: __
+- File nguồn liên quan: __ (ghi tên file, không ghi "toàn bộ src/")
 
 ## Được sửa
 - 
@@ -22,15 +22,20 @@ T__-_ · Tuần __
 1. 
 2. 
 
-## Tiêu chí xong
-- [ ] Build + toàn bộ test pass
+## Tiêu chí xong (đo được; đạt hết thì DỪNG, không mở thêm việc)
+- [ ] `tools/qa_all.sh nhanh` đạt (build + toàn bộ test, chạy tuần tự)
 - [ ] 
 - [ ] Kích thước `index.html` tăng ≤ __ KB
+
+## Lệnh kiểm tra xong (1–3 lệnh, kèm kết quả mong đợi)
+<!-- vd: `node tools/test_xoay.js` → "ok"; số trong bảng so với data/sim_muc_tieu.json -->
 
 ## Kiểm tra bắt buộc
 <!-- vd: BOT_CH=ch5 bot 3 seed; qa_mobile vi + en; ảnh trước/sau -->
 
 ## Giới hạn
+- Một thẻ = một mục tiêu = một PR = một chat. Việc phát sinh → ghi "Việc tiếp theo" trong PR, không làm luôn.
+- QA đầy đủ (`qa_all.sh day_du`, `qa_mobile` cả vi+en, bot nhiều seed) chỉ chạy **một lần** trước khi mở PR, và không chạy song song với test khác (container ít CPU làm nhau quá giờ).
 - Mỗi lệnh có `timeout` ≤ 5 phút.
 - Không thêm thư viện/asset ngoài.
 - Gặp việc ngoài phạm vi → dừng, ghi vào "Câu hỏi" của PR.

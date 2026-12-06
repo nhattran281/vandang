@@ -72,13 +72,27 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
     return true;
   }
   // Chạm vào ô (x,y): ô phải nằm trên màn hình, không dưới nút HUD; nếu không thì kéo bàn cờ cho ô về giữa rồi thử lại.
+  // Tuần 12 (bot Ch.8 kẹt): (1) chờ camera hết trượt rồi mới đo (chạm lệch vài px khi camera còn trôi làm trúng ô kề);
+  // (2) không nhắm cứng tâm ô — ô sát vật che cao (Ch.8: ô (5,8) sau tháp (5,9)) chỉ lộ một dải hẹp (~0,1 ô quanh tâm), nên
+  // thử lưới điểm quanh tâm và chọn điểm cách xa "vùng chạm nhầm ô khác" nhất, như người chơi chạm vào phần nhìn thấy của ô.
+  const aimOf = ([x, y]) => ev(([x, y]) => { const V = window.__vd, W = V.R.cssW, H = V.R.cssH, hit = (sx, sy) => { const p = V.pickTile(sx, sy); return !!p && p.x === x && p.y === y; };
+    const [cx, cy] = V.screenOfTile(x, y), [nx, ny] = V.screenOfTile(x, y + (y + 1 < V.G.map.h ? 1 : -1)), ts = Math.hypot(nx - cx, ny - cy) || 30;   // ts: cạnh một ô trên màn hình (px)
+    const free = (sx, sy) => sx > 8 && sy > 8 && sx < W - 8 && sy < H - 8 && !V.HUD.hit(sx, sy);
+    const clear = (sx, sy) => { let m = ts * .5; for (let a = 0; a < 16; a++) for (let r = 1; r <= 25; r++) { const d = r * ts * .02; if (!hit(sx + Math.cos(a * Math.PI / 8) * d, sy + Math.sin(a * Math.PI / 8) * d)) { m = Math.min(m, d); break; } } return m; };
+    let best = null;
+    if (free(cx, cy) && hit(cx, cy)) { const c0 = clear(cx, cy); if (c0 >= ts * .1) best = { sx: cx, sy: cy, c: c0 }; }   // tâm ô đủ rộng thì chạm tâm (nhanh); chỉ ô bị che sát mới quét lưới
+    if (!best) for (let i = -8; i <= 8; i++) for (let j = -8; j <= 8; j++) { const sx = Math.round(cx + i * ts * .04), sy = Math.round(cy + j * ts * .04);
+      if (!free(sx, sy) || !hit(sx, sy)) continue; const c = clear(sx, sy) - Math.hypot(i, j) * .01; if (!best || c > best.c) best = { sx, sy, c }; }
+    return { sx: cx, sy: cy, ok: !!best && best.c >= 1, easy: !!best && best.c >= ts * .1, aim: best, W, H, cx, cy }; }, [x, y]);
   async function tapTile(x, y) {
     for (let k = 0; k < 4; k++) {
       await sleep(250);   // camera trượt nhẹ khi đổi ô chọn
-      const r = await ev(([x, y]) => { const V = window.__vd, [sx, sy] = V.screenOfTile(x, y), k = V.R.dw / V.R.cssW, onBtn = !!V.HUD.hit(sx, sy), p = V.pickTile(sx, sy);
-        return { sx, sy, ok: sx > 8 && sy > 8 && sx < V.R.cssW - 8 && sy < V.R.cssH - 8 && !onBtn && p && p.x === x && p.y === y, W: V.R.cssW, H: V.R.cssH }; }, [x, y]);
-      if (r.ok) { await tapXY(r.sx, r.sy); return true; }
-      const cx = r.W / 2, cy = r.H * .45; await drag(cx, cy, cx + Math.max(-150, Math.min(150, cx - r.sx)), cy + Math.max(-150, Math.min(150, cy - r.sy)));
+      let r = await aimOf([x, y]);
+      if (!r.easy) {   // ô lộ hẹp: chờ camera hết trượt rồi nhắm lại (chạm lệch vài px khi camera còn trôi là trúng ô kề)
+        for (let i = 0; i < 8; i++) { const a = await ev(([x, y]) => window.__vd.screenOfTile(x, y), [x, y]); await sleep(120); const b = await ev(([x, y]) => window.__vd.screenOfTile(x, y), [x, y]); if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 1.5) break; }
+        r = await aimOf([x, y]); }
+      if (r.ok) { await tapXY(r.aim.sx, r.aim.sy); return true; }
+      const cx = r.W / 2, cy = r.H * .45; await drag(cx, cy, cx + Math.max(-150, Math.min(150, cx - r.cx)), cy + Math.max(-150, Math.min(150, cy - r.cy)));
     }
     D(`không chạm được ô ${x},${y}`); return false;
   }
@@ -115,9 +129,17 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
     const pos = await ev(uid => { const u = window.__vd.G.play.S.units.find(o => o.uid === uid); return u && [u.x, u.y]; }, uid);
     const a = pos && (pos[0] !== plan.tx || pos[1] !== plan.ty) ? (M.ambush = (M.ambush || 0) + 1, null) : plan.a;
     if (a && a.type === 'attack' && await tapBtn('danh', false)) {
-      await tapTile(plan.tg[0], plan.tg[1]);
+      // Chạm mục tiêu có thể rơi nhầm ô kề (ô bị vật che sát, vd Ch.8 (5,8) sau tháp (5,9)): game coi là chạm ngoài mục tiêu (về menu / bỏ dự báo)
+      // → làm như người chơi: mở lại Đánh (nếu về menu) rồi chạm lại, tối đa 6 lần mỗi bước (tuần 12).
+      const tgt = async needFoe => { for (let i = 0; i < 6; i++) { let m = await ev(() => { const P = window.__vd.G.play; return [P.mode, !!P.foe]; });
+        if (m[0] === 'menu' && !await tapBtn('danh', false)) return false;
+        if (m[0] !== 'menu' && m[0] !== 'muctieu') return true;   // đã đánh xong
+        if (needFoe && m[0] === 'muctieu' && m[1]) return true;   // đã có dự báo
+        await tapTile(plan.tg[0], plan.tg[1]); m = await ev(() => { const P = window.__vd.G.play; return [P.mode, !!P.foe]; }); M.retapTarget = (M.retapTarget | 0) + (m[0] === 'menu' || (needFoe && !m[1]) ? 1 : 0);
+        if (needFoe ? m[0] === 'muctieu' && m[1] : m[0] !== 'muctieu') return true; } return false; };
+      await tgt(true);
       for (let i = 0; i < 4 && await ev(() => { const P = window.__vd.G.play; return P.mode === 'muctieu' && window.__botW && P.wpn && P.wpn !== window.__botW && P.wpns.includes(window.__botW); }); i++) await tapBtn('vukhisau');
-      await tapTile(plan.tg[0], plan.tg[1]);   // chạm lại mục tiêu = xác nhận
+      await tgt(false);   // chạm lại mục tiêu = xác nhận
       s = await state(); if (s.mode === 'muctieu') { D('xác nhận đánh bằng chạm lại mục tiêu không ăn; dùng nút'); await tapBtn('xacnhan'); }
     } else if (a && a.type === 'skill' && await tapBtn('kynang', false)) {
       if (await tapBtn('kn:' + a.skill, false)) { await tapTile(a.sx, a.sy); await tapTile(a.sx, a.sy); }

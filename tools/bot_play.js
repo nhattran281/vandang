@@ -75,13 +75,14 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
   // Tuần 12 (bot Ch.8 kẹt): (1) chờ camera hết trượt rồi mới đo (chạm lệch vài px khi camera còn trôi làm trúng ô kề);
   // (2) không nhắm cứng tâm ô — ô sát vật che cao (Ch.8: ô (5,8) sau tháp (5,9)) chỉ lộ một dải hẹp (~0,1 ô quanh tâm), nên
   // thử lưới điểm quanh tâm và chọn điểm cách xa "vùng chạm nhầm ô khác" nhất, như người chơi chạm vào phần nhìn thấy của ô.
-  const aimOf = ([x, y]) => ev(([x, y]) => { const V = window.__vd, W = V.R.cssW, H = V.R.cssH, hit = (sx, sy) => { const p = V.pickTile(sx, sy); return !!p && p.x === x && p.y === y; };
+  const aimOf = ([x, y]) => ev(([x, y]) => { const V = window.__vd, W = V.R.cssW, H = V.R.cssH, hit = (sx, sy) => { const p = V.pickAt ? V.pickAt(sx, sy) : V.pickTile(sx, sy);   // pickAt: chạm thân quân chọn ô quân (tuần 12)
+       return !!p && p.x === x && p.y === y; };
     const [cx, cy] = V.screenOfTile(x, y), [nx, ny] = V.screenOfTile(x, y + (y + 1 < V.G.map.h ? 1 : -1)), ts = Math.hypot(nx - cx, ny - cy) || 30;   // ts: cạnh một ô trên màn hình (px)
     const free = (sx, sy) => sx > 8 && sy > 8 && sx < W - 8 && sy < H - 8 && !V.HUD.hit(sx, sy);
     const clear = (sx, sy) => { let m = ts * .5; for (let a = 0; a < 16; a++) for (let r = 1; r <= 25; r++) { const d = r * ts * .02; if (!hit(sx + Math.cos(a * Math.PI / 8) * d, sy + Math.sin(a * Math.PI / 8) * d)) { m = Math.min(m, d); break; } } return m; };
     let best = null;
     if (free(cx, cy) && hit(cx, cy)) { const c0 = clear(cx, cy); if (c0 >= ts * .1) best = { sx: cx, sy: cy, c: c0 }; }   // tâm ô đủ rộng thì chạm tâm (nhanh); chỉ ô bị che sát mới quét lưới
-    if (!best) for (let i = -8; i <= 8; i++) for (let j = -8; j <= 8; j++) { const sx = Math.round(cx + i * ts * .04), sy = Math.round(cy + j * ts * .04);
+    if (!best) for (let i = -8; i <= 8; i++) for (let j = -14; j <= 8; j++) {   // lưới lệch lên trên: thân quân nằm phía trên tâm ô const sx = Math.round(cx + i * ts * .04), sy = Math.round(cy + j * ts * .04);
       if (!free(sx, sy) || !hit(sx, sy)) continue; const c = clear(sx, sy) - Math.hypot(i, j) * .01; if (!best || c > best.c) best = { sx, sy, c }; }
     return { sx: cx, sy: cy, ok: !!best && best.c >= 1, easy: !!best && best.c >= ts * .1, aim: best, W, H, cx, cy }; }, [x, y]);
   async function tapTile(x, y) {

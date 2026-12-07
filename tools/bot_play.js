@@ -16,6 +16,11 @@ const { chromium } = require('playwright');
 const ROOT = path.dirname(__dirname), OUT = path.join(__dirname, 'shots'); fs.mkdirSync(OUT, { recursive: true });
 const SEED = +(process.argv[2] || 42), [VW, VH] = (process.argv[3] || '390,844').split(',').map(Number);
 const ONLY = process.env.BOT_CH || '', CHAPTERS = ONLY ? 1 : +(process.env.BOT_CHAPTERS || 3), MAX_RETRY = 3, SOFTLOCK_S = 45;
+// Đội chuẩn mặc định cho Ch.5–8 khi vào thẳng một chương.
+const TEAM = process.env.BOT_TEAM || (/^ch[5-8]$/.test(ONLY) ? 'chuan' : 'mau');
+if (!['mau', 'chuan'].includes(TEAM) || (TEAM === 'chuan' && !/^ch[1-8]$/.test(ONLY))) {
+  throw new Error('BOT_TEAM nhận mau hoặc chuan; đội chuẩn cần BOT_CH=ch1…ch8');
+}
 // Giới hạn cứng (yêu cầu 29/11): tối đa 30 lượt mỗi chương, 3 phút mỗi lần chạy. Quá giới hạn → ghi "hòa" / "treo" vào báo cáo rồi dừng hẳn.
 const MAX_TURNS = 30, MAX_RUN_MS = +(process.env.BOT_MAX_MS || 180000);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -37,7 +42,7 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
     M.status = status; if (note) M.note = note; M.seconds = Math.round((Date.now() - T0) / 1000);
     M.pass = status === 'xong' && !M.errors.length && !M.softlocks.length;
     fs.writeFileSync(path.join(OUT, ONLY ? `bot-report-${ONLY}.json` : 'bot-report.json'), JSON.stringify(M, null, 1));
-    console.log(`[${status}] thắng ${M.chapters.filter(c => c.win && !c.round).length}/${CHAPTERS} chương · ${M.seconds}s · chạm ${M.taps} (hụt ${M.missTaps}, kéo ${M.drags}) · kẹt ${M.softlocks.length} · lệch nhịp ${M.desync.length} · bị chặn trong sương ${M.ambush | 0} · lỗi console ${M.errors.length}${note ? ' · ' + note : ''}`);
+    console.log(`[${status}] đội ${TEAM} · thắng ${M.chapters.filter(c => c.win && !c.round).length}/${CHAPTERS} chương · ${M.seconds}s · chạm ${M.taps} (hụt ${M.missTaps}, kéo ${M.drags}) · kẹt ${M.softlocks.length} · lệch nhịp ${M.desync.length} · bị chặn trong sương ${M.ambush | 0} · lỗi console ${M.errors.length}${note ? ' · ' + note : ''}`);
     if (M.errors.length) console.log('lỗi:\n  ' + M.errors.slice(0, 10).join('\n  '));
     try { await Promise.race([browser.close(), sleep(5000)]); } catch (e) {}
     process.exit(M.pass ? 0 : 1);
@@ -49,7 +54,7 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
     M.chapters.push({ ch: s && s.ch, win: false, reason: 'treo', turn: s && s.turn, units: u });
     finish('treo', `quá ${MAX_RUN_MS / 1000}s ở ${s ? s.ch + ' lượt ' + s.turn : 'không đọc được trạng thái'}`);
   }, MAX_RUN_MS).unref();
-  const M = { seed: SEED, viewport: [VW, VH], taps: 0, missTaps: 0, drags: 0, reloads: 0, chapters: [], softlocks: [], errors: [], desync: [], perf: [] };
+  const M = { seed: SEED, team: TEAM, viewport: [VW, VH], taps: 0, missTaps: 0, drags: 0, reloads: 0, chapters: [], softlocks: [], errors: [], desync: [], perf: [] };
   page.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && !/GL Driver Message .*GPU stall due to ReadPixels/.test(m.text())) M.errors.push(m.type() + ': ' + m.text()); });
   page.on('pageerror', e => M.errors.push('pageerror: ' + e.message));
   page.on('load', () => M.reloads++);
@@ -173,8 +178,40 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
   }
 
   const URL = 'file://' + ROOT + '/index.html' + (ONLY ? `#ch=${ONLY}&seed=${SEED}` : '');
+  const ready = () => page.waitForFunction(() => window.__vd && window.__vd.G.play, null, { timeout: 60000 });
+  let preset, lanterns;
+  if (TEAM === 'chuan') {
+    const { loadGame, buildCampaign } = require('./sim_lib');
+    const game = loadGame();
+    preset = buildCampaign(game, ONLY, SEED, TEAM);
+    lanterns = game.Save.lanterns(preset);
+  }
+  async function loadPreset() {
+    await page.evaluate(campaign => {
+      const V = window.__vd;
+      if (!new URLSearchParams(location.hash.slice(1)).has('ch')) throw new Error('Chỉ nạp đội trong chế độ thử chương');
+      V.G.store.clear('suspend');
+      const result = V.G.store.saveChapter(campaign);
+      if (!result.ok) throw new Error(result.error);
+      const url = new URL(location.href);
+      const hash = new URLSearchParams(url.hash.slice(1));
+      hash.set('cont', '1');
+      url.hash = hash.toString();
+      history.replaceState(null, '', url);
+    }, preset);
+    await page.reload();
+    await ready();
+    const actual = await page.evaluate(() => {
+      const { G, Save } = window.__vd;
+      return { party: G.campaign.party, lanterns: Save.lanterns(G.campaign), chapter: G.campaign.chapter };
+    });
+    if (actual.chapter !== preset.chapter || actual.lanterns !== lanterns ||
+        JSON.stringify(actual.party) !== JSON.stringify(preset.party)) throw new Error('Không nạp đúng đội chuẩn');
+    log('đội ' + TEAM + ' · đèn ' + actual.lanterns + ' · ' + actual.party.map(u => u.tpl + ' lv' + u.lv).join(', '));
+  }
   await page.goto(URL);
-  await page.waitForFunction(() => window.__vd && window.__vd.G.play, null, { timeout: 60000 });
+  await ready();
+  if (preset) await loadPreset();
   await sleep(800); await page.screenshot({ path: path.join(OUT, ONLY ? `bot-${ONLY}-dau.png` : 'bot-title.png') });
   if (!ONLY && !await tapBtn('moi_casual')) throw new Error('không chạm được Chơi mới');
   let retries = 0, guard = 0;
@@ -220,7 +257,7 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
       if (se && se.cs) { M.cutscene = true; await sleep(3000); await tapBtn('bo_cs'); const e = await until(s => s.ending, 'chờ màn Hết chiến dịch', 20); M.ending = e && e.ending; await sleep(500); await page.screenshot({ path: path.join(OUT, `bot-${ch}-het-chien-dich.png`) }); if (!await btn('manchinh')) D('màn Hết chiến dịch thiếu nút Màn chính'); }
       if (wins() >= CHAPTERS) { if (!ONLY && !s.done && await tapBtn('chuongsau', false)) { await sleep(1500); await page.waitForFunction(() => window.__vd && window.__vd.G.play, null, { timeout: 60000 }).catch(() => {}); await sleep(800); if ((await state()).rest) await doRest(); } break; }   // lần nghỉ sau chương cuối của lượt chạy
       await tapBtn('chuongsau'); }
-    else { if (++retries > MAX_RETRY) break; if (ONLY) { await page.goto(URL + '&r=' + retries); await page.reload(); } else await tapBtn('choilai'); }
+    else { if (++retries > MAX_RETRY) break; if (preset) await loadPreset(); else if (ONLY) { await page.goto(URL + '&r=' + retries); await page.reload(); } else await tapBtn('choilai'); }
     await sleep(1500);
   }
   // Kết thúc: về màn chính để chắc nút Màn chính chạy; ghi báo cáo.

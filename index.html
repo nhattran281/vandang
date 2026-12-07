@@ -10510,14 +10510,29 @@ const HUD = {
         const w2 = Math.min(w, 320 * d); if (edge - 8 * d - w2 > x) cols.push({ x: edge - 8 * d - w2, w: w2 });
       }
       const cands = [];
-      for (const { x: xx, w: ww } of cols) {
+      const add = ({ x: xx, w: ww }) => {
         const h = ww === w ? hOf(x, w) : hOf(xx, ww);
         let lim = this.textTop || 0, bot = bottom;
         for (const b of this.btns) if (b.x < xx + ww && b.x + b.w > xx) { if (b.y < R.dh / 2) lim = Math.max(lim, b.y + b.h + 8 * d); else if (xx !== x) bot = Math.min(bot, b.y - 8 * d); }
         if (bot - h >= lim) cands.push({ x: xx, w: ww, b: bot, h });
         if (lim + h <= bot) cands.push({ x: xx, w: ww, b: lim + h, h });
+      };
+      cols.forEach(add);
+      const clear = p => !this.covers(p.x, p.b - p.h, p.w, p.h, F);
+      pos = cands.find(clear);
+      if (!pos && R.dw > R.dh && F.length) {
+        // Thử hai khoảng cạnh mục tiêu, giữ cỡ chữ và đo lại chiều cao sau xuống dòng.
+        const left = Math.min(...F.map(f => f.x)) - 15 * d;
+        const right = Math.max(...F.map(f => f.x)) + 15 * d;
+        const edge = R.dw - sr - 12 * d;
+        for (const [a, b] of [[x, left], [right, edge]]) {
+          for (const width of [320, 260, 220]) {
+            const ww = Math.min(w, b - a, width * d);
+            if (ww >= 200 * d) add({ x: a, w: ww });
+          }
+        }
+        pos = cands.find(clear);
       }
-      pos = cands.find(p => !this.covers(p.x, p.b - p.h, p.w, p.h, F));
       if (!pos) { pos = { x, w, b: bottom, h }; let best = this.overlap(x, bottom - h, w, h, F);   // chỗ nào cũng che: lấy chỗ che ít nhất (ưu tiên đáy khi bằng nhau)
         for (const p of cands) { const o = this.overlap(p.x, p.b - p.h, p.w, p.h, F); if (o < best) { best = o; pos = p; } } }
       if (key) this._placed = { key, ref: list[0], pos };

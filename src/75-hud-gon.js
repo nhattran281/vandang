@@ -2,7 +2,10 @@
 Object.assign(HUD, {
   // Trái: tên màn · Lượt N, dưới là mục tiêu 1 dòng (chạm mở đủ). Phải: nút ☰ 48 px. Trả về mép dưới thanh.
   topBar(c, P, W, d, sl, st, sr, pad, fs) {
-    const S = G.map, mb = 48 * d, mx = W - sr - pad - mb, y = st + pad, x = sl + pad, w = mx - 10 * d - x;
+    const S = G.map, mb = 48 * d, mx = W - sr - pad - mb, y = st + pad, x = sl + pad, wide = W > R.dh, sw = 60 * d;
+    const w = wide ? Math.min(mx - sw - 20 * d - x, Math.max(360 * d, W * .46)) : mx - 10 * d - x;
+    this.barW = w;
+    if (!P.over && wide) this.speedBtn(c, P, mx - 8 * d - sw, y, sw, mb);
     if (!P.over) {
       this.button(c, '', 'menu', mx, y, mb, mb, false);
       c.fillStyle = '#ffd27a'; for (let i = 0; i < 3; i++) c.fillRect(mx + 13 * d, y + (16 + i * 7) * d, 22 * d, 2.5 * d);
@@ -60,11 +63,12 @@ Object.assign(HUD, {
   },
   menuItems(P, idle) {
     const out = [];
-    if (G.map.goal) out.push({ label: T('menu.goal'), act: 'muctieu_menu' });
+    const wide = R.dw > R.dh;   // ngang: mục tiêu + tốc độ đã có trên màn
+    if (G.map.goal && !wide) out.push({ label: T('menu.goal'), act: 'muctieu_menu' });
     const n = Play.left(P), armed = !!(G.menu && G.menu.armed && idle && n);
     out.push({ label: armed ? T('menu.endTurnConfirm', { n }) : T('btn.endTurn'), act: 'hetluot_menu', off: !idle, main: armed });
     out.push({ rotate: true });
-    out.push({ label: this.speedLabel(P), act: 'tua' });
+    if (!wide) out.push({ label: this.speedLabel(P), act: 'tua' });
     if (G.campaign) out.push({ label: T('menu.saveExit'), act: 'luuve', off: !idle });
     out.push({ label: T('btn.settings'), act: 'caidat' });
     return out;

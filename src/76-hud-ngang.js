@@ -9,6 +9,7 @@ const Huong = {
 };
 
 Object.assign(HUD, {
+  RING: 60,
   inset: () => R.safe || [0, 0, 0, 0],
   rotateScreen() {
     const c = this.ctx, W = R.dw, H = R.dh, d = R.dpr, [sl, , sr] = this.inset();
@@ -24,6 +25,34 @@ Object.assign(HUD, {
     for (const l of this.wrap(c, T('rotate.sub'), mw)) { c.fillText(l, cx, y + 4 * d); y += 20 * d; }
     c.textAlign = 'left';
     this.button(c, T('rotate.stay'), 'vandoc', cx - 90 * d, y + 28 * d, 180 * d, 46 * d, false);
+  },
+  speedBtn(c, P, x, y, w, h) {
+    const d = R.dpr, n = P.ff === 4 ? 3 : P.ff || 2, tw = 9 * d, x0 = x + w / 2 - (n * tw + (P.ff ? 0 : 4 * d)) / 2, ty = y + 9 * d;
+    this.button(c, '', '', x, y, w, h, false); this.btns[this.btns.length - 1].act = 'tua';
+    c.fillStyle = '#ffd27a';
+    for (let i = 0; i < n; i++) { c.beginPath(); c.moveTo(x0 + i * tw, ty); c.lineTo(x0 + (i + 1) * tw, ty + 7 * d); c.lineTo(x0 + i * tw, ty + 14 * d); c.closePath(); c.fill(); }
+    if (!P.ff) c.fillRect(x0 + n * tw + d, ty, 3 * d, 14 * d);
+    c.font = fnt(600, 12 * d); c.textAlign = 'center'; c.textBaseline = 'top';
+    this.fitText(c, P.ff ? 'x' + P.ff : T('btn.skip'), x + w / 2, y + h - 17 * d, w - 4 * d); c.textAlign = 'left';
+  },
+  roundBtn(c, label, act, cx, cy, main) {
+    const d = R.dpr, r = this.RING * d / 2;
+    c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2);
+    c.fillStyle = main ? 'rgba(232,176,74,.94)' : 'rgba(8,10,16,.82)'; c.fill();
+    c.strokeStyle = 'rgba(232,176,74,.9)'; c.lineWidth = 1.5 * d; c.stroke();
+    c.font = fnt(600, 13 * d); c.fillStyle = main ? '#1a1208' : '#ffd27a'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    const L = this.wrap(c, label, r * 2 - 8 * d).slice(0, 2);
+    L.forEach((l, i) => this.fitText(c, l, cx, cy + (i - (L.length - 1) / 2) * 15 * d, r * 2 - 6 * d));
+    c.textAlign = 'left'; c.textBaseline = 'top';
+    this.btns.push({ x: cx - r, y: cy - r, w: r * 2, h: r * 2, act, round: true });
+  },
+  ring(c, acts, center) {
+    const d = R.dpr, [, , sr, sb] = this.inset(), r = this.RING * d / 2, cx = R.dw - sr - 12 * d - r, cy = R.dh - sb - 12 * d - r;
+    const SLOT = [[88, 225], [88, 180], [88, 270], [170, 202.5], [170, 247.5], [170, 180], [170, 270], [170, 225]];
+    const wait = acts.find(a => a[1] === 'cho'), list = acts.filter(a => a !== wait).reverse();
+    if (wait) list.splice(Math.min(1, list.length), 0, wait);
+    list.slice(0, SLOT.length).forEach(([label, act], i) => { const [q, a] = SLOT[i]; this.roundBtn(c, label, act, cx + Math.cos(a * Math.PI / 180) * q * d, cy + Math.sin(a * Math.PI / 180) * q * d, !i); });
+    if (center) this.roundBtn(c, center[0], center[1], cx, cy, center[1] === 'hetluot');
   },
   unitCard(S, sel, u, d, fs, pad) {
     const key = sel.x + ',' + sel.y, plain = Txt.terrain(Core.terrainOf(S, sel.x, sel.y, DATA).id);

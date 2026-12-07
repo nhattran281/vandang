@@ -346,6 +346,7 @@ const Play = (() => {
   function endBattle(P) {
     const b = P.battle; P.battle = null; P.lastFight = b.res; clearSel(P); fogTick(P);
     pushSfx(P, statusEvents(b.res, b.effects));
+    if (P.S.relicKnown) pushSfx(P, Save.collectRelics(P.S, P.data));
     showGrowth(P, b.growth);
     const o = b.res.outcome;
     if (o && o.gameOver) { P.over = { win: false, type: 'lord', uid: o.uid, side: 'dich', turns: P.S.turn }; P.ver++; return; }
@@ -471,6 +472,7 @@ const Play = (() => {
   function endCast(P) {
     const c = P.cast; P.cast = null; P.ver++; fogTick(P);
     pushSfx(P, statusEvents(null, c.effects));
+    if (P.S.relicKnown) pushSfx(P, Save.collectRelics(P.S, P.data));
     if (c.item) pushSfx(P, (c.effects || []).filter(e => e.applied && (e.type === 'heal' || e.type === 'light')).map(e => e.type === 'heal' ? { uid: e.target, id: 'heal', kind: 'heal', amount: e.amount } : { uid: c.u.uid, id: 'duoc', kind: 'torch' }));   // vật phẩm: "+N HP" / "Cắm đuốc"
     showGrowth(P, c.growth);
     if (checkWin(P)) return;
@@ -498,6 +500,7 @@ const Play = (() => {
     pushSfx(P, env.filter(e => e.uid != null));
     for (const e of env) if (e.kind === 'thapLit') { startCut(P, e); if (e.promote) pushSfx(P, [{ uid: e.uid, id: 'promote', kind: 'promote', cls: e.promote.to }]); }   // tháp sáng (+ thăng theo cốt truyện)   // tuần 8 mục 2: tắt ô cháy / nguồn sáng hết hạn, đứng trên ô cháy → Bỏng
     pushSfx(P, Core.statusPhaseStart(S, side));   // đầu lượt: Bỏng trừ HP, Ngủ mất lượt (u.done)
+    if (S.relicKnown) pushSfx(P, Save.collectRelics(S, P.data));
     fogTick(P);
     // Sang phe khác = mọi quân ta đã xong lượt: xét thắng/thua ngay (tuần 6 mục 3). Không có bước này thì khi địch + NPC đã hết,
     // phe trống bị bỏ qua và lượt ta mới xoá cờ done trước khi kịp xét → 'area' / 'reach' không bao giờ thoả (bot kẹt Ch.2).

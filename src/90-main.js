@@ -174,7 +174,7 @@ function tapTile(p) {
   if (ev === 'chon') selectTile({ x: P.unit.x, y: P.unit.y });
   else if (ev === 'dich' || ev === 'xem' || ev === 'quaduoc' || ev === 'di') selectTile(p);
   else if (ev === 'huy' || ev === 'danh') G.sel = null;
-  else if (ev === 'dubao') selectTile(p);
+  else if (ev === 'dubao' || ev === 'didanh') selectTile(p);   // didanh: chạm địch khi đang chọn quân → tự đi tới ô đánh được, con trỏ ở địch
   else if (ev === 'menu' || ev === 'kynang') selectTile({ x: P.unit.x, y: P.unit.y });
   else if (ev === 'dubaokn') selectTile(p);
   else if (ev === 'dungkn' || ev === 'dungvp') G.sel = null;

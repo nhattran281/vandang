@@ -82,7 +82,8 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
     const clear = (sx, sy) => { let m = ts * .5; for (let a = 0; a < 16; a++) for (let r = 1; r <= 25; r++) { const d = r * ts * .02; if (!hit(sx + Math.cos(a * Math.PI / 8) * d, sy + Math.sin(a * Math.PI / 8) * d)) { m = Math.min(m, d); break; } } return m; };
     let best = null;
     if (free(cx, cy) && hit(cx, cy)) { const c0 = clear(cx, cy); if (c0 >= ts * .1) best = { sx: cx, sy: cy, c: c0 }; }   // tâm ô đủ rộng thì chạm tâm (nhanh); chỉ ô bị che sát mới quét lưới
-    if (!best) for (let i = -8; i <= 8; i++) for (let j = -14; j <= 8; j++) {   // lưới lệch lên trên: thân quân nằm phía trên tâm ô const sx = Math.round(cx + i * ts * .04), sy = Math.round(cy + j * ts * .04);
+    if (!best) for (let i = -8; i <= 8; i++) for (let j = -14; j <= 8; j++) {   // lưới lệch lên trên: thân quân nằm phía trên tâm ô
+      const sx = Math.round(cx + i * ts * .04), sy = Math.round(cy + j * ts * .04);
       if (!free(sx, sy) || !hit(sx, sy)) continue; const c = clear(sx, sy) - Math.hypot(i, j) * .01; if (!best || c > best.c) best = { sx, sy, c }; }
     return { sx: cx, sy: cy, ok: !!best && best.c >= 1, easy: !!best && best.c >= ts * .1, aim: best, W, H, cx, cy }; }, [x, y]);
   async function tapTile(x, y) {
@@ -124,7 +125,7 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
       window.__botW = w; return { x: u.x, y: u.y, tx: p.x, ty: p.y, a: a ? { type: a.type, target: a.target, skill: a.skill, sx: a.tx, sy: a.ty } : null, tg: a && a.target ? (o => o && [o.x, o.y])(S.units.find(o => o.uid === a.target)) : null }; }, uid);
     if (!await tapTile(plan.x, plan.y)) return false;
     let s = await state(); if (s.mode !== 'chon') { D(`chọn quân ${uid}: mode ${s.mode}`); return false; }
-    await tapTile(plan.tx, plan.ty); await tapTile(plan.tx, plan.ty);
+    await tapTile(plan.tx, plan.ty); if (plan.tx !== plan.x || plan.ty !== plan.y) await tapTile(plan.tx, plan.ty);   // đứng tại chỗ: chạm lại quân 1 lần là vào menu
     s = await until(s => s.mode === 'menu' && !s.busy, 'đi tới ô đích', 30); if (!s) return false;
     // Sương (tuần 10 mục 2, Ch.7 tối hoàn toàn): đi đụng quân chưa thấy thì dừng sớm (bị chặn) → bỏ hành động, chỉ Chờ (như AI vs AI).
     const pos = await ev(uid => { const u = window.__vd.G.play.S.units.find(o => o.uid === uid); return u && [u.x, u.y]; }, uid);

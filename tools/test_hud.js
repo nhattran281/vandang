@@ -107,4 +107,20 @@ t('Menu ☰ → Hết lượt: còn quân chưa đi phải chạm 2 lần', () =
   draw(); assert.ok(texts.some(o => o.t === `Còn ${n} quân chưa đi · chạm lần nữa`));
   assert.ok(V.HUD.menuEndTurn(P)); assert.strictEqual(P.S.phase, 'dich'); assert.strictEqual(G2.menu, null);
 });
+t('bảng gọn: không tọa độ / độ cao / chi phí đi / EXP; có Công·Trúng·Né·Thủ khớp hàm combat; Chi tiết đủ 8 chỉ số', () => {
+  const txt = l => typeof l === 'string' ? l : l.cols ? l.cols.join(' · ') : l.segs ? l.segs.map(g => g[1]).join(' · ') : l.t;
+  const P = battle(390, 844), S = P.S, u = S.units.find(o => o.tpl === 'dang');
+  const brief = V.HUD.describe(S, u.x, u.y).map(txt).join('\n');
+  assert.ok(!/\(\d+,\s*\d+\)|cao \d|Đi: |EXP|Hạng/.test(brief), brief);
+  const a = V.Core.forecast(u, S.units.find(o => o.side === 'dich'), { atkTerrain: V.Core.terrainOf(S, u.x, u.y, DATA) }).attacker;
+  assert.ok(brief.includes(`Công ${a.atk} · Trúng ${a.hitStat} · Né ${a.avoid} · Thủ `), brief);
+  assert.ok(brief.includes('tầm '));
+  const full = V.HUD.describe(S, u.x, u.y, true).map(txt).join('\n');
+  for (const k of ['Sức mạnh', 'Phép', 'Kỹ năng', 'Tốc độ', 'May mắn', 'Thủ', 'Kháng', 'Di chuyển', 'EXP', 'Hạng', 'Cách đi']) assert.ok(full.includes(k), k);
+  // Ô trống: chỉ dòng địa hình ngắn
+  let free = null; for (let y = 0; y < S.h && !free; y++) for (let x = 0; x < S.w; x++) if (!V.Core.unitAt(S, x, y) && V.Core.terrainOf(S, x, y, DATA).id === 'rung') { free = [x, y]; break; }
+  if (free) assert.strictEqual(V.HUD.describe(S, free[0], free[1]).map(txt)[0], 'Rừng: Né +20 · Thủ +1');
+  G2.sel = { x: u.x, y: u.y }; draw(); const b = V.HUD.btns.find(b => b.act === 'chitiet'); assert.ok(b && b.h >= 44);
+  G2.detail = u; draw(); assert.deepStrictEqual(Array.from(acts()), ['dong_chitiet']);
+});
 console.log(n + ' bài kiểm thử đạt');

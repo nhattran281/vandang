@@ -11,6 +11,7 @@ const HUD = {
   panel(c, x, y, w, h) { c.fillStyle = 'rgba(8,10,16,.72)'; c.fillRect(x, y, w, h); c.strokeStyle = 'rgba(232,176,74,.55)'; c.lineWidth = Math.max(1, R.dpr); c.strokeRect(x + .5, y + .5, w - 1, h - 1); },
   draw() {
     this.drawMain();
+    if (G.detail && this.ctx) this.detailPanel(this.ctx, R.dw, R.dh, R.dpr);
     if (G.menu && this.ctx) this.menuPanel(this.ctx, R.dw, R.dh, R.dpr);
     if (G.settings && this.ctx) this.settings(this.ctx, R.dw, R.dh, R.dpr);
   },
@@ -99,7 +100,7 @@ const HUD = {
     if (sel && (P.mode === 'cho' || P.mode === 'chon' || P.mode === 'menu' || P.mode === 'may') && !P.note) {
       const lines = this.describe(S, sel.x, sel.y), bw = Math.min(W - sl - sr - pad * 2, 420 * d), F = [sel];
       if (P.unit) F.push(P.unit); if (P.target) F.push(P.target);
-      this.place(c, (cc, b, xx = sl + pad, ww = bw) => this.info(cc, lines, xx, b, ww, fs, pad, d), top, sl + pad, bw, F);
+      this.place(c, this.briefPanel(S, sel, lines, sl + pad, bw, fs, pad, d), top, sl + pad, bw, F);
     }
     // Menu Kỹ năng (tuần 6 mục 2): danh sách kỹ năng + tài nguyên; chọn kỹ năng → ô mục tiêu → dự báo → Dùng.
     if (P.mode === 'kynang') {
@@ -142,25 +143,26 @@ const HUD = {
     else if (P.note && !P.battle && !P.cast && !P.levelUp && !P.over) this.banner(c, { text: this.noteText(P, P.note), side: 'ta', t: P.note.t, dur: this.NOTE_TIME }, W, H, d);
   },
   // Bảng thông tin ô / quân (canh đáy tại `bottom`); trả về chiều cao.
-  info(c, lines, bx, bottom, bw, fs, pad, d) {
+  info(c, lines, bx, bottom, bw, fs, pad, d, rsv = 0) {
     const lh = fs * 1.35, width = bw - pad * 1.6;
     const rows = lines.flatMap((line, i) => {
+      const wi = width - (i < 2 ? rsv : 0);
       const font = `${i === 0 && !line.segs ? 600 : 400} ${fs}px system-ui, sans-serif`;
       c.font = font;
-      if (line.segs && Icons.segsWidth(c, line.segs, fs) <= width) return [{ font, line, i }];
+      if (line.segs && Icons.segsWidth(c, line.segs, fs) <= wi) return [{ font, line, i }];
       const t = line.segs ? line.segs.map(g => g[1]).join(' · ') : typeof line === 'string' ? line : line.t;
-      const wrapped = c.measureText(t).width > width / .85 ? this.wrap(c, t, width) : [t];
-      return wrapped.slice(0, 3).map((text, j) => ({ font, i, text: j === 2 && wrapped.length > 3 ? text + '…' : text, bar: j === wrapped.length - 1 ? line.bar : null }));
+      const wrapped = c.measureText(t).width > wi / .85 ? this.wrap(c, t, wi) : [t];
+      return wrapped.slice(0, 3).map((text, j) => ({ font, i, wi, col: line.col, text: j === 2 && wrapped.length > 3 ? text + '…' : text, bar: j === wrapped.length - 1 ? line.bar : null }));
     });
     const bh = rows.length * lh + pad * 1.2, by = bottom - bh;
     this.panel(c, bx, by, bw, bh);
-    rows.forEach(({font, line, i, text, bar}, j) => {
+    rows.forEach(({font, line, i, text, bar, wi, col}, j) => {
       const tx = bx + pad * .8, ty = by + pad * .6 + j * lh;
       c.font = font;
       if (line) { Icons.segs(c, line.segs, tx, ty, fs, '#e6dccb'); return; }
       c.fillStyle = i === 0 ? '#ffd27a' : '#e6dccb';
-      this.fitText(c, text, tx, ty, width);
-      if (bar != null) { const x0 = tx + Math.min(width, c.measureText(text).width) + pad * .6; const ww = Math.max(0, bx + bw - pad * .8 - x0); c.fillStyle = 'rgba(255,255,255,.14)'; c.fillRect(x0, ty + fs * .3, ww, 7 * d); c.fillStyle = '#8fc4ff'; c.fillRect(x0, ty + fs * .3, ww * Math.min(1, bar), 7 * d); }
+      this.fitText(c, text, tx, ty, wi);
+      if (bar != null) { const x0 = tx + Math.min(wi, c.measureText(text).width) + pad * .6; const ww = Math.max(0, bx + bw - pad * .8 - (width - wi) - x0); c.fillStyle = 'rgba(255,255,255,.14)'; c.fillRect(x0, ty + fs * .3, ww, 7 * d); c.fillStyle = col || '#8fc4ff'; c.fillRect(x0, ty + fs * .3, ww * Math.min(1, bar), 7 * d); }
     });
     return bh;
   },
@@ -1001,45 +1003,20 @@ const HUD = {
       + (Core.surgeNext && Core.surgeNext(P.S) ? T('hint.surge') : '') + (tp.some(c => c.bridge) ? T('hint.bridge') : '');   // triều cường, cầu sắp sập (tuần 10 mục 3b)
     return (n ? T('hint.idle', { k: n }) : T(P.holdTurn ? 'hint.allDoneHold' : 'hint.allDone')) + (rw ? T('hint.reinf') : '') + rt + th;
   },
-  describe(S, x, y) {
-    const TR = Core.terrainOf(S, x, y, DATA), t = Core.tile(S, x, y), out = [];
-    const cost = k => TR.cost[k] === null ? '✗' : TR.cost[k];
+  // Bảng thông tin gọn (B1b). full = bảng "Chi tiết" của quân ở ô (x,y).
+  describe(S, x, y, full) {
+    const TR = Core.terrainOf(S, x, y, DATA), out = [];
     const sg = v => (v > 0 ? '+' : '') + v;
-    out.push(T('info.tile', { name: Txt.terrain(TR.id), x, y, h: t.h }));
-    out.push(T('info.move', { bo: cost('bo'), nhe: cost('nhe'), bay: cost('bay'), thuy: cost('thuy') }));
-    out.push(T('info.avoDef', { avo: sg(TR.avo), def: sg(TR.def) }) + (TR.heal ? T('info.heal', { n: TR.heal }) : ''));
+    const fx = [TR.avo && T('stat.avo') + ' ' + sg(TR.avo), TR.def && T('stat.def') + ' ' + sg(TR.def)].filter(Boolean).join(' · ') + (TR.heal ? T('info.heal', { n: TR.heal }) : '');
+    const ground = fx ? T('info.terrainFx', { name: Txt.terrain(TR.id), fx: fx.replace(/^ · /, '') }) : '';
     // Sương (tuần 8 mục 4): ô phe ta không thấy → không lộ quân; ghi "Trong sương" / "Chưa khám phá"; đèn giả của Ma trơi = "Ánh sáng lạ".
     const fogTile = typeof fogSeesTile === 'function' && !fogSeesTile(x, y);
     if (fogTile) { out.push({ segs: [['status.uot', T(Core.explored(S, x, y) ? 'info.fog' : 'info.fogNew')]] }); if (Core.fakeLights(S).some(f => Math.abs(f.x - x) + Math.abs(f.y - y) <= f.r)) out.push(T('info.fakeLight')); }
     else if (Core.fogOn(S) && Core.litAt(S, x, y)) out.push(T('info.light'));
     const u = fogTile ? null : Core.unitAt(S, x, y);
-    if (u) { const s = u.stats, tl = Txt.title(u); out.push(T('info.unit', { name: Txt.unit(u), title: tl ? ' · ' + tl : '', side: T('sideShort.' + u.side), lv: u.lv, hp: u.hp, max: s.hp }) + (u.done ? T('info.done') : ''));
-      out.push(['str', 'mag', 'skl', 'spd', 'lck', 'def', 'res', 'mov'].map(k => Txt.stat(k) + ' ' + s[k]).join(' '));
-      const rs = Object.keys(u.resMax || {});   // tài nguyên kỹ năng (GDD 2.6): Dầu đèn 6/6 · Nhịp đàn 4/4
-      if (rs.length) out.push({ segs: rs.map(r => ['res.' + r, T('info.res', { name: Txt.res(r), a: (u.res || {})[r] | 0, b: u.resMax[r] })]) });
-      if (u.aura) out.push({ segs: [['buff', T('info.aura', { list: this.auraList(u), n: u.aura.n })]] });   // tiếp sức (tuần 8 mục 3)
-      if (u.items && u.items.length) out.push(u.side === 'ta' ? T('info.items', { list: u.items.map(Txt.item).join(', ') }) : { segs: [['map.chest', T('info.drops', { list: u.items.map(Txt.item).join(', ') })]] });   // túi vật phẩm; địch: hạ được thì rơi (tuần 9 mục 3)
-      if (u.loot && u.loot.length) out.push({ segs: [['map.chest', T('info.loot', { list: u.loot.map(Txt.item).join(', ') })]] });
-      if (u.side === 'npc' && S.recruit && S.recruit.some(r => r.tpl === u.tpl)) out.push(T(Core.isHeld && Core.isHeld(u) ? 'info.held' : 'info.recruit'));   // bị giữ → Giải cứu (Ch.7, tuần 10 mục 2)
-      if (Core.traitOf(u, 'hut_mau')) out.push({ segs: [['status.bong', T('info.drain', { p: Core.traitOf(u, 'hut_mau').pct || 50 })]] });   // Đầu bay (tuần 10 mục 2)
-      if (Core.traitOf(u, 'xuyen')) out.push(T('info.xuyen'));   // chiêu mộ được (tuần 9)   // đang mang đồ (tuần 8 mục 5)
-      if (Core.isHidden(S, u)) out.push({ segs: [['status.uot', T('info.hidden')]] });                        // Ma da đang lặn
-      const rl = Core.traitOf(u, 're_lan'), gx = Core.traitOf(u, 'goi_xac');   // Mộc tinh / Miêu quỷ (tuần 10 mục 1)
-      if (rl) out.push({ segs: [['status.troi', T('info.rootsLeft', { n: (S.roots || []).length, m: rl.max || 99, p: rl.per })]] });
-      if (gx) out.push(T('info.calls', { n: u.called | 0, m: gx.max || 99 }));
-      if (u.rootT === S.turn - (S.phase === 'ta' ? 1 : 0) && !Core.hasStatus(u, 'troi') && S.roots) out.push(T('info.rootFree'));
-      const ch = Core.channelOf && Core.channelOf(S, u); if (ch) out.push({ segs: [['map.lantern', T('info.channel', { a: ch.prog, b: ch.need })]] });   // đang thắp tháp (tuần 9 mục 2)
-      const sts = Play.statusesOf(u);   // trạng thái đang mang (tuần 8 mục 1): icon + tên (+ mức) + số lượt còn
-      if (sts.length) { const sg = v => (v > 0 ? '+' : '') + v;
-        out.push({ segs: sts.map(st => [(DATA.status.statuses[st.id] || {}).icon, st.amount != null ? T('info.statusAmt', { name: Txt.status(st.id), n: (DATA.status.statuses[st.id] || {}).shield ? st.amount : sg(st.amount), t: st.turns }) : T('info.status', { name: Txt.status(st.id), t: st.turns })]) }); }
-      if (u.side === 'ta') {   // tuần 5: thanh EXP + hạng vũ khí (điểm tới hạng kế)
-        const per = DATA.classes.expPerLevel || 100, max = u.lv >= Core.maxLv(DATA), RE = Core.rankExp(DATA);
-        const rkL = Object.keys(u.ranks || {}).map(ty => { const r = u.ranks[ty], nx = Core.RANKS[Core.RANKS.indexOf(r) + 1];
-          return ['wtype.' + ty, `${Txt.wtype(ty)} ${r}` + (nx ? ` ${(u.wexp && u.wexp[ty]) | 0}/${RE[nx]}` : '')]; }), rk = rkL.map(g => g[1]).join(' · ');
-        out.push({ t: max ? T('info.expMax') : T('info.exp', { a: u.exp, b: per }), bar: max ? 1 : u.exp / per });
-        if (rk) { const t0 = T('info.ranks', { list: '\u0001' }).split('\u0001'); rkL[0][1] = t0[0] + rkL[0][1]; rkL[rkL.length - 1][1] += t0[1] || '';   // giữ khung chữ i18n
-          out.push({ segs: rkL, t: T('info.ranks', { list: rk }) }); }
-      } }
+    if (full) return u ? this.unitDetail(S, u) : [];
+    if (u) { this.unitBrief(S, u, TR, out); if (ground) out.push(ground); }
+    else out.unshift(ground || Txt.terrain(TR.id));
     const tw = Core.towerAt && Core.towerAt(S, x, y);   // tháp đèn cần thắp (tuần 9 mục 2)
     if (tw) out.push({ segs: [['map.lantern', tw.lit ? (tw.r >= S.w + S.h ? T('info.towerLitAll') : T('info.towerLit', { r: tw.r })) : tw.prog ? T('info.towerProg', { a: tw.prog, b: tw.need }) : T('info.tower', { n: tw.need })]] });
     // Tuần 10 mục 3a (Ch.8, 35-trieu): thủy triều ở ô (nông / sâu / sắp ngập / ô thấp) · đèn lồng của dân.

@@ -68,4 +68,102 @@ Object.assign(HUD, {
     out.push({ label: T('btn.settings'), act: 'caidat' });
     return out;
   },
+
+  // ----- Bảng thông tin gọn: tên · lớp · Lv · HP · Công/Trúng/Né/Thủ · vũ khí · trạng thái. Số lấy từ hàm combat, chỉ hiển thị. -----
+  unitBrief(S, u, TR, out) {
+    out.unshift(...[
+      T('info.unit', { name: Txt.unit(u), cls: Txt.cls(u.cls), lv: u.lv }) + (u.side === 'ta' ? '' : ' [' + T('sideShort.' + u.side) + ']') + (u.done ? T('info.done') : ''),
+      this.hpLine(u),
+      this.combatLine(u, TR),
+      this.weaponLine(u, u.weapon),
+    ]);
+    const st = this.statusLine(u); if (st) out.push(st);
+    // Việc cần biết ngay khi nhắm quân này (còn lại nằm ở Chi tiết).
+    if (u.side === 'npc' && S.recruit && S.recruit.some(r => r.tpl === u.tpl)) out.push(T(Core.isHeld && Core.isHeld(u) ? 'info.held' : 'info.recruit'));
+    if (Core.isHidden(S, u)) out.push({ segs: [['status.uot', T('info.hidden')]] });
+    const ch = Core.channelOf && Core.channelOf(S, u); if (ch) out.push({ segs: [['map.lantern', T('info.channel', { a: ch.prog, b: ch.need })]] });
+  },
+  hpLine(u) { const max = u.stats.hp; return { t: T('info.hp', { a: u.hp, b: max }), bar: u.hp / max, col: u.side === 'ta' ? '#7fd27a' : '#e0705a' }; },
+  // Chỉ số khi đứng ô này, chưa tính mục tiêu: forecast với một "bia" toàn số 0.
+  combatLine(u, TR) {
+    const dummy = { hp: 1, stats: { hp: 1, str: 0, mag: 0, skl: 0, spd: 0, lck: 0, def: 0, res: 0, con: 0 }, statuses: [], tags: [] };
+    const a = Core.forecast(u, dummy, { atkTerrain: TR }).attacker, armed = u.weapon && Core.usable(u, u.weapon);
+    return T('info.combat', { atk: armed ? a.atk : '—', hit: armed ? Math.max(0, a.hitStat + a.hitMod) : '—', avo: a.avoid, def: Core.effStats(u).def + (TR.def || 0) });
+  },
+  weaponLine(u, w) {
+    if (!w) return T('info.noWeapon');
+    const lo = w.minRange != null ? w.minRange : 1, hi = w.maxRange != null ? w.maxRange : lo;
+    const t = T('info.weapon', { name: Txt.weapon(w), range: lo === hi ? lo : lo + '–' + hi }) + (w.maxUses ? T('info.uses', { a: w.uses, b: w.maxUses }) : '');
+    return { segs: [['wtype.' + w.type, t]] };
+  },
+  statusLine(u) {
+    const sts = Play.statusesOf(u), sg = v => (v > 0 ? '+' : '') + v; if (!sts.length) return null;
+    return { segs: sts.map(st => [(DATA.status.statuses[st.id] || {}).icon, st.amount != null ? T('info.statusAmt', { name: Txt.status(st.id), n: (DATA.status.statuses[st.id] || {}).shield ? st.amount : sg(st.amount), t: st.turns }) : T('info.status', { name: Txt.status(st.id), t: st.turns })]) };
+  },
+  // Bảng gọn + nút "Chi tiết ▸" ở góc trên phải của bảng (hàm vẽ cho HUD.place).
+  briefPanel(S, sel, lines, x, bw, fs, pad, d) {
+    const fog = typeof fogSeesTile === 'function' && !fogSeesTile(sel.x, sel.y), u = fog ? null : Core.unitAt(S, sel.x, sel.y);
+    return (cc, b, xx = x, ww = bw) => {
+      const nw = 96 * d, h = this.info(cc, lines, xx, b, ww, fs, pad, d, u ? nw : 0);
+      if (u) this.button(cc, T('btn.detail'), 'chitiet', xx + ww - nw - 3 * d, b - h + 3 * d, nw, 44 * d, false);
+      return h;
+    };
+  },
+  // ----- Bảng Chi tiết: 8 chỉ số chữ đầy đủ, EXP, hạng vũ khí, cách đi, và các ghi chú của quân. -----
+  unitDetail(S, u) {
+    const s = Core.effStats(u), tl = Txt.title(u), out = [];
+    out.push(T('info.unit', { name: Txt.unit(u) + (tl ? ' · ' + tl : ''), cls: Txt.cls(u.cls), lv: u.lv }) + (u.side === 'ta' ? '' : ' [' + T('sideShort.' + u.side) + ']'));
+    out.push(this.hpLine(u));
+    if (u.side === 'ta') { const per = DATA.classes.expPerLevel || 100, max = u.lv >= Core.maxLv(DATA); out.push({ t: max ? T('info.expMax') : T('info.exp', { a: u.exp, b: per }), bar: max ? 1 : u.exp / per }); }
+    const K = ['str', 'mag', 'skl', 'spd', 'lck', 'def', 'res', 'mov'];
+    for (let i = 0; i < K.length; i += 2) out.push({ cols: K.slice(i, i + 2).map(k => T('statFull.' + k) + ' ' + s[k]) });
+    for (const w of (u.inventory && u.inventory.length ? u.inventory : [u.weapon].filter(Boolean))) out.push(this.weaponLine(u, w));
+    if (u.side === 'ta') {   // hạng vũ khí (điểm tới hạng kế)
+      const RE = Core.rankExp(DATA), rk = Object.keys(u.ranks || {}).map(ty => { const r = u.ranks[ty], nx = Core.RANKS[Core.RANKS.indexOf(r) + 1];
+        return `${Txt.wtype(ty)} ${r}` + (nx ? ` ${(u.wexp && u.wexp[ty]) | 0}/${RE[nx]}` : ''); });
+      if (rk.length) out.push(T('info.ranks', { list: rk.join(' · ') }));
+    }
+    // Cách đi: chỉ kể địa hình có trên màn này.
+    const seen = new Map(); for (let y = 0; y < S.h; y++) for (let x = 0; x < S.w; x++) { const t = Core.terrainOf(S, x, y, DATA); seen.set(t.id, t); }
+    const mt = u.moveType || 'bo', slow = [], no = [];
+    for (const t of seen.values()) { const c = t.cost[mt]; if (c == null) no.push(Txt.terrain(t.id)); else if (c > 1) slow.push(Txt.terrain(t.id) + ' ' + c); }
+    out.push(T('info.moveAs', { type: T('moveType.' + mt) }));
+    out.push(slow.length ? T('info.moveSlow', { list: slow.join(' · ') }) : T('info.moveFree'));
+    if (no.length) out.push(T('info.moveNo', { list: no.join(' · ') }));
+    const rs = Object.keys(u.resMax || {});   // tài nguyên kỹ năng (GDD 2.6)
+    if (rs.length) out.push({ segs: rs.map(r => ['res.' + r, T('info.res', { name: Txt.res(r), a: (u.res || {})[r] | 0, b: u.resMax[r] })]) });
+    if (u.aura) out.push({ segs: [['buff', T('info.aura', { list: this.auraList(u), n: u.aura.n })]] });
+    if (u.items && u.items.length) out.push(u.side === 'ta' ? T('info.items', { list: u.items.map(Txt.item).join(', ') }) : { segs: [['map.chest', T('info.drops', { list: u.items.map(Txt.item).join(', ') })]] });
+    if (u.loot && u.loot.length) out.push({ segs: [['map.chest', T('info.loot', { list: u.loot.map(Txt.item).join(', ') })]] });
+    const dr = Core.traitOf(u, 'hut_mau'); if (dr) out.push({ segs: [['status.bong', T('info.drain', { p: dr.pct || 50 })]] });
+    if (Core.traitOf(u, 'xuyen')) out.push(T('info.xuyen'));
+    const rl = Core.traitOf(u, 're_lan'), gx = Core.traitOf(u, 'goi_xac');   // Mộc tinh / Miêu quỷ
+    if (rl) out.push({ segs: [['status.troi', T('info.rootsLeft', { n: (S.roots || []).length, m: rl.max || 99, p: rl.per })]] });
+    if (gx) out.push(T('info.calls', { n: u.called | 0, m: gx.max || 99 }));
+    if (u.rootT === S.turn - (S.phase === 'ta' ? 1 : 0) && !Core.hasStatus(u, 'troi') && S.roots) out.push(T('info.rootFree'));
+    const st = this.statusLine(u); if (st) out.push(st);
+    return out;
+  },
+  detailPanel(c, W, H, d) {
+    const u = G.detail, S = G.map, [sl, st, sr, sb] = R.safe || [0, 0, 0, 0], pad = 12 * d, fs = 15 * d;
+    this.btns = [];
+    c.fillStyle = 'rgba(2,3,8,.72)'; c.fillRect(0, 0, W, H);
+    const lines = this.unitDetail(S, u), two = W > H, bh = 48 * d, gap = 8 * d;
+    // Dòng "cols" = 2 chỉ số cạnh nhau.
+    const part = (cc, ls, x, bottom, w) => {
+      const flat = ls.map(l => l.cols ? '\u2003' : l), h = this.info(cc, flat, x, bottom, w, fs, pad, d);
+      const lh = fs * 1.35; let y = bottom - h + pad * .6;
+      for (const l of ls) {
+        if (l.cols) { cc.font = `400 ${fs}px system-ui, sans-serif`; cc.fillStyle = '#e6dccb'; const cw = (w - pad * 1.6) / 2; l.cols.forEach((t, i) => this.fitText(cc, t, x + pad * .8 + i * cw, y, cw - 6 * d)); y += lh; }
+        else y += this.info(this.dryCtx(), [l], x, bottom, w, fs, pad, d) - pad * 1.2;
+      }
+      return h;
+    };
+    const w = two ? Math.min((W - sl - sr - pad * 3) / 2, 360 * d) : Math.min(W - sl - sr - pad * 2, 400 * d);
+    const k = two ? Math.min(lines.length, 3 + 4) : lines.length, cols = two ? [lines.slice(0, k), lines.slice(k)] : [lines];
+    const hs = cols.map(ls => part(this.dryCtx(), ls, 0, H, w)), h = Math.max(...hs), total = h + gap + bh;
+    const top = Math.max(st + 6 * d, st + (H - st - sb - total) / 2), x0 = (W - (w * cols.length + pad * (cols.length - 1))) / 2;
+    cols.forEach((ls, i) => { const x = x0 + i * (w + pad); c.fillStyle = '#0b0d14'; c.fillRect(x, top + h - hs[i], w, hs[i]); part(c, ls, x, top + h, w); });
+    this.button(c, T('btn.close'), 'dong_chitiet', (W - w) / 2, top + h + gap, w, bh, true);
+  },
 });

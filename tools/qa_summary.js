@@ -16,6 +16,7 @@ const mobileGroups = [
   ['chương 7–8', '^(giaicuu7|daubay7|intro8|trieu8|hiep2|chuyenhiep)$'],
   ['nghỉ chân', '^(nghics|nghi|nghicho|nghitalk|nghichon|nghidoi|nghi6)$'],
   ['nghỉ chân · túi và cửa hàng', '^(nghitui|nghimua|nghimuacho|nghiban|nghiso|nghithang|nghilang)$'],
+  ['nghỉ chân · Sổ tay có hình', '^(nghidai|nghiquai|nghimanchinh|nghisotay)$'],
   ['cảnh kết và cài đặt', '^(thapsang|cutscene|hetchiendich|caidat|ketqua|vatpham|dubaovp)$']
 ];
 

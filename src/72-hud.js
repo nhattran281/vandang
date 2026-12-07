@@ -47,6 +47,7 @@ const HUD = {
     this.btns = [];
     if (G.cs) { this.cutHud(c, W, H, d, sl, st, sr, sb, pad); return; }        // cutscene (tuần 10 mục 3b-2): không HUD trận
     if (G.ending) { this.ending(c, G.ending, W, H, d, sl, sr, sb, pad); return; }   // màn Hết chiến dịch
+    if (G.title && G.title.book) { this.titleBook(c, W, H, d, sl, st, sr, sb, pad); return; }   // Sổ tay từ màn chính (74-so-tay)
     if (G.rest && !G.title) {   // màn Nghỉ chân (tuần 10 mục 4, 73-hud-nghi)
       this.rest(c, W, H, d, sl, st, sr, sb, pad); if (G.toast) this.banner(c, { text: G.toast.text, side: 'ta', t: G.toast.t, dur: G.toast.dur }, W, H, d); return;
     }
@@ -405,6 +406,7 @@ const HUD = {
     const btns = [];
     if (TI.hasSave) btns.push([T('btn.continue'), 'tieptuc', true]);
     for (const [m, label] of [['casual', T('btn.newCasual')], ['classic', T('btn.newClassic')]]) btns.push([TI.confirm === m ? T('btn.confirmWipe') : label, 'moi_' + m, !TI.hasSave && m === 'casual']);
+    btns.push([T('title.lore', { n: Save.loreList(TI.C, DATA).length, m: Object.keys(DATA.nghi_chan.cards).length }), 'sotay', false]);
     btns.push([T('ui.lang', { v: T('lang.name') }), 'ngonngu', false]);   // chọn ngôn ngữ ở màn chính (GDD 12.1), nhớ qua các lần chơi
     btns.push([T('btn.settings'), 'caidat', false]);
     const [, , , sb] = R.safe || [0, 0, 0, 0], room = H - sb - 40 * d - y;
@@ -412,7 +414,11 @@ const HUD = {
       const cw = Math.min((W - 72 * d) / 2, 300 * d), x0 = (W - cw * 2 - gap) / 2, rows = Math.ceil(btns.length / 2);
       btns.forEach(([label, act, main], i) => this.button(c, label, act, x0 + (i % 2) * (cw + gap), y + ((i / 2) | 0) * (bh + gap), cw, bh, main));
       y += rows * (bh + gap);
-    } else for (const [label, act, main] of btns) { this.button(c, label, act, bx, y, bw, bh, main); y += bh + gap; }
+    } else {
+      const pair = btns.length * (bh + gap) > room - 40 * d ? 2 : 0;   // màn dọc thấp: Ngôn ngữ + Cài đặt chung một hàng
+      for (const [label, act, main] of btns.slice(0, btns.length - pair)) { this.button(c, label, act, bx, y, bw, bh, main); y += bh + gap; }
+      if (pair) { btns.slice(-2).forEach(([label, act, main], i) => this.button(c, label, act, bx + i * (bw + gap) / 2, y, (bw - gap) / 2, bh, main)); y += bh + gap; }
+    }
     c.font = `400 ${12 * d}px system-ui, sans-serif`; c.fillStyle = 'rgba(200,190,170,.7)'; c.textAlign = 'center';
     this.wrap(c, T('title.modeNote'), W - 24 * d).forEach((line, i) =>
       this.fitText(c, line, W / 2, y + (4 + 15 * i) * d, W - 24 * d));

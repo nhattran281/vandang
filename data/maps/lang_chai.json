@@ -89,6 +89,7 @@
   "E": [
    {
     "tpl": "vien_giao",
+    "lv": 1,
     "ai": {
      "type": "giu_vi_tri",
      "radius": 1
@@ -105,10 +106,11 @@
     "tpl": "vien_kiem",
     "items": ["thuoc"]
    },
-   "vien_giao",
+   { "tpl": "vien_giao", "lv": 1 },
    "vien_kiem",
    {
     "tpl": "vien_kiem",
+    "lv": 3,
     "items": ["thuoc"],
     "ai": {
      "type": "cho_tam"

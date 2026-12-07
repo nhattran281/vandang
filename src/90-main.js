@@ -170,7 +170,7 @@ function screenOfTile(x, y) { const w = tileWorld(G.map, x, y), v = new THREE.Ve
 function selectTile(p) { G.sel = p && Core.inside(G.map, p.x, p.y) ? { x: p.x, y: p.y } : null; }
 // Một lần chạm vào bàn cờ (p = null: chạm ra ngoài). Luật chọn/đi nằm trong Play (36-play); ở đây chỉ cập nhật con trỏ ô.
 function tapTile(p) {
-  G.goalOpen = false;
+  G.goalOpen = false; G.brief = null;
   const P = G.play, ev = G.last = Play.tap(P, p ? p.x : null, p ? p.y : null);
   if (ev === 'chon') selectTile({ x: P.unit.x, y: P.unit.y });
   else if (ev === 'dich' || ev === 'xem' || ev === 'quaduoc' || ev === 'di') selectTile(p);
@@ -218,6 +218,7 @@ function hudAction(act) {
   }
   // Menu ☰ (B1b): bảng mở thì chỉ các nút của bảng có tác dụng, trận tạm dừng.
   if (act === 'menu') { if (!P.over) { G.menu = { armed: false }; G.goalOpen = false; ok = true; } G.last = act; return ok; }
+  if (act === 'avatar') { const k = G.sel ? G.sel.x + ',' + G.sel.y : null; G.brief = G.brief === k ? null : k; G.last = act; return true; }
   if (act === 'muctieu_xem') { G.goalOpen = !G.goalOpen; G.last = act; return true; }
   if (act === 'chitiet') { const u = G.sel && Core.unitAt(G.map, G.sel.x, G.sel.y); if (u) { G.detail = u; ok = true; } G.last = act; return ok; }
   if (G.detail) { if (act === 'dong_chitiet') { G.detail = null; ok = true; } G.last = act; return ok; }

@@ -198,6 +198,8 @@ function hudAction(act) {
   if (G.title) {   // màn chính: chỉ các nút của nó
     if (act === 'tieptuc' && G.title.hasSave) { G.title = null; if (!restEnter() && !G.title_resumed && G.chapter) G.intro = { ch: G.chapter, i: 0 }; ok = true; }
     else if (act === 'moi_casual' || act === 'moi_classic') ok = newGame(act === 'moi_casual' ? 'casual' : 'classic');
+    else if (act === 'sotay') { G.title.book = { view: 'lore', page: 0 }; ok = true; }
+    else if (G.title.book) ok = bookAction(act);
     G.last = act; return ok;
   }
   if (G.rest) {   // màn Nghỉ chân (tuần 10 mục 4)
@@ -284,7 +286,7 @@ function initInput() {
   el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }); drag = 0; if (pts.size === 2) pinch = 0; });
   el.addEventListener('pointermove', e => {
     const p = pts.get(e.pointerId); if (!p) return;
-    if (pts.size === 1) { const dx = e.clientX - p.x, dy = e.clientY - p.y; if (drag || Math.hypot(e.clientX - p.x0, e.clientY - p.y0) > 8) { drag = 1; camPan(dx * R.dpr, dy * R.dpr); } }
+    if (pts.size === 1) { const dx = e.clientX - p.x, dy = e.clientY - p.y; if (drag || Math.hypot(e.clientX - p.x0, e.clientY - p.y0) > 8) { drag = 1; if (!bookScroll(dy)) camPan(dx * R.dpr, dy * R.dpr); } }
     else if (pts.size === 2) {
       const [a, b] = [...pts.values()], d0 = Math.hypot(a.x - b.x, a.y - b.y), an0 = Math.atan2(b.y - a.y, b.x - a.x); p.x = e.clientX; p.y = e.clientY;
       const d1 = Math.hypot(a.x - b.x, a.y - b.y), an1 = Math.atan2(b.y - a.y, b.x - a.x);
@@ -299,7 +301,7 @@ function initInput() {
   el.addEventListener('pointerdown', sound); window.addEventListener('keydown', sound);
   const up = e => { const p = pts.get(e.pointerId); if (!p) return; pts.delete(e.pointerId); if (pts.size < 2) CAM.twist = false; if (!drag && !pinch && pts.size === 0) { const act = HUD.hit(e.clientX, e.clientY); if (act) hudAction(act); else if (G.cs && G.cs.moment) hudAction('bo_cut'); else if (G.rest) { if (!G.cs && G.rest.view === 'dialog') hudAction('nghi_tiep'); } else if (G.intro) hudAction('tiep'); else if (G.cs || G.ending) { /* cutscene / Hết chiến dịch: chỉ nút */ } else if (G.outro && G.play.over) hudAction('tiep_ket'); else if (!G.title && !G.settings) tapTile(pickAt(e.clientX, e.clientY)); } if (pts.size === 0) pinch = 0; };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', e => { pts.delete(e.pointerId); drag = 1; if (pts.size < 2) CAM.twist = false; });
-  el.addEventListener('wheel', e => { e.preventDefault(); camZoomAt(Math.exp(-e.deltaY * .0015), e.clientX * R.dpr, e.clientY * R.dpr); }, { passive: false });
+  el.addEventListener('wheel', e => { e.preventDefault(); if (!bookScroll(-e.deltaY)) camZoomAt(Math.exp(-e.deltaY * .0015), e.clientX * R.dpr, e.clientY * R.dpr); }, { passive: false });
   window.addEventListener('keydown', e => {
     const s = G.sel; let m = null;
     const P = G.play;
@@ -309,7 +311,7 @@ function initInput() {
     if (canRotate() && !G.settings) { if (e.key === 'q' || e.key === 'Q') { hudAction('xoay_trai'); return; } if (e.key === 'e' || e.key === 'E') { hudAction('xoay_phai'); return; } if (e.key === '0') { hudAction('xoay_goc'); return; } }
     if ((e.key === 'l' || e.key === 'L') && (G.title || G.settings)) { hudAction('ngonngu'); return; }
     if (G.settings) { if (e.key === 'Escape' || e.key === 'Enter') hudAction('dong_caidat'); return; }
-    if (G.title) return;
+    if (G.title) { if (e.key === 'Escape' && G.title.book) hudAction('nghi_back'); return; }
     if (G.intro) { if (e.key === 'Escape') hudAction('vaotran'); else if (e.key === 'Enter' || e.key === ' ') hudAction('tiep'); return; }
     if (G.cs) { if (e.key === 'Escape' || e.key === 'Enter' || (G.cs.moment && e.key === ' ')) hudAction(G.cs.moment ? 'bo_cut' : 'bo_cs'); return; }   // cutscene: Bỏ qua
     if (G.rest) { if (e.key === 'Escape') hudAction(G.promo ? 'pc_back' : 'nghi_back'); else if (e.key === 'Enter' || e.key === ' ') hudAction('nghi_tiep'); return; }
@@ -430,7 +432,8 @@ function boot() {
     const C = usable ? r.C : Save.newCampaign(DATA), st = usable ? r : Save.begin(Save.envChapter(C), DATA);
     G.campaign = C; S = st.S; seed = st.rng; G.chapter = st.chapter || null; G.title_resumed = !!(usable && r.resumed);
     const errors = r.errors || [];
-    G.title = HASH.go && usable ? null : { hasSave: usable, resumed: usable && r.resumed, done: !!(r.ok && r.done), more: r.ok && r.done && r.C ? r.C.more || null : null, lanterns: r.ok && r.done ? Save.lanterns(r.C) : 0, errors, codes: r.codes || [], confirm: null };
+    G.title = HASH.go && usable ? null : { hasSave: usable, resumed: usable && r.resumed, done: !!(r.ok && r.done), more: r.ok && r.done && r.C ? r.C.more || null : null, lanterns: r.ok && r.done ? Save.lanterns(r.C) : 0, errors, codes: r.codes || [], confirm: null,
+      C: r.ok && r.C ? r.C : C, book: null };   // Sổ tay xem từ màn chính: bản lưu thật, kể cả khi đã hết chiến dịch
     if (!G.title && !G.title_resumed && G.chapter) G.intro = { ch: G.chapter, i: 0 };   // vào chương mới (Chơi mới / Chương sau): màn chương trước
     if (HASH.go) try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
   }

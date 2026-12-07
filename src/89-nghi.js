@@ -25,7 +25,8 @@ function restAction(act) {
     case 'nghi_tiep': if (Q.view !== 'dialog') return false; if (++Q.talk.i >= Q.talk.lines.length) return restGo('talks'); return true;
     case 'nghi_xong': return restGo('talks');
     case 'nghi_lore': return restGo('lore');
-    case 'nghi_c': return done(Save.readLore(C, arg, DATA), 'card', { card: arg });
+    case 'nghi_c': return bookOpen(arg);
+    case 'st_truoc': case 'st_sau': return Q.view === 'card' ? bookStep(cmd === 'st_sau' ? 1 : -1) : false;
     case 'nghi_team': return restGo('team');
     case 'nghi_bag': return restGo('bag');
     case 'nghi_m': return restGo('member', { who: arg });

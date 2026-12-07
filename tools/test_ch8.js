@@ -55,7 +55,7 @@ t('map Ch.8: lạch sâu cột 9 + 2 cầu, đồi giữa làng (cao 2), thềm 
   eq(S.units.filter(u => u.side === 'ta').map(u => u.tpl).sort(), ['cuoi', 'dang', 'hung_no', 'lam_thuy', 'linh', 'meo', 'son_nhan', 'su_khong', 'tran']);
   assert.ok(S.units.filter(u => u.side === 'ta').every(u => u.y >= 14 && Core.tile(S, u.x, u.y).h === 1));
   eq(S.units.filter(u => u.side === 'dich').map(u => u.tpl).sort(), ['ho_dang', 'ho_dang', 'vien_cung', 'vien_cung', 'vien_giao', 'vien_kiem', 'vien_phap', 'vien_phap_xa', 'vien_y', 'vo_minh']);
-  const v = byTpl(S, 'vo_minh'); eq([v.x, v.y, v.boss, v.lv], [5, 3, true, 15]);
+  const v = byTpl(S, 'vo_minh'); eq([v.x, v.y, v.boss, v.lv], [5, 3, true, 18]);
   for (let y = 0; y < S.h; y++) for (let x = 0; x < S.w; x++) {
     const d = Core.tideDepth(S, x, y), T = c8().terrain[y][x];
     if ('=B#'.includes(T) || c8().height[y][x] !== '0') eq(d, 0, `(${x},${y}) không ngập`);

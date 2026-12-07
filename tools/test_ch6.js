@@ -28,7 +28,7 @@ const has = (L, x, y) => (L || []).some(p => p[0] === x && p[1] === y);
 t('Ch.6 trong chapters.json: map C dùng lại (ghi đè địa hình + quân), Sơn Nhạn gia nhập, thắng = thắp tháp 2 (2 lượt), mốc linh_bi_bat, hết "còn tiếp" (tuần 10 mục 3b); mọi chương hợp lệ; i18n đủ', () => {
   eq(Save.validateCampaign(DATA), []);
   const c = Save.chapters(DATA)[CH6];
-  eq([CH6, c.id, c.map, c.join, c.win, c.towers, c.story, DATA.chapters.more, c.rules.fog], [5, 'ch6', 'rung_co_thu', ['son_nhan'], { type: 'light', textKey: 'ch6_thap' }, { turns: 2, radius: 3 }, ['linh_bi_bat'], undefined, false]);
+  eq([CH6, c.id, c.map, c.join, c.win, c.towers, c.story, DATA.chapters.more, c.rules.fog], [5, 'ch6', 'rung_co_thu', ['son_nhan'], { type: 'light', textKey: 'ch6_thap' }, { turns: 3, radius: 3 }, ['linh_bi_bat'], undefined, false]);
   eq(Core.validateMap(Save.chapterMap ? Save.chapterMap(c, DATA) : DATA.maps.rung_co_thu, DATA), []); eq(Core.validateSkills(DATA), []); eq(Core.validateAi(DATA), []); eq(Core.validateStatus(DATA), []);
   for (const k of ['ch.ch6.title', 'goal.custom.ch6_thap', 'class.phap_son', 'class.yeu_moc', 'class.yeu_meo', 'class.quy_xac', 'wtype.dat', 'weapon.da_phep', 'weapon.re_quat', 'weapon.vuot_meo', 'status.cong_thu', 'btn.cut', 'status.cut', 'status.rise', 'fx.wall', 'fx.wallBehind', 'fx.raise', 'info.root', 'info.rootNext', 'info.corpse', 'save.more', 'title.more'])
     for (const L of ['vi', 'en']) assert.ok(DATA.i18n[L][k], L + ' ' + k);
@@ -41,7 +41,7 @@ t('Ch.6 trong chapters.json: map C dùng lại (ghi đè địa hình + quân), 
 });
 t('map Ch.6: tháp đèn 2 ở (5,6) dưới chân hang cũ, Mộc tinh (boss) đứng hang (5,1), rễ đặt sẵn từ hang xuống, 4 xác; quân đúng phe; lối mòn nam tới tháp', () => {
   const { S } = ch6();
-  eq([S.w, S.h, S.biome, Core.tile(S, 5, 6).c, S.towers.map(q => [q.x, q.y, q.need])], [12, 16, 'rung_co_thu', 'T', [[5, 6, 2]]]);
+  eq([S.w, S.h, S.biome, Core.tile(S, 5, 6).c, S.towers.map(q => [q.x, q.y, q.need])], [12, 16, 'rung_co_thu', 'T', [[5, 6, 3]]]);
   const mt = byTpl(S, 'moc_tinh'); assert.ok(mt.boss); eq([mt.x, mt.y, mt.ai.type, Core.heightAt(S, 5, 1)], [5, 1, 'dung_yen', 2]);
   eq(S.roots.length, 7); assert.ok(has(S.roots, 5, 4)); eq(S.corpses, [[1, 8], [5, 10], [8, 12], [3, 5]]);
   eq(S.units.filter(u => u.side === 'ta').map(u => u.tpl).sort(), ['cuoi', 'dang', 'hung_no', 'lam_thuy', 'linh', 'meo', 'son_nhan', 'su_khong', 'tran']);
@@ -197,10 +197,10 @@ t('Play: Miêu quỷ do máy chạy đi qua xác → Quỷ nhập tràng dậy (
 });
 
 // ---------- Thắng / kết chương / lưu ----------
-t('Ch.6 thắng chỉ bằng thắp tháp 2 (2 lượt liên tiếp, trụ qua lượt địch); hạ Mộc tinh KHÔNG thắng (rễ héo); kết chương ghi mốc ch6:linh_bi_bat, nối sang Ch.7 (tuần 10 mục 2: Ch.7 đã có)', () => {
+t('Ch.6 thắng chỉ bằng thắp tháp 2 (3 lượt liên tiếp, trụ qua lượt địch); hạ Mộc tinh KHÔNG thắng (rễ héo); kết chương ghi mốc ch6:linh_bi_bat, nối sang Ch.7 (tuần 10 mục 2: Ch.7 đã có)', () => {
   const { C, S } = ch6(); only(S, ['linh', 'dang', 'moc_tinh']); const mt = byTpl(S, 'moc_tinh'), l = at(byTpl(S, 'linh'), 5, 6); at(byTpl(S, 'dang'), 0, 15);
   mt.hp = 0; eq(Core.outcome(S), null); eq(Core.hazardPhaseEnd(S, 'dich', DATA).some(e => e.kind === 'rootWither'), true);
-  for (let turn = 1; turn <= 3; turn++) {
+  for (let turn = 1; turn <= 4; turn++) {
     S.turn = turn; S.phase = 'ta'; Core.envPhaseStart(S, 'ta', DATA); if (Core.outcome(S)) break;
     assert.ok(Core.lightTower(S, l).ok); Core.statusPhaseEnd(S, 'ta'); Core.statusPhaseEnd(S, 'dich');
   }

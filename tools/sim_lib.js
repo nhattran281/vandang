@@ -49,17 +49,20 @@ function loadGame() {
   return { ...game, data };
 }
 
-// Mốc cấp giả định cho từng chương. Cấp sau thăng tính từ cấp 1 của class mới.
+// Mốc cấp giả định cho từng chương (06/12, chốt cân bằng): đo bằng chuỗi bot Ch.1→8, 20 seed mỗi chương,
+// cộng EXP thật theo GDD 5.1 rồi làm tròn xuống. Cấp sau thăng tính từ cấp 1 của class mới.
+// Trấn đủ cấp 10 trong Ch.4 → thăng Lão Tướng trước Ch.5. Đăng chưa tới cấp 10 tới hết Ch.8 → không thăng.
 const standard = {
   ch1: { levels: { dang: 1, linh: 1, tran: 8 } },
-  ch2: { levels: { dang: 3, linh: 2, tran: 8, cuoi: 2 } },
-  ch3: { levels: { dang: 5, linh: 4, tran: 9, cuoi: 3, hung_no: 4 } },
-  ch4: { levels: { dang: 6, linh: 5, tran: 1, cuoi: 5, hung_no: 5, meo: 3 } },
-  ch5: { levels: { dang: 8, linh: 7, tran: 2, cuoi: 7, hung_no: 7, meo: 5, su_khong: 4, lam_thuy: 5 } },
-  ch6: { levels: { dang: 1, linh: 2, tran: 3, cuoi: 8, hung_no: 8, meo: 6, su_khong: 6, lam_thuy: 7, son_nhan: 6 } },
-  ch7: { levels: { dang: 2, linh: 3, tran: 4, cuoi: 9, hung_no: 9, meo: 7, su_khong: 7, lam_thuy: 8, son_nhan: 7 } },
-  ch8: { levels: { dang: 4, linh: 4, tran: 5, cuoi: 10, hung_no: 10, meo: 8, su_khong: 8, lam_thuy: 9, son_nhan: 9 }, lanterns: 4 }
+  ch2: { levels: { dang: 1, linh: 1, tran: 8, cuoi: 2 } },
+  ch3: { levels: { dang: 3, linh: 1, tran: 9, cuoi: 2, hung_no: 4 } },
+  ch4: { levels: { dang: 4, linh: 2, tran: 9, cuoi: 3, hung_no: 4, meo: 3, su_khong: 4 } },
+  ch5: { levels: { dang: 5, linh: 2, tran: 1, cuoi: 4, hung_no: 5, meo: 3, su_khong: 4, lam_thuy: 5 }, promoted: ['tran'] },
+  ch6: { levels: { dang: 5, linh: 1, tran: 1, cuoi: 5, hung_no: 5, meo: 3, su_khong: 4, lam_thuy: 5, son_nhan: 6 }, promoted: ['tran'] },
+  ch7: { levels: { dang: 6, linh: 1, tran: 1, cuoi: 5, hung_no: 5, meo: 3, su_khong: 5, lam_thuy: 6, son_nhan: 6 }, promoted: ['tran'] },
+  ch8: { levels: { dang: 6, linh: 1, tran: 2, cuoi: 6, hung_no: 6, meo: 3, su_khong: 5, lam_thuy: 6, son_nhan: 6 }, promoted: ['tran'], lanterns: 4 }
 };
+const branches = { tran: 'lao_tuong', dang: 'dang_tran' };
 
 function buildCampaign({ Core, Save, data }, chapter, seed, team, lanterns) {
   let campaign = Save.newCampaign(data, { seed, mode: 'casual' });
@@ -87,8 +90,7 @@ function buildCampaign({ Core, Save, data }, chapter, seed, team, lanterns) {
     // Linh bị giữ ở Ch.7 là NPC trên bản đồ, nhưng vẫn thuộc đội chiến dịch.
     const unit = recruit.held ? Core.makeUnit(recruit.tpl, data, 'ta', recruit.x, recruit.y, recruit.uid) : recruit;
     const level = preset.levels[unit.tpl];
-    const branch = unit.tpl === 'tran' && campaign.chapter >= 3 ? 'lao_tuong' :
-      unit.tpl === 'dang' && campaign.chapter >= 5 ? 'dang_tran' : null;
+    const branch = (preset.promoted || []).includes(unit.tpl) ? branches[unit.tpl] : null;
     const story = unit.tpl === 'linh' && campaign.chapter >= 5;
     if (story) {
       // Mô phỏng mốc thắp tháp Ch.5 bằng cùng hàm thăng của cốt truyện.

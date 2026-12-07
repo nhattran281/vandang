@@ -73,7 +73,7 @@
   "E": [
    {
     "tpl": "vien_phap",
-    "lv": 4
+    "lv": 8
    },
    {
     "tpl": "ho_tinh",
@@ -83,10 +83,11 @@
    },
    {
     "tpl": "vien_phap",
-    "lv": 4
+    "lv": 8
    },
    {
     "tpl": "vien_kiem",
+    "lv": 5,
     "ai": {
      "type": "giu_vi_tri",
      "radius": 2
@@ -94,29 +95,40 @@
    },
    {
     "tpl": "vien_cung",
-    "lv": 4,
+    "lv": 8,
     "ai": {
      "type": "giu_vi_tri",
      "radius": 1
     }
    },
-   "ma_da",
+   {
+    "tpl": "ma_da",
+    "lv": 6
+   },
    {
     "tpl": "vien_kiem",
+    "lv": 5,
     "ai": {
      "type": "giu_vi_tri",
      "radius": 1
     }
    },
-   "ma_da",
+   {
+    "tpl": "ma_da",
+    "lv": 6
+   },
    {
     "tpl": "vien_giao",
+    "lv": 6,
     "ai": {
      "type": "giu_vi_tri",
      "radius": 1
     }
    },
-   "ma_da"
+   {
+    "tpl": "ma_da",
+    "lv": 6
+   }
   ],
   "C": [
    "an_den"

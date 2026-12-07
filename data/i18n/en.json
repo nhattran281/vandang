@@ -660,7 +660,7 @@
  "intro.lanterns": "Lanterns",
  "intro.lanternsN": "{n} villagers' lanterns (from chests and villages you kept): {list}",
  "intro.lanterns0": "No lanterns yet (no chests or villages kept)",
- "lantern.fx.sang": "clears fog",
+ "lantern.fx.sang": "clears fog +Def",
  "lantern.fx.suc": "+Str",
  "lantern.fx.thu": "+Def",
  "hint.tide": " · The tide rises next turn (blue tiles)",

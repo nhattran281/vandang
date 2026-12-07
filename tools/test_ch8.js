@@ -153,6 +153,14 @@ t('đèn buff: đầu lượt ta (và lúc vào trận) quân ta trong bán kín
   eq(Core.lanternsOver(S, 4, 11).map(o => o.fx.status), ['cong_suc']); eq(Core.lanternsOver(S, 6, 6), []);
 });
 
+t('đèn mạnh hơn ở hiệp 1: đèn +Thủ bán kính 2; đèn soi vừa soi sương vừa +Thủ bán kính 2; cùng +Thủ không cộng dồn', () => {
+  const { S } = ch8({ record: [{ kept: 3 }] });   // sang (5,14), suc (4,10), thu (7,10)
+  const over = (x, y) => Core.lanternsOver(S, x, y).map(o => o.fx.status);
+  eq([over(5, 12), over(5, 11), over(7, 8), over(7, 7), over(4, 8)], [['cong_thu'], [], ['cong_thu'], [], []]);
+  only(S, ['dang']); const d = at(byTpl(S, 'dang'), 6, 12); S.lanterns.push({ x: 6, y: 11, fx: 'thu' }); turnTo(S, 2);
+  eq(Core.effStats(d).def, d.stats.def + 3); assert.ok(Core.litAt(S, 5, 12));
+});
+
 // ---------- Hiệp 1: thắng / kết ----------
 t('hiệp 1: hạ Vô Minh thì thắng hiệp (boss); Linh / Đăng ngã thì thua; thắng hiệp 1 → có hiệp sau (Save.nextRound), hội thoại kết của hiệp 1', () => {
   const { C, S } = ch8(); eq(Core.outcome(S), null);

@@ -1060,7 +1060,7 @@ const HUD = {
       else if (dp && st === 'kho') out.push(T('info.tideMask', { d: dp }));
     }
     const ln = Core.lanternAt && Core.lanternAt(S, x, y);
-    if (ln) { const f = S.lanternCfg.fx[ln.fx]; out.push({ segs: [['map.lantern', T('info.lantern', { fx: f.light ? T('info.lanternLight', { r: f.light }) : T('info.lanternBuff', { status: Txt.status(f.status), r: f.r | 0 }) })]] }); }
+    if (ln) { const f = S.lanternCfg.fx[ln.fx]; out.push({ segs: [['map.lantern', T('info.lantern', { fx: [f.light && T('info.lanternLight', { r: f.light }), f.status && T('info.lanternBuff', { status: Txt.status(f.status), r: f.r | 0 })].filter(Boolean).join(' · ') })]] }); }
     // Tuần 10 mục 1 (Ch.6, 35-moc): rễ / rễ sắp lan · vách / đá lở · đất nâng · xác.
     if (Core.rootAt) {
       if (Core.rootAt(S, x, y)) out.push({ segs: [['status.troi', T('info.root')]] });

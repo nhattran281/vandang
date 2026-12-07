@@ -496,7 +496,7 @@
       },
       "lanterns": {
         "_doc": "Đèn lồng của dân (GDD 9): đèn thứ i có mặt nếu Save.lanterns > i. fx: light = bán kính soi tan sương · status + r = trạng thái cho quân ta trong bán kính r đầu mỗi lượt ta.",
-        "fx": { "sang": { "light": 2 }, "suc": { "status": "cong_suc", "r": 1 }, "thu": { "status": "cong_thu", "r": 1 } },
+        "fx": { "sang": { "light": 2, "status": "cong_thu", "r": 2 }, "suc": { "status": "cong_suc", "r": 1 }, "thu": { "status": "cong_thu", "r": 2 } },
         "at": [[5, 14, "sang"], [4, 10, "suc"], [7, 10, "thu"], [4, 6, "sang"], [8, 12, "suc"], [2, 12, "thu"], [7, 6, "sang"], [0, 10, "sang"], [10, 10, "thu"], [5, 9, "suc"]]
       },
       "bridges": [[9, 6], [9, 10]],

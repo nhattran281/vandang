@@ -660,7 +660,7 @@
  "intro.lanterns": "Đèn lồng",
  "intro.lanternsN": "{n} đèn của dân (từ rương và làng đã giữ): {list}",
  "intro.lanterns0": "Chưa có đèn nào (chưa giữ được rương hay làng)",
- "lantern.fx.sang": "soi sương",
+ "lantern.fx.sang": "soi sương +Thủ",
  "lantern.fx.suc": "+Sức",
  "lantern.fx.thu": "+Thủ",
  "hint.tide": " · Nước lên lượt sau (ô xanh lam)",

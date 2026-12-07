@@ -139,29 +139,48 @@ function initHinhYeu() {
       for (let i = 0; i < 3; i++) S.cone(.03, .1, 0, .12, -.06 - i * .08, ngoc, { n: 4, r: [-.6, 0, 0], emis: .9 });
     }, 2, .3),
   };
-  // Mộc tinh (boss Ch.6, tuần 10 mục 1): cây cổ thụ thành tinh — thân xù xì vặn xoắn phủ rêu, hốc mắt hổ phách phát sáng trên mắt gỗ,
-  // miệng là vết nứt tối; hai cành lớn làm tay, tán lá sẫm u ám; 6 rễ to bám đất (đứng yên, không có chân). Thiết kế gốc theo truyện Mộc tinh.
-  const vo = C(0x5a4636), voD = C(0x33281e), reu = C(0x4a6a30), la = C(0x3e2e4e), laL = C(0x56426c), matM = C(0xffb040);   // tán tím sẫm u ám — khác hẳn cây rừng thường
+  // Mộc tinh: mắt nằm sâu dưới gờ vỏ, cành tách nhánh và tán tím bất đối xứng.
+  const vo = C(0x604733), voL = C(0x88664c), voD = C(0x301e1a), reu = C(0x545f32);
+  const la = C(0x4e365e), laL = C(0x755184), matM = C(0xffb554);
   HY.moc = {
     tree: true,
     trunk: B(S => {
-      S.seg([0, 0, 0], [.05, .7, .02], .34, .26, vo, { n: 8, l: L_WOOD, deform: v => { const a = Math.atan2(v.z, v.x); v.x *= 1 + .12 * Math.sin(a * 5 + v.y * 6); v.z *= 1 + .12 * Math.cos(a * 4 + v.y * 5); } });
-      S.seg([.05, .7, .02], [-.04, 1.25, .0], .26, .18, vo, { n: 8, l: L_WOOD });
-      for (const [y, a] of [[.35, .4], [.75, 2.4], [1.05, 4.2]]) S.ico(.1, Math.cos(a) * .26, y, Math.sin(a) * .26, reu, { d: 0, sc: [1.2, .5, 1.2] });   // rêu
-      S.ico(.13, 0, .95, .2, voD, { d: 1, sc: [1.2, .9, .5] });   // mắt gỗ lớn quanh hốc mắt
-      for (const s of [-1, 1]) { S.ico(.045, s * .07, .97, .27, matM, { d: 0, jit: 0, emis: 2.4, sc: [1, .8, .5] }); S.box(.07, .015, .02, s * .07, 1.03, .27, voD, { jit: 0, r: [0, 0, s * -.4] }); }
-      S.box(.16, .035, .03, 0, .82, .27, C(0x0a0806), { jit: 0 });   // miệng là vết nứt tối
-    }, 1, .5),
+      S.seg([0, 0, 0], [-.06, .62, .02], .43, .32, vo, { n: 8, l: L_WOOD });
+      S.seg([-.06, .62, .02], [.04, 1.24, .04], .33, .29, vo, { n: 8, l: L_WOOD });
+      S.seg([.04, 1.24, .04], [-.07, 1.77, -.02], .29, .19, vo, { n: 7, l: L_WOOD });
+      for (const sd of [-1, 1]) {
+        S.seg([sd * .34, .04, .20], [sd * .25, .63, .23], .075, .05, voL, { n: 5, l: L_WOOD });
+        S.seg([sd * .25, .63, .23], [sd * .10, .91, .316], .05, .027, voL, { n: 5, l: L_WOOD });
+        S.seg([sd * .03, 1.05, .365], [sd * .251, 1.18, .33], .057, .076, voL, { n: 5, l: L_WOOD });
+        S.box(.151, .073, .05, sd * .119, 1.042, .344, voD, { jit: 0, r: [0, sd * .22, sd * .24] });
+        S.box(.108, .024, .026, sd * .12, 1.042, .376, matM, { emis: 1.65, jit: 0, r: [0, sd * .22, sd * .24] });
+      }
+      const khe = C(0x140d12);
+      S.seg([-.154, .793, .293], [-.017, .86, .349], .022, .033, khe, { n: 4, jit: 0 });
+      S.seg([-.017, .86, .349], [.145, .752, .303], .033, .011, khe, { n: 4, jit: 0 });
+      for (const [x, y, z] of [[-.29, .29, .29], [.23, .49, .24], [-.22, 1.25, .18]])
+        S.ico(.114, x, y, z, reu, { d: 0, sc: [1, 1.4, .45] });
+    }, 1, .64),
     crown: B(S => {
-      for (const [x, y, z, r, c] of [[0, 1.55, 0, .5, la], [.32, 1.38, .1, .34, laL], [-.3, 1.42, -.08, .36, la], [.05, 1.42, -.3, .32, laL], [-.06, 1.36, .3, .3, la], [.12, 1.82, .05, .3, laL]])
-        S.ico(r, x, y, z, c, { d: 1, sc: [1.15, .75, 1.15], l: L_PLAIN, sway: .25 });
-      for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + .3; S.seg([0, 1.2, 0], [Math.cos(a) * .4, 1.45, Math.sin(a) * .4], .06, .03, vo, { n: 4, l: L_WOOD }); }
-      for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + .5; S.ico(.06, Math.cos(a) * .5, 1.5 + .15 * Math.sin(i * 2.3), Math.sin(a) * .5, matM, { d: 0, jit: 0, emis: 2.2 }); }   // quả đèn hổ phách trên tán: thấy rõ từ trên cao
-      S.ico(.07, .02, 2.02, .02, matM, { d: 0, jit: 0, emis: 2.4 });
-    }, 1, .7),
-    arm: B(S => { S.seg([0, 0, 0], [0, -.15, .35], .085, .05, vo, { n: 5, l: L_WOOD }); S.seg([0, -.15, .35], [0, -.35, .55], .05, .025, voD, { n: 5, l: L_WOOD });
-      for (const s of [-1, 1]) S.seg([0, -.25, .45], [s * .12, -.3, .62], .025, .008, voD, { n: 3, l: L_WOOD }); S.ico(.09, 0, -.05, .3, la, { d: 0, sc: [1.2, .7, 1.2] }); }, 2, .4),
-    root: B(S => { S.seg([0, .32, 0], [0, .08, .38], .12, .07, vo, { n: 5, l: L_WOOD }); S.seg([0, .08, .38], [0, .0, .7], .07, .025, voD, { n: 5, l: L_WOOD }); }, 6, .4, { shadow: true }),
+      for (const [x, y, z] of [[-.72, 1.85, .04], [.73, 1.75, -.16], [-.18, 2.15, -.1], [.15, 1.88, -.5]])
+        S.seg([-.04, 1.52, 0], [x, y, z], .13, .044, vo, { n: 5, l: L_WOOD });
+      for (const [x, y, z, r, c] of [[-.68, 1.9, .05, .43, laL], [.68, 1.82, -.16, .43, la], [-.21, 2.13, -.11, .48, la], [.13, 2.25, .02, .35, laL], [.09, 1.87, -.47, .31, la], [.3, 1.82, .27, .31, laL]])
+        S.ico(r, x, y, z, c, { d: 1, sc: [1.23, .42, 1], sway: .19 });
+    }, 1, 1.16),
+    arm: B(S => {
+      S.seg([0, 0, 0], [0, -.13, .37], .115, .082, vo, { n: 6, l: L_WOOD });
+      S.seg([0, -.13, .37], [.025, -.35, .67], .082, .035, vo, { n: 5, l: L_WOOD });
+      for (const sd of [-1, 1]) {
+        const fork = [sd * .12, -.22, .66];
+        S.seg([0, -.20, .46], fork, .057, .029, voL, { n: 5, l: L_WOOD });
+        S.seg(fork, [sd * .23, -.31, .82], .029, .006, voD, { n: 4, l: L_WOOD });
+      }
+    }, 2, .58),
+    root: B(S => {
+      S.seg([0, .38, 0], [.04, .17, .43], .16, .104, vo, { n: 5, l: L_WOOD });
+      S.seg([.04, .17, .43], [-.06, .03, .84], .104, .034, voL, { n: 5, l: L_WOOD });
+      S.seg([.04, .15, .43], [.21, .018, .73], .067, .015, voD, { n: 4, l: L_WOOD });
+    }, 6, .56, { shadow: true }),
   };
 }
 
@@ -172,7 +191,7 @@ function veMoc(e, K) {
   const M0 = xf(_M[0], null, e.x, e.y, e.z, sw + at * .12 - fz * .1, e.yaw, Math.sin(t * .5) * .02 + fz * .05 * Math.sin(t * 30), s * .62, s * .62, s * .62);
   K.trunk.put(M0, fl, d);
   K.crown.put(xf(_M[1], M0, 0, 0, 0, Math.sin(t * .9) * .03 - at * .05, 0, Math.sin(t * .8) * .03 + fz * .06, 1, 1, 1), fl, d);
-  for (const sd of [-1, 1]) K.arm.put(xf(_M[sd > 0 ? 2 : 3], M0, sd * .24, 1.05, .05, .2 + Math.sin(t * 1.1 + sd) * .1 - at * 1.3 + fz * .4, sd * -.5, sd * .4), fl, d);
+  for (const sd of [-1, 1]) K.arm.put(xf(_M[sd > 0 ? 2 : 3], M0, sd * .27, 1.18, .01, .11 + Math.sin(t * 1.1 + sd) * .1 - at * 1.3 + fz * .4, sd * .76, sd * .26), fl, d);
   for (let i = 0; i < 6; i++) K.root.put(xf(_M[4 + i], M0, 0, 0, 0, 0, i / 6 * TAU + .25, 0), fl, d);
   RIGOUT.torch.set(0, 1.0, .3).applyMatrix4(M0);
   return M0;

@@ -11,22 +11,39 @@ function initHinhMa() {
   const tail = (S, r, h, y, c, sd) => S.add(gCyl(8, 1.6, true), { s: [r * .45, h, r * .4], p: [0, y, 0], c, l: L_CLOTH, dbl: true, emis: .14, jit: 0,
     deform: v => { if (v.y < 0) { const j = .6 + .7 * vnoise(Math.atan2(v.z, v.x) * 2.5 + sd, 1, 9); v.x *= j; v.z *= j; v.y *= .8 + .5 * j; } }, cf: v => .45 + .55 * sat(v.y * 1.6 + .6) });
 
-  // Ma da: bóng người tóc rũ ướt che kín mặt, da xanh tái, rong rêu quấn tay, nửa người chìm như dưới nước
+  // Ma da chồm thấp, một tay vươn qua mặt nước, mắt lộ giữa các lọn tóc ướt.
   {
-    const sk = C(0x8fc4c0), skD = C(0x5a8c8c), hair = C(0x0b1412), rong = C(0x3c7a40);
+    const sk = C(0x9ec9b3), skD = C(0x527d74), hair = C(0x101922), hairL = C(0x263541);
+    const ao = C(0x35485e), eye = C(0xcaed9a);
     HM.da = {
       body: B(S => {
-        S.add(gCyl(8, .8, false), { s: [.2, .5, .16], p: [0, .62, .02], c: sk, l: L_PLAIN, emis: .14, r: [.25, 0, 0] });
-        S.sph(.13, 0, .95, .12, sk, { emis: .14, w: 7, h: 5 });
-        // tóc dài rũ xuống trước mặt và sau lưng
-        S.add(gDome(8, 4), { s: [.15, .12, .15], p: [0, 1.0, .11], c: hair, emis: .1 });
-        for (let i = -3; i <= 3; i++) { S.box(.045, .42 + (i & 1) * .08, .03, i * .04, .78, .25 - Math.abs(i) * .02, hair, { jit: .1, sway: .4 }); S.box(.05, .5, .03, i * .042, .74, -.02, hair, { jit: .1, sway: .4 }); }
-        for (const s of [-1, 1]) S.box(.02, .02, .02, s * .035, .92, .265, C(0x9ff0ff), { emis: .9, jit: 0 });
-      }, 8, .3),
-      tail: B(S => tail(S, .5, .55, 0, skD, 2), 8, .3),
-      arm: B(S => { S.seg([0, 0, 0], [0, -.14, .32], .05, .035, sk, { n: 5, emis: .14 }); for (let k = -1; k <= 1; k++) S.seg([k * .02, -.14, .32], [k * .045, -.22, .42], .01, .005, skD, { n: 3 });
-        for (const [a, b] of [[.05, .15], [.18, .28]]) S.seg([.04, -.02 - a * .4, a], [.05, -.16 - b * .5, b], .012, .006, rong, { n: 3, sway: .5 }); }, 16, .1),
-      o: { hover: .14, shX: .17, shY: .82, shZ: .1, tailY: .48, arm: -.35 },
+        S.seg([0, .23, -.19], [0, .53, .06], .17, .205, ao, { n: 6, l: L_CLOTH });
+        S.ico(.14, 0, .60, .21, skD, { sc: [.9, 1.13, 1], d: 1, emis: .11 });
+        S.ico(.108, 0, .57, .291, sk, { sc: [.97, 1.04, .55], d: 0, emis: .16 });
+        S.ico(.15, 0, .68, .167, hair, { sc: [1.02, .76, 1], d: 1 });
+        for (const sd of [-1, 1]) {
+          S.ico(.095, sd * .18, .53, .023, ao, { sc: [1.2, .78, 1], d: 0 });
+          S.seg([sd * .10, .73, .231], [sd * .123, .49, .264], .065, .044, hair, { n: 4 });
+          S.seg([sd * .123, .49, .264], [sd * .157, .25, .35], .044, .012, hairL, { n: 4, sway: .28 });
+          S.seg([sd * .10, .67, .067], [sd * .17, .29, -.1], .053, .019, hair, { n: 4, sway: .24 });
+          S.box(.056, .025, .02, sd * .050, .612, .350, eye, { emis: 1.3, jit: 0, r: [0, 0, sd * .27] });
+          S.box(.066, .027, .028, sd * .05, .644, .346, hair, { jit: 0, r: [0, 0, sd * .27] });
+        }
+        S.seg([-.04, .75, .23], [-.073, .46, .32], .036, .009, hairL, { n: 4 });
+        S.box(.087, .018, .026, 0, .522, .344, hair, { jit: 0, r: [0, 0, -.13] });
+      }, 8, .48),
+      tail: B(S => tail(S, .51, .37, 0, skD, 2), 8, .3),
+      arm: B(S => {
+        S.seg([0, 0, 0], [0, -.25, .19], .049, .038, skD, { n: 5 });
+        S.seg([0, -.25, .19], [0, -.34, .43], .038, .024, sk, { n: 5, emis: .12 });
+        S.ico(.058, 0, -.35, .46, sk, { sc: [1.15, .57, 1], d: 0, emis: .14 });
+        for (const k of [-1.5, -.5, .5, 1.5]) {
+          const palm = [k * .029, -.349, .48], knuckle = [k * .053, -.352, .575 - Math.abs(k) * .02];
+          S.seg(palm, knuckle, .018, .013, sk, { n: 4, emis: .12 });
+          S.seg(knuckle, [k * .062, -.421, knuckle[2] + .045], .013, .004, skD, { n: 4 });
+        }
+      }, 16, .32),
+      o: { hover: .09, shX: .18, shY: .53, shZ: .05, tailY: .28, arm: -.16, reach: .20 },
     };
   }
   // Ma trành: hồn người xám mờ, áo nâu sờn rách gấu, đầu gục, đôi đốm mắt vàng như mắt hổ, dây trói cổ thả dài
@@ -138,7 +155,11 @@ function veMa(e, look) {
   const M0 = xf(_M[0], null, x, e.y + (o.hover + Math.sin(t * 2.1) * .06 + at * .08) * s, z, .18 * e.mv + at * .35 - fz * .45, e.yaw, Math.sin(t * 1.3) * .06, s, s, s);
   K.body.put(M0, fl, d);
   K.tail.put(xf(_M[1], M0, 0, o.tailY, -.04 * e.mv, -.25 * e.mv - .1 * at, Math.sin(t * 1.7) * .25, Math.sin(t * 2.3) * .08), fl, d);
-  for (const sd of [-1, 1]) K.arm.put(xf(_M[sd > 0 ? 2 : 3], M0, sd * o.shX, o.shY, o.shZ, o.arm + Math.sin(t * 1.6 + sd) * .18 - at * 1.1 + fz * .6, sd * -.15, sd * .08), fl, d);
+  for (const sd of [-1, 1]) {
+    const reach = (o.reach || 0) * sd;
+    K.arm.put(xf(_M[sd > 0 ? 2 : 3], M0, sd * o.shX, o.shY, o.shZ + reach,
+      o.arm + reach + Math.sin(t * 1.6 + sd) * .18 - at * 1.1 + fz * .6, sd * -.15, sd * .08), fl, d);
+  }
   // đốm ma trơi bay quanh (ánh lạnh): vị trí cho lửa / đèn của quân (55-units)
   RIGOUT.torch.set(Math.cos(t * .9) * .45, .9 + Math.sin(t * 1.7) * .12, Math.sin(t * .9) * .45).applyMatrix4(M0);
   return M0;

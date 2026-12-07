@@ -1,6 +1,6 @@
 # VÂN ĐĂNG — Phụ lục GDD: Thị trường, phát hành & thư viện ngoài
 
-> Phiên bản 1.7 · 06/12/2026 · Bổ sung cho `GDD_Van_Dang.md` (mục 1, 1.1, 7, 10, 12.1, 13). Khi hai tài liệu khác nhau ở các chủ đề dưới đây, phụ lục này là bản mới hơn.
+> Phiên bản 1.8 · 07/12/2026 · Bổ sung cho `GDD_Van_Dang.md` (mục 1, 1.1, 7, 10, 12.1, 13). Khi hai tài liệu khác nhau ở các chủ đề dưới đây, phụ lục này là bản mới hơn.
 
 ---
 
@@ -108,7 +108,7 @@
 **Điều kiện cụ thể**
 - **Font:** kiểm tra `70-pixelfont` có hiển thị đủ dấu tiếng Việt (ấ, ợ, ữ, Đ…). Thiếu thì dùng font OFL cho chữ dài, giữ font pixel cho số/tiêu đề tiếng Anh. Chỉ dùng font có giấy phép **cho phép nhúng** vào bản build công khai.
 - **KayKit:** chỉ dùng nếu (1) hợp phong cách ánh sáng/hậu kỳ Cinderwatch, (2) file `index.html` tăng **không quá ~2 MB** cho toàn bộ nhân vật người, (3) gắn được phụ kiện Việt. Không đạt → tự dựng hình như mục 7 GDD. Ma/yêu thú vẫn dựng bằng code (bán trong suốt, lướt nổi).
-- *(06/12)* **Ảnh ngoài trong game:** chỉ ảnh **phạm vi công cộng hoặc có giấy phép rõ** cho phép nhúng vào bản build công khai; ghi nguồn + giấy phép từng ảnh. Không chụp lại từ trang web / sách mới in.
+- *(06/12)* **Ảnh ngoài trong game:** chỉ ảnh **phạm vi công cộng hoặc có giấy phép rõ** cho phép nhúng vào bản build công khai; ghi nguồn + giấy phép từng ảnh. Không chụp lại từ trang web / sách mới in. *(07/12)* **Ngoại lệ:** chân dung quái trong Sổ tay được dùng ảnh AI (mục G.1).
 - **Không dùng:** Yarn Spinner / YarnEditor (chủ yếu C#/Unity, bản JS kém ổn định) · các công cụ lore / mẫu GDD (GDD đã là Markdown) · mô hình/asset **cấm phân phối lại** · repo **không có giấy phép**.
 - **Ghi công thêm:** ZzFX, ZzFXM, inkjs, Tone.js (nếu dùng) — MIT; font OFL — kèm file giấy phép; KayKit — CC0 (không bắt buộc, nên ghi cảm ơn); tranh Oger — ghi tên sách, năm in, nguồn quét.
 
@@ -130,6 +130,7 @@
 - **Là gì:** bộ Agent Skills (repo MIT) để AI tạo ảnh, sprite, 3D, texture, nhạc, video qua **máy chủ MCP của Scenario** (cần tài khoản Scenario hoặc API key; **tính phí theo lượt tạo, ngoài gói Claude Pro**). Có skill giữ phong cách nhất quán và huấn luyện model riêng.
 - **Dùng cho Vân Đăng:** **chỉ cho tài liệu quảng bá ở tuần 14** — ảnh đại diện trên cổng game, icon + ảnh bìa Google Play, ảnh bìa video ngắn, cảnh cho trailer. Có thể (không bắt buộc) dùng làm moodboard/concept cho map Ch.4–8.
 - **Không dùng cho đồ họa trong game:** nhân vật, cây cối, icon HUD đều sinh bằng code (mục 7, 9.1 GDD); mô hình GLB/sprite lệch phong cách và làm nặng file. Âm thanh vẫn ưu tiên ZzFX/ZzFXM (mục F); Scenario audio chỉ là dự phòng ở tuần 11. *(06/12, chủ dự án chốt lại)* Ảnh AI **vẫn không dùng trong game** (kể cả hình thẻ Sổ tay); ảnh ngoài trong game chỉ lấy loại **phạm vi công cộng / giấy phép rõ** (mục F).
+- *(07/12, chủ dự án chốt, **thay câu 06/12 ở phần Sổ tay**)* **Được dùng ảnh AI cho chân dung quái trong Sổ tay.** Điều kiện: có người chọn và chỉnh sửa (không đưa ảnh thô vào game); lưu lại quá trình tạo (lệnh, bản loại, phần chỉnh); tìm ngược hình ảnh cả bộ trước khi phát hành; khai báo AI theo quy định của từng cổng. Mô hình 3D, bản đồ, icon và tranh lễ / tục / tích giữ như cũ. Lưu ý: ảnh do AI tạo hoàn toàn không được bảo hộ quyền tác giả (VN: Nghị định 134/2026; Mỹ).
 - **Điều kiện trước khi dùng:**
   1. Đọc **điều khoản của Scenario** về quyền sở hữu và dùng thương mại ảnh/âm thanh tạo ra (giấy phép MIT của repo chỉ áp cho code/skill, không áp cho sản phẩm tạo ra).
   2. Đọc quy định của từng cổng game / Google Play về nội dung tạo bằng AI (khai báo nếu được yêu cầu).

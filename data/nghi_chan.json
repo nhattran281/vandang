@@ -201,7 +201,17 @@
     "cho_phien": {"meet": ["nghi_ch2", "nghi_ch4"], "src": ["tuc_ngu", "tuc_le"], "rel": ["hat_xam", "cay_da", "lua_nuoc"]},
     "ma_tranh": {"meet": ["ch3", "nghi_ch3"], "src": ["thanh_ngu", "truyen_mieng"], "rel": ["hum_tinh", "ma_de"]},
     "hum_tinh": {"meet": ["ch3", "nghi_ch3"], "src": ["tuc_ngu", "truyen_mieng", "tuc_le"], "rel": ["ma_tranh", "ho_tinh"]},
-    "ma_de": {"meet": ["ch3", "nghi_ch3"], "src": ["truyen_mieng", "y_hoc"], "rel": ["ma_tranh", "quy_nhap_trang"]}
+    "ma_de": {"meet": ["ch3", "nghi_ch3"], "src": ["truyen_mieng", "y_hoc"], "rel": ["ma_tranh", "quy_nhap_trang"]},
+    "no_than": {"meet": ["ch4", "nghi_ch3"], "src": ["ca_dao", "lnccq"], "rel": ["lac_long_quan", "tran_yem", "son_tinh_thuy_tinh"]},
+    "ma_troi": {"meet": ["ch4", "ch7", "nghi_ch4"], "src": ["thanh_ngu", "truyen_mieng", "khoa_hoc"], "rel": ["nga_quy", "ram_thang_bay", "ma_da"]},
+    "nga_quy": {"meet": ["ch4", "ch7", "nghi_ch4"], "src": ["kinh_vu_lan", "tuc_le"], "rel": ["ram_thang_bay", "chua_lang", "ma_troi"]},
+    "chua_lang": {"meet": ["nghi_ch4"], "src": ["ca_dao", "toan_thu", "tuc_le"], "rel": ["nga_quy", "cho_phien", "cay_da"]},
+    "ho_tinh": {"meet": ["ch5", "nghi_ch5"], "src": ["ca_dao", "lnccq", "truyen_mieng"], "rel": ["lac_long_quan", "tran_yem", "hum_tinh"]},
+    "tran_yem": {"meet": ["ch5", "nghi_ch5"], "src": ["tuc_ngu", "truyen_mieng", "tuc_le"], "rel": ["ho_tinh", "moc_tinh", "den_long"]},
+    "moc_tinh": {"meet": ["ch6", "nghi_ch6"], "src": ["tuc_ngu", "lnccq", "tuc_le"], "rel": ["cay_da", "tran_yem", "chu_cuoi"]},
+    "quy_nhap_trang": {"meet": ["ch6", "nghi_ch6"], "src": ["tuc_ngu", "tuc_le", "y_hoc"], "rel": ["meo_quy", "ma_de", "nga_quy"]},
+    "meo_quy": {"meet": ["ch6", "nghi_ch6"], "src": ["tuc_ngu", "truyen_mieng", "tuc_le"], "rel": ["quy_nhap_trang", "hum_tinh"]},
+    "son_tinh_thuy_tinh": {"meet": ["nghi_ch6"], "src": ["tuc_ngu", "lnccq"], "rel": ["lac_long_quan", "thuong_luong", "lua_nuoc"]}
   },
   "cards": {
     "den_long": {"kind": "tuc"},

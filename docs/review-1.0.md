@@ -14,7 +14,7 @@ Logic, dữ liệu và chữ vi/en ở trạng thái tốt: build khớp byte, *
 ## Phải sửa (trước khi gắn nhãn 1.0)
 
 1. **Chốt giấy phép phần mã riêng của Vân Đăng.** `LICENSE` chỉ có MIT của Cinderwatch (© kevintngo); repo công khai nên hiện ai cũng hiểu toàn bộ mã là MIT của người khác. GDD mục 12 vẫn để mở. Việc cần làm: thêm dòng bản quyền của chủ dự án và chọn giấy phép cho phần mã + chữ + dữ liệu riêng (MIT / giữ bản quyền / tách chữ-lore ra CC BY), giữ nguyên văn MIT của Cinderwatch. Không cần sửa code.
-2. **Chốt tên game.** GDD mục 12 còn mở "Tên game chính thức". Hiện `game.title` vi = "Vân Đăng", en = "Mist & Lantern Chronicle", nhưng `boot.description` / `boot.fail` tiếng Anh vẫn viết "Vân Đăng…", và `<title>` / `<meta description>` trong `shell.html` luôn lấy bản **tiếng Việt** (`build.py` dòng 80). Chốt tên rồi sửa 3 khóa en + để `build.py` dùng một tên thống nhất.
+2. **Chốt tên game.** *(07/12: chủ dự án chốt tên phát hành **"Mist & Lantern Chronicle"** — còn việc sửa chữ / build bên dưới.)* GDD mục 12 còn mở "Tên game chính thức". Hiện `game.title` vi = "Vân Đăng", en = "Mist & Lantern Chronicle", nhưng `boot.description` / `boot.fail` tiếng Anh vẫn viết "Vân Đăng…", và `<title>` / `<meta description>` trong `shell.html` luôn lấy bản **tiếng Việt** (`build.py` dòng 80). Chốt tên rồi sửa 3 khóa en + để `build.py` dùng một tên thống nhất.
 3. **Chuyện phét ở Classic vẫn cho người đã mất nói.** `Save.talkList` (`src/39-save.js` dòng 326–328) chỉ kiểm Cuội còn mặt; `nghi_ch3.tale` có câu của Hùng Nỏ, `nghi_ch4.tale` có câu của Sư Không. Ở Classic họ có thể đã ngã → câu vẫn hiện. Sửa: kiểm `present` cho **mọi** `who` trong `tale.lines` (như nhánh `talks` đã làm). Thêm 1 test trong `test_nghi_chan.js`. (GDD mục 12 đã ghi, chưa sửa.)
 4. **`tools/bot_play.js` dòng 85: khai báo `sx, sy` nằm trong chú thích.** Câu `const sx = …, sy = …;` dính sau `// lưới lệch lên trên…` nên bị bỏ. Khi tâm ô bị che (nhánh quét lưới) bot sẽ ném `sx is not defined` (PR #24 đã gặp ở Ch.4). Trong lần chạy này bot không đi vào nhánh đó, nhưng đây là lỗi thật và làm bot Ch.4/Ch.8 không tin được. Sửa: xuống dòng trước `const`. (Đã thử bản sửa ngoài repo: `node --check` đạt.)
 5. **Chưa có một lần bot chạy trọn Ch.1–8 trên bản `main` hiện tại** (T12-6 chỉ có Ch.1 quá giờ; lần này chỉ Ch.1 thắng, xem bảng). Cần một lần chạy `chay_bot.cmd` trên máy người dùng **sau khi sửa mục 4 và mục "Nên sửa" 1**, ghi kết quả vào GDD trước khi gắn tag `v1.0`.
@@ -132,7 +132,7 @@ Lệnh: `QA_ONLY=<bộ lọc nhóm> timeout 300 node tools/qa_mobile.js <vi|en>`
 
 ## Câu hỏi cho chủ dự án
 1. Giấy phép cho phần riêng của Vân Đăng: MIT, giữ bản quyền, hay tách lore ra CC BY?
-2. Tên phát hành: "Mist & Lantern Chronicle" hay "Mist & Lantern Chronicle: A Vân Đăng Tale"? `<title>` / meta mặc định dùng tiếng Anh hay tiếng Việt?
+2. ~~Tên phát hành~~ → đã chốt "Mist & Lantern Chronicle" (07/12).
 3. 1.0 có gồm PR #21 (cân bằng Ch.1–4), #24 (Sổ tay có hình + `.body`), #29 (Sáo trúc) không, hay để 1.1?
 
 ## Phạm vi đã kiểm / chưa kiểm

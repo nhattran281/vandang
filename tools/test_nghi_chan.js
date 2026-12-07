@@ -67,6 +67,13 @@ t('trò chuyện: nghe tối đa talkMax cuộc (nghe lại được), chuyện 
   const six = at('ch6'), r = Save.restOf(six, DATA); eq(r.away, ['linh']); assert.ok(!Save.restScene(six, DATA).units.some(u => u.tpl === 'linh'), 'chỗ Linh trống'); assert.ok(!r.shop);
   assert.strictEqual(Save.hearTalk(six, 'khong_co', DATA).code, 'none');
 });
+t('chuyện phét (Classic): mọi người có câu trong tale phải còn mặt — Hùng Nỏ mất thì nghi_ch3 tale khóa', () => {
+  const C = clone(at('ch3', { mode: 'classic' })), r = Save.restOf(C, DATA); assert.strictEqual(r.id, 'nghi_ch3');
+  const tale = X => Save.talkList(X, DATA).find(x => x.id === 'tale');
+  assert.ok(tale(C).ok, 'Hùng Nỏ còn sống → mở'); assert.strictEqual(tale(C).why, null);
+  const M = clone(C); M.party.find(p => p.tpl === 'hung_no').status = 'dead';
+  assert.ok(!tale(M).ok); assert.strictEqual(tale(M).why, 'who'); assert.strictEqual(Save.hearTalk(M, 'tale', DATA).code, 'who');
+});
 t('Sổ tay dân gian: thẻ mở theo các lần nghỉ đã qua (cộng dồn), đọc thì đánh dấu; thẻ chưa gặp không đọc được', () => {
   const C = at('ch3'); eq(Save.loreList(C, DATA).map(x => x.id), ['den_long', 'lac_long_quan', 'lua_nuoc', 'ma_da', 'chu_cuoi', 'hat_xam', 'cho_phien', 'ma_tranh', 'hum_tinh', 'ma_de', 'no_than']);
   assert.ok(!Save.readLore(C, 'trung_thu', DATA).ok);

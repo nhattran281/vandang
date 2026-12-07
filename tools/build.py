@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import glob
+import html as htmllib
 import json
 import os
 import sys
@@ -76,8 +77,10 @@ def game():
 
 def main():
     shell = open(os.path.join(ROOT, 'src', 'shell.html'), encoding='utf-8').read()
-    vi = json.load(open(os.path.join(ROOT, 'data', 'i18n', 'vi.json'), encoding='utf-8'))
-    shell = shell.replace('__TITLE__', vi['game.title']).replace('__DESC__', vi['boot.description']).replace('/*__BOOT__*/', boot_text())
+    # <title> / <meta description> tĩnh lấy bản en (thị trường quốc tế ưu tiên); khi chạy setLang vẫn đổi document.title theo ngôn ngữ
+    en = json.load(open(os.path.join(ROOT, 'data', 'i18n', 'en.json'), encoding='utf-8'))
+    esc = lambda t: htmllib.escape(t, quote=True)
+    shell = shell.replace('__TITLE__', esc(en['game.title'])).replace('__DESC__', esc(en['boot.description'])).replace('/*__BOOT__*/', boot_text())
     html = shell.replace('/*__THREE__*/', three_classic()).replace('/*__GSAP__*/', gsap()).replace('/*__GAME__*/', game())
     outs = [os.path.join(ROOT, 'index.html')] + sys.argv[1:]
     for out in outs:

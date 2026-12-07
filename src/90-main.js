@@ -192,7 +192,14 @@ function hudAction(act) {
   if (act === 'caidat') { G.settings = true; G.last = act; return true; }
   if (act === 'xoay_trai' || act === 'xoay_phai' || act === 'xoay_goc') { if (!canRotate()) return false; if (act === 'xoay_goc') camRotateReset(); else camRotate(act === 'xoay_phai' ? HPI : -HPI); G.last = act; return true; }   // xoay camera (tuần 12)
   if (act === 'ngonngu') { setLang(nextLang()); G.last = act; return true; }   // màn chính / bảng Cài đặt / phím L
-  if (G.settings) { if (act === 'dong_caidat') { G.settings = false; ok = true; } G.last = act; return ok; }
+  if (G.settings) {
+    if (act === 'cachchoi') { G.help = true; ok = true; }
+    if (act === 'cachchoi_lui' || act === 'dong_caidat') {
+      if (G.help) G.help = false; else G.settings = false;
+      ok = true;
+    }
+    G.last = act; return ok;
+  }
   if (G.cs) { if (act === 'bo_cs' || (act === 'bo_cut' && G.cs.moment)) ok = cutSkip(); G.last = act; return ok; }   // cutscene: chỉ Bỏ qua (tuần 10 mục 3b-2)
   if (G.ending) { if (act === 'manchinh') { relaunch(false); ok = true; } G.last = act; return ok; }   // màn Hết chiến dịch
   if (G.title) {   // màn chính: chỉ các nút của nó

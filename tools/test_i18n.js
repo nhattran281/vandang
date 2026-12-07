@@ -146,8 +146,8 @@ t('tên tiếng Anh theo bảng GDD 12.1 (tên thuần, không phải tên Việ
 });
 t('Txt: mục tiêu, lý do thắng/thua, tên vũ khí/kỹ năng đổi theo ngôn ngữ', () => {
   const C = Save.newCampaign(DATA, { seed: 3 }), S = Save.startChapter(C, DATA).S;
-  I18N.setLang('vi'); eq(Txt.goal(S.goal), { win: 'Hạ hết quân địch hoặc đưa Đăng và Linh lên thuyền', lose: 'Đăng hoặc Linh ngã' });
-  I18N.setLang('en'); eq(Txt.goal(S.goal), { win: 'Defeat all enemies or get Lucian and Ember onto the boat', lose: 'Lucian or Ember falls' });
+  I18N.setLang('vi'); eq(Txt.goal(S.goal), { win: 'Đưa Linh lên thuyền và chọn Chờ', lose: 'Đăng hoặc Linh ngã' });
+  I18N.setLang('en'); eq(Txt.goal(S.goal), { win: 'Get Ember onto the boat and choose Wait', lose: 'Lucian or Ember falls' });
   const linh = S.units.find(u => u.tpl === 'linh');
   assert.strictEqual(Txt.outcome({ win: false, type: 'lord', uid: linh.uid }, S), 'Ember has fallen');
   assert.strictEqual(Txt.outcome({ win: false, type: 'turns', limit: 12 }, S), 'More than 12 turns passed');

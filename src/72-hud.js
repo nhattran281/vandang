@@ -11,7 +11,10 @@ const HUD = {
   panel(c, x, y, w, h) { c.fillStyle = 'rgba(8,10,16,.72)'; c.fillRect(x, y, w, h); c.strokeStyle = 'rgba(232,176,74,.55)'; c.lineWidth = Math.max(1, R.dpr); c.strokeRect(x + .5, y + .5, w - 1, h - 1); },
   draw() {
     this.drawMain();
-    if (G.settings && this.ctx) this.settings(this.ctx, R.dw, R.dh, R.dpr);
+    if (G.settings && this.ctx) {
+      if (G.help) this.help(this.ctx, R.dw, R.dh, R.dpr);
+      else this.settings(this.ctx, R.dw, R.dh, R.dpr);
+    }
   },
   // Bảng Cài đặt (tuần 6): phủ lên mọi thứ (màn chính lẫn trong trận); khi mở chỉ các nút của bảng bấm được.
   // Tuần 11: thêm Nhạc. Màn thấp (ngang) không đủ 5 hàng thì xếp 2 cột, nút Đóng dưới cùng.
@@ -20,10 +23,10 @@ const HUD = {
     c.fillStyle = 'rgba(2,3,8,.6)'; c.fillRect(0, 0, W, H);
     const onOff = v => T(v ? 'ui.on' : 'ui.off');
     const rows = [[T('settings.shake', { v: onOff(G.shakeOn) }), 'rung'], [T('settings.sound', { v: onOff(G.soundOn) }), 'tieng'],
-      [T('settings.music', { v: onOff(G.musicOn) }), 'nhac'], [T('ui.lang', { v: T('lang.name') }), 'ngonngu']];
-    const bh = 52 * d, gap = 12 * d, two = 56 * d + 5 * (bh + gap) + 34 * d > H - 16 * d && W > H;
+      [T('settings.music', { v: onOff(G.musicOn) }), 'nhac'], [T('ui.lang', { v: T('lang.name') }), 'ngonngu'], [T('help.title'), 'cachchoi']];
+    const bh = 52 * d, gap = 12 * d, two = 56 * d + (rows.length + 1) * (bh + gap) + 34 * d > H - 16 * d && W > H;
     const bw = two ? Math.min((W - 72 * d) / 2, 260 * d) : Math.min(W - 48 * d, 300 * d), pw = two ? bw * 2 + gap + 32 * d : bw + 32 * d;
-    const n = two ? 3 : 5, ph = 56 * d + n * (bh + gap) + 34 * d, x = (W - pw) / 2, y = (H - ph) / 2;
+    const n = (two ? Math.ceil(rows.length / 2) : rows.length) + 1, ph = 56 * d + n * (bh + gap) + 34 * d, x = (W - pw) / 2, y = (H - ph) / 2;
     c.fillStyle = '#0b0d14'; c.fillRect(x, y, pw, ph); this.panel(c, x, y, pw, ph);
     c.textAlign = 'center'; c.textBaseline = 'top'; c.font = `700 ${22 * d}px system-ui, sans-serif`; c.fillStyle = '#e8b04a';
     c.fillText(T('settings.title'), W / 2, y + 16 * d); c.textAlign = 'left';
@@ -31,12 +34,33 @@ const HUD = {
     rows.forEach((r, i) => {
       const cx = x + 16 * d + (two && i % 2 ? bw + gap : 0);
       this.button(c, r[0], r[1], cx, yy, bw, bh, false);
-      if (!two || i % 2) yy += bh + gap;
+      if (!two || i % 2 || i === rows.length - 1) yy += bh + gap;
     });
     const cw = two ? bw * 2 + gap : bw;
     this.button(c, T('btn.close'), 'dong_caidat', x + 16 * d, yy, cw, bh, true); yy += bh + 10 * d;
     c.font = `400 ${12 * d}px system-ui, sans-serif`; c.fillStyle = 'rgba(200,190,170,.75)'; c.textAlign = 'center';
     this.fitText(c, T('settings.keys'), W / 2, yy, cw); c.textAlign = 'left';
+  },
+  help(c, W, H, d) {
+    this.btns = [];
+    const [sl, st, sr, sb] = R.safe, pad = 16 * d, lh = 20 * d;
+    const w = Math.min(W - sl - sr - pad * 2, 560 * d), x = (W + sl - sr - w) / 2;
+    c.font = `400 ${14 * d}px system-ui, sans-serif`;
+    const sections = ['move', 'attack', 'wait', 'goal'].map(k => this.wrap(c, T('help.' + k), w - 2 * pad));
+    const h = 4 * pad + 28 * d + 44 * d + sections.reduce((n, L) => n + L.length * lh + 5 * d, 0);
+    const y = Math.max(st, (H + st - sb - h) / 2);
+    c.fillStyle = 'rgba(2,3,8,.82)'; c.fillRect(0, 0, W, H);
+    this.panel(c, x, y, w, h);
+    c.textAlign = 'left'; c.textBaseline = 'top';
+    c.font = `700 ${22 * d}px system-ui, sans-serif`; c.fillStyle = '#e8b04a';
+    c.fillText(T('help.title'), x + pad, y + pad);
+    c.font = `400 ${14 * d}px system-ui, sans-serif`; c.fillStyle = '#f2e6cc';
+    let yy = y + 2 * pad + 28 * d;
+    for (const lines of sections) {
+      for (const line of lines) { c.fillText(line, x + pad, yy); yy += lh; }
+      yy += 5 * d;
+    }
+    this.button(c, T('btn.back'), 'cachchoi_lui', x + pad, yy + pad, w - 2 * pad, 44 * d, true);
   },
   drawMain() {
     const c = this.ctx; if (!c) return;
@@ -73,6 +97,17 @@ const HUD = {
     if (G.title) { this.title(c, G.title, W, H, d); return; }
     if (G.intro) { this.intro(c, G.intro, W, H, d, sl, sr, sb, pad); if (G.toast) this.banner(c, { text: G.toast.text, side: 'ta', t: G.toast.t, dur: G.toast.dur }, W, H, d); return; }   // toast: vd đã thăng class (tuần 8 mục 5)
     this.textTop = hy + 4 * d;   // mép dưới chữ gợi ý / mục tiêu: bảng dời lên trên đặt dưới mép này
+    if (G.chapter && G.chapter.id === 'ch1' && !P.over && !P.banner) {
+      const linh = P.S.units.find(u => u.tpl === 'linh' && u.side === 'ta' && u.hp > 0);
+      const marker = (tile, color) => {
+        const [x, y] = this.footOf(tile);
+        if (x < sl + pad || x > W - sr - pad || y < this.textTop + pad || y > H - sb - 70 * d) return;
+        c.beginPath(); c.ellipse(x, y, 10 * d, 5 * d, 0, 0, Math.PI * 2);
+        c.lineWidth = 2 * d; c.strokeStyle = color; c.stroke();
+      };
+      for (const [x, y] of S.exits) marker({ x, y }, '#ffd27a');
+      if (tut && P.S.turn === 1 && P.mode === 'cho' && linh && !linh.done) marker(linh, '#89ddeb');
+    }
     // Cột nút góc trên phải (tuần 6 mục 3: mọi nút cao ≥ 44 CSS px, cách nhau 8 px — checklist M1). Ô cố định để nút không nhảy chỗ.
     const colX = W - sr - pad - 104 * d, slot = i => st + pad + i * 52 * d, idle = S.phase === 'ta' && !Play.busy(P) && (P.mode === 'cho' || P.mode === 'chon');
     // Hết lượt nằm ở hàng nút đáy (vùng ngón cái, GDD 1.1) — xem khối dưới. Cột trên phải: Lưu tạm · Tua · Cài đặt.
@@ -386,6 +421,11 @@ const HUD = {
   tutorial() {
     const TU = G.chapter && G.chapter.tutorial, P = G.play; if (!TU || !P || P.over || P.levelUp || P.banner || P.battle || P.anim) return null;
     if (P.S.phase !== 'ta' || P.S.turn > TU.turns) return null;
+    if (G.chapter.id === 'ch1' && P.mode === 'cho') {
+      const ready = P.S.units.filter(u => u.side === 'ta' && u.hp > 0 && !u.done);
+      if (!ready.length) return T('ch.ch1.hint.end');
+      if (!ready.some(u => u.tpl === 'linh')) return null;
+    }
     const k = P.mode === 'cho' ? 'cho' : P.mode === 'chon' ? (P.target ? 'dich' : 'chon') : P.mode === 'menu' ? (Play.targets(P).length ? 'menuDanh' : 'menu') : P.mode === 'muctieu' ? (P.fc ? 'dubao' : 'muctieu') : null;
     return (k && (TU.hints || []).includes(k)) ? Txt.hint(G.chapter.id, k) : null;
   },

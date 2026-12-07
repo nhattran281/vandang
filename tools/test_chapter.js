@@ -34,23 +34,40 @@ t('kiểm tra chương bắt lỗi: điều kiện lạ, reach thiếu quân, lu
   ];
   for (const f of bad) { const D = clone(DATA); f(D.chapters.chapters[0]); assert.ok(Save.validateCampaign(D).length >= 1, f.toString()); }
 });
-t('Ch.1: 3 quân ta, 5–6 lính Viện kiếm/giáo, không kỹ năng, không trạng thái, không sương; thắng = hạ hết hoặc Đăng + Linh lên thuyền', () => {
+t('Ch.1: 3 quân ta, 5 lính ban đầu và 2 viện binh; thắng khi Linh lên thuyền', () => {
   const { S } = ch1();
   eq(S.units.filter(u => u.side === 'ta').map(u => u.tpl).sort(), ['dang', 'linh', 'tran']);
-  const E = foes(S); assert.ok(E.length >= 5 && E.length <= 6);
-  for (const u of E) assert.ok(['vien_kiem', 'vien_giao'].includes(u.tpl), u.tpl);
+  const E = foes(S); assert.strictEqual(E.length, 5);
+  assert.strictEqual(S.reinforce[0].turn, 2);
+  assert.strictEqual(S.reinforce[0].units.length, 2);
+  for (const u of E) assert.ok(['vien_kiem', 'vien_giao', 'vien_cung'].includes(u.tpl), u.tpl);
   eq(S.rules, { noSkills: true, noStatus: true, fog: false, deadZone: false });
-  eq(S.goal.win.map(c => c.type), ['rout', 'reach']); eq(S.goal.win[1].units, ['dang', 'linh']);
-  eq(Core.goalTiles(S, S.goal.win[1]), [[5, 1], [6, 1]]);
+  eq(S.goal.win.map(c => c.type), ['reach']); eq(S.goal.win[0].units, ['linh']);
+  eq(Core.goalTiles(S, S.goal.win[0]), [[5, 1], [6, 1]]);
   assert.strictEqual(S.biome, 'lang_chai'); // bảng màu làng chài ban ngày (tuần 7 mục 3)
   assert.ok(!S.tiles.some(t => t.h > 1), 'gần như phẳng');
-  const txt = Txt.goal(S.goal); eq(txt, { win: 'Hạ hết quân địch hoặc đưa Đăng và Linh lên thuyền', lose: 'Đăng hoặc Linh ngã' });
+  const txt = Txt.goal(S.goal); eq(txt, { win: 'Đưa Linh lên thuyền và chọn Chờ', lose: 'Đăng hoặc Linh ngã' });
 });
 t('Ch.1: thuyền tới được bằng đường bộ; quân ta ở mép Nam, địch giữ bến', () => {
   const { S } = ch1(); const d = byTpl(S, 'dang');
   for (const [x, y] of S.exits) assert.ok(Core.reachable(S, d, DATA, { mov: 99, passSides: ['ta', 'dich'] }).cost.has(y * S.w + x), `thuyền (${x},${y})`);
   assert.ok(S.units.filter(u => u.side === 'ta').every(u => u.y >= 13));
   assert.ok(foes(S).some(u => u.ai.type === 'giu_vi_tri' && u.y <= 3));
+});
+
+t('Ch.1: Linh tới thuyền là đích duy nhất, còn địch và đồng đội trên bờ', () => {
+  const { S } = ch1();
+  const linh = byTpl(S, 'linh'), dang = byTpl(S, 'dang'), [x, y] = S.exits[0];
+  Object.assign(dang, { x, y, done: true });
+  assert.strictEqual(Core.outcome(S), null);
+  for (const u of foes(S)) u.hp = 0;
+  assert.strictEqual(Core.outcome(S), null, 'hạ hết địch không thay việc lên thuyền');
+  foes(S)[0].hp = 1;
+  Object.assign(dang, { x: 5, y: 14 });
+  Object.assign(linh, { x, y });
+  assert.strictEqual(Core.outcome(S), null, 'Linh còn có thể hoàn tác trước khi chọn Chờ');
+  linh.done = true;
+  eq(Core.outcome(S), { win: true, type: 'reach' });
 });
 
 // ---------- Điều kiện thắng / thua ----------
@@ -127,11 +144,11 @@ t('chương ghi đè lớp quân + roster của map (dùng lại map A cho chư�
 });
 
 // ---------- Luồng: Play → kết quả → lưu → chương sau ----------
-t('Play: Đăng + Linh lên thuyền → chọn Chờ → Thắng (tới nơi); còn ở menu (Hoàn tác được) thì chưa thắng', () => {
+t('Play: chỉ Linh lên thuyền → chọn Chờ → Thắng (tới nơi); còn ở menu (Hoàn tác được) thì chưa thắng', () => {
   const { S, seed } = ch1(); const P = Play.create(S, DATA, seed); Play.update(P, 5);
-  const d = byTpl(S, 'dang'), l = byTpl(S, 'linh'); Object.assign(l, { x: 6, y: 1, done: true }); Object.assign(d, { x: 5, y: 2 });
+  const l = byTpl(S, 'linh'); Object.assign(l, { x: 5, y: 2 });
   for (const u of foes(S)) Object.assign(u, { x: u.x, y: Math.max(u.y, 6) });   // dọn bến cho test
-  Play.select(P, d); P.target = { x: 5, y: 1 }; P.path = Core.pathTo(P.R, 5, 1); assert.ok(P.path, 'đi được lên thuyền');
+  Play.select(P, l); P.target = { x: 5, y: 1 }; P.path = Core.pathTo(P.R, 5, 1); assert.ok(P.path, 'đi được lên thuyền');
   Play.tap(P, 5, 1); Play.update(P, 1); assert.strictEqual(P.mode, 'menu'); Play.update(P, .1); assert.ok(!P.over, 'chưa Chờ thì chưa thắng');
   Play.wait(P); Play.update(P, .1); eq([P.over.win, P.over.type, Txt.outcome(P.over, P.S)], [true, 'reach', 'Đã tới nơi']); assert.ok(P.over.turns >= 1);
 });
@@ -156,7 +173,8 @@ t('lưu tạm giữa Ch.1 giữ S.goal + S.rules; nạp lại vẫn thắng/thua
   const { C, S, seed } = ch1(); const P = Play.create(S, DATA, seed); Play.update(P, 5);
   const st = Save.store(Save.memory(), DATA); eq(st.saveSuspend(C, P), { ok: true });
   const r = st.resume(); assert.ok(r.ok && r.resumed); eq(r.S.goal, S.goal); eq(r.S.rules, S.rules);
-  for (const u of foes(r.S)) u.hp = 0; eq(Core.outcome(r.S).type, 'rout');
+  const [x, y] = r.S.exits[0]; Object.assign(byTpl(r.S, 'linh'), { x, y, done: true });
+  eq(Core.outcome(r.S).type, 'reach');
 });
 
 // ---------- AI vs AI trên Ch.1 ----------
@@ -201,13 +219,15 @@ function sim(seed, mode, opts) {
       if ((out = Core.outcome(S))) break loop;
     }
     Core.statusPhaseEnd(S, side);
+    if (S.chapter === 'ch1') Core.reinforce(S, side, DATA);
   }
   return { stat, result: out ? (out.win ? 'ta' : 'dich') : 'hoa', type: out && out.type, turns: Math.min(S.turn, 30), fallen: fallen(), log, kills, hits };
 }
 t('AI vs AI 100 trận trên Ch.1: không lỗi, không kỹ năng, tất định theo seed; in tỷ lệ thắng, số lượt, ai hay ngã', () => {
+  const run = seed => sim(seed, 'casual', { ai: 'toi_dich' });
   const tally = { ta: 0, dich: 0, hoa: 0 }, types = {}, fall = {}, turns = [], kills = {}, dmg = {};
   for (let s = 1; s <= 100; s++) {
-    const r = sim(s); tally[r.result]++; types[r.type] = (types[r.type] || 0) + 1; turns.push(r.turns);
+    const r = run(s); tally[r.result]++; types[r.type] = (types[r.type] || 0) + 1; turns.push(r.turns);
     for (const f of r.fallen) fall[f] = (fall[f] || 0) + 1;
     for (const k in r.kills) kills[k] = (kills[k] || 0) + r.kills[k]; for (const k in r.hits) dmg[k] = (dmg[k] || 0) + r.hits[k];
   }
@@ -219,8 +239,8 @@ t('AI vs AI 100 trận trên Ch.1: không lỗi, không kỹ năng, tất địn
   console.log('   hạ gục theo quân:', JSON.stringify(kills), '· tổng sát thương gây ra:', JSON.stringify(dmg));
   assert.ok(tally.ta >= 85, 'chương hướng dẫn: phe ta phải thắng ≥ 85/100');
   assert.strictEqual(tally.hoa, 0, 'không có trận kéo quá 30 lượt');
-  eq(sim(9).log, sim(9).log);
-  assert.ok([1, 2, 3, 4].some(s => JSON.stringify(sim(s).log) !== JSON.stringify(sim(9).log)));
+  eq(run(9).log, run(9).log);
+  assert.ok([1, 2, 3, 4].some(s => JSON.stringify(run(s).log) !== JSON.stringify(run(9).log)));
 });
 
 

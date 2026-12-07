@@ -26,6 +26,7 @@ Object.assign(HUD, {
     c.textAlign = 'left';
     this.button(c, T('rotate.stay'), 'vandoc', cx - 90 * d, y + 28 * d, 180 * d, 46 * d, false);
   },
+
   speedBtn(c, P, x, y, w, h) {
     const d = R.dpr, n = P.ff === 4 ? 3 : P.ff || 2, tw = 9 * d, x0 = x + w / 2 - (n * tw + (P.ff ? 0 : 4 * d)) / 2, ty = y + 9 * d;
     this.button(c, '', '', x, y, w, h, false); this.btns[this.btns.length - 1].act = 'tua';
@@ -35,6 +36,7 @@ Object.assign(HUD, {
     c.font = fnt(600, 12 * d); c.textAlign = 'center'; c.textBaseline = 'top';
     this.fitText(c, P.ff ? 'x' + P.ff : T('btn.skip'), x + w / 2, y + h - 17 * d, w - 4 * d); c.textAlign = 'left';
   },
+
   roundBtn(c, label, act, cx, cy, main) {
     const d = R.dpr, r = this.RING * d / 2;
     c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2);
@@ -54,6 +56,7 @@ Object.assign(HUD, {
     list.slice(0, SLOT.length).forEach(([label, act], i) => { const [q, a] = SLOT[i]; this.roundBtn(c, label, act, cx + Math.cos(a * Math.PI / 180) * q * d, cy + Math.sin(a * Math.PI / 180) * q * d, !i); });
     if (center) this.roundBtn(c, center[0], center[1], cx, cy, center[1] === 'hetluot');
   },
+
   unitCard(S, sel, u, d, fs, pad) {
     const key = sel.x + ',' + sel.y, plain = Txt.terrain(Core.terrainOf(S, sel.x, sel.y, DATA).id);
     let lines = this.describe(S, sel.x, sel.y);
@@ -86,6 +89,7 @@ Object.assign(HUD, {
       },
     };
   },
+
   // Đặt bảng né nút + mục tiêu (cuối list); 'goc' = ưu tiên trái
   hides(f, x, y, w, b) { const d = R.dpr; return f.x > x - 24 * d && f.x < x + w + 24 * d && f.y1 + 14 * d > y && f.y0 - 8 * d < b; },
   hitsBtn(x, y, w, h, b, gap) {
@@ -122,6 +126,7 @@ Object.assign(HUD, {
     draw(c, pos.b, pos.x, pos.w);
     return pos;
   },
+
   swapBar(c, P, q, d) {
     const [, st, , sb] = this.inset(), h = 46 * d, F = this.focusOf([P.unit, P.foe]), t = F[F.length - 1];
     const free = b => b <= R.dh - sb - 12 * d && b - h >= st + 12 * d && !this.btns.some(o => this.hitsBtn(q.x, b - h, q.w, h, o, 6 * d))
@@ -132,6 +137,7 @@ Object.assign(HUD, {
     this.placeWide(c, (cc, b, x, w) => { this.weaponBar(cc, P, x, b + 6 * d, w, d); return h; }, q.w, [P.unit, P.foe]);
     this.btns.splice(k, 1);
   },
+
   wideHud(c, P, W, H, d, sl, st, sr, sb, pad, fs) {
     const S = G.map, bv = Anim.battle(P), m = P.mode, sel = G.sel, back = [T('btn.back'), 'quaylai'];
     if (Play.canSuspend(P) && P.holdTurn && !Play.left(P)) this.ring(c, [], [T('btn.endTurn'), 'hetluot']);
@@ -156,5 +162,46 @@ Object.assign(HUD, {
       const u = (!fog && Core.unitAt(S, sel.x, sel.y)) || (m === 'chon' || m === 'menu' ? P.unit : null), card = this.unitCard(S, sel, u, d, fs, pad);
       this.placeWide(c, card.draw, card.w, [P.unit, P.target, sel].filter(Boolean), 'goc');
     }
+  },
+
+  HELP_PAGES: 3,
+  badge(c, i, x, y, d) {
+    c.fillStyle = '#e8b04a'; c.beginPath(); c.arc(x, y, 10 * d, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#1a1208'; c.font = fnt(700, 12 * d); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(i), x, y + d); c.textAlign = 'left'; c.textBaseline = 'top';
+  },
+  helpPanel(c, W, H, d) {
+    const Q = G.help, [sl, st, sr, sb] = this.inset(), pad = 12 * d, wide = W > H, n = this.HELP_PAGES;
+    this.btns = [];
+    c.fillStyle = '#0b0d14'; c.fillRect(0, 0, W, H);
+    c.textBaseline = 'top'; c.font = fnt(700, 18 * d); c.fillStyle = '#e8b04a';
+    c.fillText(T('menu.help') + '  ' + (Q.page + 1) + '/' + n, sl + pad, st + pad);
+    const top = st + pad + 30 * d, bot = H - sb - pad - 48 * d - 8 * d, aw = W - sl - sr - pad * 2;
+    const A = wide ? { x: sl + pad, y: top, w: Math.round(aw * .55), h: bot - top } : { x: sl + pad, y: top, w: aw, h: Math.round((bot - top) * .5) };
+    if (Q.shot) this.helpImage(c, Q, A, d);
+    const tx = wide ? A.x + A.w + pad * 1.5 : A.x, tw = wide ? W - sr - pad - tx : aw;
+    let y = wide ? top : A.y + A.h + pad;
+    for (let i = 1, k; I18N.has(k = 'help.p' + (Q.page + 1) + '.' + i, I18N.BASE); i++) {
+      this.badge(c, i, tx + 10 * d, y + 9 * d, d);
+      c.font = fnt(400, 13 * d); c.fillStyle = '#e6dccb';
+      for (const l of this.wrap(c, T(k), tw - 28 * d)) { c.fillText(l, tx + 28 * d, y + 2 * d); y += 17 * d; }
+      y += 10 * d;
+    }
+    const by = H - sb - pad - 48 * d;
+    if (Q.page > 0) this.button(c, '◀', 'help_truoc', sl + pad, by, 72 * d, 48 * d, false);
+    if (Q.page < n - 1) this.button(c, '▶', 'help_sau', sl + pad + 80 * d, by, 72 * d, 48 * d, false);
+    this.button(c, T('btn.close'), 'help_dong', W - sr - pad - 140 * d, by, 140 * d, 48 * d, true);
+  },
+  helpImage(c, Q, A, d) {
+    const s = Q.shot, M = s.pages[Q.page], img = s.img;
+    const sw = Math.min(img.width, s.tile * 9, img.height * A.w / A.h), sh = sw * A.h / A.w;
+    const sx = Math.max(0, Math.min(img.width - sw, M.at[0] - sw / 2)), sy = Math.max(0, Math.min(img.height - sh, M.at[1] - sh / 2)), k = A.w / sw;
+    const X = p => A.x + (p[0] - sx) * k, Y = p => A.y + (p[1] - sy) * k;
+    c.save(); c.beginPath(); c.rect(A.x, A.y, A.w, A.h); c.clip();
+    c.drawImage(img, sx, sy, sw, sh, A.x, A.y, A.w, A.h);
+    for (const t of M.tiles) { c.beginPath(); t.q.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](X(p), Y(p))); c.closePath(); c.fillStyle = t.fill; c.fill(); c.strokeStyle = t.line; c.lineWidth = 2 * d; c.stroke(); }
+    for (const [i, p] of M.marks) this.badge(c, i, X(p), Y(p), d);
+    (M.icons || []).forEach((id, i) => Icons.draw(c, id, A.x + 10 * d + i * 34 * d, A.y + A.h - 34 * d, 26 * d, '#ffd27a'));
+    c.restore();
+    c.strokeStyle = '#e8b04a'; c.strokeRect(A.x, A.y, A.w, A.h);
   },
 });

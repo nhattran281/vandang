@@ -69,6 +69,7 @@ Object.assign(HUD, {
     out.push({ label: armed ? T('menu.endTurnConfirm', { n }) : T('btn.endTurn'), act: 'hetluot_menu', off: !idle, main: armed });
     out.push({ rotate: true });
     if (!wide) out.push({ label: this.speedLabel(P), act: 'tua' });
+    out.push({ label: T('menu.help'), act: 'cachchoi' });
     if (G.campaign) out.push({ label: T('menu.saveExit'), act: 'luuve', off: !idle });
     out.push({ label: T('btn.settings'), act: 'caidat' });
     return out;

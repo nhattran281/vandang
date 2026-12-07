@@ -59,11 +59,11 @@ const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), c
 for (const f of fs.readdirSync(path.join(ROOT, 'data/maps'))) if (f.endsWith('.json')) { const m = rd('data/maps/' + f); DATA.maps[m.id] = m; }
 const R2 = { dpr: 1, dw: 390, dh: 844, safe: [0, 47, 0, 34] }, G2 = {};
 const g2 = { R: R2, G: G2, DATA, HASH: {}, THREE: {}, document: {}, PX: {}, Anim: { battle: () => null, cast: () => null, battleSkill: () => null }, Icons: { has: () => false, draw: () => false, drawOutlined: () => false, segs: () => 0, segsWidth: () => 1e9, fx: () => null } };
-const files = ['05-i18n.js', '34-core.js', '35-status.js', '35-suong.js', '35-thap.js', '36-combat.js', '36-play.js', '37-skills.js', '37-items.js', '38-ai.js', '39-level.js', '39-save.js', '72-hud.js', '75-hud-gon.js'];
-const V = vm.runInNewContext(files.map(f => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8')).join('\n') + '\n({ HUD, I18N, Core, Play, Save })', g2);
+const files = ['05-i18n.js', '34-core.js', '35-status.js', '35-suong.js', '35-thap.js', '36-combat.js', '36-play.js', '37-skills.js', '37-items.js', '38-ai.js', '39-level.js', '39-save.js', '72-hud.js', '75-hud-gon.js', '76-hud-ngang.js'];
+const V = vm.runInNewContext(files.map(f => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8')).join('\n') + '\n({ HUD, I18N, Core, Play, Save, Huong })', g2);
 V.I18N.load(DATA.i18n);
 const texts = [];
-const cv = { font: '', fillStyle: '', clearRect() {}, fillRect() {}, strokeRect() {}, strokeText() {}, beginPath() {}, moveTo() {}, lineTo() {}, arc() {}, stroke() {}, fill() {}, closePath() {}, save() {}, restore() {}, translate() {}, rotate() {}, drawImage() {},
+const cv = { font: '', fillStyle: '', clearRect() {}, fillRect() {}, strokeRect() {}, strokeText() {}, beginPath() {}, moveTo() {}, lineTo() {}, arc() {}, stroke() {}, fill() {}, closePath() {}, rect() {}, clip() {}, save() {}, restore() {}, translate() {}, rotate() {}, drawImage() {},
   measureText(t) { return { width: String(t).length * (parseFloat(/(\d+(?:\.\d+)?)px/.exec(this.font || '12px')[1]) * .52) }; },
   fillText(t, x, y) { const px = parseFloat(/(\d+(?:\.\d+)?)px/.exec(this.font)[1]); texts.push({ t: String(t), x, y, h: px }); } };
 V.HUD.ctx = cv; V.HUD.focusOf = () => []; V.HUD.headOf = V.HUD.footOf = () => [0, 0];   // không có camera trong Node
@@ -122,5 +122,80 @@ t('bảng gọn: không tọa độ / độ cao / chi phí đi / EXP; có Công�
   if (free) assert.strictEqual(V.HUD.describe(S, free[0], free[1]).map(txt)[0], 'Rừng: Né +20 · Thủ +1');
   G2.sel = { x: u.x, y: u.y }; draw(); const b = V.HUD.btns.find(b => b.act === 'chitiet'); assert.ok(b && b.h >= 44);
   G2.detail = u; draw(); assert.deepStrictEqual(Array.from(acts()), ['dong_chitiet']);
+});
+// ---------- Trận màn ngang (B1c): 4 góc, vòng nút, bảng né mục tiêu, nhắc xoay ----------
+const LAND = [[844, 390, [47, 0, 47, 21]], [740, 360, [44, 0, 44, 21]], [1280, 720, [0, 0, 0, 0]]];
+const circleGap = (a, b) => a.round && b.round ? Math.hypot(a.x + a.w / 2 - b.x - b.w / 2, a.y + a.h / 2 - b.y - b.h / 2) - a.w / 2 - b.w / 2
+  : a.round || b.round ? (([o, q]) => Math.hypot(Math.max(q.x - o.x - o.w / 2, 0, o.x + o.w / 2 - q.x - q.w), Math.max(q.y - o.y - o.h / 2, 0, o.y + o.h / 2 - q.y - q.h)) - o.w / 2)(a.round ? [a, b] : [b, a])
+  : Math.max(b.x - a.x - a.w, a.x - b.x - b.w, b.y - a.y - a.h, a.y - b.y - b.h);
+function checkBtns(W, H, safe, tag) {
+  const [sl, st, sr, sb] = safe, B = V.HUD.btns;
+  for (const b of B) {
+    assert.ok(Math.min(b.w, b.h) >= (b.round ? 54 : 44), `${tag}: nút ${b.act} nhỏ`);
+    assert.ok(b.x >= sl && b.y >= st && b.x + b.w <= W - sr && b.y + b.h <= H - sb, `${tag}: nút ${b.act} ngoài vùng an toàn`);
+    if (b.round) assert.ok(b.x > W / 2 && b.y + b.h / 2 > H / 3 - 20, `${tag}: nút vòng ${b.act} ngoài góc dưới phải`);
+  }
+  for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) assert.ok(circleGap(B[i], B[j]) >= 6, `${tag}: ${B[i].act} / ${B[j].act} đè nhau`);
+}
+const withSafe = (safe, fn) => { const old = R2.safe; R2.safe = safe; try { fn(); } finally { R2.safe = old; V.HUD.focusOf = () => []; } };
+t('màn ngang: 4 góc không đè nhau, vòng nút góc dưới phải (kể cả đủ 8 hành động)', () => {
+  for (const [W, H, safe] of LAND) for (const lang of ['vi', 'en']) withSafe(safe, () => {
+    const P = battle(W, H, lang), u = P.S.units.find(o => o.tpl === 'dang');
+    G2.sel = { x: u.x, y: u.y }; draw(); checkBtns(W, H, safe, W);
+    for (const a of ['menu', 'tua', 'muctieu_xem', 'avatar']) assert.ok(acts().includes(a), a);
+    const at = a => V.HUD.btns.find(b => b.act === a);
+    assert.ok(at('muctieu_xem').x < W / 3 && at('menu').x > W * .8 && at('tua').x > W * .7 && at('avatar').x < W / 3 && at('avatar').y > H / 2);
+    G2.brief = u.x + ',' + u.y; draw(); checkBtns(W, H, safe, W + ' brief'); assert.ok(acts().includes('chitiet')); G2.brief = null;
+    const full = V.HUD.menuActs; V.HUD.menuActs = () => ['hoantac', 'cho', 'kynang', 'vatpham', 'moruong', 'thap', 'chatre', 'noichuyen', 'danh'].map(a => [a, a]);
+    P.mode = 'menu'; P.unit = u; P.undo = {}; draw(); V.HUD.menuActs = full; checkBtns(W, H, safe, W + ' vòng đủ');
+    assert.strictEqual(V.HUD.btns.filter(b => b.round).length, 9);
+    const c = at('hoantac'), d = at('danh'); assert.ok(c.x > d.x && c.y > d.y, 'Hoàn tác ở tâm góc, Đánh chéo trên-trái');
+  });
+});
+t('màn ngang: Hết lượt không hiện khi còn quân chưa đi; mọi quân đã đi (tắt tự hết) thì ở tâm vòng', () => {
+  withSafe(LAND[0][2], () => {
+    const P = battle(844, 390); P.holdTurn = true; draw(); assert.ok(!acts().includes('hetluot'));
+    for (const u of P.S.units) if (u.side === 'ta') u.done = true;
+    draw(); const b = V.HUD.btns.find(b => b.act === 'hetluot'); assert.ok(b && b.round && b.x > 844 * .7 && b.y > 390 / 2);
+  });
+});
+t('màn ngang: bảng dự báo không che ô mục tiêu ở mọi ô biên, không đè vòng nút / thanh trên', () => {
+  for (const [W, H, safe] of LAND) withSafe(safe, () => {
+    const P = battle(W, H), u = P.S.units.find(o => o.tpl === 'dang'), e = P.S.units.find(o => o.side === 'dich');
+    P.mode = 'muctieu'; P.unit = u; P.foe = e; P.wpn = u.weapon; P.wpns = [u.weapon, u.weapon]; P.fc = V.Core.forecast(u, e, {});
+    const panels = []; const panel0 = V.HUD.panel;
+    V.HUD.panel = (c, x, y, w, h) => { if (c === cv) panels.push({ x, y, w, h }); };
+    const xs = [], ys = [];
+    for (let k = 0; k <= 12; k++) { xs.push(safe[0] + 20 + (W - safe[0] - safe[2] - 40) * k / 12); ys.push(70 + (H - 70 - safe[3] - 20) * k / 12); }
+    const edge = [].concat(...xs.map(x => [[x, ys[0]], [x, ys[12]]]), ...ys.map(y => [[xs[0], y], [xs[12], y]]));
+    for (const [x, y] of edge) {
+      V.HUD.focusOf = () => [{ x: W / 2, y0: H / 2 - 40, y1: H / 2 }, { x, y0: y - 40, y1: y }];
+      panels.length = 0; draw();
+      assert.ok(panels.length >= 2);
+      for (const p of panels) assert.ok(!(x >= p.x && x <= p.x + p.w && y >= p.y && y - 20 <= p.y + p.h), `${W}: bảng [${[p.x, p.y, p.w, p.h].map(Math.round)}] che ô (${Math.round(x)},${Math.round(y)})`);
+      for (const p of panels) for (const b of V.HUD.btns.filter(b => b.round || b.act === 'menu' || b.act === 'tua')) assert.ok(circleGap({ x: p.x, y: p.y, w: p.w, h: p.h }, b) >= 0, `${W}: bảng đè nút ${b.act}`);
+      assert.ok(acts().includes('xacnhan'), 'có nút xác nhận');
+    }
+    V.HUD.panel = panel0;
+  });
+});
+t('cầm dọc giữa trận: tạm dừng + chỉ còn "Vẫn chơi dọc"; xoay lại thì tiếp, cùng trạng thái', () => {
+  const P = battle(844, 390); R2.touch = true; assert.ok(!V.Huong.paused(G2, R2));
+  const u = P.S.units.find(o => o.tpl === 'dang'); V.Play.tap(P, u.x, u.y); G2.sel = { x: u.x, y: u.y };
+  const snap = () => JSON.stringify([P.mode, P.unit.uid, G2.sel, P.S.units, P.rng.state ? P.rng.state() : P.rng, P.S.turn]), before = snap();
+  R2.dw = 390; R2.dh = 844; assert.ok(V.Huong.paused(G2, R2));
+  for (let i = 0; i < 90; i++) V.Huong.advance(G2, V.Play, R2, 1 / 30);
+  draw(); assert.deepStrictEqual(Array.from(acts()), ['vandoc']); assert.ok(texts.some(o => o.t === 'Xoay ngang để vào trận'));
+  R2.dw = 844; R2.dh = 390; assert.ok(!V.Huong.paused(G2, R2)); assert.strictEqual(snap(), before);
+  R2.dw = 390; R2.dh = 844; G2.portraitOk = true; assert.ok(!V.Huong.paused(G2, R2)); G2.portraitOk = false;
+  G2.orient = 'may'; assert.ok(!V.Huong.paused(G2, R2)); G2.orient = 'ngang';
+  G2.help = { page: 0 }; assert.ok(!V.Huong.paused(G2, R2), 'Cách chơi dùng được dọc'); G2.help = null;
+  P.S.phase = 'dich'; assert.ok(!V.Huong.paused(G2, R2), 'lượt địch chạy xong mới dừng'); R2.touch = false;
+});
+t('Cách chơi: 3 trang, đủ nút ở dọc và ngang, chữ lấy từ i18n', () => {
+  for (const [W, H] of [[844, 390], [390, 844]]) for (const lang of ['vi', 'en']) {
+    battle(W, H, lang); G2.help = { page: 0 };
+    for (let p = 0; p < 3; p++) { G2.help.page = p; draw(); assert.ok(acts().includes('help_dong')); assert.ok(texts.length >= 5); for (const o of texts) assert.ok(o.y < H && !/^help\./.test(o.t), o.t); }
+  }
 });
 console.log(n + ' bài kiểm thử đạt');

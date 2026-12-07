@@ -1068,5 +1068,15 @@
  "orient.auto": "Theo máy",
  "rotate.title": "Xoay ngang để vào trận",
  "rotate.sub": "Trận đang tạm dừng. Nhớ mở khóa xoay.",
- "rotate.stay": "Vẫn chơi dọc"
+ "rotate.stay": "Vẫn chơi dọc",
+ "menu.help": "Cách chơi",
+ "help.p1.1": "Chạm một quân ta để chọn.",
+ "help.p1.2": "Chạm một ô xanh để xem đường đi.",
+ "help.p1.3": "Chạm ô đó lần nữa để đi.",
+ "help.p2.1": "Chạm quân địch để xem dự báo, chạm lại để đánh.",
+ "help.p2.2": "Chạm lại quân đang chọn để đứng tại chỗ.",
+ "help.p2.3": "Chưa hành động thì còn Hoàn tác.",
+ "help.p3.1": "Ô tím: viện binh, hoặc ô chỉ đi qua.",
+ "help.p3.2": "Icon trên đầu quân là trạng thái.",
+ "help.p3.3": "Chạm avatar xem Công · Trúng · Né · Thủ."
 }

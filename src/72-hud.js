@@ -15,6 +15,7 @@ const HUD = {
     if (G.detail && this.ctx) this.detailPanel(this.ctx, R.dw, R.dh, R.dpr);
     if (G.menu && this.ctx) this.menuPanel(this.ctx, R.dw, R.dh, R.dpr);
     if (G.settings && this.ctx) this.settings(this.ctx, R.dw, R.dh, R.dpr);
+    if (G.help && this.ctx) this.helpPanel(this.ctx, R.dw, R.dh, R.dpr);
   },
   // Bảng Cài đặt (tuần 6): phủ lên mọi thứ (màn chính lẫn trong trận); khi mở chỉ các nút của bảng bấm được.
   // Tuần 11: thêm Nhạc. Màn thấp (ngang) không đủ 5 hàng thì xếp 2 cột, nút Đóng dưới cùng.

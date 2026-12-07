@@ -1,6 +1,19 @@
 // ===== Vân Đăng · HUD màn Nghỉ chân (GDD 9.3, 5.5, tuần 10 mục 4) =====
 // UI một tay: nút ở vùng ngón cái, nút chính (Lên đường / xác nhận) nằm dưới cùng. Đọc G.rest + G.campaign; thao tác ở 89-nghi.
 // Danh sách (trò chuyện, đội, túi, cửa hàng, sổ tay) dùng chung list(): bảng dựng từ đáy lên, tự chia trang; màn ngang chia 2 cột.
+const chanDungSoTay = new Map();
+function anhSoTay(tpl) {
+  const src = DATA.chan_dung_quai?.[tpl];
+  if (!src) return null;
+  if (!chanDungSoTay.has(tpl)) {
+    const img = new Image();
+    img.src = src;
+    chanDungSoTay.set(tpl, img);
+  }
+  const img = chanDungSoTay.get(tpl);
+  return img.complete && img.naturalWidth ? img : null;
+}
+
 Object.assign(HUD, {
   restHead(c, W, d, sl, st, sr, pad) {
     const r = Save.restById(G.rest.id, DATA), C = G.campaign, fs = 14 * d, w = Math.min(W - sl - sr - pad * 2, 460 * d), x = (W - w) / 2, y = st + pad;
@@ -72,7 +85,7 @@ Object.assign(HUD, {
     }
     if (Q.view === 'card') {
       const card = DATA.nghi_chan.cards[Q.card];
-      return this.list(c, A, T('lore.' + Q.card + '.title'), T('nghi.lore.kind.' + card.kind) + '\n' + T('lore.' + Q.card + '.text'), [], back);
+      return this.list(c, A, T('lore.' + Q.card + '.title'), T('nghi.lore.kind.' + card.kind) + '\n' + T('lore.' + Q.card + '.text'), [], back, 1, anhSoTay(card.tpl));
     }
   },
   counted(list) { const m = new Map(); for (const id of list) m.set(id, (m.get(id) || 0) + 1); return [...m]; },
@@ -101,12 +114,27 @@ Object.assign(HUD, {
   },
   // Bảng danh sách: tiêu đề + dòng phụ ('\n' ngắt đoạn, tự xuống dòng) + dòng { label, act (null = mờ), main } | { text: [dòng đậm, dòng nhỏ], dim };
   // hàng nút `back` ở đáy; nhiều dòng quá thì chia trang (nút ◀ ▶). cols: số cột mong muốn ở màn dọc.
-  list(c, A, title, sub, rows, back, cols) {
+  list(c, A, title, sub, rows, back, cols, portrait = null) {
     const { W, H, d, sl, sr, pad, top, bottom } = A, fs = 14 * d, lh = fs * 1.4, rh = 46 * d, gap = 6 * d;
     const w = Math.min(W - sl - sr - pad * 2, (W > H ? 640 : 460) * d), x = (W - w) / 2, nc = W > H ? 2 : cols && rows.length > 5 ? cols : 1, cw = (w - pad * 2 - gap * (nc - 1)) / nc;
     c.font = `400 ${fs}px system-ui, sans-serif`;
-    const S = []; if (sub) for (const part of sub.split('\n')) S.push(...this.wrap(c, part, w - pad * 2));
-    const headH = pad + 28 * d + S.length * lh + 4 * d, floor = bottom - 50 * d - pad * 2;   // đáy bảng: trên hàng nút Quay lại
+    const inner = w - pad * 2, floor = bottom - 50 * d - pad * 2;   // đáy bảng: trên hàng nút Quay lại
+    const lines = width => sub ? sub.split('\n').flatMap(part => this.wrap(c, part, width)) : [];
+    const textTop = pad + 28 * d, artRoom = floor - top - textTop - pad - 4 * d;
+    let S = lines(inner), artW = 0, artH = 0, side = false;
+    if (portrait && artRoom > 0) {
+      const ratio = portrait.naturalWidth / portrait.naturalHeight;
+      side = W > H || artRoom - S.length * lh < 104 * d;
+      const maxW = side ? Math.min(136 * d, inner * .29, artRoom * ratio)
+        : Math.min(176 * d, inner, Math.max(0, artRoom - S.length * lh - gap) * ratio);
+      if (maxW >= 48 * d) {
+        const wrapped = side ? lines(inner - maxW - pad) : S;
+        if (wrapped.length * lh <= artRoom) {
+          artW = maxW; artH = artW / ratio; S = wrapped;
+        }
+      }
+    }
+    const headH = textTop + 4 * d + (side ? Math.max(S.length * lh, artH) : S.length * lh + (artH ? artH + gap : 0));
     const room = floor - top - headH - pad;
     let per = Math.max(1, Math.floor((room + gap) / (rh + gap))) * nc, pages = 1;
     if (rows.length > per) { per = Math.max(1, Math.floor((room - rh - gap + gap) / (rh + gap))) * nc; pages = Math.ceil(rows.length / per); }
@@ -115,7 +143,15 @@ Object.assign(HUD, {
     const h = headH + nr * (rh + gap) + (pages > 1 ? rh + gap : 0) + pad - gap, y = Math.max(top, floor - h);
     this.panel(c, x, y, w, h); c.textBaseline = 'top'; c.textAlign = 'left';
     c.font = `700 ${18 * d}px system-ui, sans-serif`; c.fillStyle = '#e8b04a'; this.fitText(c, title, x + pad, y + pad, w - pad * 2);
-    c.font = `400 ${fs}px system-ui, sans-serif`; c.fillStyle = 'rgba(230,220,200,.92)'; S.forEach((l, i) => this.fitText(c, l, x + pad, y + pad + 28 * d + i * lh, w - pad * 2));
+    const bodyY = y + textTop, textY = bodyY + (!side && artH ? artH + gap : 0);
+    const inset = side && artW ? artW + pad : 0;
+    if (artW) {
+      const artX = side ? x + pad : x + (w - artW) / 2;
+      c.drawImage(portrait, artX, bodyY, artW, artH);
+      c.strokeStyle = '#735a35'; c.strokeRect(artX, bodyY, artW, artH);
+    }
+    c.font = `400 ${fs}px system-ui, sans-serif`; c.fillStyle = 'rgba(230,220,200,.92)';
+    S.forEach((l, i) => this.fitText(c, l, x + pad + inset, textY + i * lh, inner - inset));
     const y0 = y + headH;
     part.forEach((o, i) => {
       const xx = x + pad + (i % nc) * (cw + gap), yy = y0 + ((i / nc) | 0) * (rh + gap);

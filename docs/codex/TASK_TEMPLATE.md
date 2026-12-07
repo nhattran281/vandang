@@ -28,7 +28,7 @@ T__-_ · Tuần __
 - [ ] Kích thước `index.html` tăng ≤ __ KB
 
 ## Lệnh kiểm tra xong (1–3 lệnh, kèm kết quả mong đợi)
-<!-- vd: `node tools/test_xoay.js` → "ok"; số trong bảng so với data/sim_muc_tieu.json -->
+<!-- vd: `node tools/test_xoay.js` → "ok"; số trong bảng so với tools/sim/muc_tieu.json -->
 
 ## Kiểm tra bắt buộc
 <!-- vd: BOT_CH=ch5 bot 3 seed; qa_mobile vi + en; ảnh trước/sau -->

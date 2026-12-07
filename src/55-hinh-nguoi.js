@@ -38,6 +38,102 @@ function initHinhNguoi() {
   const bronze = mulC(COL.bronze, 1.25), bronzeD = mulC(COL.bronze, .8), red = C(0xa8281e), redD = C(0x6a1812), gold = mulC(COL.gold, .9);
   const straw = C(0xb59a5c), strawD = C(0x7d6638), lacq = C(0x16120f), cham = C(0x26306e), chamD = C(0x1a2050), vien = C(0x8a2a1c), vienD = C(0x5a1a12), leaf = C(0x3c5a30);
 
+  // Đầu riêng dùng cùng cổ và khớp của rig người để giữ nguyên các hoạt ảnh.
+  const sk = COL.skin, toc = C(0x201917), tocL = C(0x494038), moi = C(0x805044);
+  HN.head = {
+    dang: B(S => {
+      const da = mulC(sk, .88), ram = C(0x65463b);
+      S.seg([0, 0, 0], [0, .092, 0], .059, .055, da, { n: 7, jit: 0 });
+      S.sph(.125, 0, .193, -.004, da, { sc: [.85, 1.09, .81], w: 9, h: 6 });
+      S.ico(.095, 0, .108, .033, da, { sc: [1, .83, .72], d: 1 });
+      S.ico(.050, 0, .169, .091, da, { sc: [.62, 1.08, .82], d: 0, r: [-.18, 0, 0] });
+      S.box(.085, .014, .014, 0, .106, .104, moi, { jit: 0 });
+      S.ico(.052, 0, .082, .074, ram, { sc: [1.27, .31, .54], d: 0, jit: 0 });
+      S.add(gDome(9, 4), { s: [.114, .084, .114], p: [0, .245, -.012], c: toc, jit: 0 });
+      S.ico(.064, 0, .271, -.116, toc, { sc: [1, .91, 1.05], d: 1 });
+      for (const sd of [-1, 1]) {
+        S.ico(.029, sd * .104, .161, -.001, da, { sc: [.56, 1.13, .73], d: 0 });
+        S.seg([sd * .087, .285, -.036], [sd * .103, .200, .026], .031, .017, tocL, { n: 5, jit: 0 });
+        S.box(.048, .017, .012, sd * .05, .186, .089, C(0x4c372e), { jit: 0, r: [0, sd * .25, sd * .12] });
+        S.box(.019, .010, .008, sd * .045, .185, .096, C(0x493024), { jit: 0 });
+        S.box(.052, .014, .013, sd * .048, .209, .096, toc, { jit: 0, r: [0, sd * .19, sd * .28] });
+      }
+    }, 4, .18),
+    linh: B(S => {
+      const da = mulC(sk, .99);
+      S.seg([0, 0, 0], [0, .09, 0], .047, .046, da, { n: 6, jit: 0 });
+      S.sph(.118, 0, .185, 0, da, { sc: [.86, 1.08, .87], w: 10, h: 7, jit: 0 });
+      S.ico(.072, 0, .108, .031, da, { sc: [1.07, .76, .83], d: 1, jit: 0 });
+      S.ico(.032, 0, .159, .096, da, { sc: [.72, .86, 1], d: 0, jit: 0 });
+      S.box(.064, .012, .012, 0, .109, .103, moi, { jit: 0 });
+      for (const sd of [-1, 1]) {
+        S.ico(.023, sd * .096, .156, -.003, da, { sc: [.59, 1.31, .74], d: 0, jit: 0 });
+        S.box(.046, .02, .013, sd * .044, .182, .094, C(0x524138), { jit: 0, r: [0, sd * .21, sd * .09] });
+        S.box(.019, .016, .008, sd * .042, .182, .102, toc, { jit: 0 });
+        S.seg([sd * .023, .211, .103], [sd * .068, .207, .089], .008, .005, tocL, { n: 4, jit: 0 });
+      }
+    }, 4, .18),
+  };
+  for (const [id, head] of Object.entries(HN.head)) {
+    KIT[id] = { ...KIT.nguoi, head };
+    SPEC[id] = SPEC.nguoi;
+  }
+  KIT.linh.torso = B(S => {
+    const ao = C(0x41495a);
+    S.seg([0, .03, 0], [0, .395, 0], .123, .133, ao, { n: 6, l: L_CLOTH });
+  }, 4, .18);
+  KIT.linh.uArm = B(S => {
+    const ao = C(0x8293a9), nep = C(0x68738f);
+    S.seg([0, 0, 0], [0, -.235, .006], .069, .048, ao, { n: 6, l: L_CLOTH });
+    S.seg([0, -.225, .006], [0, -.265, .008], .05, .048, nep, { n: 6, l: L_CLOTH });
+  }, 8, .09);
+  SPEC.linh = { ...SPEC.nguoi, shX: .195 };
+  HN.coat.giap_dang = B(S => {
+    const nen = C(0x292e33), da = C(0x503e31), giap = C(0x746248), mep = C(0xae8860);
+    S.ico(.229, 0, .234, 0, nen, { sc: [.86, 1.08, .62], d: 1 });
+    for (let hang = 0; hang < 4; hang++) for (let cot = -2; cot <= 2; cot++) {
+      const x = cot * .066 + (hang % 2 ? .017 : -.017), y = .35 - hang * .071;
+      S.ico(.048, x, y, .135 - Math.abs(x) * .16, (hang + cot) % 3 === 0 ? mep : giap,
+        { sc: [.8, 1, .26], d: 0, l: L_METAL, rough: .55, jit: 0 });
+    }
+    S.ico(.126, -.216, .405, .009, giap, { sc: [1, .54, 1.29], d: 1, l: L_METAL });
+    S.ico(.105, .202, .406, -.014, nen, { sc: [.92, .61, 1.25], d: 1, l: L_CLOTH });
+    S.seg([-.16, .402, .148], [.127, .101, .16], .031, .024, da, { n: 4, jit: 0 });
+    S.cyl(.025, .017, -.082, .31, .17, mep, { n: 5, r: [HPI, 0, 0], l: L_METAL });
+    S.box(.377, .059, .267, 0, .046, 0, da, { l: L_CLOTH, jit: 0 });
+    for (const [x, y, r] of [[-.10, -.06, .12], [-.035, -.094, -.17], [.034, -.06, -.1]]) {
+      S.box(.046, .157, .014, x, y, .147, C(0xc2a579), { l: L_PLAIN, sway: .22, r: [0, 0, r] });
+      S.box(.012, .075, .016, x, y + .011, .151, redD, { jit: 0, sway: .22, r: [0, 0, r] });
+    }
+    for (const sd of [-1, 1])
+      S.box(.17, .38, .035, sd * .092, -.19, -.103, nen, { l: L_CLOTH, sway: .26, r: [.12, 0, sd * .14] });
+  }, 4, .3);
+  HN.hat.khan_linh = B(S => {
+    const vai = C(0x1e232b), nep = C(0x343c4a);
+    S.add(gDome(9, 4), { s: [.122, .096, .116], p: [0, .239, -.006], c: vai, l: L_CLOTH });
+    S.tri([-.11, .258, .047], [0, .231, .117], [.114, .264, .043], nep, L_CLOTH, 1);
+    S.tri([.114, .264, .043], [0, .231, .117], [-.11, .258, .047], nep, L_CLOTH, 1);
+    for (const sd of [-1, 1]) {
+      S.seg([sd * .092, .273, .064], [sd * .107, .193, -.006], .036, .025, nep, { n: 4, l: L_CLOTH });
+      S.seg([sd * .09, .244, -.071], [sd * .128, .057, -.083], .047, .014, vai, { n: 4, l: L_CLOTH, sway: .2 });
+      S.seg([sd * .074, .22, -.109], [sd * .035, .056, -.155], .028, .01, nep, { n: 4, l: L_CLOTH, sway: .2 });
+    }
+  }, 4, .22);
+  HN.coat.tu_than = B(S => {
+    const nep = C(0x495b80), ao = C(0x354565), doDam = C(0x794035);
+    S.ico(.201, 0, .225, 0, ao, { sc: [.82, 1.08, .56], d: 1, l: L_CLOTH });
+    S.box(.135, .215, .016, 0, .252, .117, doDam, { l: L_CLOTH, jit: 0 });
+    S.box(.337, .05, .235, 0, .069, .003, redD, { l: L_CLOTH, jit: 0 });
+    for (const sd of [-1, 1]) {
+      S.seg([sd * .089, .420, .084], [sd * .064, .072, .132], .024, .016, nep, { n: 4, l: L_CLOTH, jit: 0 });
+      for (const z of [-.102, .104]) {
+        S.box(.144, .46, .031, sd * .083, -.157, z, z > 0 ? ao : chamD, { l: L_CLOTH, sway: .35, r: [z * .9, 0, sd * .12] });
+        S.box(.019, .439, .035, sd * .143, -.158, z + .012, nep, { l: L_CLOTH, sway: .35, jit: 0, r: [z * .9, 0, sd * .12] });
+      }
+    }
+    S.seg([.036, .073, .125], [.063, -.125, .165], .025, .013, doDam, { n: 4, l: L_CLOTH, sway: .35 });
+  }, 4, .27);
+
   // ---------- Mũ / nón (gắn vào đầu, M3) ----------
   // Nón mê rách (Cuội): vành rộng, thấp, một mẻ rách và vài sợi cói rủ — dáng tròn bẹt rất to so với đầu
   HN.hat.non_me = B(S => {
@@ -109,13 +205,6 @@ function initHinhNguoi() {
     S.box(.46, .05, .33, 0, .05, 0, gold, { l: L_METAL, rough: .4 }); S.ico(.04, 0, .28, .17, gold, { d: 0, l: L_METAL, jit: 0 });
     for (const s of [-1, 1]) { S.box(.24, .15, .3, s * .3, .42, 0, irL, { l: L_METAL, rough: .45, r: [0, 0, s * -.3] }); S.box(.24, .04, .31, s * .31, .35, 0, gold, { l: L_METAL, r: [0, 0, s * -.3] }); }
     for (const [x, z, ry] of [[0, .16, 0], [0, -.16, 0], [.2, 0, HPI], [-.2, 0, HPI]]) S.box(.22, .32, .04, x, -.16, z, ir, { l: L_METAL, rough: .5, r: [z > 0 ? .1 : z < 0 ? -.1 : 0, ry, 0] });
-  });
-  // Áo tứ thân chàm (Linh): áo chàm dài, yếm đỏ lộ ở cổ, hai vạt trước buông tới bắp chân, dải lưng đỏ
-  HN.coat.tu_than = B(S => {
-    S.box(.33, .4, .22, 0, .22, 0, cham, { l: L_CLOTH }); S.box(.12, .12, .012, 0, .34, .113, red, { jit: 0 });
-    S.box(.35, .05, .23, 0, .03, 0, red, { l: L_CLOTH, jit: 0 }); S.box(.04, .2, .02, .03, -.08, .12, red, { l: L_CLOTH, sway: .4 }); S.box(.04, .16, .02, -.02, -.06, .12, redD, { l: L_CLOTH, sway: .4 });
-    for (const s of [-1, 1]) S.box(.14, .48, .03, s * .085, -.24, .1, s > 0 ? cham : chamD, { l: L_CLOTH, sway: .4 });
-    for (const s of [-1, 1]) S.box(.15, .46, .03, s * .08, -.23, -.1, chamD, { l: L_CLOTH, sway: .4 });
   });
   // Áo the bạc màu (Cuội): áo dài the đen đã bạc, xẻ tà, dài tới bắp chân — dáng thuôn dài dưới nón rộng
   HN.coat.ao_the = B(S => {
@@ -254,9 +343,10 @@ function initHinhNguoi() {
 
 // Vẽ một quân người. e: tư thế từ drawUnits (55-units); look: data/units.json → look.
 function veNguoi(e, look) {
-  const k = !look.rig || look.rig === 'foot' ? 'nguoi' : look.rig;   // ogre / skel / golem giữ kit cũ
+  const human = !look.rig || look.rig === 'foot';
+  const k = human ? HN.head[look.face] ? look.face : 'nguoi' : look.rig;   // ogre / skel / golem giữ kit cũ
   e.flute = !!look.flute; e.xbow = !!look.xbow; e.pole = look.weapon === 'dai_dao' || look.weapon === 'giao';
-  if (k === 'nguoi') { const lg = look.tint2 || [.3, .28, .27]; e.tintLeg = e.dim ? lg.map((c, i) => c * e.dim[i]) : lg; e.tintSkin = e.dim; }
+  if (human) { const lg = look.tint2 || [.3, .28, .27]; e.tintLeg = e.dim ? lg.map((c, i) => c * e.dim[i]) : lg; e.tintSkin = e.dim; }
   rigHuman(KIT[k], SPEC[k], e);
   const fl = e.flash || 0, d = e.dim || null, M2 = _M[2], M3 = _M[3];
   const put = (tab, id, M) => { if (id && tab[id]) tab[id].put(M, fl, d); };

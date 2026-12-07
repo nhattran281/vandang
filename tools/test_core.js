@@ -229,4 +229,23 @@ t('xác nhận: món đã chọn thành món đang cầm, lên đầu túi; vũ 
   assert.strictEqual(me.weapon.id, 'lua_den'); assert.strictEqual(me.inventory[0].id, 'lua_den');
   assert.strictEqual(P.battle.res.forecast.attacker.atk, me.stats.mag + 5);                              // đánh bằng Phép + Uy lực lửa đèn
 });
+t('chạm lại quân đang chọn: đứng tại chỗ, vào menu ngay, đánh được địch kề (không cần đi)', () => {
+  const M = mk(['.....']); const me = put(M, 1, 0, { mov: 3 }); const foe = put(M, 2, 0, { side: 'dich' }); const P = mkP(M);
+  assert.strictEqual(Play.tap(P, 1, 0), 'chon');
+  assert.strictEqual(Play.tap(P, 1, 0), 'di'); run(P, 1);
+  assert.strictEqual(P.mode, 'menu'); eq([me.x, me.y], [1, 0]); assert.ok(Play.targets(P).includes(foe));
+  assert.ok(Play.attack(P)); assert.strictEqual(P.mode, 'muctieu');
+});
+t('chạm địch khi đang chọn quân: tự đi tới ô đánh được gần nhất rồi mở dự báo; đứng sẵn trong tầm thì không đi', () => {
+  const M = mk(['......']); const me = put(M, 0, 0, { mov: 3 }); const foe = put(M, 4, 0, { side: 'dich' }); const P = mkP(M);
+  Play.tap(P, 0, 0); assert.strictEqual(Play.tap(P, 4, 0), 'didanh'); run(P, 2);
+  eq([me.x, me.y], [2, 0]); assert.strictEqual(P.mode, 'muctieu');   // Đăng có lửa đèn tầm 1–2: ô ít bước nhất đánh được là (2,0) assert.strictEqual(P.foe, foe); assert.ok(P.fc);
+  assert.strictEqual(Play.tap(P, 4, 0), 'danh');                                   // chạm lại địch = xác nhận
+  const M2 = mk(['.....']); const me2 = put(M2, 1, 0, { mov: 3 }); const f2 = put(M2, 2, 0, { side: 'dich' }); const P2 = mkP(M2);
+  Play.tap(P2, 1, 0); assert.strictEqual(Play.tap(P2, 2, 0), 'didanh'); run(P2, 1);
+  eq([me2.x, me2.y], [1, 0]); assert.strictEqual(P2.foe, f2);
+  assert.ok(Play.back(P2)); assert.strictEqual(P2.mode, 'menu'); assert.ok(Play.undo(P2)); assert.strictEqual(P2.mode, 'chon');   // vẫn Quay lại / Hoàn tác được
+  const M3 = mk(['.......']); put(M3, 0, 0, { mov: 1 }); put(M3, 6, 0, { side: 'dich' }); const P3 = mkP(M3);
+  Play.tap(P3, 0, 0); assert.notStrictEqual(Play.tap(P3, 6, 0), 'didanh');         // ngoài tầm: không tự đi
+});
 console.log(n + ' bài kiểm thử đạt');

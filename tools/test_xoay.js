@@ -25,7 +25,7 @@ t('mọi chương: ô chạm được ở mọi bậc 3° (Ch.5 tối đa 4 ô �
 });
 t('tính góc ngẩng cho 120 bậc ≤ 3 s mỗi map (không giật khi vặn tay)',()=>{for(const id of ['ch3','ch5','ch8']){const t0=Date.now();for(let k=0;k<120;k++)camElevNeed(S[id],.22+k*Math.PI/60,50*Math.PI/180);assert.ok(Date.now()-t0<3000,id);}});
 t('nối mã: nút xoay_trai / xoay_phai / xoay_goc ở HUD + hudAction, phím Q / E / 0, vặn hai ngón, chạm thân quân, khóa i18n',()=>{
-  const hud=src('72-hud.js'),main=src('90-main.js');
+  const hud=src('72-hud.js')+src('75-hud-gon.js'),main=src('90-main.js');
   for(const a of ['xoay_trai','xoay_phai','xoay_goc'])assert.ok(hud.includes("'"+a+"'")&&main.includes("'"+a+"'"),a);
   assert.ok(/e\.key === 'q'/.test(main)&&/e\.key === 'e'/.test(main),'phím Q / E');assert.ok(main.includes('CAM.twist = true'),'vặn hai ngón');
   assert.ok(main.includes('tapTile(pickAt(e.clientX, e.clientY))')&&main.includes('function pickUnit'),'chạm thân quân');

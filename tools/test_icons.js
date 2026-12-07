@@ -7,7 +7,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const ROOT = path.dirname(__dirname), J = f => JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8'));
 const IC = J('data/icons.json'), SK = J('data/skills.json'), UN = J('data/units.json'), WP = J('data/weapons.json'), VI = J('data/i18n/vi.json');
-const HUD_SRC = fs.readFileSync(path.join(ROOT, 'src/72-hud.js'), 'utf8');
+const HUD_SRC = ['src/72-hud.js', 'src/75-hud-gon.js'].map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');   // HUD nằm ở 2 tệp (B1b)
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
 const has = k => !!IC.icons[k], need = (keys, what) => { const miss = keys.filter(k => !has(k)); assert.deepStrictEqual(miss, [], 'thiếu icon ' + what + ': ' + miss.join(', ')); };
 

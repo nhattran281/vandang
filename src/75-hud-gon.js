@@ -21,7 +21,8 @@ Object.assign(HUD, {
       c.fillStyle = 'rgba(255,210,122,.9)';
       if (G.goalOpen) { c.font = `400 ${fs * .85}px system-ui, sans-serif`; lines.forEach((l, i) => c.fillText(l, x, y + 28 * d + i * fs * 1.15)); }
       else { c.font = `400 ${fs * .85}px system-ui, sans-serif`; this.fitText(c, T('hud.goal', { goal: g.win }), x, y + 28 * d, w); }
-      this.btns.push({ x, y, w, h, act: 'muctieu_xem' });
+      // Đang mở danh sách kỹ năng / vật phẩm: danh sách có thể cao tới thanh trên (màn ngang) → mục tiêu không nhận chạm.
+      if (P.mode !== 'kynang' && P.mode !== 'vatpham') this.btns.push({ x, y, w, h, act: 'muctieu_xem' });
     }
     return y + h;
   },

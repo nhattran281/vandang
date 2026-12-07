@@ -212,6 +212,8 @@ function applyLook(L) {
   FX.alpha.mesh.material.uniforms.uAmb.value.set(L.amb[0], L.amb[1], L.amb[2]); WX.u.uAmb.value.set(L.wamb[0], L.wamb[1], L.wamb[2]);
 }
 function setBiomeLook(B, instant) {
+  SH.uToon.value = B.art ? .7 : 0;
+  R.mats.comp.uniforms.uBloom.value.z = B.art ? 96 : 28;
   const b = B.bio; LOOK.bio = b; LOOK.to = lookOf(b);
   if (instant || !LOOK.cur) LOOK.cur = lookOf(b);
   SH.uCover.value.fromArray(b.cover); SH.uCoverCol.value.fromArray(b.coverCol); SH.uCoverP.value.fromArray(b.coverP);

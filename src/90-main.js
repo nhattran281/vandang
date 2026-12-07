@@ -441,6 +441,7 @@ function boot() {
   if (HASH.biome) S.biome = HASH.biome;
   const rsc = resting && S.set ? DATA.nghi_chan.scenes[Save.restOf(G.campaign, DATA).scene] : null;   // cảnh 3D Nghỉ chân (tuần 11 mục 2, 59-nghi)
   const B = G.B = rsc ? buildRestBoard(S, rsc, +(HASH.seed || 1)) : buildGridBoard(S, +(HASH.seed || 1));
+  if (B.art) resizeRenderer();
   R.scene.add(B.group); activateGridBoard(B);
   G.play = Play.create(S, DATA, seed); Play.setSpeed(G.play, loadSpeed());
   setShake(loadPref('shake'), false); setSound(loadPref('sound'), false); setMusic(loadPref('music'), false);

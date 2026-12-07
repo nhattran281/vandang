@@ -118,6 +118,7 @@ function makeDetailTextures() {
 THREE.ShaderChunk.lights_pars_begin = THREE.ShaderChunk.lights_pars_begin.replace('max( pow( lightDistance, decayExponent ), 0.01 )', '( pow( lightDistance, decayExponent ) + 1.6 )');
 THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.split('RE_Direct( directLight,').join('if ( directLight.visible ) RE_Direct( directLight,');
 const SH = {
+  uToon: { value: 0 },
   uTime: { value: 0 }, uTexA: { value: null }, uTexH: { value: null }, uBump: { value: 0.055 },
   uSky: { value: new THREE.Color(0.012, 0.022, 0.045) }, uWind: { value: 1 },
   uCover: { value: new THREE.Vector4(0, 0.55, 0.3, 0.5) }, uCoverCol: { value: new THREE.Vector3(1, 1, 1) }, uCoverP: { value: new THREE.Vector4(0.7, 0.6, 0.0, 0.0) },
@@ -136,6 +137,7 @@ function litMaterial(kind, params = {}) {
   const inst = kind === 'inst', water = kind === 'water', world = !inst && !water, deco = kind === 'deco';   // deco: như world nhưng vẽ bằng InstancedMesh (30-cay)
   mat.customProgramCacheKey = () => 'cw-' + kind;
   mat.onBeforeCompile = sh => {
+    sh.uniforms.uToon = SH.uToon;
     sh.uniforms.uTime = SH.uTime; sh.uniforms.uTexA = SH.uTexA; sh.uniforms.uTexH = SH.uTexH; sh.uniforms.uBump = SH.uBump; sh.uniforms.uSky = SH.uSky; sh.uniforms.uWind = SH.uWind;
     if (world) { sh.uniforms.uSee = SH.uSee; sh.uniforms.uSeeUp = SH.uSeeUp; sh.uniforms.uSeeN = SH.uSeeN; }
     if (water) { sh.uniforms.uWD = SH.uWD; sh.uniforms.uWDMap = SH.uWDMap; sh.uniforms.uWDTex = SH.uWDTex; sh.uniforms.uWatS = SH.uWatS; sh.uniforms.uFoamC = SH.uFoamC; }
@@ -158,6 +160,7 @@ ${world ? `if (aSurf.z > 0.0) {
 }` : ''}`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
+uniform float uToon;
 precision highp sampler2DArray;
 uniform sampler2DArray uTexA; uniform sampler2DArray uTexH; uniform float uBump; uniform float uTime; uniform vec3 uSky;
 uniform vec4 uCover; uniform vec3 uCoverCol; uniform vec4 uCoverP; uniform vec4 uWat; uniform vec3 uWatA; uniform vec3 uWatB;
@@ -266,6 +269,13 @@ totalEmissiveRadiance += diffuseColor.rgb * vSurf.w * 6.0;
 ${water ? 'if (uWat.x > 1.5 && uWat.x < 2.5) totalEmissiveRadiance += mix(vec3(0.7, 0.07, 0.008), vec3(1.45, 0.42, 0.05), wHeat * wHeat) * (1.0 - wMask) + vec3(0.1, 0.012, 0.0) * wMask * (0.3 + wn2);' : ''}
 ${inst ? 'totalEmissiveRadiance += vec3(1.0, 0.8, 0.55) * vFlash * 0.55;' : ''}`)
       .replace('#include <opaque_fragment>', `${water ? 'outgoingLight += uSky * (0.4 + 4.0 * pow(1.0 - clamp(normal.z, 0.0, 1.0), 2.0)) * (1.5 - 0.6 * min(vSurf.z, 1.0)) * (1.0 - wMask * 0.8) * (uWD.x > 0.5 ? mix(uWD.w, 0.62, wDep) * (1.0 - wFoam) : 1.0);' : ''}
+${inst ? `if (uToon > 0.0) {
+  float l = dot(reflectedLight.directDiffuse, vec3(0.2126, 0.7152, 0.0722));
+  float albedo = max(0.02, dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)));
+  float shade = l / albedo;
+  float band = 0.30 * smoothstep(0.12, 0.16, shade) + 0.38 * smoothstep(0.34, 0.38, shade) + 0.46 * smoothstep(0.63, 0.67, shade);
+  outgoingLight += reflectedLight.directDiffuse * (band / max(shade, 0.02) - 1.0) * uToon;
+}` : ''}
 #include <opaque_fragment>`);
   };
   return mat;

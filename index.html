@@ -350,6 +350,7 @@ function makeDetailTextures() {
 THREE.ShaderChunk.lights_pars_begin = THREE.ShaderChunk.lights_pars_begin.replace('max( pow( lightDistance, decayExponent ), 0.01 )', '( pow( lightDistance, decayExponent ) + 1.6 )');
 THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.split('RE_Direct( directLight,').join('if ( directLight.visible ) RE_Direct( directLight,');
 const SH = {
+  uToon: { value: 0 },
   uTime: { value: 0 }, uTexA: { value: null }, uTexH: { value: null }, uBump: { value: 0.055 },
   uSky: { value: new THREE.Color(0.012, 0.022, 0.045) }, uWind: { value: 1 },
   uCover: { value: new THREE.Vector4(0, 0.55, 0.3, 0.5) }, uCoverCol: { value: new THREE.Vector3(1, 1, 1) }, uCoverP: { value: new THREE.Vector4(0.7, 0.6, 0.0, 0.0) },
@@ -368,6 +369,7 @@ function litMaterial(kind, params = {}) {
   const inst = kind === 'inst', water = kind === 'water', world = !inst && !water, deco = kind === 'deco';   // deco: như world nhưng vẽ bằng InstancedMesh (30-cay)
   mat.customProgramCacheKey = () => 'cw-' + kind;
   mat.onBeforeCompile = sh => {
+    sh.uniforms.uToon = SH.uToon;
     sh.uniforms.uTime = SH.uTime; sh.uniforms.uTexA = SH.uTexA; sh.uniforms.uTexH = SH.uTexH; sh.uniforms.uBump = SH.uBump; sh.uniforms.uSky = SH.uSky; sh.uniforms.uWind = SH.uWind;
     if (world) { sh.uniforms.uSee = SH.uSee; sh.uniforms.uSeeUp = SH.uSeeUp; sh.uniforms.uSeeN = SH.uSeeN; }
     if (water) { sh.uniforms.uWD = SH.uWD; sh.uniforms.uWDMap = SH.uWDMap; sh.uniforms.uWDTex = SH.uWDTex; sh.uniforms.uWatS = SH.uWatS; sh.uniforms.uFoamC = SH.uFoamC; }
@@ -390,6 +392,7 @@ ${world ? `if (aSurf.z > 0.0) {
 }` : ''}`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
+uniform float uToon;
 precision highp sampler2DArray;
 uniform sampler2DArray uTexA; uniform sampler2DArray uTexH; uniform float uBump; uniform float uTime; uniform vec3 uSky;
 uniform vec4 uCover; uniform vec3 uCoverCol; uniform vec4 uCoverP; uniform vec4 uWat; uniform vec3 uWatA; uniform vec3 uWatB;
@@ -498,6 +501,13 @@ totalEmissiveRadiance += diffuseColor.rgb * vSurf.w * 6.0;
 ${water ? 'if (uWat.x > 1.5 && uWat.x < 2.5) totalEmissiveRadiance += mix(vec3(0.7, 0.07, 0.008), vec3(1.45, 0.42, 0.05), wHeat * wHeat) * (1.0 - wMask) + vec3(0.1, 0.012, 0.0) * wMask * (0.3 + wn2);' : ''}
 ${inst ? 'totalEmissiveRadiance += vec3(1.0, 0.8, 0.55) * vFlash * 0.55;' : ''}`)
       .replace('#include <opaque_fragment>', `${water ? 'outgoingLight += uSky * (0.4 + 4.0 * pow(1.0 - clamp(normal.z, 0.0, 1.0), 2.0)) * (1.5 - 0.6 * min(vSurf.z, 1.0)) * (1.0 - wMask * 0.8) * (uWD.x > 0.5 ? mix(uWD.w, 0.62, wDep) * (1.0 - wFoam) : 1.0);' : ''}
+${inst ? `if (uToon > 0.0) {
+  float l = dot(reflectedLight.directDiffuse, vec3(0.2126, 0.7152, 0.0722));
+  float albedo = max(0.02, dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)));
+  float shade = l / albedo;
+  float band = 0.30 * smoothstep(0.12, 0.16, shade) + 0.38 * smoothstep(0.34, 0.38, shade) + 0.46 * smoothstep(0.63, 0.67, shade);
+  outgoingLight += reflectedLight.directDiffuse * (band / max(shade, 0.02) - 1.0) * uToon;
+}` : ''}
 #include <opaque_fragment>`);
   };
   return mat;
@@ -1094,7 +1104,7 @@ function resizeRenderer() {
   R.dw = dw; R.dh = dh; R.dpr = dpr; R.cssW = dw / dpr; R.cssH = dh / dpr;
   { const el = document.getElementById('safe'), cs = el ? getComputedStyle(el) : null, v = k => cs ? Math.round((parseFloat(cs[k]) || 0) * dpr) : 0; R.safe = [v('paddingLeft'), v('paddingTop'), v('paddingRight'), v('paddingBottom')]; }
   R.renderer.setSize(dw, dh, false);
-  const texel = Math.max(2, Math.sqrt(dw * dh / R.maxPix), Math.min(dw, dh) / R.maxIH);
+  const texel = Math.max(G.B?.art ? 1.25 : 2, Math.sqrt(dw * dh / R.maxPix), Math.min(dw, dh) / R.maxIH);
   let ih = Math.round(dh / texel * R.quality);
   ih = Math.max(ih, Math.min(dh, 240));
   let iw = Math.max(8, Math.round(dw * ih / dh));
@@ -1138,7 +1148,7 @@ function renderFrame() {
   u = M.dof.uniforms; u.tColor.value = T.atmo.texture; u.tDepth.value = T.scene.depthTexture; u.uPx.value.copy(px);
   const zr = cam.far - cam.near;
   const dsc = R.dofScale || 1;
-  u.uDof.value.set((R.focusZ - cam.near) / zr, 3.2 * dsc / zr, 11.5 * dsc / zr, HASH.nodof || R.lite ? 0.6 : Math.max(2, Math.min(R.ih, R.iw * 1.6) * 0.0145));
+  u.uDof.value.set((R.focusZ - cam.near) / zr, 3.2 * dsc / zr, 11.5 * dsc / zr, HASH.nodof || R.lite || G.B?.art ? 0.6 : Math.max(2, Math.min(R.ih, R.iw * 1.6) * 0.0145));
   const nd = R.dofD || 20;
   u.uNear.value.set(Math.max(4 * dsc, 0.55 * nd) / zr, Math.max(6, nd) / zr, 0.6, R.opt ? 0.25 : -1);
   fsPass(M.dof, T.dof);
@@ -1154,6 +1164,7 @@ function renderFrame() {
   u.uGrade.value.x = R.exposure; u.uGrade.value.w = R.fade; u.uRes.value.set(R.iw, R.ih);
   fsPass(M.comp, T.final);
   u = M.up.uniforms; u.tColor.value = T.final.texture; u.uTex.value.set(R.iw, R.ih); u.uOut.value.set(R.dw, R.dh); u.uSeed.value = (SH.uTime.value * 60 % 1000) * 7.13;
+  u.uGrain.value = G.B?.art ? .004 : .035;
   fsPass(M.up, null);
 }
 
@@ -1371,6 +1382,8 @@ function applyLook(L) {
   FX.alpha.mesh.material.uniforms.uAmb.value.set(L.amb[0], L.amb[1], L.amb[2]); WX.u.uAmb.value.set(L.wamb[0], L.wamb[1], L.wamb[2]);
 }
 function setBiomeLook(B, instant) {
+  SH.uToon.value = B.art ? .7 : 0;
+  R.mats.comp.uniforms.uBloom.value.z = B.art ? 96 : 28;
   const b = B.bio; LOOK.bio = b; LOOK.to = lookOf(b);
   if (instant || !LOOK.cur) LOOK.cur = lookOf(b);
   SH.uCover.value.fromArray(b.cover); SH.uCoverCol.value.fromArray(b.coverCol); SH.uCoverP.value.fromArray(b.coverP);
@@ -2206,7 +2219,15 @@ function camElevNeed(S, yaw, e0, eMax = 56 * PI / 180) {
 }
 
 function buildGridBoard(S, seed) {
-  const bio = BIOMES.find(b => b.key === S.biome) || BIOMES[0]; applyBiomePalette(bio);
+  const baseBio = BIOMES.find(b => b.key === S.biome) || BIOMES[0];
+  const art = HASH.benArt === '1' && baseBio.key === 'ben_do';
+  const bio = art ? {
+    ...baseBio,
+    col: { ...baseBio.col, grass: 0x78844e, grassD: 0x52663e, road: 0xa69170, thatch: 0xb58d50 },
+    hemi: [0xc8d3d8, 0x6d6251, 1.05], moon: [0xffd2a4, 2.6], fill: [0x90a8c4, .22],
+    moonPos: [27, 30, 22], mist: [-.3, .7, .32, .45], sat: .94, expo: .91,
+  } : baseBio;
+  applyBiomePalette(bio);
   soupRng = makeRng(seed * 131 + 5); const rng = makeRng(seed * 9176 + 11);
   const land = new Soup(), water = new Soup(), fires = [], env = [];
   let beacon = null;
@@ -2225,6 +2246,57 @@ function buildGridBoard(S, seed) {
   const D = S.decor || {}, roofSet = new Set((D.roofs || []).map(([x, y]) => y * S.w + x));
   const ngoi = C(0x8a3c26), ngoiD = C(0x5a2a1c), voi = C(0xc4ac7c), voiD = C(0x96805a);
   const tileRows = (cx, cz, top, w, d, rx) => { for (let k = -2; k <= 2; k++) land.box(.035, .05, d, cx + k * w / 5.2, top, cz, ngoiD, { l: L_SLATE, jit: 0, r: [rx, 0, 0] }); };
+  // Lát đá theo từng ô, khe vữa và mép vát thấp hơn cao độ đứng.
+  const pave = (cx, cz, g, yard) => {
+    const stone = yard ? C(0x908774) : C(0xb5a17d), mortar = C(0x5e5649);
+    land.box(TS, .05, TS, cx, g - .024, cz, mortar, { jit: 0 });
+    for (let row = 0; row < 4; row++) {
+      const widths = row % 2 ? [.34, .65, .65, .36] : [.65, .7, .65];
+      let edge = -1;
+      for (const w of widths) {
+        const x = cx + edge + w / 2, z = cz - .75 + row * .5;
+        const col = jc(stone, .18);
+        land.box(w - .025, .034, .466, x, g - .006, z, mulC(col, .78), { jit: 0 });
+        land.box(w - .062, .018, .434, x, g + .015, z, col, { jit: 0 });
+        edge += w;
+      }
+    }
+  };
+  const ferryHouse = (cx, cz, g) => {
+    const v = C(0xb6a680), w = C(0x514035), r = C(0xa9783b), rd = C(0x654321);
+    land.box(1.88, .16, 1.79, cx, g + .08, cz, C(0x7f7560), { l: L_MASON });
+    land.box(1.65, 1.08, 1.44, cx, g + .68, cz, v, { l: L_MASON });
+    for (const dx of [-.835, .835]) for (const dz of [-.734, .734])
+      land.box(.085, 1.20, .085, cx + dx, g + .71, cz + dz, w, { l: L_WOOD });
+    land.box(1.75, .12, .06, cx, g + 1.14, cz + .738, w, { l: L_WOOD });
+    land.box(.46, .79, .045, cx - .22, g + .57, cz + .738, C(0x322a23), { l: L_WOOD });
+    land.box(.52, .085, .24, cx - .22, g + .16, cz + .79, C(0x8d765d), { l: L_MASON });
+    land.box(.38, .34, .045, cx + .46, g + .83, cz + .738, C(0x352a1d), {});
+    for (const dx of [-.13, 0, .13])
+      land.box(.025, .34, .03, cx + .46 + dx, g + .83, cz + .768, C(0xa38960), { jit: 0 });
+    const slope = .49, pitch = Math.atan(slope);
+    for (const side of [-1, 1]) {
+      const eave = g + 1.31, ridge = eave + slope;
+      const a = [cx-1.01, ridge, cz], b = [cx+1.01, ridge, cz];
+      const c = [cx+1.03, eave, cz+side], d = [cx-1.03, eave, cz+side];
+      if (side > 0) land.quad(a,d,c,b,r,L_THATCH,.94);
+      else land.quad(a,b,c,d,r,L_THATCH,.94);
+      for (let course = 0; course < 4; course++) {
+        const frac = (course + .5) / 4, yy = ridge - frac * slope + .036;
+        for (let col = 0; col < 9; col++) {
+          const xx = cx - .9 + col * .225 + (course % 2 ? .028 : 0);
+          land.box(.22, .075, .29, xx, yy, cz + side * frac, jc(course === 3 ? rd : r, .15),
+            { l: L_THATCH, jit: 0, r: [side * pitch, 0, 0] });
+        }
+      }
+      for (const dx of [-.827, .827]) {
+        const gable = [[cx+dx,g+1.23,cz+side*.71],[cx+dx,ridge,cz],[cx+dx,g+1.23,cz]];
+        land.tri(...gable, w, L_WOOD, .96);
+        land.tri(...gable.slice().reverse(), w, L_WOOD, .96);
+      }
+    }
+    land.seg([cx-1.09,g+1.83,cz],[cx+1.09,g+1.83,cz],.071,.071,rd,{n:6,l:L_THATCH});
+  };
   for (const t of S.tiles) {
     const { x: cx, z: cz } = tileWorld(S, t.x, t.y), g = t.h * HS;
     if (t.c === '.' && roofSet.has(t.y * S.w + t.x)) {   // mái nhà đi được: thân nhà vôi vàng đất, mặt trên lát ngói (sân thượng phẳng) + gờ mái
@@ -2236,8 +2308,11 @@ function buildGridBoard(S, seed) {
     }
     switch (t.c) {
       case '.': block(cx, cz, g, jc(mixC(COL.grass, COL.earth, .25 * rng())), L_DIRT);
+        if (art && t.x >= 5 && t.x <= 8 && t.y >= 10 && t.y <= 12) { pave(cx, cz, g, true); break; }
         for (let k = 0; k < 3; k++) land.box(.06, .12, .06, cx + rr(-.8, .8), g + .06, cz + rr(-.8, .8), COL.tuftA, { l: L_PLAIN }); break;
-      case '=': block(cx, cz, g - .04, jc(COL.road, .08), L_COBBLE); break;
+      case '=': block(cx, cz, g - .04, jc(COL.road, .08), L_COBBLE);
+        if (art) pave(cx, cz, g, false);
+        break;
       case 'F': block(cx, cz, g, jc(COL.grassD), L_DIRT);
         if (S.decor && S.decor.forest) { for (let k = 0; k < 4; k++) land.box(.05, .16, .05, cx + rr(-.85, .85), g + .08, cz + rr(-.85, .85), COL.tuftA, { l: L_PLAIN }); break; }   // cây Việt: 30-cay (instancing)
         for (const [ox, oz] of [[-.45, -.4], [.5, -.15], [-.1, .5]]) tree(cx + ox + rr(-.12, .12), g, cz + oz + rr(-.12, .12), rr(.85, 1.1)); break;
@@ -2272,7 +2347,12 @@ function buildGridBoard(S, seed) {
         env.push(am ? { x: cx, y: y0 + .9, z: cz, c: 0x9a5cff, d: 7, I: 8, flick: true } : { x: cx, y: y0 + .8, z: cz - .2, c: 0xff8a3a, d: 6, I: 6, flick: true });
         break;
       }
-      case '#': if (D.wall === 'pho') {   // nhà phố mái ngói (map D chợ ma): tường vôi vàng đất, cửa gỗ, mái hai mái ngói nâu đỏ, đầu đao cong
+      case '#': if (art && D.wall === 'nha') {
+          block(cx, cz, g, COL.roadD, L_MASON);
+          ferryHouse(cx, cz, g);
+          break;
+        }
+        if (D.wall === 'pho') {   // nhà phố mái ngói (map D chợ ma): tường vôi vàng đất, cửa gỗ, mái hai mái ngói nâu đỏ, đầu đao cong
           block(cx, cz, g + .08, jc(COL.road, .06), L_COBBLE); const y0 = g + .08, hh = .95 + .25 * rng();
           land.box(1.82, hh, 1.72, cx, y0 + hh / 2, cz, jc(voi, .1), { l: L_MASON });
           land.box(.48, .7, .05, cx, y0 + .35, cz + .87, COL.woodD, { l: L_WOOD }); land.box(.34, .22, .05, cx + .55, y0 + .62, cz + .87, C(0x2a1a10), { l: L_WOOD });
@@ -2346,7 +2426,7 @@ function buildGridBoard(S, seed) {
   group.add(deco.group);
 
   const B = {
-    S, bio, group, fires, env, deco, wdepth: buildWaterDepth(S), beacon: beacon || { x: 0, y: 6, z: 0 }, mirrored: false,
+    S, bio, art, group, fires, env, deco, wdepth: buildWaterDepth(S), beacon: beacon || { x: 0, y: 6, z: 0 }, mirrored: false,
     heightAt(wx, wz) { const p = worldTile(S, wx, wz), t = Core.tile(S, p.x, p.y); if (!t) return -2.6; return '~WB'.includes(t.c) ? WATER_Y : standY(S, p.x, p.y); },
   };
   return B;
@@ -12954,6 +13034,7 @@ function boot() {
   if (HASH.biome) S.biome = HASH.biome;
   const rsc = resting && S.set ? DATA.nghi_chan.scenes[Save.restOf(G.campaign, DATA).scene] : null;   // cảnh 3D Nghỉ chân (tuần 11 mục 2, 59-nghi)
   const B = G.B = rsc ? buildRestBoard(S, rsc, +(HASH.seed || 1)) : buildGridBoard(S, +(HASH.seed || 1));
+  if (B.art) resizeRenderer();
   R.scene.add(B.group); activateGridBoard(B);
   G.play = Play.create(S, DATA, seed); Play.setSpeed(G.play, loadSpeed());
   setShake(loadPref('shake'), false); setSound(loadPref('sound'), false); setMusic(loadPref('music'), false);

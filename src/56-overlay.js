@@ -54,6 +54,10 @@ function buildOverlay(P) {
     if (c.type === 'reach' || (c.type === 'area' && !c.rect)) for (const [x, y] of Core.goalTiles(S, c)) sq(x, y, OVL.COL.goal, .62);
     if (c.type === 'area' && c.rect) for (let y = c.rect[1]; y <= c.rect[3]; y++) for (let x = c.rect[0]; x <= c.rect[2]; x++) sq(x, y, OVL.COL.goal, .62);
   }
+  if (Core.lanternNight(S) && S.phase === 'ta' && !P.over) {
+    const danger = Core.visionGrid(S, 'dich', P.data);
+    for (let i = 0; i < danger.length; i++) if (danger[i]) sq(i % S.w, (i / S.w) | 0, [1, .42, .18, .20], .94);
+  }
   const R0 = P.mode === 'chon' ? P.R : null;
   if (R0) {
     const stops = new Set(R0.stops), h = TS / 2 * .9;
@@ -65,14 +69,18 @@ function buildOverlay(P) {
     }
   }
   if (R0 && P.path && P.path.length > 1) {
-    const c = OVL.COL.path, r = .2, pts = P.path.map(([x, y]) => { const w = tileWorld(S, x, y); return [w.x, ovlY(S, x, y) + .02, w.z]; });
+    const danger = Core.lanternNight(S) ? Core.visionGrid(S, 'dich', P.data) : null;
+    const r = .2, pts = P.path.map(([x, y]) => { const w = tileWorld(S, x, y); return [w.x, ovlY(S, x, y) + .02, w.z]; });
     for (let i = 0; i < pts.length - 1; i++) {
+      const [x, y] = P.path[i + 1];
+      const c = danger?.[y * S.w + x] ? OVL.COL.aim : OVL.COL.path;
       const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[2] - a[2], L = Math.hypot(dx, dz), nx = -dz / L * r, nz = dx / L * r;
       // đoạn đường: dải phẳng; đi lên/xuống bậc thì nối theo hai cao độ
       quad([a[0] + nx, a[1], a[2] + nz], [b[0] + nx, b[1], b[2] + nz], [b[0] - nx, b[1], b[2] - nz], [a[0] - nx, a[1], a[2] - nz], c);
       quad([a[0] - r, a[1], a[2] - r], [a[0] - r, a[1], a[2] + r], [a[0] + r, a[1], a[2] + r], [a[0] + r, a[1], a[2] - r], c); // khớp nối
     }
-    // mũi tên ở ô đích
+    // Mũi tên giữ màu của ô đích.
+    const [x, y] = P.path[P.path.length - 1], c = danger?.[y * S.w + x] ? OVL.COL.aim : OVL.COL.path;
     const e = pts[pts.length - 1], p = pts[pts.length - 2], dx = e[0] - p[0], dz = e[2] - p[2], L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, s = .55;
     const tip = [e[0] + ux * s, e[1], e[2] + uz * s], l = [e[0] - ux * s * .3 - uz * s, e[1], e[2] - uz * s * .3 + ux * s], rr = [e[0] - ux * s * .3 + uz * s, e[1], e[2] - uz * s * .3 - ux * s];
     for (const q of [tip, l, rr]) { pos.push(q[0], q[1], q[2]); col.push(c[0], c[1], c[2], c[3]); }

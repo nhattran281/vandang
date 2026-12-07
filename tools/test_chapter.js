@@ -41,10 +41,11 @@ t('Ch.1: 3 quân ta, 5 lính ban đầu và 2 viện binh; thắng khi Linh lên
   assert.strictEqual(S.reinforce[0].turn, 2);
   assert.strictEqual(S.reinforce[0].units.length, 2);
   for (const u of E) assert.ok(['vien_kiem', 'vien_giao', 'vien_cung'].includes(u.tpl), u.tpl);
-  eq(S.rules, { noSkills: true, noStatus: true, fog: false, deadZone: false });
+  eq(S.rules, { noSkills: true, noStatus: true, fog: 'dem_den', deadZone: false });
   eq(S.goal.win.map(c => c.type), ['reach']); eq(S.goal.win[0].units, ['linh']);
   eq(Core.goalTiles(S, S.goal.win[0]), [[5, 1], [6, 1]]);
-  assert.strictEqual(S.biome, 'lang_chai'); // bảng màu làng chài ban ngày (tuần 7 mục 3)
+  assert.strictEqual(S.biome, 'trung_thu');
+  eq(S.lights.map(({x, y, r}) => [x, y, r]), [[5, 1, 2]]);
   assert.ok(!S.tiles.some(t => t.h > 1), 'gần như phẳng');
   const txt = Txt.goal(S.goal); eq(txt, { win: 'Đưa Linh lên thuyền và chọn Chờ', lose: 'Đăng hoặc Linh ngã' });
 });
@@ -68,6 +69,26 @@ t('Ch.1: Linh tới thuyền là đích duy nhất, còn địch và đồng đ�
   assert.strictEqual(Core.outcome(S), null, 'Linh còn có thể hoàn tác trước khi chọn Chờ');
   linh.done = true;
   eq(Core.outcome(S), { win: true, type: 'reach' });
+});
+
+t('Ch.1 đêm đèn: dự báo đường đi và chỉ lính có quầng chạm đường mới bị báo động', () => {
+  const { S, seed } = ch1(), linh = byTpl(S, 'linh');
+  const [guard, ...others] = foes(S);
+  Object.assign(guard, { x: 7, y: 12 });
+  Object.assign(linh, { x: 5, y: 13 });
+  const P = Play.create(S, DATA, seed); Play.update(P, 5);
+  assert.ok(!Core.knownBy(S, 'dich', linh, DATA));
+  assert.ok(Core.knownBy(S, 'ta', guard, DATA));
+  const path = [[5,13], [5,12], [6,12]];
+  eq(Core.patrolContacts(S, path, DATA).map(e => e.guard.uid), [guard.uid]);
+  assert.ok(!guard.awake, 'xem đường chưa báo động');
+  Play.select(P, linh);
+  P.path = path; P.target = { x: 6, y: 12 };
+  Play.tap(P, 6, 12);
+  assert.ok(guard.awake);
+  eq(guard.lastLampSight, [6,12]);
+  assert.ok(others.every(u => !u.awake));
+  assert.strictEqual(P.undo, null);
 });
 
 // ---------- Điều kiện thắng / thua ----------
@@ -202,8 +223,10 @@ function sim(seed, mode, opts) {
       assert.ok(Core.canStopAt(Core.reachable(S, u, DATA), p.x, p.y), `seed ${seed}: ô đứng lỗi`);
       if (noSkills) assert.ok(!p.action || p.action.type !== 'skill', `seed ${seed}: dùng kỹ năng ở chương noSkills`);
       if (p.wake) u.awake = true;
-      u.x = p.x; u.y = p.y; u.done = true;
-      const a = p.action, res = a ? Core.aiAct(S, u, a, DATA, { rng, mode: S.mode }) : null;
+      const walk = Core.lanternNight(S) ? Core.walkPath(S, u, p.path) : { path: p.path, ambush: null };
+      if (u.side === 'ta') Core.alertPatrol(S, walk.path, DATA);
+      [u.x, u.y] = walk.path[walk.path.length - 1]; u.done = true;
+      const a = walk.ambush == null ? p.action : null, res = a ? Core.aiAct(S, u, a, DATA, { rng, mode: S.mode }) : null;
       if (a) assert.ok(res.ok, `seed ${seed}: ${a.type} lỗi ${res.error}`);
       if (a && a.type === 'skill') stat.skill[a.skill] = (stat.skill[a.skill] || 0) + 1;
       if (res && res.combat && res.combat.pull) stat.pull++;   // Ma da kéo nước (tuần 8 mục 3)

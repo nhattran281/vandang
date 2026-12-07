@@ -130,12 +130,17 @@ Object.assign(Core, (() => {
     const lord = isLord(u) && !charm, wTile = W.tile * (lord ? W.lordTile : 1), wDeath = W.death * (lord ? W.lordDeath : 1);
     const mov = B.type === 'dung_yen' ? 0 : opts.mov;
     // Sương (tuần 8 mục 4): tầm nhìn của phe u lúc này (null = không sương, thấy hết).
-    const grid = Core.fogOn && Core.fogOn(S) ? Core.visionGrid(S, u.side, data) : null;
+    const lampNight = Core.lanternNight && Core.lanternNight(S), patrol = lampNight && u.side === 'dich';
+    const grid = Core.fogOn && Core.fogOn(S) ? Core.visionGrid(S, u.side, data, null, patrol ? u : null) : null;
     const known = o => !grid || Core.knownBy(S, u.side, o, data, grid);
     const ropts = mov !== undefined || grid ? Object.assign({}, mov !== undefined ? { mov } : {}, grid ? { blind: grid } : {}) : undefined;
     const R = Core.reachable(S, u, data, ropts);
     const plan = (x, y, action, extra) => Object.assign({ uid: u.uid, path: x === u.x && y === u.y ? [[u.x, u.y]] : Core.pathTo(R, x, y), x, y, action: action || null, behavior: B.type }, extra);
     let stops = R.stops.map(i => [i % S.w, (i / S.w) | 0]);
+    const escape = lampNight && u.side === 'ta' && S.goal?.win.find(c => c.type === 'reach');
+    const reserveBoat = escape && !(escape.units || ['dang']).includes(u.tpl);
+    const onBoat = ([x, y]) => Core.inZone(S, escape, x, y);
+    if (reserveBoat) stops = stops.filter(p => !onBoat(p));
     // Thắp tháp (tuần 9 mục 2): đồng đội của người thắp (phe ta, không có thap) không đứng lên ô tháp chưa thắp — chừa chỗ cho Linh.
     if (u.side === 'ta' && !u.thap && Core.towersOpen && S.units.some(o => o.hp > 0 && o.side === 'ta' && o.thap)) {
       const open = Core.towersOpen(S), free = stops.filter(([x, y]) => !open.some(t => t.x === x && t.y === y));
@@ -318,7 +323,7 @@ Object.assign(Core, (() => {
     //   Chương thắp tháp (escort) không áp — đã có luật hộ tống riêng (áp vào Ch.5 thì Linh ngã 19 → 45/100). Không còn đồng đội nào thì không áp. (Bot Ch.4 seed 42: Đăng bị đèn giả hút lên (3,4) một mình, ngã lượt 2.)
     //   Thêm: không dừng ở ô mà các địch đã biết với tới, nếu CÙNG TRÚNG hết (không chí mạng, kể cả đánh đôi), đủ hạ Đăng/Linh (rủi ro kỳ vọng
     //   che mất ca xấu: bot Ch.4 seed 2, Đăng 14 HP đứng ô rủi ro kỳ vọng 4,1 → chỉ huy 12 + cung 6 = ngã).
-    const pack = grid && lord && !escort ? allies.filter(o => !isLord(o)) : [];
+    const pack = grid && lord && !escort && !lampNight ? allies.filter(o => !isLord(o)) : [];
     const worstCache = new Map();
     const worst = (x, y) => { const k = y * S.w + x; if (worstCache.has(k)) return worstCache.get(k);
       let s = 0; for (const t of threats) { const c = t.cover.get(k); if (!c) continue;
@@ -498,7 +503,11 @@ Object.assign(Core, (() => {
     else {
       fb = lunge(S, u, data, wpns, foes, mov) || here;
       // Sương (tuần 8 mục 4): không thấy địch nào → bị ánh sáng phe kia hút tới (đèn giả của Ma trơi nhử quân ta).
-      if (grid && !foes.length && wpns.length && !charm) fb = seekLight() || fb;
+      if (patrol && !foes.length) {
+        const last = u.lastLampSight;
+        if (last) fb = approach(S, u, data, u.stats.mov, ([x, y]) => dist(x, y, last[0], last[1]) <= 1) || fb;
+        else if (u.reinf != null) fb = approach(S, u, data, u.stats.mov, ([x, y]) => y <= Math.floor(S.h / 2)) || fb;
+      } else if (grid && !foes.length && wpns.length && !charm) fb = seekLight() || fb;
       // Đăng/Linh: ô tiến tới có rủi ro thì lùi về ô an toàn nhất (hòa thì ô tiến tới, rồi ô hiện tại).
       if (lord && risk0(fb) > 0) fb = safest([fb, ...withHere(stops)]);
     }
@@ -555,6 +564,9 @@ Object.assign(Core, (() => {
     // Mê hoặc: đánh được thì luôn đánh (kể cả khi thiệt), không thì tiến về đồng đội gần nhất.
     // Phá cầu: tới được ô kề cầu thì không bỏ ô đó để đánh từ chỗ khác (đánh được ngay từ ô kề cầu thì vẫn đánh).
     if (bridgeGoal && best && !charm && bridgeGoal(fb) && !bridgeGoal([best.x, best.y])) best = null;
+    if (reserveBoat && onBoat(fb)) {
+      fb = stops.reduce((near, p) => !near || dist(p[0], p[1], fb[0], fb[1]) < dist(near[0], near[1], fb[0], fb[1]) ? p : near, null) || here;
+    }
     const fbScore = -wTile * risk0(fb) + goi(fb[0], fb[1]), w8 = wake ? { wake: true } : {};
     if (best && (charm || best.score - fbScore > minScore)) return plan(best.x, best.y, best, Object.assign({ score: best.score }, w8));
     return plan(fb[0], fb[1], null, Object.assign({ score: fbScore }, w8));
@@ -572,6 +584,13 @@ Object.assign(Core, (() => {
     // Giải cứu (tuần 10 mục 2, Ch.7): tới ô kề quân bị giữ (talker lo phần Giải cứu khi tới được).
     const rc = S.goal.win.find(c => c.type === 'rescue');
     if (rc) { const H = S.units.filter(o => o.hp > 0 && o.side === 'npc' && Core.isHeld && Core.isHeld(o) && o.tpl === (rc.tpl || 'linh')); if (H.length) return ([x, y]) => H.some(o => dist(x, y, o.x, o.y) === 1); }
+    if (Core.lanternNight && Core.lanternNight(S)) {
+      const escape = S.goal.win.find(c => c.type === 'reach');
+      if (escape && !(escape.units || ['dang']).includes(u.tpl)) {
+        const exits = Core.goalTiles(S, escape);
+        return ([x, y]) => exits.some(([ex, ey]) => { const d = dist(x, y, ex, ey); return d > 0 && d <= 2; });
+      }
+    }
     const c = S.goal.win.find(c => c.type === 'area' || (c.type === 'reach' && (c.units || ['dang']).includes(u.tpl)));
     return c ? ([x, y]) => Core.inZone(S, c, x, y) : null;
   }

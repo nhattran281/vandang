@@ -28,6 +28,41 @@ Object.assign(Core, (() => {
   }
   const fogOn = S => !!(S && S.rules && S.rules.fog);
 
+  const lanternNight = S => S.rules?.fog === 'dem_den';
+  const lampRadius = (u, data) => {
+    const night = data.terrain.fog.levels.dem_den;
+    return u.side === 'dich' ? night.guardLamp : night.allyLamp;
+  };
+  const inLamp = (u, x, y, data) => Math.abs(u.x - x) + Math.abs(u.y - y) <= lampRadius(u, data);
+  function patrolContacts(S, path, data) {
+    if (!lanternNight(S) || !path) return [];
+    return S.units.filter(u => u.side === 'dich' && u.hp > 0).flatMap(guard => {
+      const at = path.slice(1).findLast(([x, y]) => inLamp(guard, x, y, data));
+      return at ? [{ guard, at }] : [];
+    });
+  }
+  function alertPatrol(S, path, data) {
+    const contacts = patrolContacts(S, path, data);
+    for (const { guard, at } of contacts) { guard.lastLampSight = at; guard.awake = true; }
+    return contacts.length > 0;
+  }
+  function lanternGrid(S, side, data, over, watcher) {
+    const g = new Uint8Array(S.w * S.h);
+    const stamp = (cx, cy, r) => {
+      for (let y = Math.max(0, cy - r); y <= Math.min(S.h - 1, cy + r); y++) {
+        const dx = r - Math.abs(y - cy), row = y * S.w;
+        g.fill(1, row + Math.max(0, cx - dx), row + Math.min(S.w, cx + dx + 1));
+      }
+    };
+    for (const u of S.units) {
+      if (u.hp <= 0 || side === 'dich' && (u.side !== 'dich' || watcher && u !== watcher)) continue;
+      const at = over?.uid === u.uid ? over : u;
+      stamp(at.x, at.y, lampRadius(u, data));
+    }
+    if (side !== 'dich') for (const l of S.lights || []) stamp(l.x, l.y, l.r);
+    return g;
+  }
+
   // Đèn giả của Ma trơi: [{ x, y, r, uid, side }] — quân còn sống mang trait den_gia, ô của nó không bị đèn thật soi. Không sương thì rỗng.
   function fakeLights(S) {
     if (!fogOn(S)) return [];
@@ -43,7 +78,8 @@ Object.assign(Core, (() => {
 
   // Lưới tầm nhìn của phe side: Uint8Array w×h (1 = thấy). Không sương: null (= thấy hết).
   // over = { uid, x, y } (tuỳ chọn): coi quân uid như đang đứng ở (x, y) — phần vẽ dùng cho quân đang đi (không ghi vào S).
-  function visionGrid(S, side, data, over) {
+  function visionGrid(S, side, data, over, watcher) {
+    if (lanternNight(S)) return lanternGrid(S, side, data, over, watcher);
     const C = fogCfg(S, data); if (!C) return null;
     const g = new Uint8Array(S.w * S.h), T = data.terrain.tiles;
     const cover = i => { const t = T[S.tiles[i].c]; return !!(t && (t.flags || []).includes(C.cover)); };
@@ -112,5 +148,5 @@ Object.assign(Core, (() => {
     return out;
   }
 
-  return { fogCfg, fogOn, fakeLights, visionGrid, knownBy, seenBy, canTarget, fogExplore, explored, walkPath, attractors };
+  return { lanternNight, lampRadius, patrolContacts, alertPatrol, fogCfg, fogOn, fakeLights, visionGrid, knownBy, seenBy, canTarget, fogExplore, explored, walkPath, attractors };
 })());

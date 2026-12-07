@@ -28,7 +28,8 @@ function initUnitViews(S) {
 function syncUnitViews(S) { if (UNITS.views.length < S.units.length) for (const u of S.units) if (!UNITS.views.some(v => v.u === u)) addUnitView(u); }
 function addUnitView(u) {
   {
-    const look = (DATA.units.templates[u.tpl] || {}).look || {};
+    const base = (DATA.units.templates[u.tpl] || {}).look || {};
+    const look = Core.lanternNight(G.map) && !base.lantern ? { ...base, torch: true } : base;
     const v = { u, look, draw: lookDraw(look), group: lookGroup(look), seed: u.uid * 1.7, yaw: u.side === 'dich' ? 0 : PI, x: 0, y: 0, z: 0, flame: null, light: null };
     if (Core.traitOf(u, 'den_gia')) {   // Ma trơi (tuần 8 mục 4): chính nó là đốm lửa xanh lục lạnh — to hơn đốm quanh các ma khác
       v.flame = addFlame({ x: 0, y: 0, z: 0, size: .2, r: .35, g: 1.6, b: .95, embers: .45, glow: 1.1 });

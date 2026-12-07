@@ -16,6 +16,7 @@ const FOG_LOOK = {
   suong: { k: [.06, .5, .84], col: [.03, .036, .044] },
   nhe:   { k: [.04, .32, .62], col: [.045, .052, .06] },
   toi:   { k: [.1, .62, .94], col: [.004, .005, .009] },
+  dem_den: { k: [0, .24, .45], col: [.014, .020, .036] },
 };
 
 function initFogView(S) {
@@ -57,7 +58,7 @@ function fogTargets(out) {
   const S = FOGV.S, K = FOGV.lvl.k, v = FOGV.vis;
   for (let i = 0; i < S.w * S.h; i++) {
     const x = i % S.w, y = (i / S.w) | 0;
-    out[i] = Core.litAt(S, x, y) ? 0 : v && v[i] ? K[0] : Core.explored(S, x, y) ? K[1] : K[2];
+    out[i] = (!Core.lanternNight(S) && Core.litAt(S, x, y)) ? 0 : v && v[i] ? K[0] : Core.explored(S, x, y) ? K[1] : K[2];
   }
   return out;
 }
@@ -96,13 +97,14 @@ function fogDraw(dt, P, t) {
   const A = FX.add, SG = FX.segs; let k = 0;
   for (const l of S.lights || []) {
     if (l.kind !== 'duoc') continue;
+    const boat = Core.lanternNight(S);
     const p = tileWorld(S, l.x, l.y), y0 = standY(S, l.x, l.y), sd = l.x * 5.1 + l.y * 2.7;
-    const fl = FOGV.flames[k] || (FOGV.flames[k] = addFlame({ x: p.x, y: y0 + 1.25, z: p.z + .55, size: .26, embers: .6, glow: .9 }));
+    const fl = FOGV.flames[k] || (FOGV.flames[k] = addFlame({ x: p.x, y: y0 + 1.25, z: p.z + .55, size: boat ? .38 : .26, embers: .6, glow: boat ? 1.25 : .9 }));
     fl.x = p.x + .55; fl.y = y0 + 1.25; fl.z = p.z + .55; fl.on = 1;
     SG.push(p.x + .55, y0, p.z + .55, .05, p.x + .55, y0 + 1.15, p.z + .55, .04, .55, .2, .06, .9);
     A.push(p.x + .55, y0 + .05, p.z + .55, TS * 1.3, TS * 1.3, 0, 0, .9, .45, .15, .55, 2, 0, 0, 1);   // quầng lửa trên đất
     const L = FOGV.glow[k] || (FOGV.glow[k] = { lI: 7, lx: 0, ly: 0, lz: 0, lCol: 0xff9a50, lseed: 17 + k, alive: true, prio: 1.5 });
-    L.lx = p.x + .55; L.ly = y0 + 1.6; L.lz = p.z + .55; L.lI = 7 * (.9 + .1 * Math.sin(t * 7 + sd)); UNITS.torch.push(L); k++;
+    L.lx = p.x + .55; L.ly = y0 + 1.6; L.lz = p.z + .55; L.lI = (boat ? 13 : 7) * (.9 + .1 * Math.sin(t * 7 + sd)); UNITS.torch.push(L); k++;
   }
   for (let j = k; j < FOGV.flames.length; j++) FOGV.flames[j].on = 0;
 }

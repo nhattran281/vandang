@@ -24,7 +24,7 @@ const vis = (S, side) => { const g = Core.visionGrid(S, side, DATA); return [...
 // ---------- Dữ liệu ----------
 t('dữ liệu: mức sương ở terrain.json, Ma trơi (mẫu + class + vũ khí + den_gia + nhu_den), đèn lồng Đăng, map thu_suong; validate bắt lỗi', () => {
   const F = DATA.terrain.fog; eq([F.levels.suong.vision, F.levels.nhe.vision, F.levels.toi.vision, F.cover, F.coverRange], [3, 4, 1, 'cheTamNhin', 1]);
-  eq(Core.FOG_RULES, [false, true, 'nhe', 'toi']);
+  eq(Core.FOG_RULES, [false, true, 'nhe', 'toi', 'dem_den']);
   eq(Core.validateUnits(DATA), []); eq(Core.validateAi(DATA), []); eq(Save.validateCampaign ? Save.validateCampaign(DATA).filter(e => /fog/.test(e)) : [], []);
   const mt = DATA.units.templates.ma_troi; eq([mt.tags, mt.moveType, mt.ai.type, mt.traits[0].type], [['Ma', 'Bay'], 'bay', 'nhu_den', 'den_gia']);
   assert.ok(DATA.units.traitTypes.den_gia.live === true && DATA.ai.behaviors.nhu_den && DATA.units.templates.dang.light === 2);
@@ -39,12 +39,13 @@ t('dữ liệu: mức sương ở terrain.json, Ma trơi (mẫu + class + vũ kh
 });
 
 // ---------- Không sương: như cũ ----------
-t('không sương: visionGrid null, thấy hết; đèn lồng không phải nguồn sáng (Ch.2 Ma da cạnh Đăng vẫn ẩn); Ch.1–3 chương không bật fog', () => {
+t('không sương: visionGrid null, thấy hết; đèn lồng không phải nguồn sáng (Ch.2 Ma da cạnh Đăng vẫn ẩn); Ch.2–3 không bật fog, Ch.1 dùng đêm đèn', () => {
   const S = mk(['..~.', '..W.'], false); const d = put(S, 'dang', 'ta', 1, 1), md = put(S, 'ma_da', 'dich', 2, 1); Core.monsterInit(S, DATA);
   assert.strictEqual(Core.visionGrid(S, 'ta', DATA), null); assert.ok(Core.knownBy(S, 'ta', md, DATA));
   assert.ok(!Core.litAt(S, 2, 1) && Core.isHidden(S, md) && !Core.seenBy(S, 'ta', md, DATA));
   eq(Core.fakeLights(S), []); eq(Core.attractors(S, 'dich'), []);
-  for (const ch of DATA.chapters.chapters.slice(0, 3)) assert.strictEqual(ch.rules.fog, false, ch.id);
+  assert.strictEqual(DATA.chapters.chapters[0].rules.fog, 'dem_den');
+  for (const ch of DATA.chapters.chapters.slice(1, 3)) assert.strictEqual(ch.rules.fog, false, ch.id);
   const w = Core.walkPath(S, d, [[1, 1], [1, 0]]); eq(w.ambush, null);
 });
 

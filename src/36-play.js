@@ -141,9 +141,11 @@ const Play = (() => {
     if (!fogOn(P.S)) { walk(P, u, P.path); P.mode = 'di'; P.R = null; P.target = null; P.path = null; P.ver++; return; }
     // Sương: bị chặn giữa đường / lộ thêm địch → không Hoàn tác được.
     const before = seenFoes(P, u.side), w = Core.walkPath(P.S, u, P.path);
+    const spotted = u.side === 'ta' && Core.alertPatrol(P.S, w.path, P.data);
+    if (spotted) pushSfx(P, [{ uid: u.uid, id: 'lamp_spotted', kind: 'lamp_spotted' }]);
     walk(P, u, w.path); P.mode = 'di'; P.R = null; P.target = null; P.path = null; P.ver++;
     const fresh = seenFoes(P, u.side).filter(id => !before.includes(id));
-    if (w.ambush != null || fresh.length) P.undo = null;
+    if (w.ambush != null || fresh.length || spotted) P.undo = null;
     pushSfx(P, (w.ambush != null ? [{ uid: u.uid, id: 'ambush', kind: 'ambush' }] : []).concat(fresh.map(id => ({ uid: id, id: 'spot', kind: 'spot' }))));
     P.lastWalk = w; fogTick(P);
   }

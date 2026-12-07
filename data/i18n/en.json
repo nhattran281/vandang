@@ -345,8 +345,8 @@
  "goal.custom.ch1_thuyen": "get Ember onto the boat and choose Wait",
  "goal.custom.ch2_bobac": "get the whole party to the north bank",
  "ch.ch1.title": "Ch.1 — The Burning Village",
- "ch.ch1.intro.0": "Smoke swallows the fishing village at noon. Lucian snuffs the wick. The lamp lights again in Ember’s hands.",
- "ch.ch1.intro.1": "The Order saw it. The boat is still tied up at the dock.",
+ "ch.ch1.intro.0": "Smoke swallows the fishing village at night. Lucian snuffs the wick. The lamp lights again in Ember’s hands.",
+ "ch.ch1.intro.1": "The Order’s lights are turning this way. See the lamp at the dock? The boat is still there.",
  "ch.ch1.intro.2": "Father… I didn’t light it.",
  "ch.ch1.intro.3": "Hide your hands. Stay close.",
  "ch.ch1.intro.4": "Get the girl to the dock. I’ll hold the lane.",
@@ -355,7 +355,7 @@
  "ch.ch1.outro.2": "Garrick cuts the mooring rope. Both men leap aboard. Three clacks ring across the river. The far bank answers.",
  "ch.ch1.outro.3": "Oars in. Let the current take us into the mist.",
  "ch.ch1.hint.cho": "Tap Ember to select her. Take her to the boat in the north.",
- "ch.ch1.hint.chon": "Tap a blue tile to see the path.",
+ "ch.ch1.hint.chon": "Tap a blue tile to preview the route. Red stretches cross a guard’s light.",
  "ch.ch1.hint.dich": "Tap that tile again to move there.",
  "ch.ch1.hint.menuDanh": "An enemy is in range. Choose Attack to see targets, or Wait to move again next turn.",
  "ch.ch1.hint.muctieu": "Tap an enemy in the red tiles to see the forecast.",
@@ -1041,5 +1041,9 @@
  "help.attack": "Choose Attack and tap an enemy on a red tile. Check damage, hit chance, and the counterattack before confirming.",
  "help.wait": "Wait finishes one unit’s action. Choose End Turn once you’ve moved your troops to let the enemy act.",
  "help.goal": "Read the objective at the top. In Chapter 1, get Ember onto the boat and choose Wait.",
- "ch.ch1.hint.end": "Your units have acted. Tap End Turn to continue."
+ "ch.ch1.hint.end": "Your units have acted. Tap End Turn to continue.",
+ "rule.lanternNight": "Enemy lanterns reveal anyone entering their glow. Red paths show the danger.",
+ "hint.lampDanger": "The red path crosses a guard’s light. Pick another route or tap again to move.",
+ "status.lampSpotted": "Spotted!",
+ "hint.lampPursuit": "A clack behind us. Order soldiers will enter on the purple tiles after the enemy turn."
 }

@@ -77,7 +77,7 @@ const Core = (() => {
     return errs;
   }
   // Giá trị hợp lệ của luật chương fog (GDD 9.2): false = không sương · true = sương (Ch.4) · 'nhe' = sương nhẹ (Ch.5) · 'toi' = tối hoàn toàn (Ch.7).
-  const FOG_RULES = [false, true, 'nhe', 'toi'];
+  const FOG_RULES = [false, true, 'nhe', 'toi', 'dem_den'];
   // Mục roster: chuỗi id mẫu, hoặc { tpl, ai, lv } để gắn hành vi AI riêng (GDD 4; ghi đè ai của mẫu) / đổi cấp (địch tự sinh chỉ số theo cấp, GDD 5.2).
   const rosterTpl = e => typeof e === 'string' ? e : e && e.tpl;
 

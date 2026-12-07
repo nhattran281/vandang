@@ -6,6 +6,8 @@
     {
       "id": "ch1",
       "map": "lang_chai",
+      "biome": "trung_thu",
+      "lights": [{ "x": 5, "y": 1, "r": 2, "kind": "duoc" }],
       "join": [
         "dang",
         "linh",
@@ -52,7 +54,7 @@
         "E": [
           { "tpl": "vien_giao", "lv": 1, "ai": { "type": "giu_vi_tri", "radius": 1 } },
           { "tpl": "vien_cung", "lv": 1, "ai": { "type": "cho_tam" } },
-          { "tpl": "vien_kiem", "ai": { "type": "giu_vi_tri", "radius": 1 } },
+          { "tpl": "vien_kiem", "ai": { "type": "cho_tam" } },
           { "tpl": "vien_kiem", "ai": { "type": "giu_vi_tri", "radius": 1 } },
           { "tpl": "vien_kiem", "lv": 1, "ai": { "type": "cho_tam" } }
         ]
@@ -65,7 +67,7 @@
       "rules": {
         "noSkills": true,
         "noStatus": true,
-        "fog": false,
+        "fog": "dem_den",
         "deadZone": false
       },
       "intro": [

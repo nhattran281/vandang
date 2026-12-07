@@ -289,7 +289,7 @@ const HUD = {
     if (c.font !== font) c.font = font;
   },
   RULE_TEXT: { noSkills: [true, 'rule.noSkills'], noStatus: [true, 'rule.noStatus'], fog: [null, 'rule.fog', 'rule.noFog'], deadZone: [true, 'rule.deadZone'] },
-  FOG_TEXT: { nhe: 'rule.fogLight', toi: 'rule.fogDark' },   // rules.fog = 'nhe' / 'toi' (tuần 8 mục 4)
+  FOG_TEXT: { nhe: 'rule.fogLight', toi: 'rule.fogDark', dem_den: 'rule.lanternNight' },   // rules.fog = 'nhe' / 'toi' (tuần 8 mục 4)
   rulesText(rules) {
     const out = [];
     for (const k in this.RULE_TEXT) { const r = this.RULE_TEXT[k], v = (rules || {})[k]; if (v === true) out.push(T(r[1])); else if (v === false && r[2]) out.push(T(r[2])); else if (k === 'fog' && this.FOG_TEXT[v]) out.push(T(this.FOG_TEXT[v])); }
@@ -423,9 +423,11 @@ const HUD = {
     if (P.S.phase !== 'ta' || P.S.turn > TU.turns) return null;
     if (G.chapter.id === 'ch1' && P.mode === 'cho') {
       const ready = P.S.units.filter(u => u.side === 'ta' && u.hp > 0 && !u.done);
+      if (Core.lanternNight(P.S) && Core.reinforceDue(P.S).length) return T('hint.lampPursuit');
       if (!ready.length) return T('ch.ch1.hint.end');
       if (!ready.some(u => u.tpl === 'linh')) return null;
     }
+    if (P.path && Core.lanternNight(P.S) && Core.patrolContacts(P.S, P.path, P.data).length) return T('hint.lampDanger');
     const k = P.mode === 'cho' ? 'cho' : P.mode === 'chon' ? (P.target ? 'dich' : 'chon') : P.mode === 'menu' ? (Play.targets(P).length ? 'menuDanh' : 'menu') : P.mode === 'muctieu' ? (P.fc ? 'dubao' : 'muctieu') : null;
     return (k && (TU.hints || []).includes(k)) ? Txt.hint(G.chapter.id, k) : null;
   },
@@ -750,7 +752,7 @@ const HUD = {
     for (const e of P.sfx || []) {
       const u = P.S.units.find(o => o.uid === e.uid); if (!u || !Core.inside(P.S, u.x, u.y) || !this.shown(u)) continue;
       const QK = { pull: 'status.pull', dive: 'status.dive', surface: 'status.surface', ambush: 'status.ambush', spot: 'status.spot',   // cơ chế quái (tuần 8 mục 3): bị kéo, lặn, nổi lên; sương (mục 4): bị chặn, lộ địch
-        open: 'status.open', escape: 'status.escape', loot: 'status.loot', reinforce: 'status.reinforce', rblock: 'status.rblock', recruit: 'status.recruit', rescue: 'status.rescue',
+        open: 'status.open', escape: 'status.escape', loot: 'status.loot', lamp_spotted: 'status.lampSpotted', reinforce: 'status.reinforce', rblock: 'status.rblock', recruit: 'status.recruit', rescue: 'status.rescue',
         thap: 'status.thap', thapBreak: 'status.thapBreak', thapLit: 'status.thapLit', promote: 'status.promoteStory',
         tidePush: 'status.tidePush', bridgeDown: 'status.bridgeDown', surge: 'status.surge', cut: 'status.cut', rise: 'status.rise', item: 'status.item', heal: 'status.heal', torch: 'status.torch', drop: 'status.drop', chain: 'status.chain', chainMiss: 'status.chainMiss' };   // Sét Ướt lan (tuần 9 mục 4)   // vật phẩm (tuần 9 mục 3)   // Thắp tháp + thăng theo cốt truyện (tuần 9 mục 2)   // + chiêu mộ (tuần 9)   // đạo tặc, viện binh (mục 5)
       const QC = { tidePush: '#7fc8ff', bridgeDown: '#7fc8ff', surge: '#7fc8ff', cut: '#b8e08a', rise: '#c8b0ff', chain: '#9fd8ff', chainMiss: 'rgba(220,210,190,.9)', drop: '#9fe08a', item: '#ffd27a', heal: '#9fe08a', torch: '#ffb070', ambush: '#ffcf6a', spot: '#ffcf6a', open: '#ffd86a', escape: '#ff8f74', loot: '#9fe08a', reinforce: '#d79bff', rblock: '#9fe08a', recruit: '#8fc4ff', thap: '#ffd27a', thapBreak: '#ff8f74', thapLit: '#ffe08a', promote: '#ffe08a' };
@@ -1046,6 +1048,7 @@ const HUD = {
     if (P.mode === 'may') return T('hint.aiMoving', { side: Txt.side(P.S.phase === 'npc' ? 'npc' : 'dich') }) + (P.ff !== 1 ? (P.ff ? T('hint.ffX', { n: P.ff }) : T('hint.ffSkip')) : '');
     if (P.mode === 'di') return T('hint.walking');
     if (P.mode === 'menu') return Play.towerOf && Play.towerOf(P) ? T('hint.light') : T(Play.targets(P).length || Play.canSkill(P) || (Play.canItem && Play.canItem(P)) ? 'hint.menuAct' : 'hint.menuWait');
+    if (P.path && Core.lanternNight(P.S) && Core.patrolContacts(P.S, P.path, P.data).length) return T('hint.lampDanger');
     if (P.mode === 'chon') return T(P.target ? 'hint.goTap' : G.last === 'quaduoc' ? 'hint.passOnly' : 'hint.pickTile');
     const rw = Core.reinforceDue ? Core.reinforceDue(P.S).filter(w => !w.blocked.length).length : 0;   // viện binh cuối lượt địch này (tuần 8 mục 5)
     const rt = P.S.roots && P.S.turn <= 2 && Core.rootOwners && Core.rootOwners(P.S).length ? ' ' + T('hint.roots') : '';   // rễ Mộc tinh (tuần 10 mục 1): nhắc 2 lượt đầu

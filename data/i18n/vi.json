@@ -345,8 +345,8 @@
  "goal.custom.ch1_thuyen": "đưa Linh lên thuyền và chọn Chờ",
  "goal.custom.ch2_bobac": "đưa cả đội sang bờ bắc",
  "ch.ch1.title": "Ch.1 — Làng Chài Cháy",
- "ch.ch1.intro.0": "Giữa trưa, làng chài chìm trong khói. Đăng vừa dập bấc, ngọn đèn đã tự cháy lại trong tay Linh.",
- "ch.ch1.intro.1": "Lính Viện thấy rồi. Thuyền còn buộc dây ở bến.",
+ "ch.ch1.intro.0": "Đêm xuống, làng chài chìm trong khói. Đăng vừa dập bấc, ngọn đèn đã tự cháy lại trong tay Linh.",
+ "ch.ch1.intro.1": "Lính Viện quay đèn về phía này rồi. Nhìn đèn ở bến. Thuyền còn đó.",
  "ch.ch1.intro.2": "Cha… con đâu có châm.",
  "ch.ch1.intro.3": "Giấu tay đi. Theo cha.",
  "ch.ch1.intro.4": "Đưa con bé xuống bến. Lão giữ ngõ.",
@@ -355,7 +355,7 @@
  "ch.ch1.outro.2": "Trấn chém đứt dây neo. Hai người nhảy lên thuyền. Ba tiếng mõ dội qua sông. Bờ bên kia có tiếng đáp.",
  "ch.ch1.outro.3": "Cất mái chèo. Để nước đưa mình vào sương.",
  "ch.ch1.hint.cho": "Chạm Linh để chọn. Đưa em tới thuyền phía Bắc.",
- "ch.ch1.hint.chon": "Chạm một ô xanh để xem đường đi.",
+ "ch.ch1.hint.chon": "Chạm ô xanh để xem đường đi. Đoạn đỏ nằm trong quầng đèn lính.",
  "ch.ch1.hint.dich": "Chạm lại ô đó để đi tới.",
  "ch.ch1.hint.menuDanh": "Có địch trong tầm. Chọn Đánh để xem mục tiêu, hoặc Chờ để đi tiếp lượt sau.",
  "ch.ch1.hint.muctieu": "Chạm quân địch trong ô đỏ để xem dự báo.",
@@ -1041,5 +1041,9 @@
  "help.attack": "Chọn Đánh và chạm địch trong ô đỏ. Xem sát thương, tỷ lệ trúng và phản đòn trước khi xác nhận.",
  "help.wait": "Chờ kết thúc lượt của một quân. Khi đã điều quân xong, chọn Hết lượt để đến lượt địch.",
  "help.goal": "Đọc mục tiêu ở đầu màn. Chương 1: đưa Linh tới thuyền rồi chọn Chờ.",
- "ch.ch1.hint.end": "Cả đội đã hành động. Chạm Hết lượt để tiếp tục."
+ "ch.ch1.hint.end": "Cả đội đã hành động. Chạm Hết lượt để tiếp tục.",
+ "rule.lanternNight": "Đèn lính làm lộ người bước vào quầng sáng. Đường đi đỏ báo trước nguy hiểm.",
+ "hint.lampDanger": "Đường đỏ đi qua quầng đèn lính. Đổi đường hoặc chạm lại để đi.",
+ "status.lampSpotted": "Bị phát hiện!",
+ "hint.lampPursuit": "Tiếng mõ phía sau. Khi hết lượt địch, lính Viện sẽ vào từ các ô tím."
 }

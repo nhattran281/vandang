@@ -87,7 +87,8 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
     const clear = (sx, sy) => { let m = ts * .5; for (let a = 0; a < 16; a++) for (let r = 1; r <= 25; r++) { const d = r * ts * .02; if (!hit(sx + Math.cos(a * Math.PI / 8) * d, sy + Math.sin(a * Math.PI / 8) * d)) { m = Math.min(m, d); break; } } return m; };
     let best = null;
     if (free(cx, cy) && hit(cx, cy)) { const c0 = clear(cx, cy); if (c0 >= ts * .1) best = { sx: cx, sy: cy, c: c0 }; }   // tâm ô đủ rộng thì chạm tâm (nhanh); chỉ ô bị che sát mới quét lưới
-    if (!best) for (let i = -8; i <= 8; i++) for (let j = -14; j <= 8; j++) {   // lưới lệch lên trên: thân quân nằm phía trên tâm ô const sx = Math.round(cx + i * ts * .04), sy = Math.round(cy + j * ts * .04);
+    if (!best) for (let i = -8; i <= 8; i++) for (let j = -14; j <= 8; j++) {   // lưới lệch lên trên: thân quân nằm phía trên tâm ô
+      const sx = Math.round(cx + i * ts * .04), sy = Math.round(cy + j * ts * .04);
       if (!free(sx, sy) || !hit(sx, sy)) continue; const c = clear(sx, sy) - Math.hypot(i, j) * .01; if (!best || c > best.c) best = { sx, sy, c }; }
     return { sx: cx, sy: cy, ok: !!best && best.c >= 1, easy: !!best && best.c >= ts * .1, aim: best, W, H, cx, cy }; }, [x, y]);
   async function tapTile(x, y) {

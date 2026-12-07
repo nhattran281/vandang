@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const ROOT = path.dirname(__dirname);
 const src = f => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8');
-const { Core, Play, Save } = vm.runInNewContext(['34-core.js', '35-status.js', '35-suong.js', '35-thap.js', '35-thap.js', '36-combat.js', '36-play.js', '37-skills.js', '37-items.js', '38-ai.js', '39-level.js', '39-save.js'].map(src).join('\n') + '\n({ Core, Play, Save })', {});
+const { Core, Play, Save, TuLuu } = vm.runInNewContext(['34-core.js', '35-status.js', '35-suong.js', '35-thap.js', '35-thap.js', '36-combat.js', '36-play.js', '37-skills.js', '37-items.js', '38-ai.js', '39-level.js', '39-save.js', '89-tuluu.js'].map(src).join('\n') + '\n({ Core, Play, Save, TuLuu })', {});
 const eq = (a, b, m) => assert.strictEqual(JSON.stringify(a), JSON.stringify(b), m);
 const rd = p => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
 const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), status: rd('data/status.json'), ai: rd('data/ai.json'), items: rd('data/items.json'), maps: {} };
@@ -178,4 +178,27 @@ t('nơi lưu lỗi (đầy bộ nhớ, bị chặn) không làm vỡ game; khôn
   const L = Save.local(); L.setItem('a', 1); assert.strictEqual(L.getItem('a'), '1');   // Node: không có localStorage → bộ nhớ tạm
 });
 
+// ---------- Tự động lưu (B1b) ----------
+t('tự lưu đầu lượt ta: một lần mỗi lượt; nạp lại đúng trạng thái + RNG, chơi tiếp ra cùng diễn biến', () => {
+  const { C, P } = fresh('casual', 11); const store = Save.store(Save.memory(), DATA); store.saveChapter(C);
+  const G = { campaign: C, store, play: P };
+  assert.strictEqual(TuLuu.turnStart(G, Play), null, 'đang hiện băng chữ thì chưa lưu'); pump(P, []);
+  assert.ok(TuLuu.turnStart(G, Play).ok, 'lượt 1'); assert.strictEqual(TuLuu.turnStart(G, Play), null, 'không lưu lặp trong lượt');
+  playerTurn(P, []); assert.strictEqual(TuLuu.turnStart(G, Play), null, 'lượt địch không lưu'); pump(P, []);
+  assert.ok(TuLuu.turnStart(G, Play).ok, 'lượt 2');
+  assert.ok(P.S.units.every(u => u.side !== 'ta' || !u.done), 'chưa quân nào đi');
+  const r = store.resume(); assert.ok(r.ok && r.resumed);
+  eq([r.S.turn, r.rng], [P.S.turn, P.rng.state()]);
+  eq(r.S.units.map(u => [u.uid, u.x, u.y, u.hp, u.exp]), P.S.units.map(u => [u.uid, u.x, u.y, u.hp, u.exp]));
+  const Q = Play.create(r.S, DATA, r.rng);
+  eq(runTurns(Q, 2), runTurns(P, 2), 'cùng diễn biến sau khi nạp lại');
+});
+t('trang bị ẩn: chỉ lưu khi đang trong trận và lưu tạm được', () => {
+  const { C, P } = fresh('casual', 12); const store = Save.store(Save.memory(), DATA); store.saveChapter(C); pump(P, []);
+  const G = { campaign: C, store, play: P };
+  for (const k of ['title', 'intro', 'rest', 'cs', 'ending', 'leaving']) assert.strictEqual(TuLuu.hidden(Object.assign({}, G, { [k]: true }), Play), null, k);
+  assert.ok(!store.resume().resumed, 'chưa có lưu tạm');
+  assert.ok(TuLuu.hidden(G, Play).ok); assert.ok(store.resume().resumed);
+  P.mode = 'menu'; assert.strictEqual(TuLuu.hidden(G, Play), null, 'đã đi chưa chọn hành động');
+});
 console.log(`\n${n} test qua`);

@@ -207,7 +207,7 @@ const Play = (() => {
   function wait(P) {
     if (P.mode !== 'menu') return false;
     P.unit.done = true; clearSel(P);
-    if (!left(P)) endTurn(P);
+    autoEnd(P);
     return true;
   }
   // Mở rương (móc nối cho Mèo, Ch.4; tuần 8 mục 5): quân ta có moRuong đứng kề rương chưa mở → hành động thay Đánh. Đồ vào u.loot
@@ -221,7 +221,7 @@ const Play = (() => {
     const u = P.unit, r = Core.openChest(P.S, u, c.x, c.y, P.data); if (!r.ok) return false;   // vật phẩm dùng trong trận vào túi nếu còn chỗ (tuần 9 mục 3)
     pushSfx(P, [{ uid: u.uid, id: 'open', kind: 'open', item: r.item }]);
     u.done = true; clearSel(P); if (checkWin(P)) return true;
-    if (!left(P)) endTurn(P);
+    autoEnd(P);
     return true;
   }
   // Chặt rễ (tuần 10 mục 1, Ch.6, 35-moc): quân ta có ô rễ ở ô đứng / 4 ô kề → hành động thay Đánh, xoá các ô rễ đó. Không Hoàn tác.
@@ -231,7 +231,7 @@ const Play = (() => {
     const u = P.unit, r = Core.cutRoots(P.S, u); if (!r.ok) return false;
     pushSfx(P, [{ uid: u.uid, id: 'cut', kind: 'cut', amount: r.n }]);
     u.done = true; clearSel(P); if (checkWin(P)) return true;
-    if (!left(P)) endTurn(P);
+    autoEnd(P);
     return true;
   }
   // Nói chuyện (tuần 9, Ch.4 — chiêu mộ Sư Không): quân ta đứng kề quân NPC chiêu mộ được (Core.talkTargets) → hành động thay Đánh.
@@ -262,7 +262,7 @@ const Play = (() => {
     const u = P.unit, r = Core.lightTower(P.S, u); if (!r.ok) return false;
     pushSfx(P, [{ uid: u.uid, id: 'thap', kind: 'thap', amount: r.prog, need: r.need }]);
     u.done = true; clearSel(P); fogTick(P); if (checkWin(P)) return true;
-    if (!left(P)) endTurn(P);
+    autoEnd(P);
     return true;
   }
   // Khoảnh khắc tháp sáng: P.cut = { id, uid, x, y, promote?, t, dur } — phần vẽ (57-thap) đọc; không có logic trận trong lúc này.
@@ -370,7 +370,7 @@ const Play = (() => {
     if (o && o.gameOver) { P.over = { win: false, type: 'lord', uid: o.uid, side: 'dich', turns: P.S.turn }; P.ver++; return; }
     if (checkWin(P)) return;
     if (machine(P)) { P.mode = 'may'; P.gap = GAP_TIME; return; }   // trận của quân máy: đi tiếp quân sau
-    if (!left(P)) endTurn(P);
+    autoEnd(P);
   }
   // Ảnh chụp phát lại tại thời điểm hiện tại, cho phần vẽ: HP đang hiện, đòn đang chạy, số bay lên, quân đang rút lui.
   function battleView(P) {
@@ -498,10 +498,12 @@ const Play = (() => {
     const again = (c.effects || []).find(e => e.type === 'refresh' && e.applied);
     if (again && machine(P) && !P.queue.includes(again.target)) P.queue.unshift(again.target);
     if (machine(P)) { P.mode = 'may'; P.gap = GAP_TIME; return; }   // kỹ năng của quân máy: đi tiếp quân sau
-    if (!left(P)) endTurn(P);
+    autoEnd(P);
   }
 
   // ----- Vòng lượt -----
+  // Tự hết lượt khi mọi quân ta đã đi. P.holdTurn (Cài đặt "Tự hết lượt: Tắt", B1b) → chờ người chơi bấm Hết lượt.
+  function autoEnd(P) { if (!P.holdTurn && !left(P)) endTurn(P); }
   function endTurn(P) {
     if (P.S.phase !== 'ta' || busy(P) || P.mode === 'menu') return false;
     clearSel(P); startPhase(P, 'dich'); return true;
@@ -601,7 +603,7 @@ const Play = (() => {
     if (!P.anim && checkWin(P)) return;
     if (P.banner) { P.banner.t += dt; if (P.banner.t >= P.banner.dur) { P.banner = null; P.ver++; } return; }
     // Lượt ta mà mọi quân ta còn sống đều mất lượt (Ngủ): tự hết lượt.
-    if (P.S.phase === 'ta' && P.mode === 'cho' && !P.auto && !left(P) && P.S.units.some(u => u.side === 'ta' && u.hp > 0)) { endTurn(P); return; }
+    if (P.S.phase === 'ta' && P.mode === 'cho' && !P.auto && !P.holdTurn && !left(P) && P.S.units.some(u => u.side === 'ta' && u.hp > 0)) { endTurn(P); return; }
     const a = P.anim;
     if (a) {
       a.t += dt; if (a.t < a.dur) return;
@@ -631,7 +633,7 @@ const Play = (() => {
       }
       if (plan.action && act(P, u, plan.action)) return;
     }
-    if (P.auto) { P.auto = false; P.mode = 'cho'; P.ver++; if (!left(P)) endTurn(P); return; }   // xong quân ta bị Mê hoặc → người chơi điều khiển
+    if (P.auto) { P.auto = false; P.mode = 'cho'; P.ver++; autoEnd(P); return; }   // xong quân ta bị Mê hoặc → người chơi điều khiển
     startPhase(P, ORDER[(ORDER.indexOf(S.phase) + 1) % 3]);
   }
 

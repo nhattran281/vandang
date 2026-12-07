@@ -189,7 +189,10 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
     if (s.intro) { await tapBtn('tiep'); if ((await state()).intro) await tapBtn('vaotran'); }   // một câu hội thoại rồi Vào trận (thử cả hai nút)
     await perfSample(ch + ' bắt đầu');
     // Tua lượt địch tới Bỏ qua bằng nút (nhớ qua các lần chơi).
-    for (let i = 0; i < 4 && (await state()).ff !== 0; i++) { await until(s => !s.busy && s.phase === 'ta', 'chờ lượt ta để chỉnh tua', 30); await tapBtn('tua'); }
+    if ((await state()).ff !== 0) {   // Giao diện gọn (B1b): Tốc độ địch nằm trong Menu ☰
+      await until(s => !s.busy && s.phase === 'ta', 'chờ lượt ta để chỉnh tua', 30); await tapBtn('menu');
+      for (let i = 0; i < 4 && (await state()).ff !== 0; i++) await tapBtn('tua');
+      await tapBtn('dong_menu'); }
     while (true) {
       s = await until(s => s.over || (s.phase === 'ta' && !s.busy && s.mode === 'cho'), 'chờ lượt ta', 120); if (!s) { M.chapters.push({ ch, win: false, reason: 'treo' }); return finish('treo', ch + ': kẹt chờ lượt ta'); } if (s.over) break;
       if (s.turn > MAX_TURNS) {   // quá 30 lượt: hòa, ghi vị trí quân còn sống rồi dừng hẳn

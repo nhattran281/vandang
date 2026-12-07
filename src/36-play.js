@@ -187,6 +187,10 @@ const Play = (() => {
     if (P.mode === 'chon') {
       if (!onMap) { cancel(P); return 'huy'; }
       if (u && u !== P.unit && ready(P, u)) { select(P, u); return 'chon'; }
+      // Chạm địch khi đang chọn quân: tự đi tới ô đánh được gần nhất (ưu tiên đứng yên) rồi mở dự báo; chạm lại địch / Đánh để xác nhận.
+      if (u && hostile(P.unit, u)) { const at = hitTile(P, u); if (at) { P.target = at; P.path = Core.pathTo(P.R, at.x, at.y); P.autoFoe = u; commit(P); return 'didanh'; } }
+      // Chạm lại chính quân đang chọn = đứng tại chỗ → vào menu ngay (đánh / kỹ năng không cần đi; trước phải chạm 3 lần)
+      if (x === P.unit.x && y === P.unit.y && Core.canStopAt(P.R, x, y)) { P.target = { x, y }; P.path = Core.pathTo(P.R, x, y); commit(P); return 'di'; }
       if (Core.canStopAt(P.R, x, y)) {
         if (P.target && P.target.x === x && P.target.y === y) { commit(P); return 'di'; }
         P.target = { x, y }; P.path = Core.pathTo(P.R, x, y); P.ver++; return 'dich';
@@ -298,6 +302,20 @@ const Play = (() => {
       phase: S.phase, noStatus: !!(S.rules && S.rules.noStatus), data, S };   // trạng thái (tuần 8): đếm lượt + luật chương; S: cơ chế quái sau trận (tuần 8 mục 3)
   }
   // Menu → Đánh: sang chọn mục tiêu (nếu có ai trong tầm).
+  // Ô dừng (trong vùng đi P.R) mà từ đó đánh được d. Ưu tiên ô đang đứng, rồi ô tốn ít bước, rồi ô xa địch hơn (cung / phép giữ khoảng cách).
+  function hitTile(P, d) {
+    const u = P.unit, S = P.S, ox = u.x, oy = u.y; let best = null;
+    for (const k of P.R.stops) {
+      const x = k % P.R.w, y = (k / P.R.w) | 0;
+      if (Core.unitAt(S, x, y) && !(x === ox && y === oy)) continue;
+      u.x = x; u.y = y; const ok = targetsOf(S, u, P.data).includes(d); u.x = ox; u.y = oy;
+      if (!ok) continue;
+      const c = [x === ox && y === oy ? 0 : 1, P.R.cost.get(k) || 0, -dist({ x, y }, d), k];
+      const less = () => { for (let i = 0; i < c.length; i++) if (c[i] !== best.c[i]) return c[i] < best.c[i]; return false; };
+      if (!best || less()) best = { x, y, c };
+    }
+    return best && { x: best.x, y: best.y };
+  }
   function attack(P) {
     if (P.mode !== 'menu') return false;
     const list = targets(P); if (!list.length) return false;
@@ -588,7 +606,7 @@ const Play = (() => {
     if (a) {
       a.t += dt; if (a.t < a.dur) return;
       P.anim = null; P.ver++; if (machine(P)) fogTick(P);
-      if (!machine(P)) P.mode = 'menu'; else P.gap = GAP_TIME;
+      if (!machine(P)) { P.mode = 'menu'; const f = P.autoFoe; P.autoFoe = null; if (f && attack(P)) { if (P.targets.includes(f)) aim(P, f); } } else P.gap = GAP_TIME;
       return;
     }
     if (P.mode !== 'may') return;

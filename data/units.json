@@ -172,7 +172,7 @@
       "weapons": ["nanh_hum"],
       "ranks": { "vuot": "E" },
       "class": "yeu_thu",
-      "base": { "hp": 3, "str": 2, "skl": 1, "spd": 0, "lck": 2, "def": 2, "res": 1 },
+      "base": { "hp": 1, "str": 2, "skl": 1, "spd": 0, "lck": 2, "def": 2, "res": 1 },
       "look": { "rig": "wolf", "form": "hum", "scale": 1.55 }
     },
     "ma_de": {

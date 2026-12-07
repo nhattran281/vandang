@@ -84,4 +84,58 @@ t('bảng Cài đặt: nút Nhạc, ≥ 44 px, không chồng nhau, trong màn (
     for (let i = 0; i < b.length; i++) for (let j = i + 1; j < b.length; j++) { const p = b[i], q = b[j]; assert.ok(p.x + p.w + 6 <= q.x || q.x + q.w + 6 <= p.x || p.y + p.h + 6 <= q.y || q.y + q.h + 6 <= p.y, `${W}x${H} ${p.act}/${q.act} chồng`); }
   }
 });
+// Câu sáo (GDD 2.5). AudioContext giả: chỉ ghi lại giờ bắt đầu của từng bộ dao động, đồng hồ chỉnh tay.
+function fakeAU() {
+  const starts = [], clock = { t: 0 };
+  const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime() {} });
+  const node = (extra) => Object.assign({ connect() {}, disconnect() {}, start() {}, stop() {}, gain: param(), frequency: param(), detune: param(), Q: param(), pan: param(), playbackRate: param(), threshold: param(), knee: param(), ratio: param(), attack: param(), release: param() }, extra);
+  function AC() { return new Proxy({ sampleRate: 8000, state: 'running', destination: {}, get currentTime() { return clock.t; } }, { get(o, k) {
+    if (k in o) return o[k];
+    if (k === 'createBuffer') return (ch, len) => { const d = new Float32Array(len); return { duration: len / 8000, getChannelData: () => d }; };
+    if (k === 'createOscillator') return () => node({ start(at) { starts.push(at); } });
+    if (typeof k === 'string' && k.startsWith('create')) return () => node();
+    return undefined;
+  } }); }
+  const A = vm.runInNewContext(src('src/80-audio.js') + '\nAU', { Math, setTimeout, Float32Array, window: { AudioContext: AC } });
+  return { A, starts, clock };
+}
+t('câu sáo: vài biến thể, dài 1–1,5 s, ngũ cung, có luyến + rung, khác nhau', () => {
+  assert.ok(AU.SAO.length >= 3);
+  for (const s of AU.SAO) {
+    const tks = s.parts[0].notes.split(' ');
+    assert.strictEqual(tks.reduce((a, k) => { const m = /^[\^_~]*(?:[A-G]\d|-)(?::(\d+))?$/.exec(k); assert.ok(m, k); return a + +(m[1] || 1); }, 0), 8);
+    AU.songEvents(s);
+    const all = s.ev.flat(), dur = s.len * s.sd + 0.2;
+    assert.ok(dur >= 1 && dur <= 1.5, 'dài ' + dur);
+    assert.ok(all.every(e => e.ins === 'sao' && SCALE.ngay.includes(e.m % 12)));
+    assert.ok(all.some(e => e.gl) && all.some(e => e.vib));
+  }
+  assert.strictEqual(new Set(AU.SAO.map(s => s.parts[0].notes)).size, AU.SAO.length);
+});
+t('câu sáo: xoay vòng theo số đòn, không dồn, lịch nốt tất định', () => {
+  const run = () => { const f = fakeAU(); assert.strictEqual(f.A.flute(0), -1, 'chưa mở âm thanh'); f.A.unlock(); f.starts.length = 0;
+    const got = []; for (let k = 0; k < 4; k++) { f.clock.t = k * 2; got.push(f.A.flute(0)); } return { got, starts: f.starts.join() }; };
+  const a = run(); assert.strictEqual(a.got.join(), '0,1,2,0'); assert.strictEqual(run().starts, a.starts);
+  const f = fakeAU(); f.A.unlock(); f.starts.length = 0;
+  assert.strictEqual(f.A.flute(0), 0); const one = f.starts.length; assert.ok(one > 0);
+  for (const at of [0.1, 0.6, 1.2]) { f.clock.t = at; assert.strictEqual(f.A.flute(0), -1, 'dồn lúc ' + at); }
+  assert.strictEqual(f.starts.length, one);
+  f.clock.t = 1.5; assert.strictEqual(f.A.flute(0), 1, 'câu bị bỏ không tính vào vòng');
+});
+t('câu sáo: Âm thanh Tắt thì không đặt nốt; Nhạc Tắt vẫn phát', () => {
+  const f = fakeAU(); f.A.unlock(); f.starts.length = 0;
+  f.A.setMuted(true); assert.strictEqual(f.A.flute(0), -1); assert.strictEqual(f.starts.length, 0);
+  f.A.setMuted(false); f.A.setMusic(false); assert.strictEqual(f.A.flute(0), 0); assert.ok(f.starts.length > 0);
+});
+t('battleFX: chỉ đòn Sáo trúc gọi câu sáo (cả khi trượt); không có mốc trúng (Bỏ qua) thì im', () => {
+  const code = src('src/55-units.js'), fn = code.slice(code.indexOf('function battleFX'), code.indexOf('\n}', code.indexOf('function battleFX')) + 2);
+  let hits = [], calls = 0;
+  const view = uid => ({ u: { uid, x: uid, y: 0 }, x: 0, y: 0, z: 0, look: {} });
+  const fx = vm.runInNewContext(fn + '\nbattleFX', { Anim: { impacts: () => hits }, UNITS: { views: [view(1), view(3)] }, CAM: { x: 0 }, clamp: x => x, Math, fxSparks() {}, AU: { flute() { calls++; }, play() {} } });
+  const strike = (wid, hit) => ({ s: { from: 1, to: 3, wid, hit }, heavy: false });
+  hits = [strike('sao_truc', false)]; fx({}, {}); assert.strictEqual(calls, 1);
+  hits = [strike('sao_truc', true)]; fx({}, {}); assert.strictEqual(calls, 2);
+  hits = [strike('ong_thoi', true), strike('ong_thoi', false)]; fx({}, {}); assert.strictEqual(calls, 2);
+  hits = []; fx({}, {}); assert.strictEqual(calls, 2);
+});
 console.log(`test_nhac: ${n} bài đạt`);

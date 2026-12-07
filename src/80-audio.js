@@ -1,5 +1,5 @@
 const AU = (function () {
-  const api = { ready: false, muted: false, unlock: unlock, setMuted: setMuted, setPaused: setPaused, play: play, setScene: setScene, setMusic: setMusic, update: update, SONGS: null, songEvents: null, music: null };
+  const api = { ready: false, muted: false, unlock: unlock, setMuted: setMuted, setPaused: setPaused, play: play, setScene: setScene, setMusic: setMusic, update: update, flute: flute, SAO: null, SONGS: null, songEvents: null, music: null };
 
   let ctx = null, sr = 44100;
   let nMaster = null, nMute = null, nSfx = null, nAmb = null, nMusic = null, nRevIn = null;
@@ -582,8 +582,8 @@ const AU = (function () {
   };
   const M = { on: true, want: null, cur: null, bus: null, step: 0, next: 0 };
   const PAN = { sao: 0.12, bau: -0.1, tranh: -0.3, trong: 0, phach: 0.35, mo: 0.25, nen: 0 };
-  function note(e, t, s) {
-    const v = voice(PAN[e.ins] || 0, e.vol, e.ins === 'nen' ? 0.2 : 0.45, M.bus); V = v;
+  function note(e, t, s, bus, pan) {
+    const v = voice(pan === undefined ? PAN[e.ins] || 0 : pan, e.vol, e.ins === 'nen' ? 0.2 : 0.45, bus || M.bus); V = v;
     try { INS[e.ins](v.out, t, e.m ? mtof(e.m) : 0, e.d * s.sd, e); } catch (x) {}
     finishVoice(v);
   }
@@ -603,6 +603,20 @@ const AU = (function () {
     while (M.next < now + 0.3) { for (const e of s.ev[M.step]) note(e, M.next, s); M.next += s.sd; M.step = (M.step + 1) % s.len; }
   }
   function setMusic(on) { M.on = !!on; }
+  // ===== Câu sáo khi Cuội đánh bằng Sáo trúc (GDD 2.5) =====
+  // Ba câu tự soạn, điệu Bắc (G A C D E), mỗi câu 8 bước x 0,15 s = 1,2 s (+ đuôi). Xoay vòng theo số câu đã phát, không ngẫu nhiên.
+  // Đi bus hiệu ứng (theo nút Âm thanh, không theo nút Nhạc). Câu trước chưa dứt thì bỏ câu mới → đánh đôi / tua x2, x4 không dồn.
+  const SAO = ['^D5:2 E5 G5 _D5 C5 ~D5:2', 'A4 C5 ^D5:2 E5 D5 _~C5:2', '^G5:2 E5 D5 C5 A4 ~G4:2']
+    .map((n) => ({ bpm: 200, bars: 1, parts: [{ ins: 'sao', vol: 1.1, notes: n }] }));
+  const FL = { n: 0, until: 0 };
+  function flute(pan) {   // trả về số thứ tự câu vừa đặt, -1 nếu không phát
+    if (!api.ready || api.muted || ctx.currentTime < FL.until) return -1;
+    const i = FL.n++ % SAO.length, s = SAO[i], t = ctx.currentTime + 0.02;
+    if (!s.ev) songEvents(s);
+    s.ev.forEach((step, k) => step.forEach((e) => note(e, t + k * s.sd, s, nSfx, +pan || 0)));
+    FL.until = t + s.len * s.sd + 0.2;
+    return i;
+  }
   // Tiếng nền theo bảng màu (29-biome) + nhạc ngày / đêm; Nghỉ chân / màn chính dùng bài nghi, thêm lửa trại + côn trùng.
   const BIOME = {   // [nhạc, gió, nước, côn trùng]
     lang_chai: ['ngay', 0.5, 0.6, 0], ben_do: ['ngay', 0.3, 0.65, 0], rung_co_thu: ['ngay', 0.45, 0, 0],
@@ -689,7 +703,7 @@ const AU = (function () {
   }
 
   // Móc cho test / công cụ (tools/test_nhac.js, tools/shot_nhac.js): dữ liệu bài, trạng thái đang phát.
-  api.SONGS = SONGS; api.songEvents = songEvents; api.BIOME = BIOME;
+  api.SONGS = SONGS; api.songEvents = songEvents; api.BIOME = BIOME; api.SAO = SAO;
   api.music = () => ({ song: M.cur, want: M.want, on: M.on, step: M.step, ctx: ctx ? ctx.state : null, amb: Object.assign({}, cur) });
   return api;
 })();

@@ -17,6 +17,7 @@ Hướng dẫn cho agent code (Codex, Claude Code…) làm việc trong repo nà
 | `tools/build.py` | Nối `data` + `src` + three.js + GSAP → `index.html`. |
 | `tools/test_*.js` | Test chạy bằng Node, không cần trình duyệt. |
 | `tools/bot_play.js`, `qa_mobile.js`, `perf_probe.js` | Bot chơi thử / QA mobile / hiệu năng (Playwright + Chrome headless). Checklist: `tools/CHECKLIST-0.1.md`. |
+| `tools/sim/` | Cấu hình chỉ cho công cụ mô phỏng (đội chuẩn, mục tiêu cân bằng). **Không** nhúng vào game; đừng để cấu hình công cụ trong `data/`. |
 | `tools/shots/` | Ảnh và báo cáo sinh ra (không commit trừ khi thẻ việc yêu cầu). |
 | `media/` | Ảnh minh họa dùng trong README. |
 

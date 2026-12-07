@@ -43,63 +43,63 @@ Log riêng từng bước tại `/workspace/vandang-review-logs`. Trình chạy 
 | `build` | Đạt | 0 | Khớp bản Git, 2.084.507 byte. |
 | `qa-vi-trong-diem` | Lỗi (1) | 95 | 5/6 trạng thái đạt · lỗi console: 0 bảng che ô (295,242) bảng [59,181,420,176] |
 | `qa-en-trong-diem` | Lỗi (1) | 93 | 5/6 trạng thái đạt · lỗi console: 0 bảng che ô (295,242) bảng [59,181,420,176] |
-| `qa-vi` | Chưa chạy | — | — |
-| `qa-en` | Chưa chạy | — | — |
+| `qa-vi` | Quá giờ | 300 | 15 cảnh đạt, 0 cảnh lỗi trước khi dừng. |
+| `qa-en` | Quá giờ | 300 | 18 cảnh đạt, 0 cảnh lỗi trước khi dừng. |
 
 ### Toàn bộ test Node
 
 | Bước | Kết quả | Giây | Số liệu hoặc ghi chú |
 | --- | --- | ---: | --- |
-| `test_ai.js` | Đang chạy khi chụp báo cáo | — | — |
-| `test_ai_dung_cho.js` | Chưa chạy | — | — |
-| `test_anhsang.js` | Chưa chạy | — | — |
-| `test_anim.js` | Chưa chạy | — | — |
-| `test_camera.js` | Chưa chạy | — | — |
-| `test_cay.js` | Chưa chạy | — | — |
-| `test_ch4.js` | Chưa chạy | — | — |
-| `test_ch5.js` | Chưa chạy | — | — |
-| `test_ch6.js` | Chưa chạy | — | — |
-| `test_ch7.js` | Chưa chạy | — | — |
-| `test_ch8.js` | Chưa chạy | — | — |
-| `test_chapter.js` | Chưa chạy | — | — |
-| `test_combat.js` | Chưa chạy | — | — |
-| `test_core.js` | Chưa chạy | — | — |
-| `test_cut.js` | Chưa chạy | — | — |
-| `test_dao_tac.js` | Chưa chạy | — | — |
-| `test_data.js` | Chưa chạy | — | — |
-| `test_hinh.js` | Chưa chạy | — | — |
-| `test_hud.js` | Chưa chạy | — | — |
-| `test_i18n.js` | Chưa chạy | — | — |
-| `test_icons.js` | Chưa chạy | — | — |
-| `test_ky_nang.js` | Chưa chạy | — | — |
-| `test_ky_vat.js` | Chưa chạy | — | — |
-| `test_level.js` | Chưa chạy | — | — |
-| `test_nghi_chan.js` | Chưa chạy | — | — |
-| `test_nhac.js` | Chưa chạy | — | — |
-| `test_nhac_khi.js` | Chưa chạy | — | — |
-| `test_pick_tide.js` | Chưa chạy | — | — |
-| `test_quai.js` | Chưa chạy | — | — |
-| `test_save.js` | Chưa chạy | — | — |
-| `test_sim_chuan.js` | Chưa chạy | — | — |
-| `test_skillfx.js` | Chưa chạy | — | — |
-| `test_skills.js` | Chưa chạy | — | — |
-| `test_status.js` | Chưa chạy | — | — |
-| `test_suong.js` | Chưa chạy | — | — |
-| `test_thap.js` | Chưa chạy | — | — |
-| `test_vat_pham.js` | Chưa chạy | — | — |
-| `test_xoay.js` | Chưa chạy | — | — |
+| `test_ai.js` | Đạt | 76 | 25 bài kiểm thử đạt |
+| `test_ai_dung_cho.js` | Đạt | 5 | AI phe ta Ch.8 hiệp 1 (chuan, 4 đèn): seed 24 qua hiệp 1 ở lượt 8, không còn hòa. |
+| `test_anhsang.js` | Đạt | 0 | 10 bài kiểm thử đạt |
+| `test_anim.js` | Đạt | 20 | 15 test qua |
+| `test_camera.js` | Đạt | 0 | 5 bài kiểm thử đạt |
+| `test_cay.js` | Đạt | 0 | test_cay: 8 nhóm ok |
+| `test_ch4.js` | Đạt | 212 | 15 bài kiểm thử đạt |
+| `test_ch5.js` | Đạt | 117 | 14 bài kiểm thử đạt |
+| `test_ch6.js` | Đạt | 211 | 18 bài kiểm thử Ch.6 đều qua. |
+| `test_ch7.js` | Đạt | 197 | 17 bài kiểm thử Ch.7 đều qua. |
+| `test_ch8.js` | Quá giờ | 300 | — |
+| `test_chapter.js` | Đạt | 215 | 33 bài kiểm thử đạt |
+| `test_combat.js` | Đạt | 1 | 26 bài kiểm thử đạt |
+| `test_core.js` | Đạt | 0 | 44 bài kiểm thử đạt |
+| `test_cut.js` | Đạt | 0 | 6 bài kiểm thử đạt |
+| `test_dao_tac.js` | Đạt | 2 | 14 bài kiểm thử đạt |
+| `test_data.js` | Đạt | 0 | 19 bài kiểm thử đạt |
+| `test_hinh.js` | Đạt | 0 | 9 bài kiểm thử đạt |
+| `test_hud.js` | Đạt | 0 | 6 bài kiểm thử đạt |
+| `test_i18n.js` | Đạt | 0 | 14 bài kiểm thử đạt |
+| `test_icons.js` | Đạt | 0 | 10 bài kiểm thử đạt |
+| `test_ky_nang.js` | Đạt | 2 | 23 bài kiểm thử đạt |
+| `test_ky_vat.js` | Đạt | 0 | Kỷ vật: mở một lần, tất định, lưu tạm, thắng mới giữ và nhãn vi/en đạt. |
+| `test_level.js` | Đạt | 0 | 20 bài kiểm thử đạt |
+| `test_nghi_chan.js` | Đạt | 1 | 13 bài kiểm thử đạt |
+| `test_nhac.js` | Đạt | 0 | test_nhac: 11 bài đạt |
+| `test_nhac_khi.js` | Đạt | 0 | 17 bài kiểm thử đạt |
+| `test_pick_tide.js` | Đạt | 0 | 3 bài kiểm thử chạm ô khi triều đều qua. |
+| `test_quai.js` | Đạt | 7 | 19 bài kiểm thử đạt |
+| `test_save.js` | Đạt | 1 | 13 test qua |
+| `test_sim_chuan.js` | Đạt | 6 | Đội chuẩn Ch.5 tất định qua 3 seed. Cấp Linh Ch.7 và đèn Ch.8 đạt. |
+| `test_skillfx.js` | Đạt | 0 | 8 bài kiểm thử đạt |
+| `test_skills.js` | Đạt | 0 | 20 bài kiểm thử đạt |
+| `test_status.js` | Đạt | 24 | 22 bài kiểm thử đạt |
+| `test_suong.js` | Đạt | 29 | 14 bài kiểm thử đạt |
+| `test_thap.js` | Đạt | 50 | 13 bài kiểm thử đạt |
+| `test_vat_pham.js` | Đạt | 39 | 17 bài kiểm thử đạt |
+| `test_xoay.js` | Đạt | 4 | 3 bài kiểm thử xoay camera đều qua. |
 
 ### Bot Ch.1–8 · seed 42
 
 | Bước | Kết quả | Giây | Số liệu hoặc ghi chú |
 | --- | --- | ---: | --- |
-| `bot-ch1` | Chưa chạy | — | — |
-| `bot-ch2` | Chưa chạy | — | — |
-| `bot-ch3` | Chưa chạy | — | — |
-| `bot-ch4` | Chưa chạy | — | — |
-| `bot-ch5` | Chưa chạy | — | — |
-| `bot-ch6` | Chưa chạy | — | — |
-| `bot-ch7` | Chưa chạy | — | — |
-| `bot-ch8` | Chưa chạy | — | — |
+| `bot-ch1` | Quá giờ | 182 | [treo] thắng 0/1 chương · 180s · chạm 26 (hụt 0, kéo 0) · kẹt 1 · lệch nhịp 0 · bị chặn trong sương 0 · lỗi console 0 · quá 180s ở ch1 lượt 2 |
+| `bot-ch2` | Quá giờ | 182 | [treo] thắng 0/1 chương · 180s · chạm 29 (hụt 0, kéo 0) · kẹt 0 · lệch nhịp 0 · bị chặn trong sương 0 · lỗi console 0 · quá 180s ở ch2 lượt 1 |
+| `bot-ch3` | Quá giờ | 183 | [treo] thắng 0/1 chương · 180s · chạm 26 (hụt 0, kéo 0) · kẹt 1 · lệch nhịp 0 · bị chặn trong sương 0 · lỗi console 0 · quá 180s ở ch3 lượt 1 |
+| `bot-ch4` | Quá giờ | 184 | [treo] thắng 0/1 chương · 180s · chạm 27 (hụt 0, kéo 0) · kẹt 1 · lệch nhịp 0 · bị chặn trong sương 0 · lỗi console 0 · quá 180s ở ch4 lượt 1 |
+| `bot-ch5` | Quá giờ | 182 | [treo] thắng 0/1 chương · 180s · chạm 25 (hụt 0, kéo 0) · kẹt 1 · lệch nhịp 0 · bị chặn trong sương 0 · lỗi console 0 · quá 180s ở ch5 lượt 1 |
+| `bot-ch6` | Quá giờ | 182 | [treo] thắng 0/1 chương · 180s · chạm 24 (hụt 0, kéo 0) · kẹt 1 · lệch nhịp 0 · bị chặn trong sương 0 · lỗi console 0 · quá 180s ở ch6 lượt 1 |
+| `bot-ch7` | Quá giờ | 182 | [treo] thắng 0/1 chương · 180s · chạm 42 (hụt 0, kéo 0) · kẹt 0 · lệch nhịp 0 · bị chặn trong sương 0 · lỗi console 0 · quá 180s ở ch7 lượt 1 |
+| `bot-ch8` | Quá giờ | 182 | [treo] thắng 0/1 chương · 180s · chạm 32 (hụt 0, kéo 0) · kẹt 1 · lệch nhịp 0 · bị chặn trong sương 0 · lỗi console 0 · quá 180s ở ch8 lượt 1 |
 
-Test Node tại thời điểm chụp báo cáo: **0 đạt, 0 quá giờ, 0 lỗi, 38 chưa có kết quả**. Quá giờ là giới hạn phép đo.
+Test Node tại thời điểm chụp báo cáo: **37 đạt, 1 quá giờ, 0 lỗi, 0 chưa có kết quả**. Quá giờ là giới hạn phép đo.

@@ -31,8 +31,8 @@ function addUnitView(u) {
     const look = (DATA.units.templates[u.tpl] || {}).look || {};
     const v = { u, look, draw: lookDraw(look), group: lookGroup(look), seed: u.uid * 1.7, yaw: u.side === 'dich' ? 0 : PI, x: 0, y: 0, z: 0, flame: null, light: null };
     if (Core.traitOf(u, 'den_gia')) {   // Ma trơi (tuần 8 mục 4): chính nó là đốm lửa xanh lục lạnh — to hơn đốm quanh các ma khác
-      v.flame = addFlame({ x: 0, y: 0, z: 0, size: .2, r: .35, g: 1.6, b: .95, embers: .45, glow: 1.1 });
-      v.light = { lI: 5, lx: 0, ly: 0, lz: 0, lCol: 0x6fffb0, lseed: u.uid, alive: true };
+      v.flame = addFlame({ x: 0, y: 0, z: 0, size: .15, r: .3, g: 1.2, b: .75, embers: .35, glow: .6 });
+      v.light = { lI: 3.5, lx: 0, ly: 0, lz: 0, lCol: 0x6fffb0, lseed: u.uid, alive: true };
     } else if (v.group === 'ma' && HM[look.form]) {   // ma trơi: đốm lửa lạnh nhỏ bay quanh ma
       v.flame = addFlame({ x: 0, y: 0, z: 0, size: .07, r: .45, g: 1.5, b: 1.2, embers: .15, glow: .45 });
       v.light = { lI: 3, lx: 0, ly: 0, lz: 0, lCol: 0x7fffd0, lseed: u.uid, alive: true };

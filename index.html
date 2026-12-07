@@ -5119,7 +5119,10 @@ Object.assign(Core, (() => {
     const knownFoes = pack.length ? S.units.filter(o => o.hp > 0 && hostile(u, o) && known(o)) : [], lures = pack.length ? Core.attractors(S, u.side) : [];
     const nearFoe = (x, y) => Math.min(...knownFoes.map(o => dist(x, y, o.x, o.y)));
     const retreat = (x, y) => knownFoes.length > 0 && nearFoe(x, y) > nearFoe(u.x, u.y) && worst(x, y) === 0 && lures.every(([lx, ly]) => dist(x, y, lx, ly) >= dist(u.x, u.y, lx, ly));
-    const cohesive = ([x, y]) => !pack.length || (x === u.x && y === u.y) || (pack.some(o => dist(x, y, o.x, o.y) <= (W.cohesion || 2)) && worst(x, y) < u.hp) || retreat(x, y);
+    //   Sửa đứng chờ Ch.8 (06/12): Sư Không (chua_tri) luôn đi theo đồng minh gần nhất trong 2 ô → nếu chỉ còn quân bám theo như vậy làm "đồng đội" thì Đăng/Linh
+    //   bám Sư Không còn Sư Không bám Đăng/Linh: cả ba đứng im tới hết trận (hòa). Khi không còn ai tự đi (leaders rỗng) thì bỏ yêu cầu ≤ cohesion ô, GIỮ luật ca xấu.
+    const leaders = pack.filter(o => behaviorOf(o, C).type !== 'chua_tri');
+    const cohesive = ([x, y]) => !pack.length || (x === u.x && y === u.y) || ((!leaders.length || pack.some(o => dist(x, y, o.x, o.y) <= (W.cohesion || 2))) && worst(x, y) < u.hp) || retreat(x, y);
     if (pack.length) stops = stops.filter(cohesive);
     const lordCap = (escort && !u.thap && isLord(u)) || pack.length ? u.hp / 2 : Infinity;
     if (keeper) {
@@ -5316,7 +5319,10 @@ Object.assign(Core, (() => {
     function seekLight() {
       const at = Core.attractors(S, u.side), mv = mov !== undefined ? mov : u.stats.mov;
       if (at.length) return approach(S, u, data, mv, ([x, y]) => at.some(([ax, ay]) => dist(x, y, ax, ay) <= 1));
-      return u.side === 'ta' && typeof S.explored === 'string' ? approach(S, u, data, mv, ([x, y]) => !Core.explored(S, x, y)) : null;
+      if (u.side !== 'ta' || typeof S.explored !== 'string') return null;
+      const dò = approach(S, u, data, mv, ([x, y]) => !Core.explored(S, x, y));
+      // Đã khám phá hết mà vẫn chưa thấy địch (địch giữ vị trí ngoài tầm nhìn) → đi tới ô chưa thấy ở lượt này (trước đây đứng yên tới hết trận).
+      return dò || (grid ? approach(S, u, data, mv, ([x, y]) => !grid[y * S.w + x]) : null);
     }
     // Ô nhử của Ma trơi (nhu_den): điểm = lure × số đồng đội với tới ô quanh đèn giả (≤ 1 ô — quân bị nhử sẽ đứng đó)
     //   − lureSeen nếu quân địch đã biết thấy được ô (trong tầm nhìn gốc) − lureFar × (khoảng cách tới quân địch gần nhất vượt far) − rủi ro ô đứng.

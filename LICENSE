@@ -1,3 +1,22 @@
+Mist & Lantern Chronicle (Vân Đăng)
+Copyright (c) 2026 Nhat Tran (github.com/nhattran281). All rights reserved.
+
+Phần riêng của Vân Đăng — mã nguồn viết thêm hoặc sửa đổi, dữ liệu game (data/),
+chữ, lore, nhân vật, chương, bản đồ, hình dựng bằng code, nhạc và tài liệu — thuộc
+bản quyền của tác giả. Mã được công khai để xem; không được sao chép, sửa đổi,
+phân phối, đăng lại hay dùng cho mục đích thương mại khi chưa có đồng ý bằng văn bản.
+
+Ngoại lệ (giữ nguyên giấy phép gốc của từng phần):
+- Phần lấy từ Cinderwatch: giấy phép MIT, nguyên văn bên dưới.
+- three.js (MIT): vendor/LICENSE-three.txt.
+- GSAP 3.15.1 lõi (GreenSock Standard "No Charge" License): vendor/LICENSE-gsap.txt.
+- 4 icon Kenney (CC0 1.0): vendor/LICENSE-kenney-icons.txt.
+- Truyện dân gian, ca dao, tục ngữ Việt Nam thuộc phạm vi công cộng; bản quyền
+  ở trên chỉ áp cho cách viết, tuyển chọn và trình bày của Vân Đăng.
+
+----------------------------------------------------------------------
+Cinderwatch — giấy phép MIT (áp cho phần mã lấy từ Cinderwatch)
+
 MIT License
 
 Copyright (c) 2026 kevintngo

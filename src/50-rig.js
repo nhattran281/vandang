@@ -169,6 +169,13 @@ function rigHuman(kit, sp, e) {
   const sw = Math.sin(ph) * sp.stride * mv, cw = Math.cos(ph);
   let twist = Math.sin(ph) * .12 * mv, lean = sp.lean * mv + sp.stoop, lunge = 0, dip = 0;
   let shR = .25 * sw - .15, elR = -.35, bladeA = .55, shL = -.7 * sw - .1, elL = -.3, rzR = -.1, rzL = .1;
+  const idle = sp.idle && e.atk < 0 && !(e.cast > 0) ? 1 - sat(mv) : 0;
+  const pose = sp.idle;
+  if (idle) {
+    shR += (pose.shR || 0) * idle; elR += (pose.elR || 0) * idle;
+    shL += (pose.shL || 0) * idle; elL += (pose.elL || 0) * idle;
+    rzR += (pose.rzR || 0) * idle; twist += pose.turn * idle;
+  }
   if (e.shamble) { shR = -1.0 + .12 * Math.sin(ph); elR = -.7; shL = -.75 + .2 * Math.sin(ph + 1); elL = -.5; bladeA = .2; }
   if (e.shield) { shL = -.55; elL = -1.25; rzL = .2; }
   if (e.torch) { shL = -1.25 + .06 * Math.sin(ph * 2); elL = -.5; }
@@ -212,8 +219,9 @@ function rigHuman(kit, sp, e) {
   if (e.hood) I.hood.put(M3, fl, e.dim || null); if (e.robe) I.robe.put(M2, fl, e.dim || null); if (e.drum) I.drum.put(M2, fl, e.dim || null); if (e.standard) I.standard.put(M2, 0, e.dim || null);
   if (e.keg) I.keg.put(M2, fl, e.dim || null); if (e.wraps) { I.wraps.put(M2, fl, e.dim || null); I.wrapHead.put(M3, fl, e.dim || null); } if (e.crown) I.crown.put(M3, fl, e.dim || null);
   const kL = Math.max(0, cw) * 1.0 * mv, kR = Math.max(0, -cw) * 1.0 * mv;
-  const M10 = xf(_M[10], M1, sp.hipX, 0, 0, -sw - kL * .25, 0, 0), M11 = xf(_M[11], M10, 0, -sp.uLeg, 0, kL, 0, 0);
-  const M12 = xf(_M[12], M1, -sp.hipX, 0, 0, sw - kR * .25, 0, 0), M13 = xf(_M[13], M12, 0, -sp.uLeg, 0, kR, 0, 0);
+  const step = idle ? pose.foot * idle : 0;
+  const M10 = xf(_M[10], M1, sp.hipX, 0, 0, -sw - kL * .25 - step, 0, 0), M11 = xf(_M[11], M10, 0, -sp.uLeg, 0, kL, 0, 0);
+  const M12 = xf(_M[12], M1, -sp.hipX, 0, 0, sw - kR * .25 + step, 0, 0), M13 = xf(_M[13], M12, 0, -sp.uLeg, 0, kR, 0, 0);
   kit.uLeg.put(M10, fl, tL); kit.lLeg.put(M11, fl, tL); kit.uLeg.put(M12, fl, tL); kit.lLeg.put(M13, fl, tL);
   return M3;
 }

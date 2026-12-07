@@ -6988,6 +6988,13 @@ function rigHuman(kit, sp, e) {
   const sw = Math.sin(ph) * sp.stride * mv, cw = Math.cos(ph);
   let twist = Math.sin(ph) * .12 * mv, lean = sp.lean * mv + sp.stoop, lunge = 0, dip = 0;
   let shR = .25 * sw - .15, elR = -.35, bladeA = .55, shL = -.7 * sw - .1, elL = -.3, rzR = -.1, rzL = .1;
+  const idle = sp.idle && e.atk < 0 && !(e.cast > 0) ? 1 - sat(mv) : 0;
+  const pose = sp.idle;
+  if (idle) {
+    shR += (pose.shR || 0) * idle; elR += (pose.elR || 0) * idle;
+    shL += (pose.shL || 0) * idle; elL += (pose.elL || 0) * idle;
+    rzR += (pose.rzR || 0) * idle; twist += pose.turn * idle;
+  }
   if (e.shamble) { shR = -1.0 + .12 * Math.sin(ph); elR = -.7; shL = -.75 + .2 * Math.sin(ph + 1); elL = -.5; bladeA = .2; }
   if (e.shield) { shL = -.55; elL = -1.25; rzL = .2; }
   if (e.torch) { shL = -1.25 + .06 * Math.sin(ph * 2); elL = -.5; }
@@ -7031,8 +7038,9 @@ function rigHuman(kit, sp, e) {
   if (e.hood) I.hood.put(M3, fl, e.dim || null); if (e.robe) I.robe.put(M2, fl, e.dim || null); if (e.drum) I.drum.put(M2, fl, e.dim || null); if (e.standard) I.standard.put(M2, 0, e.dim || null);
   if (e.keg) I.keg.put(M2, fl, e.dim || null); if (e.wraps) { I.wraps.put(M2, fl, e.dim || null); I.wrapHead.put(M3, fl, e.dim || null); } if (e.crown) I.crown.put(M3, fl, e.dim || null);
   const kL = Math.max(0, cw) * 1.0 * mv, kR = Math.max(0, -cw) * 1.0 * mv;
-  const M10 = xf(_M[10], M1, sp.hipX, 0, 0, -sw - kL * .25, 0, 0), M11 = xf(_M[11], M10, 0, -sp.uLeg, 0, kL, 0, 0);
-  const M12 = xf(_M[12], M1, -sp.hipX, 0, 0, sw - kR * .25, 0, 0), M13 = xf(_M[13], M12, 0, -sp.uLeg, 0, kR, 0, 0);
+  const step = idle ? pose.foot * idle : 0;
+  const M10 = xf(_M[10], M1, sp.hipX, 0, 0, -sw - kL * .25 - step, 0, 0), M11 = xf(_M[11], M10, 0, -sp.uLeg, 0, kL, 0, 0);
+  const M12 = xf(_M[12], M1, -sp.hipX, 0, 0, sw - kR * .25 + step, 0, 0), M13 = xf(_M[13], M12, 0, -sp.uLeg, 0, kR, 0, 0);
   kit.uLeg.put(M10, fl, tL); kit.lLeg.put(M11, fl, tL); kit.uLeg.put(M12, fl, tL); kit.lLeg.put(M13, fl, tL);
   return M3;
 }
@@ -7772,16 +7780,16 @@ function initHinhNguoi() {
       const da = mulC(sk, .88), ram = C(0x65463b);
       S.seg([0, 0, 0], [0, .092, 0], .059, .055, da, { n: 7, jit: 0 });
       S.sph(.125, 0, .193, -.004, da, { sc: [.85, 1.09, .81], w: 9, h: 6 });
-      S.ico(.095, 0, .108, .033, da, { sc: [1, .83, .72], d: 1 });
-      S.ico(.050, 0, .169, .091, da, { sc: [.62, 1.08, .82], d: 0, r: [-.18, 0, 0] });
-      S.box(.085, .014, .014, 0, .106, .104, moi, { jit: 0 });
+      S.sph(.098, 0, .112, .026, da, { sc: [.92, .79, .77], w: 12, h: 7, jit: 0 });
+      S.sph(.044, 0, .164, .085, da, { sc: [.46, 1.05, .87], w: 8, h: 6, r: [-.18, 0, 0], jit: 0 });
+      S.seg([-.035, .109, .095], [.035, .106, .095], .005, .004, moi, { n: 5, jit: 0 });
       S.ico(.052, 0, .082, .074, ram, { sc: [1.27, .31, .54], d: 0, jit: 0 });
       S.add(gDome(9, 4), { s: [.114, .084, .114], p: [0, .245, -.012], c: toc, jit: 0 });
       S.ico(.064, 0, .271, -.116, toc, { sc: [1, .91, 1.05], d: 1 });
       for (const sd of [-1, 1]) {
         S.ico(.029, sd * .104, .161, -.001, da, { sc: [.56, 1.13, .73], d: 0 });
         S.seg([sd * .087, .285, -.036], [sd * .103, .200, .026], .031, .017, tocL, { n: 5, jit: 0 });
-        S.box(.048, .017, .012, sd * .05, .186, .089, C(0x4c372e), { jit: 0, r: [0, sd * .25, sd * .12] });
+        S.box(.034, .012, .013, sd * .046, .186, .089, C(0x4c372e), { jit: 0, r: [0, sd * .25, sd * .12] });
         S.box(.019, .010, .008, sd * .045, .185, .096, C(0x493024), { jit: 0 });
         S.box(.052, .014, .013, sd * .048, .209, .096, toc, { jit: 0, r: [0, sd * .19, sd * .28] });
       }
@@ -7790,12 +7798,12 @@ function initHinhNguoi() {
       const da = mulC(sk, .99);
       S.seg([0, 0, 0], [0, .09, 0], .047, .046, da, { n: 6, jit: 0 });
       S.sph(.118, 0, .185, 0, da, { sc: [.86, 1.08, .87], w: 10, h: 7, jit: 0 });
-      S.ico(.072, 0, .108, .031, da, { sc: [1.07, .76, .83], d: 1, jit: 0 });
-      S.ico(.032, 0, .159, .096, da, { sc: [.72, .86, 1], d: 0, jit: 0 });
-      S.box(.064, .012, .012, 0, .109, .103, moi, { jit: 0 });
+      S.sph(.076, 0, .115, .028, da, { sc: [.98, .79, .89], w: 10, h: 7, jit: 0 });
+      S.sph(.028, 0, .158, .092, da, { sc: [.60, .92, .87], w: 8, h: 5, jit: 0 });
+      S.seg([-.027, .113, .097], [.027, .113, .097], .004, .004, moi, { n: 5, jit: 0 });
       for (const sd of [-1, 1]) {
         S.ico(.023, sd * .096, .156, -.003, da, { sc: [.59, 1.31, .74], d: 0, jit: 0 });
-        S.box(.046, .02, .013, sd * .044, .182, .094, C(0x524138), { jit: 0, r: [0, sd * .21, sd * .09] });
+        S.box(.033, .014, .012, sd * .043, .182, .093, C(0x524138), { jit: 0, r: [0, sd * .21, sd * .09] });
         S.box(.019, .016, .008, sd * .042, .182, .102, toc, { jit: 0 });
         S.seg([sd * .023, .211, .103], [sd * .068, .207, .089], .008, .005, tocL, { n: 4, jit: 0 });
       }
@@ -7805,16 +7813,50 @@ function initHinhNguoi() {
     KIT[id] = { ...KIT.nguoi, head };
     SPEC[id] = SPEC.nguoi;
   }
-  KIT.linh.torso = B(S => {
-    const ao = C(0x41495a);
-    S.seg([0, .03, 0], [0, .395, 0], .123, .133, ao, { n: 6, l: L_CLOTH });
-  }, 4, .18);
-  KIT.linh.uArm = B(S => {
-    const ao = C(0x8293a9), nep = C(0x68738f);
-    S.seg([0, 0, 0], [0, -.235, .006], .069, .048, ao, { n: 6, l: L_CLOTH });
-    S.seg([0, -.225, .006], [0, -.265, .008], .05, .048, nep, { n: 6, l: L_CLOTH });
-  }, 8, .09);
-  SPEC.linh = { ...SPEC.nguoi, shX: .195 };
+  // Chân tay thuôn theo khớp, bàn tay khum riêng và giày ôm chân.
+  const ongVai = (S, y, r, rz, h, rt, c) =>
+    S.cyl(r, h, 0, y, 0, c, { rz, rt, n: 9, smooth: true, l: L_CLOTH, jit: 0 });
+  const boTayChan = (kit, adult) => {
+    const vai = adult ? C(0x656c72) : C(0x65728b), nep = adult ? C(0x4b4b52) : C(0x454d65);
+    const quan = adult ? C(0x92918a) : C(0xa0a5aa), giay = adult ? C(0x392c26) : C(0x302b2b);
+    const da = mulC(sk, adult ? .90 : 1), coTay = adult ? .034 : .026;
+    kit.uArm = B(S => {
+      S.sph(adult ? .065 : .053, 0, -.034, 0, vai, { sc: [1, adult ? .92 : .82, .94], l: L_CLOTH });
+      ongVai(S, -.138, adult ? .056 : .047, .049, .221, 1.2, vai);
+      ongVai(S, -.232, adult ? .055 : .048, .047, .045, 1.02, nep);
+    }, 8, .095);
+    kit.lArm = B(S => {
+      S.cyl(adult ? .042 : .035, .113, 0, -.047, 0, da, { rz: .036, rt: .95, n: 9, smooth: true, jit: 0 });
+      S.cyl(coTay, .151, 0, -.151, .002, da, { n: 9, rt: 1.34, rz: coTay * .91, smooth: true, jit: 0 });
+      S.sph(.043, 0, -.26, .012, da, { sc: [adult ? .83 : .67, 1.07, .62], jit: 0 });
+      S.seg([-.022, -.238, .014], [-.029, -.275, .031], .014, .009, mulC(da, .9), { n: 6, smooth: true, jit: 0 });
+      if (adult) for (const y of [-.10, -.145, -.19]) ongVai(S, y, .043 - (-y - .10) * .073, .035, .026, 1, nep);
+    }, 8, .075);
+    kit.uLeg = B(S => {
+      S.sph(.066, 0, -.063, .004, quan, { sc: [adult ? 1.13 : .96, 1.41, .99], l: L_CLOTH });
+      ongVai(S, -.161, adult ? .058 : .053, .051, .25, 1.28, quan);
+    }, 8, .08);
+    kit.lLeg = B(S => {
+      ongVai(S, -.103, adult ? .046 : .038, .041, .212, 1.32, quan);
+      ongVai(S, -.233, adult ? .047 : .038, .041, .11, 1.05, giay);
+      S.sph(.064, 0, -.275, .045, giay, { sc: [adult ? .87 : .72, .47, 1.68], l: L_CLOTH, jit: 0 });
+      S.sph(.064, 0, -.303, .045, C(0x5c4c3d), { sc: [adult ? .89 : .74, .17, 1.7], jit: 0 });
+    }, 8, .12);
+  };
+  boTayChan(KIT.dang, true);
+  boTayChan(KIT.linh, false);
+  for (const [kit, vai] of [[KIT.dang, .165], [KIT.linh, .132]]) {
+    kit.pelvis = B(S => {
+      ongVai(S, -.004, kit === KIT.dang ? .141 : .108, .089, .136, .96, C(0x55595b));
+    }, 4, .15);
+    kit.torso = B(S => {
+      S.sph(.167, 0, .242, 0, C(0x767e85), { sc: [vai / .167, 1.16, .64], l: L_CLOTH, jit: 0 });
+      ongVai(S, .068, .108, .093, .166, 1.14, C(0x555c63));
+      if (kit === KIT.linh) S.sph(.124, 0, .354, -.008, C(0x495b80), { sc: [1.14, .48, .71], l: L_CLOTH, jit: 0 });
+    }, 4, .2);
+  }
+  SPEC.dang = { ...SPEC.nguoi, shX: .208, hipX: .102, idle: { shL: .13, elL: -.14, foot: .09, turn: -.13 } };
+  SPEC.linh = { ...SPEC.nguoi, shX: .174, hipX: .073, idle: { shR: -.27, elR: -.27, rzR: .10, foot: -.065, turn: .096 } };
   HN.coat.giap_dang = B(S => {
     const nen = C(0x292e33), da = C(0x503e31), giap = C(0x746248), mep = C(0xae8860);
     S.ico(.229, 0, .234, 0, nen, { sc: [.86, 1.08, .62], d: 1 });
@@ -7854,8 +7896,16 @@ function initHinhNguoi() {
     for (const sd of [-1, 1]) {
       S.seg([sd * .089, .420, .084], [sd * .064, .072, .132], .024, .016, nep, { n: 4, l: L_CLOTH, jit: 0 });
       for (const z of [-.102, .104]) {
-        S.box(.144, .46, .031, sd * .083, -.157, z, z > 0 ? ao : chamD, { l: L_CLOTH, sway: .35, r: [z * .9, 0, sd * .12] });
-        S.box(.019, .439, .035, sd * .143, -.158, z + .012, nep, { l: L_CLOTH, sway: .35, jit: 0, r: [z * .9, 0, sd * .12] });
+        const col = z > 0 ? ao : chamD;
+        const trong = [sd * .037, .066, z], giua = [sd * .083, .073, z * 1.20], ngoai = [sd * .144, .069, z * .93];
+        const gauTrong = [sd * .045, -.353, z * 1.25], gauGiua = [sd * .103, -.384, z * 1.55], gauNgoai = [sd * .214, -.367, z * 1.10];
+        const vat = (a, b, c, d, color) => {
+          S.quad(a, b, c, d, color, L_CLOTH, .96, { sway: .22 });
+          S.quad(d, c, b, a, color, L_CLOTH, .96, { sway: .22 });
+        };
+        vat(trong, giua, gauGiua, gauTrong, col);
+        vat(giua, ngoai, gauNgoai, gauGiua, mulC(col, .77));
+        S.seg(gauTrong, gauGiua, .008, .008, nep, { n: 3, l: L_CLOTH, sway: .22 });
       }
     }
     S.seg([.036, .073, .125], [.063, -.125, .165], .025, .013, doDam, { n: 4, l: L_CLOTH, sway: .35 });

@@ -14,11 +14,16 @@ function initHinhYeu() {
   HY.hum = {
     body: B(S => {
       S.ico(.27, 0, .02, -.05, fur, { sc: [.85, .82, 1.6], d: 1, c2: [belly[0], belly[1], belly[2], v => smooth(-.05, -.22, v.y)] });
-      S.ico(.24, 0, .06, .3, furL, { sc: [.95, .95, .9], d: 1, c2: [belly[0], belly[1], belly[2], v => smooth(-.02, -.2, v.y)] });
+      S.ico(.277, 0, .079, .3, furL, { sc: [1.05, 1.02, .9], d: 1, c2: [belly[0], belly[1], belly[2], v => smooth(-.02, -.2, v.y)] });
       stripes(S, [-.4, -.28, -.16, -.04, .08, .2], .22, .03, .05);
       S.box(.16, .05, .1, 0, .26, .32, vang, { jit: 0 });   // gáy sẫm
     }, 3, .4),
     head: B(S => {
+      for (const sd of [-1, 1]) {
+        S.cone(.023, .092, sd * .071, -.131, .243, belly, { n: 4, r: [PI, 0, sd * .12] });
+        S.seg([sd * .051, .086, .195], [sd * .135, .118, .142], .031, .034, vang, { n: 5, jit: 0 });
+      }
+      S.ico(.111, 0, -.137, .196, vang, { d: 0, sc: [1.08, .5, .93] });
       S.ico(.2, 0, 0, 0, furL, { sc: [1.05, .9, 1], d: 1 });
       for (const s of [-1, 1]) S.ico(.12, s * .15, -.06, .02, belly, { sc: [.8, 1, .9], d: 1 });   // má bạc
       S.box(.18, .12, .16, 0, -.07, .17, belly, { jit: 0 }); S.box(.08, .05, .04, 0, -.02, .26, C(0x2a1a18), { jit: 0 });
@@ -39,6 +44,8 @@ function initHinhYeu() {
   HY.ho = {
     tails: 5,
     body: B(S => {
+      for (const sd of [-1, 1])
+        S.seg([sd * .069, .226, .352], [sd * .235, .165, .196], .083, .008, bacD, { n: 4 });
       S.ico(.22, 0, .02, -.04, bac, { sc: [.8, .78, 1.75], d: 1, c2: [nguc[0], nguc[1], nguc[2], v => smooth(-.04, -.2, v.y)] });
       S.ico(.2, 0, .08, .28, bac, { sc: [.85, .95, .85], d: 1, c2: [nguc[0], nguc[1], nguc[2], v => smooth(.0, -.18, v.y)] });
       S.ico(.12, 0, .2, .36, nguc, { sc: [1.1, .9, .8], d: 1 });   // lông cổ xù
@@ -54,9 +61,13 @@ function initHinhYeu() {
       S.seg([0, 0, 0], [0, -.24, -.03], .06, .045, bac, { n: 6 }); S.seg([0, -.24, -.03], [0, -.44, .01], .04, .032, bacD, { n: 6 });
       S.box(.07, .04, .1, 0, -.46, .03, tim, { jit: 0 });
     }, 8, .1, { shadow: true }),
-    tail: B(S => {   // đuôi to xù: các khối cầu nối nhau, to dần rồi thon lại; đầu đuôi trắng
-      let p = [0, 0, 0]; for (let i = 1; i <= 5; i++) { const q = [0, .08 * i + Math.sin(i * .8) * .04, -.11 * i], r = .07 + .025 * Math.sin(i / 5 * PI) * 2; S.ico(r, q[0], q[1], q[2], i < 4 ? bac : nguc, { d: 1, sc: [1, 1, 1.25] }); p = q; }
-      void p;
+    tail: B(S => {   // đuôi xù liền mạch, thon dần về chót trắng
+      let p = [0, 0, 0], radius = .045;
+      for (const [y, z, next, color] of [[.11, -.16, .107, bacD], [.26, -.33, .131, bac], [.43, -.5, .103, bac], [.61, -.65, .012, nguc]]) {
+        const q = [0, y, z];
+        S.seg(p, q, radius, next, color, { n: 6 });
+        p = q; radius = next;
+      }
     }, 10, .25, { shadow: false }),
     wisp: B(S => { S.ico(.06, 0, 0, 0, ho, { d: 0, jit: 0, emis: 2.4 }); }, 12, .07, { mat: MAT.ma, shadow: false }),   // hồ hỏa + khói đầu đuôi
   };
@@ -65,7 +76,9 @@ function initHinhYeu() {
   const den = C(0x221e2c), denL = C(0x38324a), tim2 = C(0x7a4aa0), mat2 = C(0xd8ff50);
   HY.meo = {
     body: B(S => {
-      S.ico(.2, 0, .06, -.04, den, { sc: [.72, .8, 1.5], d: 1, deform: v => { v.y += .1 * Math.cos(v.z * 4); } });   // lưng cong vồng
+      for (const z of [-.21, -.04, .13])
+        S.seg([0, .31, z], [0, .44 - Math.abs(z) * .22, z - .074], .037, .005, denL, { n: 4 });
+      S.ico(.2, 0, .06, -.04, den, { sc: [.72, .8, 1.5], d: 1, deform: v => { v.y += .16 * Math.cos(v.z * 4); } });   // lưng cong vồng
       S.ico(.16, 0, .1, .26, denL, { sc: [.8, .9, .85], d: 1 });
       for (const z of [-.22, -.06, .1]) S.box(.035, .05, .05, 0, .3 + .04 * Math.cos(z * 4), z, tim2, { jit: 0, r: [.3, 0, 0] });   // lông dựng dọc sống lưng
     }, 4, .32),
@@ -73,7 +86,7 @@ function initHinhYeu() {
       S.ico(.15, 0, 0, 0, den, { sc: [1.05, .9, .95], d: 1 });
       S.box(.1, .07, .08, 0, -.05, .12, denL, { jit: 0 });
       for (const s of [-1, 1]) { S.cone(.06, .14, s * .09, .15, -.02, den, { n: 4, r: [-.1, 0, s * -.25] }); S.box(.02, .05, .02, s * .1, .19, .0, tim2, { jit: 0 });   // tai nhọn, mép rách
-        S.ico(.05, s * .065, .04, .12, mat2, { d: 0, jit: 0, emis: 2.8, sc: [1, .8, .7] }); S.box(.008, .04, .01, s * .065, .03, .15, C(0x080808), { jit: 0 }); }   // mắt to phát sáng, đồng tử dọc
+        S.ico(.05, s * .065, .04, .12, mat2, { d: 0, jit: 0, emis: 1.9, sc: [1.13, .57, .7] }); S.box(.008, .04, .01, s * .065, .03, .15, C(0x080808), { jit: 0 }); }   // mắt to phát sáng, đồng tử dọc
       for (const s of [-1, 1]) for (const k of [0, 1]) S.seg([s * .05, -.05, .14], [s * .2, -.04 - k * .04, .16], .004, .002, C(0xb8b0c8), { n: 2, jit: 0 });   // ria
     }, 4, .2),
     leg: B(S => { S.seg([0, 0, 0], [0, -.22, -.02], .045, .035, den, { n: 5 }); S.seg([0, -.22, -.02], [0, -.42, .02], .032, .028, denL, { n: 5 }); S.box(.06, .03, .08, 0, -.44, .03, den, { jit: 0 }); }, 16, .08, { shadow: true }),
@@ -96,8 +109,10 @@ function initHinhYeu() {
       for (const [x, z] of [[-.08, -.05], [.12, -.25]]) S.seg([x, .18, z], [x * 1.6, .05, z - .12], .02, .006, rong, { n: 3 });         // rong
     }, 2, .45),
     head: B(S => {
-      S.ico(.27, 0, 0, 0, chamL, { sc: [1.15, .62, 1], d: 1, c2: [bungN[0], bungN[1], bungN[2], v => smooth(-.02, -.16, v.y)] });
-      S.box(.42, .05, .08, 0, -.05, .25, C(0x14100e), { jit: 0 });   // khe miệng
+      for (const sd of [-1, 1])
+        S.seg([sd * .27, .124, .166], [sd * .124, .148, .229], .050, .039, chamN, { n: 5 });
+      S.ico(.27, 0, 0, 0, chamL, { sc: [1.35, .66, 1.07], d: 1, c2: [bungN[0], bungN[1], bungN[2], v => smooth(-.02, -.16, v.y)] });
+      S.box(.48, .071, .084, 0, -.055, .263, C(0x14100e), { jit: 0 });   // khe miệng
       for (let i = 0; i < 6; i++) S.cone(.012, .04, -.16 + i * .064, -.02, .27, ha, { n: 3, r: [PI, 0, 0] });   // răng nhỏ
       for (const s of [-1, 1]) {
         S.ico(.05, s * .19, .08, .12, matN, { d: 0, jit: 0, emis: 2.2, sc: [1, .8, .8] }); S.box(.03, .015, .02, s * .19, .1, .16, C(0x1a1208), { jit: 0 });   // mắt + đồng tử
@@ -107,7 +122,7 @@ function initHinhYeu() {
     }, 2, .35),
     jaw: B(S => { S.box(.4, .05, .22, 0, -.025, .1, chamN, { jit: 0 }); for (let i = 0; i < 5; i++) S.cone(.012, .035, -.13 + i * .065, .01, .19, ha, { n: 3 }); }, 2, .25),
     dorsal: B(S => {   // vây lưng: gai xương + màng rách
-      for (let i = 0; i < 6; i++) { const z = .28 - i * .13, h = .26 - Math.abs(i - 2) * .04; S.seg([0, .18, z], [0, .18 + h, z - .06], .022, .006, ha, { n: 3 }); S.box(.012, h * (i % 2 ? .7 : .9), .12, 0, .18 + h * .4, z - .06, vay, { jit: 0, r: [-.3, 0, 0], emis: .25 }); }
+      for (let i = 0; i < 6; i++) { const z = .28 - i * .13, h = .39 - Math.abs(i - 2) * .058; S.seg([0, .18, z], [0, .18 + h, z - .06], .022, .006, ha, { n: 3 }); S.box(.012, h * (i % 2 ? .7 : .9), .12, 0, .18 + h * .4, z - .06, vay, { jit: 0, r: [-.3, 0, 0], emis: .25 }); }
     }, 2, .35),
     tail: B(S => { S.ico(.2, 0, 0, -.14, chamN, { sc: [.8, .65, 1.4], d: 1, c2: [bungN[0], bungN[1], bungN[2], v => smooth(-.05, -.16, v.y)] }); for (const z of [-.05, -.2]) S.box(.18, .012, .05, 0, .12, z, dong, { jit: 0 }); }, 2, .3),
     fin: B(S => { for (const s of [-1, 1]) S.box(.012, .34, .22, 0, s * .16, -.14, vay, { jit: 0, r: [s * .55, 0, 0] }); S.box(.014, .1, .1, 0, 0, -.04, chamN, { jit: 0 }); }, 2, .3),
@@ -122,11 +137,15 @@ function initHinhYeu() {
     seg: B(S => {
       S.ico(.17, 0, 0, 0, oliu, { sc: [1, .85, 1.45], d: 1, c2: [bungL[0], bungL[1], bungL[2], v => smooth(-.03, -.12, v.y)] });
       for (const [x, z] of [[.08, .05], [-.07, -.08]]) S.ico(.04, x, .08, z, oliuL, { d: 0, sc: [1, .4, 1.3] });   // đốm loang
-      S.cone(.035, .13, 0, .15, .02, ngoc, { n: 4, r: [-.4, 0, 0], emis: .9 });   // gai sống lưng (ánh ngọc)
+      S.seg([0, .104, .078], [0, .244, -.056], .043, .006, ngoc, { n: 4, emis: .62 });   // gai sống lưng (ánh ngọc)
       for (const z of [-.12, 0, .12]) S.box(.16, .01, .012, 0, -.115, z, C(0x8a7a48), { jit: 0 });   // khía bụng
       for (const s of [-1, 1]) S.ico(.02, s * .13, .04, 0, ngoc, { d: 0, jit: 0, emis: 1.6 });   // đốm ngọc hai bên sườn (đọc rõ thân trong đêm)
     }, 12, .25),
     head: B(S => {
+      for (const sd of [-1, 1]) {
+        S.seg([sd * .112, .208, -.12], [sd * .185, .29, -.273], .019, .004, xuong, { n: 4 });
+        S.seg([sd * .055, .086, .162], [sd * .135, .112, .051], .033, .026, oliu, { n: 5 });
+      }
       S.ico(.17, 0, 0, 0, oliuL, { sc: [1, .7, 1.25], d: 1, c2: [bungL[0], bungL[1], bungL[2], v => smooth(-.02, -.1, v.y)] });
       S.ico(.1, 0, -.03, .17, oliu, { sc: [1.1, .7, 1.2], d: 1 });   // mõm
       S.box(.16, .02, .12, 0, -.07, .18, C(0x16100c), { jit: 0 });
@@ -214,7 +233,7 @@ function veYeu(e, look) {
   }
   if (K.tails) {   // Hồ tinh: nhiều đuôi xòe như quạt sau lưng, đung đưa lệch pha; đầu đuôi tan thành khói ma, 3 đốm hồ hỏa bay quanh
     for (let i = 0; i < K.tails; i++) {
-      const fan = (i - (K.tails - 1) / 2) * .38, sw = Math.sin(t * 1.3 + i * .9) * .18;
+      const fan = (i - (K.tails - 1) / 2) * .48, sw = Math.sin(t * 1.3 + i * .9) * .18;
       const MT_ = xf(_M[10 + i], M0, 0, .1, -.42, .55 + Math.cos(fan) * .1 + g * .1 * mv, fan + sw, fan * .35);
       K.tail.put(MT_, fl, d);
       const u = (t * .4 + i * .23) % 1, sc = (1 - u) * .7; K.wisp.put(xf(_M[16 + i], MT_, 0, .45 + u * .35, -.6 - u * .1, 0, 0, 0, sc, sc, sc), 0, d);
@@ -250,7 +269,7 @@ function veLuong(e, K) {
   const s = e.scale || 1, fl = e.flash || 0, d = e.dim || null, t = SH.uTime.value + (e.lseed || 0), N = K.segs;
   const at = e.atk >= 0 ? Math.sin(e.atk * PI) : 0, fz = e.flinch || 0, mv = e.mv || 0;
   const M0 = xf(_M[0], null, e.x, e.y + .02 * s, e.z, 0, e.yaw, 0, s, s, s);
-  const hx = Math.sin(t * .8) * .06, hy = .62 - at * .28 + fz * .1 + Math.sin(t * 1.3) * .03, hz = .28 + at * .42 - fz * .12;
+  const hx = Math.sin(t * .8) * .06, hy = .72 - at * .28 + fz * .1 + Math.sin(t * 1.3) * .03, hz = .28 + at * .42 - fz * .12;
   // điểm sống lưng: 3 khúc cổ nối đầu xuống mặt nước, rồi thân uốn sóng ra sau
   for (let i = 0; i < N; i++) {
     const P = _LP[i];

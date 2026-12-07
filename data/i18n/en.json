@@ -1062,5 +1062,11 @@
  "relic.ngu_tinh": "Bronze fish scale",
  "status.relic.ngu_tinh": "Relic: Bronze fish scale · New lore",
  "relic.thuong_luong": "Horn fragment",
- "status.relic.thuong_luong": "Relic: Horn fragment · New lore"
+ "status.relic.thuong_luong": "Relic: Horn fragment · New lore",
+ "settings.orient": "Battle view: {v}",
+ "orient.land": "Landscape",
+ "orient.auto": "Follow device",
+ "rotate.title": "Rotate your phone to fight",
+ "rotate.sub": "Battle paused. Unlock screen rotation.",
+ "rotate.stay": "Stay in portrait"
 }

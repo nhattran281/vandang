@@ -1062,5 +1062,11 @@
  "relic.ngu_tinh": "Vảy cá ánh đồng",
  "status.relic.ngu_tinh": "Kỷ vật: Vảy cá ánh đồng · Sổ tay mới",
  "relic.thuong_luong": "Mẩu sừng ngắn",
- "status.relic.thuong_luong": "Kỷ vật: Mẩu sừng ngắn · Sổ tay mới"
+ "status.relic.thuong_luong": "Kỷ vật: Mẩu sừng ngắn · Sổ tay mới",
+ "settings.orient": "Hướng trận: {v}",
+ "orient.land": "Ngang",
+ "orient.auto": "Theo máy",
+ "rotate.title": "Xoay ngang để vào trận",
+ "rotate.sub": "Trận đang tạm dừng. Nhớ mở khóa xoay.",
+ "rotate.stay": "Vẫn chơi dọc"
 }

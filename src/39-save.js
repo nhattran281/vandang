@@ -324,7 +324,8 @@ const Save = (() => {
       out.push({ id: t.id, kind: 'talk', who: t.who.slice(), lines: t.lines, key: `nghi.${r.id}.talk.${t.id}`, seen: s, ok: !why, why });
     }
     if (r.tale) {
-      const who = present(C, r, 'cuoi');
+      // Mọi người có câu trong chuyện phét phải còn mặt (Classic: người đã ngã không kể được)
+      const who = ['cuoi', ...r.tale.lines.map(l => l.who)].every(w => present(C, r, w));
       out.push({ id: 'tale', kind: 'tale', who: ['cuoi'], lines: r.tale.lines, key: `nghi.${r.id}.tale`, seen: has('tale'), ok: who, why: who ? null : 'who' });
     }
     return out;

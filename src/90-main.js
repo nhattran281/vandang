@@ -81,7 +81,7 @@ function camZoomBy(f) { camZoomTo(camZoomNow() * f); }
 // Trạng thái chạy của ứng dụng (không phải logic trận). 20-post đọc G.phase.
 const G = { t: 0, phase: 'play', paused: false, speed: 1, map: null, B: null, sel: null, cursor: null, play: null, last: '' };
 // G.shakeOn / G.soundOn (tuần 6): rung camera khi chí mạng / hạ gục, âm thanh; tắt được trong bảng Cài đặt (G.settings).
-G.shakeOn = true; G.soundOn = true; G.musicOn = true; G.settings = false;   // G.musicOn: nhạc nền (tuần 11)
+G.menu = null; G.goalOpen = false; G.shakeOn = true; G.soundOn = true; G.musicOn = true; G.settings = false;   // G.musicOn: nhạc nền (tuần 11)
 // Lưu game (tuần 5, 39-save): G.store = nơi lưu; G.campaign = chiến dịch đang chơi (null khi chạy map thử #map=…).
 // G.title = màn chính (Tiếp tục / Chơi mới) đang mở; G.ended = đã xử lý kết thúc trận; G.toast = thông báo ngắn.
 Object.assign(G, { store: null, campaign: null, title: null, ended: false, toast: null });
@@ -170,6 +170,7 @@ function screenOfTile(x, y) { const w = tileWorld(G.map, x, y), v = new THREE.Ve
 function selectTile(p) { G.sel = p && Core.inside(G.map, p.x, p.y) ? { x: p.x, y: p.y } : null; }
 // Một lần chạm vào bàn cờ (p = null: chạm ra ngoài). Luật chọn/đi nằm trong Play (36-play); ở đây chỉ cập nhật con trỏ ô.
 function tapTile(p) {
+  G.goalOpen = false;
   const P = G.play, ev = G.last = Play.tap(P, p ? p.x : null, p ? p.y : null);
   if (ev === 'chon') selectTile({ x: P.unit.x, y: P.unit.y });
   else if (ev === 'dich' || ev === 'xem' || ev === 'quaduoc' || ev === 'di') selectTile(p);
@@ -189,8 +190,8 @@ function hudAction(act) {
   if (act === 'rung') { setShake(!G.shakeOn); G.last = act; return true; }
   if (act === 'tieng') { setSound(!G.soundOn); G.last = act; return true; }
   if (act === 'nhac') { setMusic(!G.musicOn); G.last = act; return true; }   // nhạc nền (tuần 11): phím N
-  if (act === 'caidat') { G.settings = true; G.last = act; return true; }
-  if (act === 'xoay_trai' || act === 'xoay_phai' || act === 'xoay_goc') { if (!canRotate()) return false; if (act === 'xoay_goc') camRotateReset(); else camRotate(act === 'xoay_phai' ? HPI : -HPI); G.last = act; return true; }   // xoay camera (tuần 12)
+  if (act === 'caidat') { G.menu = null; G.settings = true; G.last = act; return true; }
+  if (act === 'xoay_trai' || act === 'xoay_phai' || act === 'xoay_goc') { if (!canRotate()) return false; if (act === 'xoay_goc') camRotateReset(); else camRotate(act === 'xoay_phai' ? HPI : -HPI); G.menu = null; G.last = act; return true; }   // xoay camera (tuần 12)
   if (act === 'ngonngu') { setLang(nextLang()); G.last = act; return true; }   // màn chính / bảng Cài đặt / phím L
   if (G.settings) { if (act === 'dong_caidat') { G.settings = false; ok = true; } G.last = act; return ok; }
   if (G.cs) { if (act === 'bo_cs' || (act === 'bo_cut' && G.cs.moment)) ok = cutSkip(); G.last = act; return ok; }   // cutscene: chỉ Bỏ qua (tuần 10 mục 3b-2)
@@ -211,9 +212,19 @@ function hudAction(act) {
     else if (act === 'vaotran') { startBattle(); ok = true; }
     G.last = act; return ok;
   }
+  // Menu ☰ (B1b): bảng mở thì chỉ các nút của bảng có tác dụng, trận tạm dừng.
+  if (act === 'menu') { if (!P.over) { G.menu = { armed: false }; G.goalOpen = false; ok = true; } G.last = act; return ok; }
+  if (act === 'muctieu_xem') { G.goalOpen = !G.goalOpen; G.last = act; return true; }
+  if (G.menu) {
+    if (act === 'dong_menu') { G.menu = null; ok = true; }
+    else if (act === 'muctieu_menu') { G.menu = null; G.goalOpen = true; ok = true; }
+    else if (act === 'hetluot_menu') { ok = Play.endTurn(P); if (ok) { G.menu = null; G.sel = null; } }
+    else if (act === 'tua') { ok = Play.nextSpeed(P); if (ok) saveSpeed(P.ff); }
+    else if (act === 'luuve') { if (G.campaign && Play.canSuspend(P)) { ok = G.store.saveSuspend(G.campaign, P).ok; G.menu = null; if (ok) relaunch(false); else toast(T('save.err.write')); } }
+    G.last = act; return ok;
+  }
   if (act === 'tiep_ket' && G.outro) { G.outro.i++; ok = true; }
   else if (act === 'boqua_ket' && G.outro) { G.outro.i = G.outro.lines.length; ok = true; }
-  else if (act === 'luutam') { if (G.campaign && Play.canSuspend(P)) { const w = G.store.saveSuspend(G.campaign, P); toast(T(w.ok ? 'save.suspended' : 'save.err.write')); ok = w.ok; } }
   else if (act === 'chuongsau' || act === 'choilai') { if (act === 'choilai') G.store.clear('suspend'); relaunch(true); ok = true; }
   else if (act === 'manchinh') { relaunch(false); ok = true; }
   else if (act === 'cho') { ok = Play.wait(P); if (ok) G.sel = null; }
@@ -299,7 +310,7 @@ function initInput() {
   // Âm thanh (80-audio): trình duyệt chỉ cho bật sau một thao tác của người chơi. Nhạc + tiếng nền chạy ở AU.update trong frame (tuần 11).
   const sound = () => { try { AU.unlock(); } catch (e) {} };
   el.addEventListener('pointerdown', sound); window.addEventListener('keydown', sound);
-  const up = e => { const p = pts.get(e.pointerId); if (!p) return; pts.delete(e.pointerId); if (pts.size < 2) CAM.twist = false; if (!drag && !pinch && pts.size === 0) { const act = HUD.hit(e.clientX, e.clientY); if (act) hudAction(act); else if (G.cs && G.cs.moment) hudAction('bo_cut'); else if (G.rest) { if (!G.cs && G.rest.view === 'dialog') hudAction('nghi_tiep'); } else if (G.intro) hudAction('tiep'); else if (G.cs || G.ending) { /* cutscene / Hết chiến dịch: chỉ nút */ } else if (G.outro && G.play.over) hudAction('tiep_ket'); else if (!G.title && !G.settings) tapTile(pickAt(e.clientX, e.clientY)); } if (pts.size === 0) pinch = 0; };
+  const up = e => { const p = pts.get(e.pointerId); if (!p) return; pts.delete(e.pointerId); if (pts.size < 2) CAM.twist = false; if (!drag && !pinch && pts.size === 0) { const act = HUD.hit(e.clientX, e.clientY); if (act) hudAction(act); else if (G.menu) hudAction('dong_menu'); else if (G.cs && G.cs.moment) hudAction('bo_cut'); else if (G.rest) { if (!G.cs && G.rest.view === 'dialog') hudAction('nghi_tiep'); } else if (G.intro) hudAction('tiep'); else if (G.cs || G.ending) { /* cutscene / Hết chiến dịch: chỉ nút */ } else if (G.outro && G.play.over) hudAction('tiep_ket'); else if (!G.title && !G.settings) tapTile(pickAt(e.clientX, e.clientY)); } if (pts.size === 0) pinch = 0; };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', e => { pts.delete(e.pointerId); drag = 1; if (pts.size < 2) CAM.twist = false; });
   el.addEventListener('wheel', e => { e.preventDefault(); if (!bookScroll(-e.deltaY)) camZoomAt(Math.exp(-e.deltaY * .0015), e.clientX * R.dpr, e.clientY * R.dpr); }, { passive: false });
   window.addEventListener('keydown', e => {
@@ -311,6 +322,7 @@ function initInput() {
     if (canRotate() && !G.settings) { if (e.key === 'q' || e.key === 'Q') { hudAction('xoay_trai'); return; } if (e.key === 'e' || e.key === 'E') { hudAction('xoay_phai'); return; } if (e.key === '0') { hudAction('xoay_goc'); return; } }
     if ((e.key === 'l' || e.key === 'L') && (G.title || G.settings)) { hudAction('ngonngu'); return; }
     if (G.settings) { if (e.key === 'Escape' || e.key === 'Enter') hudAction('dong_caidat'); return; }
+    if (G.menu) { if (e.key === 'Escape') hudAction('dong_menu'); return; }
     if (G.title) { if (e.key === 'Escape' && G.title.book) hudAction('nghi_back'); return; }
     if (G.intro) { if (e.key === 'Escape') hudAction('vaotran'); else if (e.key === 'Enter' || e.key === ' ') hudAction('tiep'); return; }
     if (G.cs) { if (e.key === 'Escape' || e.key === 'Enter' || (G.cs.moment && e.key === ' ')) hudAction(G.cs.moment ? 'bo_cut' : 'bo_cs'); return; }   // cutscene: Bỏ qua
@@ -340,7 +352,7 @@ function step(dt) {
   G.t += dt; SH.uTime.value = G.t;
   beginParts();
   updateFX(dt, G.t);
-  if (!G.title && !G.intro && !G.rest && !G.settings) Play.advance(G.play, dt);   // bảng Cài đặt mở: dừng trận   // advance = update, trừ khi đang bỏ qua lượt địch
+  if (!G.title && !G.intro && !G.rest && !G.settings && !G.menu) Play.advance(G.play, dt);   // bảng Cài đặt mở: dừng trận   // advance = update, trừ khi đang bỏ qua lượt địch
   cutSync(G.play);                // khoảnh khắc tháp sáng → cutscene theo P.cut (58-cut)
   Anim.sync(G.play, placeOf);   // tua Timeline GSAP tới đồng hồ của Play (54-anim)
   if (G.play.over && !G.ended) { G.ended = true; onBattleEnd(G.play.over); }

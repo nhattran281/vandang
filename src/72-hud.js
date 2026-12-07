@@ -11,6 +11,7 @@ const HUD = {
   panel(c, x, y, w, h) { c.fillStyle = 'rgba(8,10,16,.72)'; c.fillRect(x, y, w, h); c.strokeStyle = 'rgba(232,176,74,.55)'; c.lineWidth = Math.max(1, R.dpr); c.strokeRect(x + .5, y + .5, w - 1, h - 1); },
   draw() {
     this.drawMain();
+    if (G.menu && this.ctx) this.menuPanel(this.ctx, R.dw, R.dh, R.dpr);
     if (G.settings && this.ctx) this.settings(this.ctx, R.dw, R.dh, R.dpr);
   },
   // Bảng Cài đặt (tuần 6): phủ lên mọi thứ (màn chính lẫn trong trận); khi mở chỉ các nút của bảng bấm được.
@@ -51,43 +52,27 @@ const HUD = {
     if (G.rest && !G.title) {   // màn Nghỉ chân (tuần 10 mục 4, 73-hud-nghi)
       this.rest(c, W, H, d, sl, st, sr, sb, pad); if (G.toast) this.banner(c, { text: G.toast.text, side: 'ta', t: G.toast.t, dur: G.toast.dur }, W, H, d); return;
     }
-    c.font = `600 ${fs * 1.15}px system-ui, sans-serif`; c.fillStyle = '#e8b04a';
-    this.fitText(c, T('game.short') + ' · ' + Txt.map(S.id), sl + pad, st + pad, W - sl - sr - pad * 2);   // tên ngắn cho thanh trên (en: Mist & Lantern)
-    c.font = `400 ${fs * .8}px system-ui, sans-serif`; c.fillStyle = 'rgba(200,190,170,.8)';
-    // Gợi ý không được đè cột nút góc trên phải (Lưu tạm · Tua · Cài đặt, rộng 104): xuống dòng trong bề rộng còn lại.
-    const hw = W - sl - sr - pad * 3 - 104 * d, tut = !G.title && !G.intro && this.tutorial();
-    let hy = st + pad + fs * 1.5;
+    const P = G.play, battle = !G.title && !G.intro;
+    // Giao diện gọn (B1b): tên màn · lượt · mục tiêu 1 dòng bên trái, một nút ☰ bên phải; gợi ý nằm dưới cả hai (75-hud-gon).
+    let hy;
+    if (battle) hy = this.topBar(c, P, W, d, sl, st, sr, pad, fs) + 8 * d;
+    else {   // màn chính / màn chương: chỉ tên game + tên màn phía sau bảng
+      c.font = `600 ${fs * 1.15}px system-ui, sans-serif`; c.fillStyle = '#e8b04a';
+      this.fitText(c, T('game.short') + ' · ' + Txt.map(S.id), sl + pad, st + pad, W - sl - sr - pad * 2);   // tên ngắn cho thanh trên (en: Mist & Lantern)
+      hy = st + pad + fs * 1.5;
+    }
+    const hw = W - sl - sr - pad * 2, tut = battle && this.tutorial();
     if (tut) {   // chương hướng dẫn (tuần 5 mục 4): gợi ý đi → đánh → chờ trong ô nổi bật, xuống dòng nếu dài
       c.font = `600 ${fs * .85}px system-ui, sans-serif`; const L = this.wrap(c, tut, hw - pad), lh = fs * 1.15;
       c.fillStyle = 'rgba(60,40,8,.78)'; c.fillRect(sl + pad * .5, hy - 4 * d, hw + pad * .5, L.length * lh + 8 * d);
       c.fillStyle = '#ffd27a'; c.fillRect(sl + pad * .5, hy - 4 * d, 3 * d, L.length * lh + 8 * d);
       L.forEach((l, i) => c.fillText(l, sl + pad, hy + i * lh)); hy += L.length * lh + 8 * d;
-    } else { for (const l of this.wrap(c, this.hint(), hw)) { c.fillText(l, sl + pad, hy); hy += fs * 1.0; } hy += fs * .2; }   // xuống dòng thay vì ép chữ (tuần 6 mục 3)
-    const S0 = G.map;
-    if (S0.goal && !G.title && !G.intro) {   // mục tiêu chương, luôn hiện dưới gợi ý; xuống dòng khi hẹp để chữ không bị co dưới 12 px
-      c.font = `400 ${fs * .8}px system-ui, sans-serif`; c.fillStyle = 'rgba(255,210,122,.85)';
-      for (const l of this.wrap(c, T('hud.goal', { goal: Txt.goal(S0.goal).win }), hw)) { c.fillText(l, sl + pad, hy); hy += fs * 1.0; } hy += fs * .2;
-    }
-    if (HASH.fps && R.fpsText) { c.fillStyle = 'rgba(200,190,170,.8)'; for (const l of this.wrap(c, R.fpsText, hw)) { c.fillText(l, sl + pad, hy); hy += fs * 1.0; } }
-    const P = G.play;
+    } else if (battle) { c.font = `400 ${fs * .8}px system-ui, sans-serif`; c.fillStyle = 'rgba(200,190,170,.8)'; for (const l of this.wrap(c, this.hint(), hw)) { c.fillText(l, sl + pad, hy); hy += fs * 1.0; } hy += fs * .2; }   // xuống dòng thay vì ép chữ (tuần 6 mục 3)
+    if (HASH.fps && R.fpsText) { c.font = `400 ${fs * .8}px system-ui, sans-serif`; c.fillStyle = 'rgba(200,190,170,.8)'; for (const l of this.wrap(c, R.fpsText, hw)) { c.fillText(l, sl + pad, hy); hy += fs * 1.0; } }
     if (G.title) { this.title(c, G.title, W, H, d); return; }
     if (G.intro) { this.intro(c, G.intro, W, H, d, sl, sr, sb, pad); if (G.toast) this.banner(c, { text: G.toast.text, side: 'ta', t: G.toast.t, dur: G.toast.dur }, W, H, d); return; }   // toast: vd đã thăng class (tuần 8 mục 5)
     this.textTop = hy + 4 * d;   // mép dưới chữ gợi ý / mục tiêu: bảng dời lên trên đặt dưới mép này
-    // Cột nút góc trên phải (tuần 6 mục 3: mọi nút cao ≥ 44 CSS px, cách nhau 8 px — checklist M1). Ô cố định để nút không nhảy chỗ.
-    const colX = W - sr - pad - 104 * d, slot = i => st + pad + i * 52 * d, idle = S.phase === 'ta' && !Play.busy(P) && (P.mode === 'cho' || P.mode === 'chon');
-    // Hết lượt nằm ở hàng nút đáy (vùng ngón cái, GDD 1.1) — xem khối dưới. Cột trên phải: Lưu tạm · Tua · Cài đặt.
-    if (idle && G.campaign && Play.canSuspend(P)) this.button(c, T('btn.suspend'), 'luutam', colX, slot(0), 104 * d, 44 * d, false);
-    // Nút tua lượt địch (tuần 6): luôn ở cùng chỗ khi đang trong trận, chỉnh trước được từ lượt ta.
-    if (!P.over) this.button(c, this.speedLabel(P), 'tua', colX, slot(1), 104 * d, 44 * d, Play.ffActive(P));
-    // Xoay camera (tuần 12): ↺ ↻ mỗi lần 90°, "Góc gốc" chỉ hiện khi đã xoay. Hiện suốt lượt ta (kể cả lúc chọn mục tiêu) để xoay khi ô bị che.
-    if (!P.over && S.phase === 'ta' && !Play.busy(P)) {
-      const bw = 44 * d, gp = 6 * d, y1 = slot(1), xp = colX - gp - bw, xt = xp - gp - bw;   // cùng hàng với nút Tua, nằm bên trái: không kéo dài cột nút nên bảng dự báo vẫn có chỗ ở trên
-      this.button(c, '', 'xoay_trai', xt, y1, bw, 44 * d, false); this.rotIcon(c, xt, y1, bw, 44 * d, -1);
-      this.button(c, '', 'xoay_phai', xp, y1, bw, 44 * d, false); this.rotIcon(c, xp, y1, bw, 44 * d, 1);
-      if (camRotated()) this.button(c, T('btn.camReset'), 'xoay_goc', colX - gp - 104 * d, slot(0), 104 * d, 44 * d, false);
-    }
-    // Nút Cài đặt (rung camera, âm thanh): ngay dưới nút tua; chỉ hiện ở lượt ta khi rảnh tay để không vướng lúc xem trận.
-    if (!P.over && idle) this.button(c, T('btn.settings'), 'caidat', colX, slot(2), 104 * d, 44 * d, false);
+    const idle = Play.canSuspend(P);
     // Khối dưới (tuần 6 mục 3, GDD 1.1): nút hành động luôn sát đáy (vùng ngón cái); bảng thông tin / dự báo nằm ngay trên nút,
     // và tự dời lên trên (dưới chữ gợi ý) nếu che quân/ô đang chọn hay đang giao tranh (HUD.place).
     const bottom = H - sb - pad, rowTop = bottom - pad - 50 * d - 6 * d, pw = Math.min(W - sl - sr - pad * 2, 400 * d);
@@ -207,7 +192,7 @@ const HUD = {
       const [, , sr] = R.safe || [0, 0, 0, 0], xr = R.dw - sr - 12 * d - w, cols = [{ x, w }];
       if (xr > x + 24 * d) cols.push({ x: xr, w });
       if (R.dw > R.dh) {   // màn ngang: bên trái cột nút góc trên phải
-        let edge = R.dw - sr; for (const b of this.btns) if (b.y < R.dh / 2) edge = Math.min(edge, b.x);
+        let edge = R.dw - sr; for (const b of this.btns) if (b.y < R.dh / 2 && b.x > R.dw / 2) edge = Math.min(edge, b.x);
         const w2 = Math.min(w, 320 * d); if (edge - 8 * d - w2 > x) cols.push({ x: edge - 8 * d - w2, w: w2 });
       }
       const cands = [];
@@ -760,7 +745,7 @@ const HUD = {
     return [(v.x + 1) / 2 * R.dw, (1 - v.y) / 2 * R.dh];
   },
   // Icon cho nút HUD (Kenney CC0, data/icons.json); nút khác chỉ có chữ.
-  BTN_ICON: { hetluot: 'nut.het_luot', luutam: 'nut.luu_tam', tua: 'nut.tua', caidat: 'nut.cai_dat' },
+  BTN_ICON: { hetluot: 'nut.het_luot', hetluot_menu: 'nut.het_luot', luuve: 'nut.luu_tam', tua: 'nut.tua', caidat: 'nut.cai_dat' },
   // Mũi tên vòng ↺ (dir −1) / ↻ (dir +1) vẽ bằng nét, không dùng ký tự (phông máy khác nhau).
   rotIcon(c, x, y, w, h, dir) {
     const d = R.dpr, cx = x + w / 2, cy = y + h / 2, r = 9 * d, a0 = dir > 0 ? -2.6 : Math.PI + 2.6, a1 = dir > 0 ? .9 : Math.PI - .9;

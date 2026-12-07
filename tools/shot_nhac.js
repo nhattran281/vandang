@@ -1,3 +1,4 @@
+// SAO_ONLY=1: chỉ phần câu sáo (tools/shots/sao-*.wav + một trận Cuội đánh thật).
 // Nghe thử + kiểm nhạc nền trong Chrome không giao diện (tuần 11 mục 1a): CHROME=/usr/bin/google-chrome timeout 300 node tools/shot_nhac.js [giây]
 // Gắn bộ thu sau bộ nén cuối (80-audio) qua addInitScript, mở từng cảnh, chạm để mở âm thanh, rồi:
 //   · ghi tools/shots/nhac-<bài>.wav (mặc định 24 s mỗi bài) để nghe thử, đo mức to (RMS, đỉnh);
@@ -33,7 +34,8 @@ const level = d => { let s = 0, p = 0; for (const x of d) { s += x * x; p = Math
     await page.waitForTimeout(secs * 1000);
     return page.evaluate(() => { const r = window.__rec; window.__rec = null; return { sr: window.__sr || 48000, data: Array.from(r) }; });
   };
-  for (const [hash, song, name] of [['ch=ch1&skip=1', 'ngay', 'tran-ngay'], ['ch=ch7&skip=1', 'dem', 'tran-dem'], ['nghi=ch1', 'nghi', 'nghi-chan']]) {
+  const SAO_ONLY = !!process.env.SAO_ONLY;
+  for (const [hash, song, name] of SAO_ONLY ? [] : [['ch=ch1&skip=1', 'ngay', 'tran-ngay'], ['ch=ch7&skip=1', 'dem', 'tran-dem'], ['nghi=ch1', 'nghi', 'nghi-chan']]) {
     const page = await open(hash);
     await page.waitForTimeout(1500);
     const st = await page.evaluate(() => window.__vd.AU.music());
@@ -64,6 +66,35 @@ const level = d => { let s = 0, p = 0; for (const x of d) { s += x * x; p = Math
     }
     await page.close();
   }
+  // Câu sáo: từng biến thể (tắt Nhạc cho dễ nghe), một câu trên nền nhạc trận, rồi Cuội đánh thật ở Ch.2.
+  { const page = await open('ch=ch2&skip=1');
+    await page.waitForTimeout(2500);
+    const take = async (name, want) => {
+      await page.evaluate(() => { window.__rec = []; });
+      const i = await page.evaluate(() => window.__vd.AU.flute(0));
+      await page.waitForTimeout(2000);
+      const r = await page.evaluate(() => { const d = window.__rec; window.__rec = null; return { sr: window.__sr || 48000, data: Array.from(d) }; }), L = level(r.data);
+      wav(path.join(OUT, `sao-${name}.wav`), r.data, r.sr);
+      ok(i === want && L.rms > 0.01 && L.peak < 1, `sao-${name}: câu ${i}, RMS ${L.rms.toFixed(3)}, đỉnh ${L.peak.toFixed(2)}`);
+      rep.push(`sao-${name}: RMS ${L.rms.toFixed(3)} · đỉnh ${L.peak.toFixed(2)}`);
+    };
+    await take('tren-nhac', 0);
+    await page.evaluate(() => window.__vd.hudAction('nhac')); await page.waitForTimeout(3000);
+    await take('2', 1); await take('3', 2); await take('1', 0);
+    await page.evaluate(() => window.__vd.hudAction('nhac'));
+    const set = await page.evaluate(() => {
+      const { G, Play, AU } = window.__vd, P = G.play, S = P.S;
+      const a = S.units.find(u => u.weapon && u.weapon.id === 'sao_truc'), d = S.units.find(u => u.side === 'dich' && u.hp > 0);
+      if (!a || !d) return 'thiếu quân';
+      window.__fl = []; const real = AU.flute; AU.flute = p => { const i = real(p); window.__fl.push(i); return i; };
+      d.x = a.x; d.y = a.y - 2; d.sub = false;
+      P.banner = null; P.unit = a; P.foe = d; P.mode = 'muctieu'; P.wpn = null;
+      return Play.confirm(P) ? 'ok' : 'không đánh được';
+    });
+    await page.waitForTimeout(4000);
+    const fl = await page.evaluate(() => window.__fl || []);
+    ok(set === 'ok' && fl.length >= 1 && fl[0] >= 0, `Cuội đánh thật: ${set}, gọi câu sáo [${fl}]`);
+    await page.close(); }
   { const page = await open('ch=ch1&skip=1&manual=1');
     await page.evaluate(() => { window.__vd.AU.unlock(); for (let i = 0; i < 60; i++) window.__vd.AU.update(1 / 30); });
     await page.waitForTimeout(800);

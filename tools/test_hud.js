@@ -53,4 +53,58 @@ t('giữ chỗ theo key suốt một trận (quân lao tới / lùi về không 
   setFocus([[200, 300]]); HUD.place(c, panel(c, 366), 700, 12, 366, [ref], key); assert.strictEqual(c.drawn[1].y, y0);
   HUD.place(c, panel(c, 366), 700, 12, 366, [ref], {}); assert.strictEqual(c.drawn[2].y + 160, 700, 'trận mới tính lại');
 });
+// ---------- Giao diện gọn (B1b): vẽ cả HUD trận bằng logic + chữ thật, ngữ cảnh vẽ giả ----------
+const rd = p => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
+const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), status: rd('data/status.json'), ai: rd('data/ai.json'), items: rd('data/items.json'), chapters: rd('data/chapters.json'), maps: {}, i18n: { vi: rd('data/i18n/vi.json'), en: rd('data/i18n/en.json') } };
+for (const f of fs.readdirSync(path.join(ROOT, 'data/maps'))) if (f.endsWith('.json')) { const m = rd('data/maps/' + f); DATA.maps[m.id] = m; }
+const R2 = { dpr: 1, dw: 390, dh: 844, safe: [0, 47, 0, 34] }, G2 = {};
+const g2 = { R: R2, G: G2, DATA, HASH: {}, THREE: {}, document: {}, PX: {}, Anim: { battle: () => null, cast: () => null, battleSkill: () => null }, Icons: { has: () => false, draw: () => false, drawOutlined: () => false, segs: () => 0, segsWidth: () => 1e9, fx: () => null } };
+const files = ['05-i18n.js', '34-core.js', '35-status.js', '35-suong.js', '35-thap.js', '36-combat.js', '36-play.js', '37-skills.js', '37-items.js', '38-ai.js', '39-level.js', '39-save.js', '72-hud.js', '75-hud-gon.js'];
+const V = vm.runInNewContext(files.map(f => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8')).join('\n') + '\n({ HUD, I18N, Core, Play, Save })', g2);
+V.I18N.load(DATA.i18n);
+const texts = [];
+const cv = { font: '', fillStyle: '', clearRect() {}, fillRect() {}, strokeRect() {}, strokeText() {}, beginPath() {}, moveTo() {}, lineTo() {}, arc() {}, stroke() {}, fill() {}, closePath() {}, save() {}, restore() {}, translate() {}, rotate() {}, drawImage() {},
+  measureText(t) { return { width: String(t).length * (parseFloat(/(\d+(?:\.\d+)?)px/.exec(this.font || '12px')[1]) * .52) }; },
+  fillText(t, x, y) { const px = parseFloat(/(\d+(?:\.\d+)?)px/.exec(this.font)[1]); texts.push({ t: String(t), x, y, h: px }); } };
+V.HUD.ctx = cv; V.HUD.focusOf = () => []; V.HUD.headOf = V.HUD.footOf = () => [0, 0];   // không có camera trong Node
+// Trận Ch.1 ở lượt ta, rảnh tay.
+function battle(W, H, lang) {
+  V.I18N.setLang(lang || 'vi'); R2.dw = W; R2.dh = H;
+  const C = V.Save.newCampaign(DATA, { seed: 3 }), st = V.Save.startChapter(C, DATA), P = V.Play.create(st.S, DATA, st.seed);
+  P.banner = null;
+  for (const k of Object.keys(G2)) delete G2[k];
+  Object.assign(G2, { map: st.S, play: P, campaign: C, chapter: V.Save.chapterOf(C, DATA), sel: null });
+  return P;
+}
+const draw = () => { texts.length = 0; V.HUD.draw(); return V.HUD.btns; };
+const acts = () => V.HUD.btns.map(b => b.act);
+
+t('thanh trên không đè gợi ý ở 360 / 390 / 430 px (vi + en), chỉ còn một nút ☰ ≥ 44 px bên phải', () => {
+  for (const W of [360, 390, 430]) for (const lang of ['vi', 'en']) for (const open of [false, true]) {
+    battle(W, 844, lang); G2.goalOpen = open; draw();
+    const menu = V.HUD.btns.find(b => b.act === 'menu'), goal = V.HUD.btns.find(b => b.act === 'muctieu_xem');
+    assert.ok(menu && menu.w >= 44 && menu.h >= 44 && goal && goal.h >= 44, 'nút ' + W);
+    assert.ok(goal.x + goal.w + 6 <= menu.x, 'mục tiêu không đè ☰');
+    const barBottom = Math.max(menu.y + menu.h, goal.y + goal.h), below = texts.filter(o => o.t && o.y >= barBottom);
+    assert.ok(below.length, 'có gợi ý dưới thanh');
+    for (const o of texts) assert.ok(!o.t || o.y + o.h <= barBottom || o.y >= barBottom, `chữ "${o.t}" chờm mép thanh ở ${W} px`);
+    assert.ok(!acts().some(a => ['tua', 'caidat', 'xoay_trai', 'xoay_phai'].includes(a)), 'nút cũ đã vào Menu');
+    assert.ok(open || texts.filter(o => o.t && o.y > goal.y + 20 && o.y < barBottom).length === 1, 'mục tiêu 1 dòng khi đóng');
+  }
+});
+t('không có nút Hết lượt khi còn quân chưa đi; tắt Tự hết lượt + mọi quân đã đi thì có nút lớn', () => {
+  const P = battle(390, 844); assert.ok(V.Play.left(P) > 0); draw(); assert.ok(!acts().includes('hetluot'));
+  P.holdTurn = true; draw(); assert.ok(!acts().includes('hetluot'), 'còn quân chưa đi');
+  for (const u of P.S.units) if (u.side === 'ta') u.done = true;
+  V.Play.update(P, .1); assert.strictEqual(P.S.phase, 'ta', 'giữ lượt khi tắt Tự hết lượt');
+  draw(); const b = V.HUD.btns.find(b => b.act === 'hetluot'); assert.ok(b && b.h >= 44 && b.y > 844 * 2 / 3);
+  P.holdTurn = false; V.Play.update(P, .1); assert.strictEqual(P.S.phase, 'dich', 'bật lại thì tự sang lượt địch');
+});
+t('Menu ☰ → Hết lượt: còn quân chưa đi phải chạm 2 lần', () => {
+  const P = battle(390, 844), n = V.Play.left(P);
+  G2.menu = { armed: false }; draw(); assert.ok(acts().includes('hetluot_menu') && acts().includes('luuve'));
+  assert.ok(V.HUD.menuEndTurn(P)); assert.strictEqual(P.S.phase, 'ta'); assert.ok(G2.menu.armed);
+  draw(); assert.ok(texts.some(o => o.t === `Còn ${n} quân chưa đi · chạm lần nữa`));
+  assert.ok(V.HUD.menuEndTurn(P)); assert.strictEqual(P.S.phase, 'dich'); assert.strictEqual(G2.menu, null);
+});
 console.log(n + ' bài kiểm thử đạt');

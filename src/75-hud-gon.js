@@ -52,10 +52,16 @@ Object.assign(HUD, {
     });
     this.button(c, T('btn.close'), 'dong_menu', x + 16 * d, yy, two ? bw * 2 + gap : bw, bh, true);
   },
+  // Hết lượt sớm từ Menu: còn quân chưa đi thì lần chạm đầu chỉ đổi nút thành câu xác nhận.
+  menuEndTurn(P) {
+    if (Play.canSuspend(P) && Play.left(P) && !G.menu.armed) { G.menu.armed = true; return true; }
+    const ok = Play.endTurn(P); if (ok) { G.menu = null; G.sel = null; } return ok;
+  },
   menuItems(P, idle) {
     const out = [];
     if (G.map.goal) out.push({ label: T('menu.goal'), act: 'muctieu_menu' });
-    out.push({ label: T('btn.endTurn'), act: 'hetluot_menu', off: !idle });
+    const n = Play.left(P), armed = !!(G.menu && G.menu.armed && idle && n);
+    out.push({ label: armed ? T('menu.endTurnConfirm', { n }) : T('btn.endTurn'), act: 'hetluot_menu', off: !idle, main: armed });
     out.push({ rotate: true });
     out.push({ label: this.speedLabel(P), act: 'tua' });
     if (G.campaign) out.push({ label: T('menu.saveExit'), act: 'luuve', off: !idle });

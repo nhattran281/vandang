@@ -21,10 +21,10 @@ const HUD = {
     c.fillStyle = 'rgba(2,3,8,.6)'; c.fillRect(0, 0, W, H);
     const onOff = v => T(v ? 'ui.on' : 'ui.off');
     const rows = [[T('settings.shake', { v: onOff(G.shakeOn) }), 'rung'], [T('settings.sound', { v: onOff(G.soundOn) }), 'tieng'],
-      [T('settings.music', { v: onOff(G.musicOn) }), 'nhac'], [T('ui.lang', { v: T('lang.name') }), 'ngonngu']];
-    const bh = 52 * d, gap = 12 * d, two = 56 * d + 5 * (bh + gap) + 34 * d > H - 16 * d && W > H;
+      [T('settings.music', { v: onOff(G.musicOn) }), 'nhac'], [T('settings.autoEnd', { v: onOff(G.autoEndOn) }), 'tuhetluot'], [T('ui.lang', { v: T('lang.name') }), 'ngonngu']];
+    const bh = 52 * d, gap = 12 * d, two = 56 * d + (rows.length + 1) * (bh + gap) + 34 * d > H - 16 * d && W > H;
     const bw = two ? Math.min((W - 72 * d) / 2, 260 * d) : Math.min(W - 48 * d, 300 * d), pw = two ? bw * 2 + gap + 32 * d : bw + 32 * d;
-    const n = two ? 3 : 5, ph = 56 * d + n * (bh + gap) + 34 * d, x = (W - pw) / 2, y = (H - ph) / 2;
+    const n = (two ? Math.ceil(rows.length / 2) : rows.length) + 1, ph = 56 * d + n * (bh + gap) + 34 * d, x = (W - pw) / 2, y = (H - ph) / 2;
     c.fillStyle = '#0b0d14'; c.fillRect(x, y, pw, ph); this.panel(c, x, y, pw, ph);
     c.textAlign = 'center'; c.textBaseline = 'top'; c.font = `700 ${22 * d}px system-ui, sans-serif`; c.fillStyle = '#e8b04a';
     c.fillText(T('settings.title'), W / 2, y + 16 * d); c.textAlign = 'left';
@@ -32,7 +32,7 @@ const HUD = {
     rows.forEach((r, i) => {
       const cx = x + 16 * d + (two && i % 2 ? bw + gap : 0);
       this.button(c, r[0], r[1], cx, yy, bw, bh, false);
-      if (!two || i % 2) yy += bh + gap;
+      if (!two || i % 2 || i === rows.length - 1) yy += bh + gap;
     });
     const cw = two ? bw * 2 + gap : bw;
     this.button(c, T('btn.close'), 'dong_caidat', x + 16 * d, yy, cw, bh, true); yy += bh + 10 * d;
@@ -79,9 +79,11 @@ const HUD = {
     const sel = G.sel, bv = Anim.battle(P);   // trận đang phát: giá trị do GSAP Timeline ghi (54-anim)
     let top = bottom; // mép trên của khối dưới cùng
     // Menu hành động sau khi đi: Kỹ năng (quân có kỹ năng, chương cho dùng) / Đánh (khi có địch trong tầm) / Chờ / Hoàn tác. Vật phẩm, Mở rương thêm sau.
-    if (idle) {   // Hết lượt: vùng ngón cái (GDD 1.1); bảng thông tin chỉ phải nằm trên nút khi hai thứ chồng nhau theo chiều ngang (màn ngang thì không)
-      this.row(c, [[T('btn.endTurn'), 'hetluot']], bottom, sl, sr, W, pad, d);
-      const b = this.btns[this.btns.length - 1]; if (sl + pad + Math.min(W - sl - sr - pad * 2, 420 * d) > b.x - 8 * d) top = rowTop;
+    // Hết lượt an toàn (B1b): chỉ hiện nút lớn khi mọi quân đã đi mà "Tự hết lượt" đang tắt; hết lượt sớm thì qua ☰ Menu.
+    if (idle && P.holdTurn && !Play.left(P)) {
+      const bw = Math.min(220 * d, W - sl - sr - pad * 2), bh = 56 * d, bx = W - sr - pad - bw;
+      this.button(c, T('btn.endTurn'), 'hetluot', bx, bottom - pad - bh, bw, bh, true);
+      if (sl + pad + Math.min(W - sl - sr - pad * 2, 420 * d) > bx - 8 * d) top = rowTop - 6 * d;
     }
     if (P.mode === 'menu' && !P.anim) {
       const acts = (P.undo ? [[T('btn.undo'), 'hoantac']] : []).concat([[T('btn.wait'), 'cho']]);   // sương: bị chặn / lộ địch mới thì mất Hoàn tác (tuần 8 mục 4)
@@ -997,7 +999,7 @@ const HUD = {
     const tp = P.S.tide && Core.tidePlan ? Core.tidePlan(P.S) : [], tw = tp.filter(c => !c.bridge);
     const th = (tw.length ? T(tw.some(c => c.to === 'sau') ? 'hint.tideDeep' : 'hint.tide') : '')   // nước lên lượt sau (tuần 10 mục 3a)
       + (Core.surgeNext && Core.surgeNext(P.S) ? T('hint.surge') : '') + (tp.some(c => c.bridge) ? T('hint.bridge') : '');   // triều cường, cầu sắp sập (tuần 10 mục 3b)
-    return (n ? T('hint.idle', { n: P.S.turn, k: n }) : T('hint.allDone', { n: P.S.turn })) + (rw ? T('hint.reinf') : '') + rt + th;
+    return (n ? T('hint.idle', { k: n }) : T(P.holdTurn ? 'hint.allDoneHold' : 'hint.allDone')) + (rw ? T('hint.reinf') : '') + rt + th;
   },
   describe(S, x, y) {
     const TR = Core.terrainOf(S, x, y, DATA), t = Core.tile(S, x, y), out = [];

@@ -92,7 +92,7 @@ G.rest = null;   // màn Nghỉ chân (tuần 10 mục 4, 89-nghi): { id, view, 
 
 // Tải lại trang để dựng bàn cờ của chương khác (đơn giản và chắc hơn gỡ/dựng lại cảnh three.js). go = vào thẳng trận, bỏ màn chính.
 // #ch=… (công cụ / bot): giữ chế độ chương + lưu tạm trong sessionStorage qua lần tải lại (Sang hiệp N, Chơi lại) — tuần 10 mục 3b-2.
-function relaunch(go) { const ch = HASH.ch || HASH.nghi; try { location.hash = go && ch ? 'ch=' + ch + '&seed=' + (HASH.seed || 1) + (HASH.den ? '&den=' + HASH.den : '') + '&cont=1' : go ? 'go=1' : ''; location.reload(); } catch (e) {} }
+function relaunch(go) { G.leaving = true; const ch = HASH.ch || HASH.nghi; try { location.hash = go && ch ? 'ch=' + ch + '&seed=' + (HASH.seed || 1) + (HASH.den ? '&den=' + HASH.den : '') + '&cont=1' : go ? 'go=1' : ''; location.reload(); } catch (e) {} }
 function chBackend() { try { const ss = sessionStorage; ss.setItem('vandang.test', '1'); ss.removeItem('vandang.test'); return ss; } catch (e) { return Save.memory(); } }
 function toast(text) { G.toast = { text, t: 0, dur: 1.8 }; }
 // Chơi mới: chiến dịch mới ở chương 1, xoá lưu tạm, lưu ngay (để Tiếp tục được). Có bản lưu cũ thì phải chạm 2 lần.
@@ -106,7 +106,8 @@ function newGame(mode) {
 }
 // Kết thúc trận (gọi một lần): thắng → ghi chiến dịch sang chương sau + xoá lưu tạm.
 function onBattleEnd(over) {
-  if (!G.campaign || !over.win) return;
+  if (!G.campaign) return;
+  if (!over.win) { G.store.clear('suspend'); return; }   // thua: bỏ bản tự lưu để Tiếp tục không quay ngược lượt (GDD 5.4: về đầu chương)
   // Chương nhiều hiệp (tuần 10 mục 3b): thắng hiệp chưa cuối → dựng trận hiệp sau (giữ nguyên trạng thái), lưu tạm, hội thoại kết hiệp;
   //   nút "Sang hiệp N" tải lại trang → Tiếp tục từ lưu tạm (như nạp lưu tạm thường). Không đổi chiến dịch, không cửa hàng.
   const nr = Save.nextRound(G.campaign, G.map, DATA);
@@ -353,6 +354,7 @@ function step(dt) {
   beginParts();
   updateFX(dt, G.t);
   if (!G.title && !G.intro && !G.rest && !G.settings && !G.menu) Play.advance(G.play, dt);   // bảng Cài đặt mở: dừng trận   // advance = update, trừ khi đang bỏ qua lượt địch
+  if (!HASH.manual) { const w = TuLuu.turnStart(G, Play); if (w && !w.ok) toast(T('save.err.write')); }   // tự lưu đầu lượt ta (B1b)
   cutSync(G.play);                // khoảnh khắc tháp sáng → cutscene theo P.cut (58-cut)
   Anim.sync(G.play, placeOf);   // tua Timeline GSAP tới đồng hồ của Play (54-anim)
   if (G.play.over && !G.ended) { G.ended = true; onBattleEnd(G.play.over); }
@@ -470,7 +472,9 @@ function boot() {
   if (window.visualViewport) window.visualViewport.addEventListener('resize', resizeRenderer);
   R.canvas.addEventListener('webglcontextlost', e => e.preventDefault());
   R.canvas.addEventListener('webglcontextrestored', () => location.reload());
-  document.addEventListener('visibilitychange', () => { AU.setPaused(document.hidden); if (!document.hidden) _last = performance.now(); });   // tab ẩn: dừng âm thanh (tuần 11)
+  const luuAn = () => { if (!HASH.manual) TuLuu.hidden(G, Play); };
+  window.addEventListener('pagehide', luuAn);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) luuAn(); AU.setPaused(document.hidden); if (!document.hidden) _last = performance.now(); });   // tab ẩn: dừng âm thanh (tuần 11)
   // Móc cho công cụ (tools/cdp.js, tools/record.js): __vd, giữ tên cũ __cw để công cụ Cinderwatch vẫn chạy.
   window.__vd = window.__cw = { G, R, CAM, pickAt, pickUnit, unitScreen, camRotate, UNITS, FOGV, fogShow, fogVisibility, fogDraw, decoHides, LT, FX, AU, Core, Play, Save, OVL, DATA, Anim, restEnter, restAction, step, pickTile, screenOfTile, selectTile, tapTile, hudAction, HUD, seeTargets, cutStart, cutSkip, tick(dt, render) { R.frameDt = dt; step(dt); R.fade = 1; applyCamera(); updateSee(); if (render) renderFrame(); HUD.draw(); } };
   if (HASH.sel) { const [x, y] = HASH.sel.split(',').map(Number); selectTile({ x, y }); }

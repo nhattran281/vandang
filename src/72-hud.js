@@ -75,6 +75,8 @@ const HUD = {
     if (G.intro) { this.intro(c, G.intro, W, H, d, sl, sr, sb, pad); if (G.toast) this.banner(c, { text: G.toast.text, side: 'ta', t: G.toast.t, dur: G.toast.dur }, W, H, d); return; }   // toast: vd đã thăng class (tuần 8 mục 5)
     this.textTop = hy + 4 * d;   // mép dưới chữ gợi ý / mục tiêu: bảng dời lên trên đặt dưới mép này
     const bottom = H - sb - pad, sel = G.sel, bv = Anim.battle(P);   // trận đang phát: giá trị do GSAP Timeline ghi (54-anim)
+    if (W > H) this.wideHud(c, P, W, H, d, sl, st, sr, sb, pad, fs);
+    else {
     const idle = Play.canSuspend(P);
     // Khối dưới (tuần 6 mục 3, GDD 1.1): nút hành động luôn sát đáy (vùng ngón cái); bảng thông tin / dự báo nằm ngay trên nút,
     // và tự dời lên trên (dưới chữ gợi ý) nếu che quân/ô đang chọn hay đang giao tranh (HUD.place).
@@ -125,6 +127,7 @@ const HUD = {
     if (bv) {
       this.place(c, (cc, b, xx = sl + pad, ww = pw) => this.forecast(cc, bv.a, bv.d, bv.fc, xx, b, ww, d, bv), bottom, sl + pad, pw, [bv.a, bv.d], P.battle);   // nhớ chỗ suốt một trận
       this.popups(c, bv, d);
+    }
     }
     this.statusMarks(c, P, d); this.auraMarks(c, P, d); this.lootMarks(c, P, d); this.statusFx(c, P, d);   // + số tiếp sức (tuần 8 mục 3)   // icon trạng thái trên đầu quân + nhãn gắn/hết (tuần 8 mục 1)
     this.skillText(c, P, d);   // chữ / nốt nhạc của hiệu ứng kỹ năng (tuần 7 mục 2; hình 3D ở 57-skillfx)

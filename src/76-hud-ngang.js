@@ -122,4 +122,39 @@ Object.assign(HUD, {
     draw(c, pos.b, pos.x, pos.w);
     return pos;
   },
+  swapBar(c, P, q, d) {
+    const [, st, , sb] = this.inset(), h = 46 * d, F = this.focusOf([P.unit, P.foe]), t = F[F.length - 1];
+    const free = b => b <= R.dh - sb - 12 * d && b - h >= st + 12 * d && !this.btns.some(o => this.hitsBtn(q.x, b - h, q.w, h, o, 6 * d))
+      && !(t && this.hides(t, q.x, b - h, q.w, b));
+    const near = [q.b + 6 * d + h, q.b - q.h - 6 * d].find(free);
+    if (near) { this.weaponBar(c, P, q.x, near + 6 * d, q.w, d); return; }
+    const k = this.btns.length; this.btns.push({ x: q.x, y: q.b - q.h, w: q.w, h: q.h });
+    this.placeWide(c, (cc, b, x, w) => { this.weaponBar(cc, P, x, b + 6 * d, w, d); return h; }, q.w, [P.unit, P.foe]);
+    this.btns.splice(k, 1);
+  },
+  wideHud(c, P, W, H, d, sl, st, sr, sb, pad, fs) {
+    const S = G.map, bv = Anim.battle(P), m = P.mode, sel = G.sel, back = [T('btn.back'), 'quaylai'];
+    if (Play.canSuspend(P) && P.holdTurn && !Play.left(P)) this.ring(c, [], [T('btn.endTurn'), 'hetluot']);
+    else if (m === 'menu' && !P.anim) this.ring(c, this.menuActs(P).filter(a => a[1] !== 'hoantac'), P.undo ? [T('btn.undo'), 'hoantac'] : null);
+    else if (m === 'kynang' || m === 'vatpham') this.ring(c, [], back);
+    else if (m === 'muctieu_vp') this.ring(c, P.ifc ? [[T('btn.use'), 'dungvp']] : [], back);
+    else if (m === 'muctieu_kn') this.ring(c, P.sfc ? [[T('btn.use'), 'dungkn']] : [], back);
+    else if (m === 'muctieu') this.ring(c, P.fc ? [[T('btn.attack'), 'xacnhan']] : [], back);
+    const list = Math.min(340 * d, W - sl - sr - 200 * d);
+    if (m === 'kynang') this.placeWide(c, (cc, b, x, w) => this.skillMenu(cc, P, W, b, d, x, pad, w), list, [P.unit]);
+    if (m === 'vatpham') this.placeWide(c, (cc, b, x, w) => this.itemMenu(cc, P, W, b, d, x, pad, w), list, [P.unit]);
+    const fw = 300 * d;
+    if (m === 'muctieu_vp' && P.ifc) this.placeWide(c, (cc, b, x, w) => this.itemForecast(cc, P, x, b, w, d), fw, [P.unit, P.iAim]);
+    if (m === 'muctieu_kn' && P.sfc) this.placeWide(c, (cc, b, x, w) => this.skillForecast(cc, P, x, b, w, d), fw, [P.unit, P.sAim]);
+    if (m === 'muctieu' && P.fc) {
+      const q = this.placeWide(c, (cc, b, x, w) => this.forecast(cc, P.unit, P.foe, P.fc, x, b, w, d, false, P.wpn), fw, [P.unit, P.foe]);
+      if (P.wpns.length > 1) this.swapBar(c, P, q, d);
+    }
+    if (bv) { this.placeWide(c, (cc, b, x, w) => this.forecast(cc, bv.a, bv.d, bv.fc, x, b, w, d, bv), fw, [bv.a, bv.d], '', P.battle); this.popups(c, bv, d); }
+    else if (sel && (m === 'cho' || m === 'chon' || m === 'menu' || m === 'may') && !P.note) {
+      const fog = typeof fogSeesTile === 'function' && !fogSeesTile(sel.x, sel.y);
+      const u = (!fog && Core.unitAt(S, sel.x, sel.y)) || (m === 'chon' || m === 'menu' ? P.unit : null), card = this.unitCard(S, sel, u, d, fs, pad);
+      this.placeWide(c, card.draw, card.w, [P.unit, P.target, sel].filter(Boolean), 'goc');
+    }
+  },
 });

@@ -1,6 +1,6 @@
 # VÂN ĐĂNG — Tài liệu Thiết kế Game (GDD)
 
-> Phiên bản 0.36 · 07/12/2026 · Tài liệu sống: sửa dần theo từng tuần.
+> Phiên bản 0.37 · 07/12/2026 · Tài liệu sống: sửa dần theo từng tuần.
 > Tên dự án tạm: **Vân Đăng** (có thể đổi).
 
 ---
@@ -598,6 +598,12 @@ Ngàn năm trước, Lạc Long Quân trấn yểm ba yêu tinh (**Hồ tinh, M�
 - Hiểm họa: không.
 - AI vs AI 100 trận (28/11): phe ta thắng 100/100, trung bình 11,4 lượt, không quân ta nào ngã, Trấn hạ 597/600 lính → cân bằng ở tuần 11. *(02/12, sau khung trạng thái: không đổi — 100/100, 11,4 lượt.)* *(02/12, sau cơ chế quái mục 3: không đổi — 100/100, 11,4 lượt.)*
 - Bot chạm thật (29/11, seed 42, 390×844): thắng (hạ hết địch) sau 11–13 lượt, ~150 lần chạm, 0 lỗi console. *(02/12, `BOT_CH=ch1`, seed 42, chạy trên máy người dùng (Windows, Chrome): **thắng** (hạ hết địch) sau **12 lượt**, 154 s, 165 lần chạm, 0 hụt, 0 kẹt, 0 lệch nhịp, 0 lỗi console.)* *(03/12, máy người dùng, sau tuần 10 mục 1: thắng sau 13 lượt, 179 lần chạm, 171 s, 0 lỗi.)*
+- **Phiếu "Ch.1 hấp dẫn hơn" (chốt 07/12, chat C1 Opus; làm ở chat C2 Sonnet, nhánh `claude/ch1-hap-dan`).** Lý do: AI vs AI 100/100, địch gây ~3 sát thương/trận, Trấn gánh hết; 3 phút đầu quyết định người chơi web / điện thoại có ở lại. **Chọn mục 1 + 2 + 4**, không đổi luật, không cơ chế mới:
+  1. **Mở đầu + hướng dẫn ngắn** (S, chỉ data): intro 5 → **3 câu** (lời kể · Trấn "Thuyền còn neo…" · Đăng "Đứng sau cha…"); `tutorial` **`turns: 1`**, hint 7 → **4 khóa** `cho` · `chon` · `menuDanh` · `dubao`, câu gộp (vd chọn ô xanh = chạm 2 lần để đi; Đánh hoặc Chờ; xem Trúng/ST rồi chạm lại để đánh); khóa bỏ đi thì dùng gợi ý thường. Mục tiêu: **lượt đầu bắt đầu trong ≤ 30 s**. File: `data/chapters.json` (ch1 `intro`, `tutorial`), `data/i18n/vi.json`, `en.json` (xoá khóa `ch.ch1.intro.3–4`, `ch.ch1.hint.*` thừa).
+  2. **Lần hạ gục đầu tiên được dựng sẵn** (S–M): 1 lính **"đốt đuốc"** đang đốt nhà, máu thấp, đứng trong tầm Đăng ở lượt 1 (Đăng hạ chắc 1 đòn ở dự báo; không đổi RNG) → hit-stop / rung sẵn có. **Lần hạ gục đầu tiên của chiến dịch** thêm camera nhích vào ~0,4 s + nhãn "Hạ gục!" (chỉ phần vẽ, không RNG, không đổi `P.battle.dur` / `record.js` vẫn khớp). File: `data/maps/lang_chai.json` không đổi — đặt quân qua `chapters.json` ch1 `units` / `roster`; mẫu mới `vien_duoc` ở `data/units.json` (HP thấp qua `base` nếu validator cho số âm) **hoặc** roster `{ tpl, hp }` (sửa nhỏ `src/34-core.js` `makeUnit`); camera ở `src/54-anim.js`; i18n nhãn.
+  3. ~~Cảnh cháy làng mở đầu (cutscene ~6 s + lửa trên nhà)~~ — **chưa làm** (M, +3–6 KB), xem lại sau C2.
+  4. **Độ khó thật** (S, chỉ data): 1 lính giữ bến → Lao vào; **viện binh 2 lính từ đường Nam lượt 3** (`reinforce`, báo ô tím, đánh từ phía sau — chỗ Linh); nếu chưa đủ thì 2 lính kiếm +1 cấp. Mục tiêu (AI vs AI, chiến dịch mới; khớp `tools/sim/muc_tieu.json` Ch.1–4 ≥ 95%): **thắng ≥ 95%**, địch gây **≥ 15 sát thương/trận**, Linh ngã ≤ 5%, Trấn hạ **≤ 60%** số lính; bot `BOT_CH=ch1` seed 42 vẫn thắng. File: `data/chapters.json` ch1 (`units` / `roster` / `reinforce`), số mong đợi trong test Ch.1 (nếu có, ghi trong PR).
+  5. ~~Lựa chọn cứu dân / chạy kịp thuyền (2 dân kẹt nhà cháy, Giải cứu, nhà sập lượt 5, +1 đèn lồng mỗi người)~~ — **chưa làm** (M–L, **có đổi luật**: khóa chương mới + nguồn đèn lồng ngoài rương, sửa mục 5.4, 9); xem lại sau C2, kiểm cơ chế `recruit` rescue của Ch.7 trước.
 
 **Ch.2 — Bến Đò Sương** · Map B · Gia nhập: Cuội · *(đã làm tuần 5)*
 - Bài toán: qua sông khi cầu là điểm nghẽn bị cung thủ canh.
@@ -826,7 +832,7 @@ Giữa các trận căng thẳng có một màn **Nghỉ chân** (học cơ ch�
 - Vũ khí của Đăng: mục 7 tả "đại đao cán dài" nhưng dữ liệu đang cho kiếm (hạng kiếm C). Cả hai đều là thiết khí nên khắc chế không đổi. *(29/11: hình đã vẽ đại đao; dữ liệu vẫn là kiếm.)* *(02/12: nhánh Trấn Đăng nâng Đao lên C.)*
 - Tên Cuội tiếng Anh: chốt **Jack**; phương án dự phòng **Puck** nếu muốn nghiêng về tinh nghịch.
 - AI phe ta (demo / AI vs AI) chưa biết bảo vệ Đăng/Linh: trên map thử phe địch thắng 78/100. Xử lý bằng hành vi (tuần 4) và cân bằng (tuần 11). *(Tuần 5: đã có Tới đích cho `area`/`reach`; còn lại: khi chỉ còn Đăng/Linh thì AI quá thận trọng → 7 trận hòa ở Ch.3.)* *(02/12, mục 3: Ch.3 không còn trận hòa.)* *(03/12, tuần 10 mục 0: chương có sương đã có giữ đội hình.)*
-- **Ch.1 quá dễ với AI vs AI** (ta thắng 100/100, Trấn hạ 597/600 lính, Đăng không đánh, địch gây trung bình ~3 sát thương/trận): AI hai phe quá thận trọng; chỉnh ở tuần 11 (vd lính nhắm Linh, bớt lính giữ bến).
+- **Ch.1 quá dễ với AI vs AI** (ta thắng 100/100, Trấn hạ 597/600 lính, Đăng không đánh, địch gây trung bình ~3 sát thương/trận): AI hai phe quá thận trọng; chỉnh ở tuần 11 (vd lính nhắm Linh, bớt lính giữ bến). *(07/12: chốt phiếu "Ch.1 hấp dẫn hơn" mục 1 + 2 + 4 — mục 9.2 Ch.1; còn mở: cảnh cháy làng, lựa chọn cứu dân.)*
 - **Ch.2: Cuội ngã 98/100** trong AI vs AI (chưa có vũ khí, AI không che); Ma da ngã 299/300 vì chưa kéo được. Xem lại sau khi có sáo / kéo nước, chỉnh ở tuần 11. *(02/12: Cuội ngã 10/100 sau khi có sáo + trạng thái. 02/12, mục 3: đã có kéo nước + ẩn nước; Ma da ngã 293/300.)*
 - *(02/12, tuần 8 mục 3)* **Ma da hầu như không kéo được trong AI vs AI** (1 lần/100 trận ở Ch.2) vì AI phe ta né mép nước rất tốt, và cầu chỉ kề nước sâu → tuần 11 xem lại: đặt Ma da cạnh lối qua bắt buộc (bãi nông), thêm ô nước nông hai bên cầu, hoặc tăng tầm kéo.
 - *(02/12, tuần 8 mục 3)* Ch.3: tiếp sức đã chạy nhưng **ta vẫn thắng 100/100** (AI ta ưu tiên hạ trành; Trấn vẫn gánh, hạ 241 quái) → cân bằng ở tuần 11.

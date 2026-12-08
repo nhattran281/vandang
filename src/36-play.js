@@ -41,8 +41,8 @@
 //   thì bị chặn, dừng ở ô trống trước đó (Core.walkPath, nhãn 'ambush'); đi xong mà lộ thêm địch hoặc bị chặn thì MẤT Hoàn tác (P.undo = null)
 //   → không dò sương bằng Hoàn tác. Chỉ nhắm / dự báo quân thấy rõ (Core.canTarget). Quân máy đi hoàn toàn trong sương (phe ta không thấy ô nào
 //   trên đường) thì không phát hoạt cảnh đi (dur 0) — chỉ đổi nhịp hiển thị, không đổi kết quả hay RNG. S.explored cập nhật ở Play (fogTick).
-// Thao tác (B1d): chạm ô xanh = đi ngay; còn Hoàn tác (P.undo) thì chạm ô xanh khác = đổi chỗ, tính từ ô xuất phát (P.undo.R). Màn có sương giữ
-//   2 chạm (P.target = ô đang xem). P.threat = uid địch đang xem tầm đánh; P.pick = { foe, units } đang chờ chọn quân sẽ đánh (nút Đánh ở bảng địch).
+// Thao tác (B1d): chạm ô xanh = đi ngay (cả màn sương, chốt 08/12: chạm nhầm người chơi chịu); còn Hoàn tác (P.undo) thì chạm ô xanh khác = đổi chỗ, tính từ ô xuất phát (P.undo.R).
+//   P.threat = uid địch đang xem tầm đánh; P.pick = { foe, units } đang chờ chọn quân sẽ đánh (nút Đánh ở bảng địch).
 const Play = (() => {
   const STEP_TIME = .16;   // giây mỗi ô khi đi (nhịp hiển thị; logic chốt ngay khi ra lệnh)
   const BANNER_TIME = 1.1; // băng chữ đầu mỗi phe
@@ -179,7 +179,6 @@ const Play = (() => {
       viewThreat(P, o); return 'ngoaitam';
     }
     if (!P.undo || (x === u.x && y === u.y) || !Core.canStopAt(P.undo.R, x, y)) return 'ban';
-    if (fogOn(P.S) && !(P.target && P.target.x === x && P.target.y === y)) { P.target = { x, y }; P.path = Core.pathTo(P.undo.R, x, y); P.ver++; return 'dich'; }
     rewind(P); go(P, x, y); return 'di';
   }
   // Quân ta chưa đi nào đánh tới được địch d (kể cả phải đi). Nhớ theo P.ver vì HUD hỏi mỗi khung.
@@ -246,10 +245,7 @@ const Play = (() => {
       if (u && hostile(P.unit, u) && visible(P, u)) { if (goStrike(P, u)) return 'didanh'; viewThreat(P, u); return 'ngoaitam'; }
       // Chạm lại chính quân đang chọn = đứng tại chỗ → vào menu ngay (đánh / kỹ năng không cần đi)
       if (x === P.unit.x && y === P.unit.y && Core.canStopAt(P.R, x, y)) { go(P, x, y); return 'di'; }
-      if (Core.canStopAt(P.R, x, y)) {
-        if (!fogOn(S) || (P.target && P.target.x === x && P.target.y === y)) { go(P, x, y); return 'di'; }
-        P.target = { x, y }; P.path = Core.pathTo(P.R, x, y); P.ver++; return 'dich';
-      }
+      if (Core.canStopAt(P.R, x, y)) { go(P, x, y); return 'di'; }
       if (P.R.cost.has(y * P.R.w + x)) { P.target = null; P.path = null; P.ver++; return 'quaduoc'; }
       cancel(P); return 'huy';
     }

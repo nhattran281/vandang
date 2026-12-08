@@ -120,8 +120,6 @@
  "hint.walking": "Moving…",
  "hint.menuAct": "Choose an action · Wait to finish",
  "hint.menuWait": "Choose Wait to finish",
- "hint.goTap": "Fog: tap again to move",
- "hint.pickTileFog": "Fog: tap a blue tile to see the path, tap again to move",
  "hint.moveAgain": " · tap another blue tile to reposition",
  "hint.pickAttacker": "Tap the unit that will attack",
  "note.outOfRange": "Out of range",

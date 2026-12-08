@@ -1,4 +1,4 @@
-// Kiểm thử thao tác B1d (node tools/test_thao_tac.js): đi 1 chạm · đổi chỗ khi còn Hoàn tác · màn sương vẫn 2 chạm · nút Đánh từ bảng địch
+// Kiểm thử thao tác B1d (node tools/test_thao_tac.js): đi 1 chạm · đổi chỗ khi còn Hoàn tác · màn sương cũng 1 chạm · nút Đánh từ bảng địch
 // · địch ngoài tầm không mất chọn · ô địch đánh tới.
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const ROOT = path.dirname(__dirname);
@@ -25,14 +25,14 @@ t('một chạm ô xanh là đi; còn Hoàn tác thì chạm ô xanh khác đổ
   eq(Play.tap(P, 5, 0), 'di'); run(P); assert.ok(Play.undo(P)); eq([u.x, P.mode], [3, 'chon']);
 });
 
-t('màn sương: vẫn 2 chạm (cả khi đổi chỗ); mất Hoàn tác thì không đổi chỗ được', () => {
+t('màn sương: cũng 1 chạm (cả khi đổi chỗ); mất Hoàn tác thì không đổi chỗ được', () => {
   const S = mk(12, 1, true), u = put(S, 'tran', 'ta', 0, 0, 3), far = put(S, 'vien_kiem', 'dich', 11, 0), P = start(S);
   assert.ok(Core.fogOn(S));
-  Play.tap(P, 0, 0); eq(Play.tap(P, 2, 0), 'dich'); eq(u.x, 0); eq(Play.tap(P, 2, 0), 'di'); run(P); eq(u.x, 2); assert.ok(P.undo);
-  eq(Play.tap(P, 1, 0), 'dich'); eq(u.x, 2); eq(P.target, { x: 1, y: 0 }); eq(Play.tap(P, 1, 0), 'di'); run(P); eq(u.x, 1);
-  far.x = 6; eq(Play.tap(P, 3, 0), 'dich'); eq(Play.tap(P, 3, 0), 'di'); run(P);
+  Play.tap(P, 0, 0); eq(Play.tap(P, 2, 0), 'di'); run(P); eq(u.x, 2); assert.ok(P.undo);
+  eq(Play.tap(P, 1, 0), 'di'); run(P); eq(u.x, 1);
+  far.x = 6; eq(Play.tap(P, 3, 0), 'di'); run(P);
   eq([u.x, P.undo], [3, null], 'lộ địch mới → mất Hoàn tác');
-  eq(Play.tap(P, 1, 0), 'ban'); eq(Play.tap(P, 1, 0), 'ban'); eq(u.x, 3);
+  eq(Play.tap(P, 1, 0), 'ban'); eq(u.x, 3);
 });
 
 t('nút Đánh ở bảng địch: 0 quân → không có; 1 quân → đi tới + dự báo; nhiều quân → chờ chạm quân; không đánh ngay', () => {

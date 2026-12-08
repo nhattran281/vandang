@@ -1020,9 +1020,8 @@ const HUD = {
     if (P.mode === 'may' && P.auto) return T('hint.charmed');
     if (P.mode === 'may') return T('hint.aiMoving', { side: Txt.side(P.S.phase === 'npc' ? 'npc' : 'dich') }) + (P.ff !== 1 ? (P.ff ? T('hint.ffX', { n: P.ff }) : T('hint.ffSkip')) : '');
     if (P.mode === 'di') return T('hint.walking');
-    if (P.mode === 'menu' && P.target) return T('hint.goTap');
     if (P.mode === 'menu') return Play.towerOf && Play.towerOf(P) ? T('hint.light') : T(Play.targets(P).length || Play.canSkill(P) || (Play.canItem && Play.canItem(P)) ? 'hint.menuAct' : 'hint.menuWait') + (P.undo ? T('hint.moveAgain') : '');
-    if (P.mode === 'chon') return T(P.target ? 'hint.goTap' : G.last === 'quaduoc' ? 'hint.passOnly' : Core.fogOn && Core.fogOn(P.S) ? 'hint.pickTileFog' : 'hint.pickTile');
+    if (P.mode === 'chon') return T(G.last === 'quaduoc' ? 'hint.passOnly' : 'hint.pickTile');
     if (P.pick) return T('hint.pickAttacker');
     const rw = Core.reinforceDue ? Core.reinforceDue(P.S).filter(w => !w.blocked.length).length : 0;   // viện binh cuối lượt địch này (tuần 8 mục 5)
     const rt = P.S.roots && P.S.turn <= 2 && Core.rootOwners && Core.rootOwners(P.S).length ? ' ' + T('hint.roots') : '';   // rễ Mộc tinh (tuần 10 mục 1): nhắc 2 lượt đầu

@@ -1076,7 +1076,7 @@
  "help.p2.1": "Tap an enemy to see the forecast, tap again to attack.",
  "help.p2.2": "Tap the selected unit again to act in place.",
  "help.p2.3": "Undo works until you act.",
- "help.p3.1": "Purple: reinforcements, or pass-through.",
+ "help.p3.1": "Purple (example): arrivals or pass-only.",
  "help.p3.2": "Icons above units are statuses.",
  "help.p3.3": "Tap the portrait for Atk · Hit · Avo · Def."
 }

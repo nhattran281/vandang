@@ -308,14 +308,14 @@ function helpShot() {
   const quad = (x, y, fill, line) => { const w = tileWorld(S, x, y), h = standY(S, x, y), e = (tileWorld(S, 1, 0).x - tileWorld(S, 0, 0).x) / 2;
     return { q: [[-e, -e], [e, -e], [e, e], [-e, e]].map(([i, j]) => px(w.x + i, h, w.z + j)), fill, line }; };
   const alive = s => S.units.filter(u => u.side === s && u.hp > 0 && Core.inside(S, u.x, u.y));
-  const me = alive('ta')[0] || S.units[0], gap = u => Math.abs(u.x - me.x) + Math.abs(u.y - me.y), foe = alive('dich').filter(fogShow).sort((a, b) => gap(a) - gap(b))[0] || me;
+  const me = alive('ta')[0] || S.units[0], gap = u => Math.abs(u.x - me.x) + Math.abs(u.y - me.y), foe = alive('dich').filter(fogShow).sort((a, b) => gap(a) - gap(b))[0], f = foe || me;
   const Q = Core.reachable(S, me, DATA), stops = Q.stops.map(i => ({ x: i % Q.w, y: (i / Q.w) | 0 }));
-  const to = stops.slice().sort((a, b) => gap(b) - gap(a) || a.y - b.y)[0] || me, py = Math.max(0, foe.y - 2);
+  const to = stops.slice().sort((a, b) => gap(b) - gap(a) || a.y - b.y)[0] || me, py = Math.max(0, f.y - 2);
   const head = u => pt(u.x, u.y, 1.5), dest = pt(to.x, to.y), t0 = pt(me.x, me.y), t1 = pt(me.x + 1, me.y);
   return { img, tile: Math.max(24, Math.hypot(t1[0] - t0[0], t1[1] - t0[1])), pages: [
     { at: pt((me.x + to.x) / 2, (me.y + to.y) / 2), tiles: stops.map(o => quad(o.x, o.y, 'rgba(60,140,255,.38)', '#96c8ff')).concat(quad(to.x, to.y, 'rgba(255,255,255,.3)', '#fff')), marks: [[1, head(me)], [2, dest], [3, pt(to.x, to.y, .9)]] },
-    { at: pt(foe.x, foe.y), tiles: [quad(foe.x, foe.y, 'rgba(255,70,50,.45)', '#ff8f74'), quad(me.x, me.y, 'rgba(255,255,255,.2)', '#fff')], marks: [[1, head(foe)], [2, head(me)]] },
-    { at: pt(foe.x, foe.y), tiles: [quad(foe.x, py, 'rgba(170,80,230,.55)', '#d7a6ff')], marks: [[1, pt(foe.x, py)], [3, head(foe)]], icons: ['status.bong', 'status.troi', 'status.uot', 'status.choang'] },
+    { at: pt(f.x, f.y), tiles: [quad(me.x, me.y, 'rgba(255,255,255,.2)', '#fff')].concat(foe ? quad(foe.x, foe.y, 'rgba(255,70,50,.45)', '#ff8f74') : []), marks: [[2, head(me)]].concat(foe ? [[1, head(foe)]] : []) },
+    { at: pt(f.x, f.y), tiles: [quad(f.x, py, 'rgba(170,80,230,.55)', '#d7a6ff')], marks: [[1, pt(f.x, py)], [3, head(f)]], icons: ['status.bong', 'status.troi', 'status.uot', 'status.choang'] },
   ] };
 }
 function setSound(on, keep = true) { G.soundOn = !!on; AU.setMuted(!G.soundOn); if (keep) savePref('sound', G.soundOn); }

@@ -109,12 +109,14 @@ function drawUnits(S, t, P) {
     }
     // Đã đi: tối và lạnh màu đi (kiểu FE: quân xám = hết lượt). dim nhân vào mọi bộ phận (cả phụ kiện), tint là màu áo.
     let dim = null;
-    if (u.done && !a && !inFight) dim = [.45, .45, .5];
+    const spent = u.done && !a && !inFight;
+    if (spent) dim = [.3, .32, .38];
     if (ko) { const f = 1 - ko * .8; dim = dim ? dim.map(c => c * f) : [f, f, f]; }
     // Ẩn dưới nước (tuần 8 mục 3, Core.isHidden): chìm xuống dưới mặt nước, tối và ngả xanh; v.sink đổi dần theo khung hình (chỉ để vẽ).
     const hid = Core.isHidden(S, u) ? 1 : 0; v.sink = v.sink == null ? hid : v.sink + (hid - v.sink) * .14;
     if (v.sink > .005) { v.y -= v.sink * 1.05 * (look.scale || 1); const m = [.62, .45, .3]; dim = (dim || [1, 1, 1]).map((c, i) => c * (1 - v.sink * m[i])); }
-    const t0 = look.tint || null, tint = t0 && dim ? t0.map((c, i) => c * dim[i]) : (t0 || dim);
+    const gray = c => { const l = c[0] * .3 + c[1] * .59 + c[2] * .11; return [l, l, l]; };   // hết lượt: áo cũng mất màu
+    const t0 = look.tint ? (spent ? gray(look.tint) : look.tint) : null, tint = t0 && dim ? t0.map((c, i) => c * dim[i]) : (t0 || dim);
     const breath = Math.sin(t * 1.8 + v.seed) * .04;
     const e = {
       x: v.x, y: v.y, z: v.z, yaw: v.yaw + Math.sin(t * .4 + v.seed) * .08, mv: cp ? cp.mv : a ? 1 : picked ? .25 : 0, ph: t * (a || (cp && cp.mv > .5) ? 9 : 4) + v.seed, atk, flinch, flash,

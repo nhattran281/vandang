@@ -1,4 +1,4 @@
-// Tổng kết sau chay_bot.cmd: đọc tools/shots/bot-report-ch1…ch8.json → một dòng "thắng X/8". Chạy: node tools/bot_tong_ket.js
+// Tổng kết sau chay_bot.cmd / chay_bot_mac.command: đọc tools/shots/bot-report-ch1…ch8.json → một dòng "thắng X/8". Chạy: node tools/bot_tong_ket.js
 // Chương không có báo cáo (bot sập) tính là chưa thắng. Hiệp chưa cuối (Ch.8) không tính là thắng chương.
 const fs = require('fs'), path = require('path');
 let wins = 0; const lost = [], dirty = [];

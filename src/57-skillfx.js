@@ -61,14 +61,16 @@ function quanSang(S, P, t, cv) {
       if (v.flame) { v.flame.size = .22 * (1 + .5 * casting); v.flame.fl = fl; v.flame.on = done ? DEN.doneFlame : 1; }
       // Quầng sáng xanh dịu trên đất (ánh đèn hắt xuống) — thấy được cả ban ngày: vòng ngoài rộng mờ + lõi nhỏ sáng hơn, nhấp nháy theo ngọn lửa.
       const g = dk * fl * (1 + casting);
-      A.push(v.x, v.y + .12, v.z, 3.6, 3.6, 0, 0, .16 * g, .36 * g, .9 * g, .7, 2, 0, 0, 1);
-      A.push(v.x, v.y + .13, v.z, 1.6, 1.6, 0, 0, .2 * g, .44 * g, 1.05 * g, .55, 2, 0, 0, 1);
+      if (!done) {   // quân hết lượt: tắt quầng sáng dưới chân (B1d)
+        A.push(v.x, v.y + .12, v.z, 3.6, 3.6, 0, 0, .16 * g, .36 * g, .9 * g, .7, 2, 0, 0, 1);
+        A.push(v.x, v.y + .13, v.z, 1.6, 1.6, 0, 0, .2 * g, .44 * g, 1.05 * g, .55, 2, 0, 0, 1);
+      }
     }
     // Đom đóm vàng ấm luôn bay quanh Linh (chốt 02/12): THREE.Points (58-anhsang); quân đã đi thì dịu. Hắt sáng rất nhẹ xuống đất.
     if (look.fireflies) {
       const k = done ? .55 : 1; domDomAdd(v, (look.fireflies | 0) + (typeof thapFireflies === 'function' ? thapFireflies(S, P, u) : 0), k);   // + đom đóm khi thắp tháp (57-thap)
       const b = k * (.85 + .15 * Math.sin(t * 1.7 + v.seed));
-      A.push(v.x, v.y + .11, v.z, 2.2, 2.2, 0, 0, .3 * b, .22 * b, .06 * b, .5, 2, 0, 0, 1);
+      if (!done) A.push(v.x, v.y + .11, v.z, 2.2, 2.2, 0, 0, .3 * b, .22 * b, .06 * b, .5, 2, 0, 0, 1);
     }
   }
   domDomEnd();

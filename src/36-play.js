@@ -41,6 +41,8 @@
 //   thì bị chặn, dừng ở ô trống trước đó (Core.walkPath, nhãn 'ambush'); đi xong mà lộ thêm địch hoặc bị chặn thì MẤT Hoàn tác (P.undo = null)
 //   → không dò sương bằng Hoàn tác. Chỉ nhắm / dự báo quân thấy rõ (Core.canTarget). Quân máy đi hoàn toàn trong sương (phe ta không thấy ô nào
 //   trên đường) thì không phát hoạt cảnh đi (dur 0) — chỉ đổi nhịp hiển thị, không đổi kết quả hay RNG. S.explored cập nhật ở Play (fogTick).
+// Thao tác (B1d): chạm ô xanh = đi ngay; còn Hoàn tác (P.undo) thì chạm ô xanh khác = đổi chỗ, tính từ ô xuất phát (P.undo.R). Màn có sương giữ
+//   2 chạm (P.target = ô đang xem). P.threat = uid địch đang xem tầm đánh; P.pick = { foe, units } đang chờ chọn quân sẽ đánh (nút Đánh ở bảng địch).
 const Play = (() => {
   const STEP_TIME = .16;   // giây mỗi ô khi đi (nhịp hiển thị; logic chốt ngay khi ra lệnh)
   const BANNER_TIME = 1.1; // băng chữ đầu mỗi phe
@@ -117,7 +119,7 @@ const Play = (() => {
     return out;
   }
 
-  function clearSel(P) { P.mode = 'cho'; P.unit = null; P.R = null; P.target = null; P.path = null; P.undo = null; P.targets = []; P.foe = null; P.fc = null; P.wpns = []; P.wpn = null; clearSkill(P); P.ver++; }
+  function clearSel(P) { P.threat = null; P.pick = null; P.mode = 'cho'; P.unit = null; P.R = null; P.target = null; P.path = null; P.undo = null; P.targets = []; P.foe = null; P.fc = null; P.wpns = []; P.wpn = null; clearSkill(P); P.ver++; }
   function clearSkill(P) { P.skills = []; P.skill = null; P.sTargets = []; P.sAim = null; P.sfc = null; P.bag = []; P.item = null; P.iTargets = []; P.iAim = null; P.ifc = null; }
   function select(P, u) { P.mode = 'chon'; P.unit = u; P.R = Core.reachable(P.S, u, P.data, blindOf(P.S, u.side, P.data)); P.target = null; P.path = null; P.ver++; }
   // ----- Sương (tuần 8 mục 4) -----
@@ -127,7 +129,16 @@ const Play = (() => {
   // uid các quân địch của phe side đang thấy rõ.
   const seenFoes = (P, side) => { const S = P.S, g = Core.visionGrid(S, side, P.data); return S.units.filter(o => o.hp > 0 && (FOES[side] || []).includes(o.side) && Core.seenBy(S, side, o, P.data, g)).map(o => o.uid); };
   function fogTick(P) { if (fogOn(P.S)) { Core.fogExplore(P.S, P.data); P.ver++; } }
-  function cancel(P) { if (P.mode === 'chon') clearSel(P); }
+  function cancel(P) { if (P.mode === 'chon') clearSel(P); else dropView(P); }
+  function dropView(P) { if (P.threat != null || P.pick) { P.threat = null; P.pick = null; P.ver++; } }
+  // Người chơi có thấy quân địch này trên bàn không (quân trong sương thì không).
+  const visible = (P, o) => !fogOn(P.S) || Core.knownBy(P.S, 'ta', o, P.data);
+  const viewThreat = (P, o) => { P.threat = o.uid; P.ver++; };
+  // Ô mà địch đang xem đánh tới được ([] nếu không xem ai / nó đã ngã hoặc khuất trong sương).
+  function threatTiles(P) {
+    const o = P.threat == null ? null : P.S.units.find(q => q.uid === P.threat);
+    return o && o.hp > 0 && Core.threatTiles && visible(P, o) ? Core.threatTiles(P.S, o, P.data) : [];
+  }
 
   // Bắt đầu hoạt cảnh đi; vị trí trong logic chốt ngay.
   function walk(P, u, path, quiet) {
@@ -137,7 +148,7 @@ const Play = (() => {
 
   // Ra lệnh đi tới ô đích; nhớ ô cũ để Hoàn tác. Đi xong sang 'menu'.
   function commit(P) {
-    const u = P.unit; P.undo = { u, x: u.x, y: u.y };
+    const u = P.unit; P.undo = { u, x: u.x, y: u.y, R: P.R };   // R: vùng đi từ ô xuất phát (đổi chỗ)
     if (!fogOn(P.S)) { walk(P, u, P.path); P.mode = 'di'; P.R = null; P.target = null; P.path = null; P.ver++; return; }
     // Sương: bị chặn giữa đường / lộ thêm địch → không Hoàn tác được.
     const before = seenFoes(P, u.side), w = Core.walkPath(P.S, u, P.path);
@@ -148,15 +159,58 @@ const Play = (() => {
     P.lastWalk = w; fogTick(P);
   }
 
+  // Ra lệnh đi tới ô (x,y) của P.R.
+  function go(P, x, y) { P.target = { x, y }; P.path = Core.pathTo(P.R, x, y); commit(P); }
+  // Về ô xuất phát rồi chọn lại (đổi chỗ khi còn Hoàn tác).
+  function rewind(P) { const { u, x, y } = P.undo; u.x = x; u.y = y; P.undo = null; select(P, u); }
+  // Đi tới ô đánh được d rồi mở dự báo (P.autoFoe, xử lý khi đi xong). false = không ô nào đánh tới.
+  function goStrike(P, d) { const at = hitTile(P, d); if (!at) return false; P.autoFoe = d; go(P, at.x, at.y); return true; }
+  // Chạm bàn cờ khi đang ở menu hành động (quân đã đi, chưa làm gì).
+  function tapMenu(P, onMap, x, y, o) {
+    if (!onMap) return 'ban';
+    const u = P.unit;
+    if (o && o !== u && hostile(u, o) && visible(P, o)) {
+      if (targets(P).includes(o)) { attack(P); aim(P, o); return 'dubao'; }
+      if (P.undo) {   // còn Hoàn tác: thử từ ô xuất phát như lúc đang chọn quân
+        const keep = P.undo, here = { x: u.x, y: u.y }, ux = keep.x, uy = keep.y;
+        u.x = ux; u.y = uy; const at = hitTile({ S: P.S, data: P.data, unit: u, R: keep.R }, o); u.x = here.x; u.y = here.y;
+        if (at) { rewind(P); goStrike(P, o); return 'didanh'; }
+      }
+      viewThreat(P, o); return 'ngoaitam';
+    }
+    if (!P.undo || (x === u.x && y === u.y) || !Core.canStopAt(P.undo.R, x, y)) return 'ban';
+    if (fogOn(P.S) && !(P.target && P.target.x === x && P.target.y === y)) { P.target = { x, y }; P.path = Core.pathTo(P.undo.R, x, y); P.ver++; return 'dich'; }
+    rewind(P); go(P, x, y); return 'di';
+  }
+  // Quân ta chưa đi nào đánh tới được địch d (kể cả phải đi). Nhớ theo P.ver vì HUD hỏi mỗi khung.
+  function attackersOf(P, d) {
+    if (P.mode !== 'cho' || busy(P) || P.S.phase !== 'ta' || !d || d.hp <= 0 || d.side !== 'dich') return [];
+    const c = P.atkMemo; if (c && c.ver === P.ver && c.d === d) return c.list;
+    const list = !visible(P, d) || Core.isHidden(P.S, d) ? [] : P.S.units.filter(u => ready(P, u) && hitTile({ S: P.S, data: P.data, unit: u, R: Core.reachable(P.S, u, P.data, blindOf(P.S, u.side, P.data)) }, d));
+    P.atkMemo = { ver: P.ver, d, list };
+    return list;
+  }
+  // Nút Đánh ở bảng địch: một quân → đi tới + mở dự báo ('didanh'); nhiều quân → chờ chạm quân sẽ đánh ('chonquan'). Không bao giờ đánh ngay.
+  function engage(P, d) {
+    const list = attackersOf(P, d); if (!list.length) return null;
+    P.threat = null;
+    if (list.length === 1) { select(P, list[0]); goStrike(P, d); return 'didanh'; }
+    P.pick = { foe: d.uid, units: list.map(u => u.uid) }; P.ver++;
+    return 'chonquan';
+  }
+
   // Xử lý một lần chạm vào ô (x,y); (x,y) = null nghĩa là chạm ra ngoài bàn cờ.
-  // Trả về: 'chon' · 'dich' (đặt ô đích) · 'di' (ra lệnh đi) · 'quaduoc' (ô chỉ đi qua) · 'huy' · 'xem' · 'ban' (đang bận / đang ở menu)
+  // Trả về: 'chon' · 'di' (ra lệnh đi) · 'dich' (sương: đặt ô đích, chạm lại mới đi) · 'quaduoc' (ô chỉ đi qua) · 'huy' · 'xem' · 'ban' (đang bận)
+  //   'didanh' (đi tới ô đánh được + dự báo) · 'ngoaitam' (địch ngoài tầm, giữ quân đang chọn)
   //   Khi chọn mục tiêu: 'dubao' (hiện bảng dự báo) · 'danh' (chạm lại mục tiêu đang xem = xác nhận) · 'bodubao' · 'menu' (quay lại menu)
   function tap(P, x, y) {
     if (P.levelUp) { dismissLevel(P); return 'lencap'; }
     if (P.talk) { nextTalk(P); return 'thoai'; }   // hội thoại chiêu mộ (tuần 9): chạm để sang câu
     if (P.cut) { skipCut(P); return 'cut'; }        // tháp sáng (tuần 9 mục 2): chạm để bỏ qua
-    if (busy(P) || P.mode === 'menu' || P.S.phase !== 'ta') return 'ban';
+    if (busy(P) || P.S.phase !== 'ta') return 'ban';
     const S = P.S, onMap = x !== null && x !== undefined && Core.inside(S, x, y), u = onMap ? Core.unitAt(S, x, y) : null;
+    const pick = P.pick; dropView(P);
+    if (P.mode === 'menu') return tapMenu(P, onMap, x, y, u);
     if (P.mode === 'kynang' || P.mode === 'vatpham') return 'ban';
     if (P.mode === 'muctieu_vp') {   // vật phẩm (tuần 9 mục 3): như chọn mục tiêu kỹ năng
       const ok = onMap && P.iTargets.some(t => t.x === x && t.y === y);
@@ -188,17 +242,23 @@ const Play = (() => {
       if (!onMap) { cancel(P); return 'huy'; }
       if (u && u !== P.unit && ready(P, u)) { select(P, u); return 'chon'; }
       // Chạm địch khi đang chọn quân: tự đi tới ô đánh được gần nhất (ưu tiên đứng yên) rồi mở dự báo; chạm lại địch / Đánh để xác nhận.
-      if (u && hostile(P.unit, u)) { const at = hitTile(P, u); if (at) { P.target = at; P.path = Core.pathTo(P.R, at.x, at.y); P.autoFoe = u; commit(P); return 'didanh'; } }
-      // Chạm lại chính quân đang chọn = đứng tại chỗ → vào menu ngay (đánh / kỹ năng không cần đi; trước phải chạm 3 lần)
-      if (x === P.unit.x && y === P.unit.y && Core.canStopAt(P.R, x, y)) { P.target = { x, y }; P.path = Core.pathTo(P.R, x, y); commit(P); return 'di'; }
+      // Địch ngoài tầm: giữ quân đang chọn, xem tầm của nó. Địch khuất trong sương thì coi như ô trống.
+      if (u && hostile(P.unit, u) && visible(P, u)) { if (goStrike(P, u)) return 'didanh'; viewThreat(P, u); return 'ngoaitam'; }
+      // Chạm lại chính quân đang chọn = đứng tại chỗ → vào menu ngay (đánh / kỹ năng không cần đi)
+      if (x === P.unit.x && y === P.unit.y && Core.canStopAt(P.R, x, y)) { go(P, x, y); return 'di'; }
       if (Core.canStopAt(P.R, x, y)) {
-        if (P.target && P.target.x === x && P.target.y === y) { commit(P); return 'di'; }
+        if (!fogOn(S) || (P.target && P.target.x === x && P.target.y === y)) { go(P, x, y); return 'di'; }
         P.target = { x, y }; P.path = Core.pathTo(P.R, x, y); P.ver++; return 'dich';
       }
       if (P.R.cost.has(y * P.R.w + x)) { P.target = null; P.path = null; P.ver++; return 'quaduoc'; }
       cancel(P); return 'huy';
     }
-    if (ready(P, u)) { select(P, u); return 'chon'; }
+    if (ready(P, u)) {
+      select(P, u);
+      if (pick && pick.units.includes(u.uid)) { const d = S.units.find(o => o.uid === pick.foe); if (d && goStrike(P, d)) return 'didanh'; }
+      return 'chon';
+    }
+    if (u && u.side === 'dich' && visible(P, u)) viewThreat(P, u);
     return 'xem';
   }
 
@@ -273,7 +333,7 @@ const Play = (() => {
   // Hoàn tác: về ô cũ, chọn lại quân đó (như lúc vừa chạm vào nó).
   function undo(P) {
     if (P.mode !== 'menu' || !P.undo) return false;
-    const { u, x, y } = P.undo; u.x = x; u.y = y; P.undo = null; select(P, u);
+    P.threat = null; rewind(P);
     return true;
   }
 
@@ -319,7 +379,7 @@ const Play = (() => {
   function attack(P) {
     if (P.mode !== 'menu') return false;
     const list = targets(P); if (!list.length) return false;
-    P.mode = 'muctieu'; P.targets = list; P.foe = null; P.fc = null; P.ver++;
+    P.mode = 'muctieu'; P.targets = list; P.foe = null; P.fc = null; P.threat = null; P.target = null; P.path = null; P.ver++;
     return true;
   }
   // Xem dự báo với mục tiêu d. Giữ món đang xem nếu còn với tới; không thì món đang cầm; không thì món đầu tiên với tới.
@@ -409,7 +469,7 @@ const Play = (() => {
   // Menu → Kỹ năng.
   function skillMenu(P) {
     if (P.mode !== 'menu' || !canSkill(P)) return false;
-    P.mode = 'kynang'; P.skills = skillList(P); P.ver++;
+    P.mode = 'kynang'; P.skills = skillList(P); P.threat = null; P.target = null; P.path = null; P.ver++;
     return true;
   }
   // Chọn kỹ năng id trong danh sách: sang chọn ô mục tiêu (chỉ khi đủ tài nguyên và có mục tiêu).
@@ -453,7 +513,7 @@ const Play = (() => {
   }
   function itemMenu(P) {
     if (P.mode !== 'menu' || !canItem(P)) return false;
-    P.mode = 'vatpham'; P.bag = itemList(P); P.ver++;
+    P.mode = 'vatpham'; P.bag = itemList(P); P.threat = null; P.target = null; P.path = null; P.ver++;
     return true;
   }
   function pickItem(P, id) {
@@ -649,5 +709,5 @@ const Play = (() => {
   // Quân đang mang trạng thái (cho phần vẽ / bảng thông tin): [{ id, turns, amount? }].
   const statusesOf = u => (u && u.statuses || []).map(s => ({ id: s.id, turns: s.turns, amount: s.amount }));
 
-  return { rootsOf, cutRoots, canItem, itemList, itemMenu, pickItem, aimItem, confirmItem, towerOf, light, skipCut, CUT_TIME, create, chestsOf, openChest, talksOf, talk, nextTalk, TALK_LINE, statusesOf, PULL_TIME, SFX_TIME, machine, canSkill, skillList, skillMenu, pickSkill, aimSkill, confirmSkill, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, beats, castBeats, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
+  return { threatTiles, attackersOf, engage, rootsOf, cutRoots, canItem, itemList, itemMenu, pickItem, aimItem, confirmItem, towerOf, light, skipCut, CUT_TIME, create, chestsOf, openChest, talksOf, talk, nextTalk, TALK_LINE, statusesOf, PULL_TIME, SFX_TIME, machine, canSkill, skillList, skillMenu, pickSkill, aimSkill, confirmSkill, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, beats, castBeats, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
 })();

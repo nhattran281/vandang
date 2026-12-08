@@ -5,6 +5,7 @@
 // Đo: số chạm, số khung hình, lượt mỗi chương, thắng/thua, lần chơi lại, chạm hụt (giao diện không phản hồi), khoảng kẹt (softlock),
 // lỗi console (trừ cảnh báo hiệu năng của driver WebGL giả lập khi chụp ảnh: "GPU stall due to ReadPixels"). Ghi tools/shots/bot-report.json + ảnh kết quả từng chương. Thoát mã 1 nếu không qua hết Ch.3 hoặc có lỗi console.
 // Giới hạn cứng: 30 lượt mỗi chương ('hòa'), 3 phút mỗi lần chạy ('treo', đổi bằng BOT_MAX_MS); quá thì ghi báo cáo và dừng.
+// Máy chủ dự án: chay_bot.cmd (Windows) / chay_bot_mac.command (macOS, BOT_GPU=1), 1200 s mỗi chương, Ch.8 2400 s.
 // Chạy (luôn kèm timeout ngoài): CHROME=/usr/bin/google-chrome timeout 240 node tools/bot_play.js [seed=42] [w,h=844,390]
 // Chạy từng chương (tuần 8 mục 5, giữ giới hạn 3 phút/lần): BOT_CH=ch2 … (tuần 9: thêm ch4 — Mở rương, Nói chuyện, hội thoại chạm để sang câu;
 //   ch5 (mục 4) — Linh Thắp tháp, khoảnh khắc tháp sáng chạm để bỏ qua; ch6 (tuần 10 mục 1) — nút Chặt rễ, tháp 2 thắp 2 lượt; ch7 (mục 2) — tối hoàn toàn, nút Giải cứu (Linh bị giữ), quân ta chặn miếu (AI); chương thắng bằng thắp tháp dùng Tới đích cho phe ta như chương 'area') → vào thẳng #ch=ch2 (chiến dịch tạm trong bộ nhớ, đội theo mẫu,
@@ -29,7 +30,7 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
   Date.now = () => 1764000000000; })()`;   // game chỉ dùng Date.now cho seed Chơi mới và mốc giờ lưu
 
 (async () => {
-  const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: (process.env.BOT_GPU === '1' ? [] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']).concat('--ignore-gpu-blocklist') });   // BOT_GPU=1 (máy chủ dự án): không ép vẽ bằng CPU
   const ctx = await browser.newContext({ viewport: { width: VW, height: VH }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await ctx.addInitScript(INIT);
   const page = await ctx.newPage(), cdp = await ctx.newCDPSession(page);
@@ -115,7 +116,7 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
   }
   const perfSample = async tag => { const p = await ev(() => { const R = window.__vd.R, i = R.renderer.info; return { fps: R.fpsText || '', quality: R.quality, calls: i.render.calls, tris: i.render.triangles, geo: i.memory.geometries, tex: i.memory.textures, heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null }; }); M.perf.push(Object.assign({ tag }, p)); };
 
-  // Một quân ta: kế hoạch từ AI → chạm chọn quân → chạm ô đích 2 lần → (Đánh / Kỹ năng + chạm mục tiêu 2 lần) hoặc Chờ.
+  // Một quân ta: kế hoạch từ AI → chạm chọn quân → chạm ô đích (sương: 2 lần) → (Đánh / Kỹ năng + chạm mục tiêu 2 lần) hoặc Chờ.
   async function playUnit(uid) {
     const plan = await ev(uid => { const V = window.__vd, P = V.G.play, S = P.S, u = S.units.find(o => o.uid === uid), area = S.goal && ([].concat(S.goal.win || []).some(w => w && (w.type === 'area' || w.type === 'light')) || (S.rules && S.rules.fog)) && !V.DATA.units.templates[u.tpl].ai   // như AI vs AI của test_chapter / test_ch4 / test_ch5: Tới đích cho chương 'area', 'light' và chương có sương (Ch.4–5; quân không có hành vi riêng — tuần 9 mục 4: trước đó bot thua Ch.4 lượt 2 vì Linh Lao vào trong sương);
       const old = u.ai; if (area) u.ai = { type: 'toi_dich' }; let p = V.Core.planTurn(S, u, V.DATA); u.ai = old;
@@ -128,7 +129,8 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
       window.__botW = w; return { x: u.x, y: u.y, tx: p.x, ty: p.y, a: a ? { type: a.type, target: a.target, skill: a.skill, sx: a.tx, sy: a.ty } : null, tg: a && a.target ? (o => o && [o.x, o.y])(S.units.find(o => o.uid === a.target)) : null }; }, uid);
     if (!await tapTile(plan.x, plan.y)) return false;
     let s = await state(); if (s.mode !== 'chon') { D(`chọn quân ${uid}: mode ${s.mode}`); return false; }
-    await tapTile(plan.tx, plan.ty); if (plan.tx !== plan.x || plan.ty !== plan.y) await tapTile(plan.tx, plan.ty);   // đứng tại chỗ: chạm lại quân 1 lần là vào menu
+    await tapTile(plan.tx, plan.ty);   // chạm ô là đi (B1d); đứng tại chỗ: chạm lại quân
+    if ((await state()).mode === 'chon') await tapTile(plan.tx, plan.ty);   // màn sương: chạm lại mới đi
     s = await until(s => s.mode === 'menu' && !s.busy, 'đi tới ô đích', 30); if (!s) return false;
     // Sương (tuần 10 mục 2, Ch.7 tối hoàn toàn): đi đụng quân chưa thấy thì dừng sớm (bị chặn) → bỏ hành động, chỉ Chờ (như AI vs AI).
     const pos = await ev(uid => { const u = window.__vd.G.play.S.units.find(o => o.uid === uid); return u && [u.x, u.y]; }, uid);

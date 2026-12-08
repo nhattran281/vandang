@@ -696,5 +696,8 @@ Object.assign(Core, (() => {
     return errs;
   }
 
-  return { planTurn, aiAct, validateAi, aiExpect: expect, AI_BEHAVIORS: Object.keys(BEHAVIORS) };
+  // Ô mà địch o đánh tới được (đi + tầm vũ khí), cho người chơi xem (B1d): chỉ số ô y*w+x. Không đổi trạng thái, không RNG.
+  const threatTiles = (S, o, data) => [...threatOf(S, o, data).cover.keys()];
+
+  return { threatTiles, planTurn, aiAct, validateAi, aiExpect: expect, AI_BEHAVIORS: Object.keys(BEHAVIORS) };
 })());

@@ -27,6 +27,7 @@ function updateCamera(dt) {
   if (CAM.man) { CAM.x = CAM.sx = CAM.mx; CAM.z = CAM.sz = CAM.mz; CAM.zoom = CAM.mzoom; }
   else { CAM.x = CAM.sx; CAM.z = CAM.sz; CAM.zoom = damp(CAM.zoom, 1, .7, dt); }
   CAM.y = damp(CAM.y, .4, 1, dt);
+  if (G.intro && G.intro.talk && !CAM.man) introCamera(dt);   // thoại mở chương: nhích vào đội ta
   // Màn hình dọc: xoay gần thẳng để chiều dài map (16 ô) chạy theo chiều dọc; màn hình ngang: góc isometric 45° như Cinderwatch.
   // Tuần 7 mục 4: nếu ở góc mặc định có ô bị sườn cao che kín (không chạm được) thì ngẩng camera thêm vừa đủ (camElevNeed, 35-board; tính một lần mỗi map).
   // Tuần 12: người chơi xoay camera 360° (nút ↺ ↻ mỗi lần 90°, vặn hai ngón, phím Q / E). yawOff bám yawTo; đang vặn tay thì đặt trực tiếp.
@@ -40,6 +41,16 @@ function updateCamera(dt) {
   const lk = window.__vd && window.__vd.lock; if (lk) { CAM.x = lk[0]; CAM.z = lk[1]; CAM.zoom = lk[2] || 1; }
   if (G.rest) restCamera();   // Nghỉ chân: camera đứng (59-nghi)
   if (G.cs) cutCamera();   // cutscene (58-cut): camera theo Timeline
+}
+
+// Lúc thoại mở chương: camera vào giữa đội ta. Hết thoại thì tự lùi ra như thường (zoom damp về 1). Chỉ phần vẽ.
+const INTRO_ZOOM = 1.8;
+function introCamera(dt) {
+  const vs = UNITS.views.filter(v => v.u.side === 'ta' && v.u.hp > 0); if (!vs.length) return;
+  let x = 0, z = 0; for (const v of vs) { x += v.x; z += v.z; }
+  const off = .2 * (CAM.base || R.viewH) / INTRO_ZOOM / Math.sin(CAM.elev);   // nhích tâm xuống để đội nằm phía trên hộp thoại
+  CAM.x = CAM.sx = CAM.fx = damp(CAM.sx, x / vs.length + Math.sin(CAM.yaw) * off, 3, dt); CAM.z = CAM.sz = CAM.fz = damp(CAM.sz, z / vs.length + Math.cos(CAM.yaw) * off, 3, dt);
+  CAM.zoom = damp(CAM.zoom, INTRO_ZOOM, 3, dt);
 }
 
 // Nhìn xuyên vật che (tuần 7 mục 4): ô đang chọn và các quân đang hành động (đi, đánh, dùng kỹ năng) — tối đa 4 điểm chân [x, y, z] (toạ độ thế giới).
@@ -85,7 +96,7 @@ G.menu = null; G.detail = null; G.help = null; G.brief = null; G.orient = 'ngang
 // Lưu game (tuần 5, 39-save): G.store = nơi lưu; G.campaign = chiến dịch đang chơi (null khi chạy map thử #map=…).
 // G.title = màn chính (Tiếp tục / Chơi mới) đang mở; G.ended = đã xử lý kết thúc trận; G.toast = thông báo ngắn.
 Object.assign(G, { store: null, campaign: null, title: null, ended: false, toast: null });
-// Chương (tuần 5 mục 4): G.chapter = chương đang chơi (data/chapters.json); G.intro = màn chương { ch, i } (i = câu hội thoại đang hiện);
+// Chương (tuần 5 mục 4): G.chapter = chương đang chơi (data/chapters.json); G.intro = màn chương { ch, i, talk } (chưa talk = bảng chương; talk = thoại, i = câu đang hiện);
 // G.outro = hội thoại kết sau khi thắng { lines, i }. Luồng: màn chính → màn chương → trận → kết quả (+ hội thoại kết) → lưu → Chương sau.
 Object.assign(G, { chapter: null, intro: null, outro: null });
 G.rest = null;   // màn Nghỉ chân (tuần 10 mục 4, 89-nghi): { id, view, ... }
@@ -175,7 +186,9 @@ function tapTile(p) {
   if (ev === 'chon') selectTile({ x: P.unit.x, y: P.unit.y });
   else if (ev === 'dich' || ev === 'xem' || ev === 'quaduoc' || ev === 'di') selectTile(p);
   else if (ev === 'huy' || ev === 'danh') G.sel = null;
-  else if (ev === 'dubao' || ev === 'didanh') selectTile(p);   // didanh: chạm địch khi đang chọn quân → tự đi tới ô đánh được, con trỏ ở địch
+  else if (ev === 'dubao') selectTile(p);
+  else if (ev === 'didanh') selectTile(P.autoFoe || p);   // đi tới ô đánh được, con trỏ ở địch
+  else if (ev === 'ngoaitam') { selectTile(p); toast(T('note.outOfRange')); }
   else if (ev === 'menu' || ev === 'kynang') selectTile({ x: P.unit.x, y: P.unit.y });
   else if (ev === 'dubaokn') selectTile(p);
   else if (ev === 'dungkn' || ev === 'dungvp') G.sel = null;
@@ -187,6 +200,7 @@ function tapTile(p) {
 function hudAction(act) {
   const P = G.play; let ok = false;
   if (act === 'vandoc') { setPortraitOk(true); G.last = act; return true; }
+  if (act === 'xoayngang') { lockLandscape(); G.last = act; return true; }
   if (Huong.paused(G, R) && !['rung', 'tieng', 'nhac', 'ngonngu'].includes(act)) return false;
   if (G.help) {
     if (act === 'help_dong') { G.help = null; ok = true; }
@@ -217,7 +231,8 @@ function hudAction(act) {
   }
   if (G.intro) {   // màn chương: Tiếp (câu sau; hết câu thì vào trận) · Vào trận / Bỏ qua
     if (G.promo || act === 'thangclass') { ok = promoAction(act); G.last = act; return ok; }   // Thăng class (tuần 8 mục 5)
-    if (act === 'tiep') { if (++G.intro.i >= (G.intro.ch.intro || []).length) startBattle(); ok = true; }
+    if (act === 'tiep') {   // bảng chương trước (talk chưa bật), đóng rồi mới chạy thoại
+      const n = (G.intro.ch.intro || []).length; if (!G.intro.talk && n) G.intro.talk = true; else if (++G.intro.i >= n) startBattle(); ok = true; }
     else if (act === 'vaotran') { startBattle(); ok = true; }
     G.last = act; return ok;
   }
@@ -241,6 +256,8 @@ function hudAction(act) {
   else if (act === 'chuongsau' || act === 'choilai') { if (act === 'choilai') G.store.clear('suspend'); relaunch(true); ok = true; }
   else if (act === 'manchinh') { relaunch(false); ok = true; }
   else if (act === 'cho') { ok = Play.wait(P); if (ok) G.sel = null; }
+  else if (act === 'danh_dich') {   // nút Đánh ở bảng địch (B1d): không bao giờ đánh ngay
+    const d = G.sel && Core.unitAt(G.map, G.sel.x, G.sel.y), ev = Play.engage(P, d); ok = !!ev; if (ok) { G.brief = null; selectTile(d); } }
   else if (act === 'hoantac') { ok = Play.undo(P); if (ok) selectTile({ x: P.unit.x, y: P.unit.y }); }
   else if (act === 'hetluot') { ok = Play.endTurn(P); if (ok) G.sel = null; }
   else if (act === 'danh') ok = Play.attack(P);
@@ -298,6 +315,11 @@ function setAutoEnd(on, keep = true) { G.autoEndOn = !!on; if (G.play) G.play.ho
 // Hướng trận: 'ngang' | 'may'; "Vẫn chơi dọc" nhớ theo phiên
 function loadOrient() { if (!HASH.manual) try { G.orient = localStorage.getItem('vandang.orient') || 'ngang'; G.portraitOk = sessionStorage.getItem('vandang.doc') === '1'; } catch (e) {} }
 function setPortraitOk(on) { G.portraitOk = on; if (!HASH.manual) try { sessionStorage.setItem('vandang.doc', on ? '1' : '0'); } catch (e) {} }
+// Nút "Xoay ngang": toàn màn hình rồi khóa hướng ngang (Android được cả khi máy đang khóa xoay; iPhone không hỗ trợ → theo dòng hướng dẫn).
+function lockLandscape() {
+  const el = document.documentElement, lock = () => { try { const p = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if (p) p.catch(() => {}); } catch (e) {} };
+  try { const p = !document.fullscreenElement && el.requestFullscreen && el.requestFullscreen(); if (p) p.then(lock, () => {}); else lock(); } catch (e) {}
+}
 function setOrient(v) { G.orient = v; if (v === 'ngang') setPortraitOk(false); if (!HASH.manual) try { localStorage.setItem('vandang.orient', v); } catch (e) {} }
 // Cách chơi: chụp ngay sau khi vẽ (WebGL không giữ buffer)
 function helpShot() {

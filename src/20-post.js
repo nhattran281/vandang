@@ -204,12 +204,15 @@ function resizeRenderer() {
   const dw = Math.max(8, Math.floor(window.innerWidth * dpr)), dh = Math.max(8, Math.floor(window.innerHeight * dpr));
   R.dw = dw; R.dh = dh; R.dpr = dpr; R.cssW = dw / dpr; R.cssH = dh / dpr;
   { const el = document.getElementById('safe'), cs = el ? getComputedStyle(el) : null, v = k => cs ? Math.round((parseFloat(cs[k]) || 0) * dpr) : 0; R.safe = [v('paddingLeft'), v('paddingTop'), v('paddingRight'), v('paddingBottom')]; }
-  R.renderer.setSize(dw, dh, false);
+  // Gán lại width / height là xoá trắng canvas (nháy màn): chỉ đổi khi cỡ thật sự khác.
+  const cv = R.renderer.domElement; if (cv.width !== dw || cv.height !== dh) R.renderer.setSize(dw, dh, false);
   const texel = Math.max(2, Math.sqrt(dw * dh / R.maxPix), Math.min(dw, dh) / R.maxIH);
   let ih = Math.round(dh / texel * R.quality);
   ih = Math.max(ih, Math.min(dh, 240));
   let iw = Math.max(8, Math.round(dw * ih / dh));
   if (iw > 1500) { ih = Math.round(ih * 1500 / iw); iw = 1500; }
+  const hud = document.getElementById('hud'); if (hud.width !== dw || hud.height !== dh) { hud.width = dw; hud.height = dh; }
+  if (R.iw === iw && R.ih === ih && R.rt.scene) return;   // cỡ vẽ không đổi: giữ nguyên render target
   R.iw = iw; R.ih = ih;
   for (const k in R.rt) { R.rt[k].dispose(); if (R.rt[k].depthTexture) R.rt[k].depthTexture.dispose(); }
   const mk = (w, h, type, filter, depth) => {
@@ -225,7 +228,6 @@ function resizeRenderer() {
   R.rt.bA = mk(bw, bh, HF, LI, false); R.rt.bA2 = mk(bw, bh, HF, LI, false);
   R.rt.bB = mk(cw, ch, HF, LI, false); R.rt.bB2 = mk(cw, ch, HF, LI, false);
   R.rt.final = mk(iw, ih, THREE.UnsignedByteType, LI, false);
-  const hud = document.getElementById('hud'); hud.width = dw; hud.height = dh;
 }
 
 function fsPass(mat, target) {

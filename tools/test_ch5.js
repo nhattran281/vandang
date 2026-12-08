@@ -182,7 +182,7 @@ t('Ch.5 thắng khi Linh thắp tháp (đứng 1 lượt, trụ qua lượt đ�
   ho.hp = 0; eq(Core.outcome(S), null); ho.hp = 1; at(ho, 0, 0);
   const P = Play.create(S, DATA, { seed: 7 }); P.banner = null; const l = at(byTpl(S, 'linh'), 6, 8);
   eq(Core.fogOn(S), true); const g0 = Core.visionGrid(S, 'ta', DATA); assert.ok(!g0[0], 'góc map còn sương');
-  eq(Play.tap(P, 6, 8), 'chon'); eq(Play.tap(P, 6, 7), 'dich'); eq(Play.tap(P, 6, 7), 'di'); for (let i = 0; i < 60 && P.anim; i++) Play.update(P, 1 / 30);
+  eq(Play.tap(P, 6, 8), 'chon'); eq(Play.tap(P, 6, 7), 'di'); for (let i = 0; i < 60 && P.anim; i++) Play.update(P, 1 / 30);
   assert.ok(Play.towerOf(P)); assert.ok(Play.light(P));
   for (const u of S.units) if (u.side === 'dich') { u.inventory = []; u.weapon = null; }
   for (const u of S.units) if (u.side === 'ta') u.done = true;

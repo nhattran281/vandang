@@ -55,7 +55,7 @@ const Txt = (() => {
   const names = l => l.map(unit).join(T('join.and'));
   // Câu hội thoại / gợi ý của chương: khóa ch.<id>.<intro|outro>.<i> · ch.<id>.hint.<trạng thái>.
   const line = (chId, kind, i) => T(`ch.${chId}.${kind}.${i}`);
-  const hint = (chId, k) => T(`ch.${chId}.hint.${k}`);
+  const hint = (chId, k, args) => T(`ch.${chId}.hint.${k}`, args);
   // Mục tiêu chương (Core.normalizeGoal): { win, lose } là câu hoàn chỉnh. c.textKey → goal.custom.<textKey> (câu riêng của chương).
   function goal(G) {
     const W = c => c.textKey ? T('goal.custom.' + c.textKey)

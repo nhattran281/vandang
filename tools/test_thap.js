@@ -159,7 +159,7 @@ t('Play: nút Thắp chỉ khi Linh đứng trên tháp; Thắp → hết lượ
   const P = Play.create(S, D, 7); P.banner = null; const l = byTpl(S, 'linh');
   l.x = 6; l.y = 3; P.mode = 'menu'; P.unit = l; eq(Play.towerOf(P), null);
   // đi lên tháp bằng thao tác chạm thật
-  P.mode = 'cho'; P.unit = null; eq(Play.tap(P, 6, 3), 'chon'); eq(Play.tap(P, 6, 2), 'dich'); eq(Play.tap(P, 6, 2), 'di');
+  P.mode = 'cho'; P.unit = null; eq(Play.tap(P, 6, 3), 'chon'); eq(Play.tap(P, 6, 2), 'di');
   for (let i = 0; i < 60 && P.anim; i++) Play.update(P, 1 / 30);
   eq(P.mode, 'menu'); assert.ok(Play.towerOf(P)); assert.ok(Play.light(P));
   eq([l.done, P.mode, P.undo], [true, 'cho', null]); const sx = P.sfx.find(e => e.kind === 'thap'); eq([sx.amount, sx.need], [1, 1]);

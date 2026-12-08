@@ -111,13 +111,12 @@ t('chạm quân ta: chọn và có vùng đi; chạm địch chỉ xem; đang b�
   assert.strictEqual(Play.tap(P, 4, 1), 'xem'); assert.strictEqual(P.mode, 'cho');
   assert.strictEqual(Play.tap(P, 0, 0), 'chon'); assert.strictEqual(P.unit, me); assert.ok(P.R.stops.length > 1);
 });
-t('chạm ô đích hiện đường, chạm lần nữa thì đi → menu; Chờ thì done', () => {
+t('chạm ô đích thì đi ngay → menu; Chờ thì done', () => {
   const M = mk(['.....']); const me = put(M, 0, 0, { mov: 3 }); const b = put(M, 4, 0); const P = mkP(M);
-  Play.tap(P, 0, 0); assert.strictEqual(Play.tap(P, 3, 0), 'dich'); eq(P.path, [[0, 0], [1, 0], [2, 0], [3, 0]]);
-  assert.strictEqual(me.x, 0);
-  assert.strictEqual(Play.tap(P, 3, 0), 'di'); assert.strictEqual(me.x, 3); assert.strictEqual(Play.tap(P, 1, 0), 'ban');
+  Play.tap(P, 0, 0); assert.strictEqual(Play.tap(P, 3, 0), 'di'); eq(P.anim.path, [[0, 0], [1, 0], [2, 0], [3, 0]]);
+  assert.strictEqual(me.x, 3); assert.strictEqual(Play.tap(P, 1, 0), 'ban');
   Play.update(P, Play.STEP_TIME * 1.5); const a = Play.animPos(P, me); eq(a.from, [1, 0]); eq(a.to, [2, 0]);
-  Play.update(P, 1); assert.strictEqual(P.mode, 'menu'); assert.ok(!me.done); assert.strictEqual(Play.tap(P, 1, 0), 'ban');
+  Play.update(P, 1); assert.strictEqual(P.mode, 'menu'); assert.ok(!me.done); assert.strictEqual(Play.tap(P, 3, 0), 'ban');
   assert.ok(Play.wait(P)); assert.ok(me.done); assert.strictEqual(P.mode, 'cho'); assert.strictEqual(Play.left(P), 1);
   assert.strictEqual(Play.tap(P, 3, 0), 'xem');               // đã đi thì không chọn lại được
 });
@@ -127,18 +126,17 @@ t('Hoàn tác: về ô cũ, chọn lại quân đó', () => {
   assert.ok(Play.undo(P)); assert.strictEqual(me.x, 0); assert.strictEqual(P.mode, 'chon'); assert.strictEqual(P.unit, me); assert.ok(!me.done);
   assert.ok(!Play.undo(P));                                   // chỉ hoàn tác được ở menu
 });
-t('đổi ô đích; chạm ngoài vùng / ngoài bàn cờ thì hủy', () => {
+t('chạm ngoài vùng / ngoài bàn cờ thì hủy', () => {
   const M = mk(['......']); put(M, 0, 0, { mov: 2 }); const P = mkP(M);
-  Play.tap(P, 0, 0); Play.tap(P, 1, 0); assert.strictEqual(Play.tap(P, 2, 0), 'dich'); eq(P.target, { x: 2, y: 0 });
-  assert.strictEqual(Play.tap(P, 5, 0), 'huy'); assert.strictEqual(P.mode, 'cho');
+  Play.tap(P, 0, 0); assert.strictEqual(Play.tap(P, 5, 0), 'huy'); assert.strictEqual(P.mode, 'cho');
   Play.tap(P, 0, 0); assert.strictEqual(Play.tap(P, null, null), 'huy');
 });
 t('ô có quân ta / rương (quân bay): đi qua được, không dừng; chạm quân ta khác thì đổi chọn', () => {
   const M = mk(['.....']); put(M, 0, 0, { mov: 4, mt: 'bay' }); const fr = put(M, 1, 0); M.chests.push({ x: 2, y: 0, item: 'x', open: false });
   const P = mkP(M); Play.tap(P, 0, 0);
   assert.strictEqual(Play.tap(P, 2, 0), 'quaduoc'); assert.strictEqual(P.target, null);
-  assert.strictEqual(Play.tap(P, 3, 0), 'dich'); eq(P.path, [[0, 0], [1, 0], [2, 0], [3, 0]]);
-  assert.strictEqual(Play.tap(P, 1, 0), 'chon'); assert.strictEqual(P.unit, fr);
+  const me = P.unit; assert.strictEqual(Play.tap(P, 1, 0), 'chon'); assert.strictEqual(P.unit, fr);
+  Play.tap(P, 0, 0); assert.strictEqual(P.unit, me); assert.strictEqual(Play.tap(P, 3, 0), 'di'); eq(P.anim.path, [[0, 0], [1, 0], [2, 0], [3, 0]]);
 });
 t('quân ta đi hết thì tự sang lượt địch; địch tiến về quân ta; hết vòng sang lượt 2', () => {
   const M = mk(['..........']); const me = put(M, 0, 0); const foe = put(M, 9, 0, { side: 'dich', mov: 3 }); const P = mkP(M);

@@ -107,12 +107,18 @@ Object.assign(HUD, {
     return { segs: sts.map(st => [(DATA.status.statuses[st.id] || {}).icon, st.amount != null ? T('info.statusAmt', { name: Txt.status(st.id), n: (DATA.status.statuses[st.id] || {}).shield ? st.amount : sg(st.amount), t: st.turns }) : T('info.status', { name: Txt.status(st.id), t: st.turns })]) };
   },
   // Bảng gọn + nút "Chi tiết ▸" ở góc trên phải của bảng (hàm vẽ cho HUD.place).
-  briefPanel(S, sel, lines, x, bw, fs, pad, d) {
+  // Quân địch ở ô sel mà người chơi còn quân đánh tới được (B1d: nút Đánh trên bảng địch).
+  foeAttackable(S, sel) {
+    const P = G.play, o = Core.unitAt(S, sel.x, sel.y);
+    return !!(o && o.side === 'dich' && !P.pick && Play.attackersOf(P, o).length);
+  },
+  briefPanel(S, sel, lines, x, bw, fs, pad, d, noAtk) {
     const fog = typeof fogSeesTile === 'function' && !fogSeesTile(sel.x, sel.y), u = fog ? null : Core.unitAt(S, sel.x, sel.y);
     return (cc, b, xx = x, ww = bw) => {
-      const nw = 96 * d, h = this.info(cc, lines, xx, b, ww, fs, pad, d, u ? nw : 0);
-      if (u) this.button(cc, T('btn.detail'), 'chitiet', xx + ww - nw - 3 * d, b - h + 3 * d, nw, 44 * d, false);
-      return h;
+      const nw = 96 * d, ah = !noAtk && u && this.foeAttackable(S, sel) ? 56 * d : 0, h = this.info(cc, lines, xx, b - ah, ww, fs, pad, d, u ? nw : 0);
+      if (u) this.button(cc, T('btn.detail'), 'chitiet', xx + ww - nw - 3 * d, b - ah - h + 3 * d, nw, 44 * d, false);
+      if (ah) { this.panel(cc, xx, b - ah, ww, ah); this.button(cc, T('btn.attack'), 'danh_dich', xx + 4 * d, b - ah + 4 * d, ww - 8 * d, 48 * d, true); }
+      return h + ah;
     };
   },
   // ----- Bảng Chi tiết: 8 chỉ số chữ đầy đủ, EXP, hạng vũ khí, cách đi, và các ghi chú của quân. -----

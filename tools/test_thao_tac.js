@@ -1,0 +1,85 @@
+// Kiểm thử thao tác B1d (node tools/test_thao_tac.js): đi 1 chạm · đổi chỗ khi còn Hoàn tác · màn sương cũng 1 chạm · nút Đánh từ bảng địch
+// · địch ngoài tầm không mất chọn · ô địch đánh tới.
+const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
+const ROOT = path.dirname(__dirname);
+const src = f => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8');
+const { Core, Play } = vm.runInNewContext(['34-core.js', '35-status.js', '35-suong.js', '35-thap.js', '36-combat.js', '36-play.js', '37-skills.js', '37-items.js', '38-ai.js', '39-level.js', '39-save.js'].map(src).join('\n') + '\n({ Core, Play })', {});
+const rd = p => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
+const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), status: rd('data/status.json'), ai: rd('data/ai.json'), items: rd('data/items.json') };
+const eq = (a, b, m) => assert.deepStrictEqual(JSON.parse(JSON.stringify(a)), b, m);
+let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok ' + name); };
+
+// Map trống w×h (đồng); fog = luật sương.
+const mk = (w, h, fog) => { const S = Core.loadMap({ id: 'tmp', terrain: Array(h).fill('.'.repeat(w)), height: Array(h).fill('0'.repeat(w)) }, DATA); S.rules = fog ? { fog } : {}; return S; };
+const put = (S, tpl, side, x, y, mov) => { const u = Core.makeUnit(tpl, DATA, side, x, y, S.units.length + 1); if (mov != null) u.stats.mov = mov; S.units.push(u); return u; };
+const start = S => { const P = Play.create(S, DATA, 1); Play.update(P, 5); return P; };
+const run = P => { for (let i = 0; i < 90; i++) Play.update(P, 1 / 30); };
+
+t('một chạm ô xanh là đi; còn Hoàn tác thì chạm ô xanh khác đổi chỗ ngay, tính từ ô xuất phát', () => {
+  const S = mk(9, 1), u = put(S, 'tran', 'ta', 3, 0, 2), P = start(S);
+  Play.tap(P, 3, 0); eq(Play.tap(P, 5, 0), 'di'); eq(u.x, 5); run(P); eq(P.mode, 'menu');
+  eq(Play.tap(P, 1, 0), 'di'); eq(u.x, 1); eq(P.anim.path.map(p => p[0]), [3, 2, 1]); run(P);
+  eq([P.undo.x, P.mode, u.done], [3, 'menu', false]);
+  eq(Play.tap(P, 7, 0), 'ban', 'ngoài tầm đi từ ô xuất phát'); eq(u.x, 1);
+  eq(Play.tap(P, 3, 0), 'di'); run(P); eq(u.x, 3);
+  eq(Play.tap(P, 5, 0), 'di'); run(P); assert.ok(Play.undo(P)); eq([u.x, P.mode], [3, 'chon']);
+});
+
+t('màn sương: cũng 1 chạm (cả khi đổi chỗ); mất Hoàn tác thì không đổi chỗ được', () => {
+  const S = mk(12, 1, true), u = put(S, 'tran', 'ta', 0, 0, 3), far = put(S, 'vien_kiem', 'dich', 11, 0), P = start(S);
+  assert.ok(Core.fogOn(S));
+  Play.tap(P, 0, 0); eq(Play.tap(P, 2, 0), 'di'); run(P); eq(u.x, 2); assert.ok(P.undo);
+  eq(Play.tap(P, 1, 0), 'di'); run(P); eq(u.x, 1);
+  far.x = 6; eq(Play.tap(P, 3, 0), 'di'); run(P);
+  eq([u.x, P.undo], [3, null], 'lộ địch mới → mất Hoàn tác');
+  eq(Play.tap(P, 1, 0), 'ban'); eq(u.x, 3);
+});
+
+t('nút Đánh ở bảng địch: 0 quân → không có; 1 quân → đi tới + dự báo; nhiều quân → chờ chạm quân; không đánh ngay', () => {
+  const S0 = mk(12, 1), a = put(S0, 'tran', 'ta', 0, 0, 2), e0 = put(S0, 'vien_kiem', 'dich', 9, 0), P0 = start(S0);
+  eq(Play.tap(P0, 9, 0), 'xem'); eq(Play.attackersOf(P0, e0), []); eq(Play.engage(P0, e0), null); eq([a.x, P0.mode], [0, 'cho']);
+  a.x = 6; a.done = true; P0.ver++; eq(Play.attackersOf(P0, e0), [], 'quân đã đi không tính');
+
+  const S1 = mk(12, 1), u1 = put(S1, 'tran', 'ta', 0, 0, 4), far = put(S1, 'tran', 'ta', 11, 0, 0), e1 = put(S1, 'vien_kiem', 'dich', 4, 0), P1 = start(S1);
+  Play.tap(P1, 4, 0); eq(Play.attackersOf(P1, e1).map(o => o.uid), [u1.uid]);
+  eq(Play.engage(P1, e1), 'didanh'); run(P1); eq([P1.mode, P1.unit.uid, P1.foe.uid], ['muctieu', u1.uid, e1.uid]); assert.ok(P1.fc);
+  eq([e1.hp, u1.done, far.x], [e1.stats.hp, false, 11], 'mới dự báo, chưa đánh');
+
+  const S2 = mk(9, 3), x = put(S2, 'tran', 'ta', 1, 1, 4), y = put(S2, 'dang', 'ta', 7, 1, 4), e2 = put(S2, 'vien_kiem', 'dich', 4, 1), P2 = start(S2);
+  Play.tap(P2, 4, 1); eq(Play.engage(P2, e2), 'chonquan'); eq([P2.mode, P2.pick.units], ['cho', [x.uid, y.uid]]);
+  eq([x.x, y.x, e2.hp], [1, 7, e2.stats.hp]);
+  eq(Play.tap(P2, 7, 1), 'didanh'); run(P2); eq([P2.mode, P2.unit.uid, P2.foe.uid, P2.pick], ['muctieu', y.uid, e2.uid, null]);
+
+  const S3 = mk(9, 3), p = put(S3, 'tran', 'ta', 1, 1, 4); put(S3, 'dang', 'ta', 7, 1, 4); const e3 = put(S3, 'vien_kiem', 'dich', 4, 1), P3 = start(S3);
+  Play.tap(P3, 4, 1); Play.engage(P3, e3); eq(Play.tap(P3, 0, 0), 'xem'); eq([P3.pick, p.x], [null, 1], 'chạm chỗ khác: bỏ chọn');
+});
+
+t('đang chọn quân chạm địch ngoài tầm: giữ quân đang chọn, báo ngoài tầm; menu cũng vậy', () => {
+  const S = mk(14, 1), u = put(S, 'tran', 'ta', 0, 0, 2), e = put(S, 'vien_kiem', 'dich', 12, 0), P = start(S);
+  Play.tap(P, 0, 0); eq(Play.tap(P, 12, 0), 'ngoaitam'); eq([P.mode, P.unit.uid, P.threat], ['chon', u.uid, e.uid]);
+  eq(Play.tap(P, 2, 0), 'di'); eq(P.threat, null); run(P);
+  eq(Play.tap(P, 12, 0), 'ngoaitam'); eq([P.mode, u.x], ['menu', 2]);
+});
+
+t('menu còn Hoàn tác: chạm địch trong tầm → dự báo tại chỗ; ngoài tầm tại chỗ nhưng tới được từ ô xuất phát → đổi chỗ rồi dự báo', () => {
+  const S = mk(12, 1), u = put(S, 'tran', 'ta', 3, 0, 2), e = put(S, 'vien_kiem', 'dich', 6, 0), P = start(S);
+  Play.tap(P, 3, 0); Play.tap(P, 1, 0); run(P); eq(u.x, 1);
+  eq(Play.tap(P, 6, 0), 'didanh'); run(P); eq([P.mode, P.foe.uid], ['muctieu', e.uid]); assert.ok(u.x >= 3);
+  Play.back(P); const x = u.x; eq(Play.tap(P, 6, 0), 'dubao'); eq(u.x, x);
+});
+
+t('ô địch đánh tới: kiếm (đi + kề), cung (không gồm ô chỉ sát chân), địch ẩn trong sương không hiện', () => {
+  const S = mk(11, 1), k = put(S, 'vien_kiem', 'dich', 5, 0, 2); put(S, 'tran', 'ta', 0, 0);
+  const P = start(S); eq(Play.threatTiles(P), []);
+  eq(Play.tap(P, 5, 0), 'xem'); eq(P.threat, k.uid);
+  eq(Play.threatTiles(P).sort((a, b) => a - b), [2, 3, 4, 5, 6, 7, 8]);
+  eq(Play.tap(P, 10, 0), 'xem'); eq(Play.threatTiles(P), [], 'chạm chỗ khác thì tắt');
+  const A = mk(11, 1), b = put(A, 'vien_cung', 'dich', 5, 0, 0); put(A, 'tran', 'ta', 0, 0);
+  const Q = start(A); Play.tap(Q, 5, 0); eq(Play.threatTiles(Q).sort((x, y) => x - y), [3, 7], 'cung đứng yên: chỉ ô cách 2');
+  b.hp = 0; eq(Play.threatTiles(Q), []);
+  const F = mk(12, 1, true), h = put(F, 'vien_kiem', 'dich', 11, 0); put(F, 'tran', 'ta', 0, 0);
+  const R = start(F); assert.ok(!Core.knownBy(F, 'ta', h, DATA)); eq(Play.tap(R, 11, 0), 'xem'); eq([R.threat, Play.threatTiles(R)], [null, []]);
+  R.threat = h.uid; eq(Play.threatTiles(R), []);
+});
+
+console.log(n + ' bài kiểm thử thao tác đạt');

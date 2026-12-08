@@ -5,7 +5,7 @@
 // Đo: số chạm, số khung hình, lượt mỗi chương, thắng/thua, lần chơi lại, chạm hụt (giao diện không phản hồi), khoảng kẹt (softlock),
 // lỗi console (trừ cảnh báo hiệu năng của driver WebGL giả lập khi chụp ảnh: "GPU stall due to ReadPixels"). Ghi tools/shots/bot-report.json + ảnh kết quả từng chương. Thoát mã 1 nếu không qua hết Ch.3 hoặc có lỗi console.
 // Giới hạn cứng: 30 lượt mỗi chương ('hòa'), 3 phút mỗi lần chạy ('treo', đổi bằng BOT_MAX_MS); quá thì ghi báo cáo và dừng.
-// Chạy (luôn kèm timeout ngoài): CHROME=/usr/bin/google-chrome timeout 240 node tools/bot_play.js [seed=42] [w,h=390,844]
+// Chạy (luôn kèm timeout ngoài): CHROME=/usr/bin/google-chrome timeout 240 node tools/bot_play.js [seed=42] [w,h=844,390]
 // Chạy từng chương (tuần 8 mục 5, giữ giới hạn 3 phút/lần): BOT_CH=ch2 … (tuần 9: thêm ch4 — Mở rương, Nói chuyện, hội thoại chạm để sang câu;
 //   ch5 (mục 4) — Linh Thắp tháp, khoảnh khắc tháp sáng chạm để bỏ qua; ch6 (tuần 10 mục 1) — nút Chặt rễ, tháp 2 thắp 2 lượt; ch7 (mục 2) — tối hoàn toàn, nút Giải cứu (Linh bị giữ), quân ta chặn miếu (AI); chương thắng bằng thắp tháp dùng Tới đích cho phe ta như chương 'area') → vào thẳng #ch=ch2 (chiến dịch tạm trong bộ nhớ, đội theo mẫu,
 //   không đụng bản lưu thật), chơi đúng 1 chương; thua thì tải lại #ch=…; báo cáo tools/shots/bot-report-ch2.json.
@@ -14,7 +14,7 @@
 const path = require('path'), fs = require('fs');
 const { chromium } = require('playwright');
 const ROOT = path.dirname(__dirname), OUT = path.join(__dirname, 'shots'); fs.mkdirSync(OUT, { recursive: true });
-const SEED = +(process.argv[2] || 42), [VW, VH] = (process.argv[3] || '390,844').split(',').map(Number);
+const SEED = +(process.argv[2] || 42), [VW, VH] = (process.argv[3] || '844,390').split(',').map(Number);
 const ONLY = process.env.BOT_CH || '', CHAPTERS = ONLY ? 1 : +(process.env.BOT_CHAPTERS || 3), MAX_RETRY = 3, SOFTLOCK_S = 45;
 // Giới hạn cứng (yêu cầu 29/11): tối đa 30 lượt mỗi chương, 3 phút mỗi lần chạy. Quá giới hạn → ghi "hòa" / "treo" vào báo cáo rồi dừng hẳn.
 const MAX_TURNS = 30, MAX_RUN_MS = +(process.env.BOT_MAX_MS || 180000);
@@ -30,7 +30,7 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
   const ctx = await browser.newContext({ viewport: { width: VW, height: VH }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await ctx.addInitScript(INIT);
   const page = await ctx.newPage(), cdp = await ctx.newCDPSession(page);
-  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 47, bottom: 34, left: 0, right: 0 } }).catch(() => {});
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: VW > VH ? { top: 0, bottom: 21, left: 47, right: 47 } : { top: 47, bottom: 34, left: 0, right: 0 } }).catch(() => {});
   const log = m => { console.log('  · ' + m); };
   async function finish(status, note) {
     if (finished) return; finished = true;
@@ -187,12 +187,13 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
     if (s.rest) { if (!await doRest()) break; s = await state(); }
     const t0 = Date.now(), f0 = s.frame, ch = s.ch, taps0 = M.taps;
     if (s.intro) { await tapBtn('tiep'); if ((await state()).intro) await tapBtn('vaotran'); }   // một câu hội thoại rồi Vào trận (thử cả hai nút)
+    if (VH > VW) await tapBtn('vandoc', false);   // B1c: khung dọc → Vẫn chơi dọc
     await perfSample(ch + ' bắt đầu');
     // Tua lượt địch tới Bỏ qua bằng nút (nhớ qua các lần chơi).
-    if ((await state()).ff !== 0) {   // Giao diện gọn (B1b): Tốc độ địch nằm trong Menu ☰
-      await until(s => !s.busy && s.phase === 'ta', 'chờ lượt ta để chỉnh tua', 30); await tapBtn('menu');
+    if ((await state()).ff !== 0) {   // Tốc độ địch: màn ngang là icon góc phải (B1c), màn dọc nằm trong Menu ☰
+      await until(s => !s.busy && s.phase === 'ta', 'chờ lượt ta để chỉnh tua', 30); if (VH > VW) await tapBtn('menu');
       for (let i = 0; i < 4 && (await state()).ff !== 0; i++) await tapBtn('tua');
-      await tapBtn('dong_menu'); }
+      if (VH > VW) await tapBtn('dong_menu'); }
     while (true) {
       s = await until(s => s.over || (s.phase === 'ta' && !s.busy && s.mode === 'cho'), 'chờ lượt ta', 120); if (!s) { M.chapters.push({ ch, win: false, reason: 'treo' }); return finish('treo', ch + ': kẹt chờ lượt ta'); } if (s.over) break;
       if (s.turn > MAX_TURNS) {   // quá 30 lượt: hòa, ghi vị trí quân còn sống rồi dừng hẳn

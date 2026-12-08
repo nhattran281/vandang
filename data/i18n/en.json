@@ -1062,5 +1062,21 @@
  "relic.ngu_tinh": "Bronze fish scale",
  "status.relic.ngu_tinh": "Relic: Bronze fish scale · New lore",
  "relic.thuong_luong": "Horn fragment",
- "status.relic.thuong_luong": "Relic: Horn fragment · New lore"
+ "status.relic.thuong_luong": "Relic: Horn fragment · New lore",
+ "settings.orient": "Battle view: {v}",
+ "orient.land": "Landscape",
+ "orient.auto": "Follow device",
+ "rotate.title": "Rotate your phone to fight",
+ "rotate.sub": "Battle paused. Unlock screen rotation.",
+ "rotate.stay": "Stay in portrait",
+ "menu.help": "How to play",
+ "help.p1.1": "Tap one of your units to select it.",
+ "help.p1.2": "Tap a blue tile to preview the path.",
+ "help.p1.3": "Tap that tile again to move.",
+ "help.p2.1": "Tap an enemy to see the forecast, tap again to attack.",
+ "help.p2.2": "Tap the selected unit again to act in place.",
+ "help.p2.3": "Undo works until you act.",
+ "help.p3.1": "Purple (example): arrivals or pass-only.",
+ "help.p3.2": "Icons above units are statuses.",
+ "help.p3.3": "Tap the portrait for Atk · Hit · Avo · Def."
 }

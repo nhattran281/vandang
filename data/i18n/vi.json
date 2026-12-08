@@ -1062,5 +1062,21 @@
  "relic.ngu_tinh": "Vảy cá ánh đồng",
  "status.relic.ngu_tinh": "Kỷ vật: Vảy cá ánh đồng · Sổ tay mới",
  "relic.thuong_luong": "Mẩu sừng ngắn",
- "status.relic.thuong_luong": "Kỷ vật: Mẩu sừng ngắn · Sổ tay mới"
+ "status.relic.thuong_luong": "Kỷ vật: Mẩu sừng ngắn · Sổ tay mới",
+ "settings.orient": "Hướng trận: {v}",
+ "orient.land": "Ngang",
+ "orient.auto": "Theo máy",
+ "rotate.title": "Xoay ngang để vào trận",
+ "rotate.sub": "Trận đang tạm dừng. Nhớ mở khóa xoay.",
+ "rotate.stay": "Vẫn chơi dọc",
+ "menu.help": "Cách chơi",
+ "help.p1.1": "Chạm một quân ta để chọn.",
+ "help.p1.2": "Chạm một ô xanh để xem đường đi.",
+ "help.p1.3": "Chạm ô đó lần nữa để đi.",
+ "help.p2.1": "Chạm quân địch để xem dự báo, chạm lại để đánh.",
+ "help.p2.2": "Chạm lại quân đang chọn để đứng tại chỗ.",
+ "help.p2.3": "Chưa hành động thì còn Hoàn tác.",
+ "help.p3.1": "Ô tím (ví dụ): viện binh, ô chỉ đi qua.",
+ "help.p3.2": "Icon trên đầu quân là trạng thái.",
+ "help.p3.3": "Chạm avatar xem Công · Trúng · Né · Thủ."
 }

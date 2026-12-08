@@ -81,7 +81,7 @@ function camZoomBy(f) { camZoomTo(camZoomNow() * f); }
 // Trạng thái chạy của ứng dụng (không phải logic trận). 20-post đọc G.phase.
 const G = { t: 0, phase: 'play', paused: false, speed: 1, map: null, B: null, sel: null, cursor: null, play: null, last: '' };
 // G.shakeOn / G.soundOn (tuần 6): rung camera khi chí mạng / hạ gục, âm thanh; tắt được trong bảng Cài đặt (G.settings).
-G.menu = null; G.detail = null; G.goalOpen = false; G.autoEndOn = true; G.shakeOn = true; G.soundOn = true; G.musicOn = true; G.settings = false;   // G.musicOn: nhạc nền (tuần 11)
+G.menu = null; G.detail = null; G.help = null; G.brief = null; G.orient = 'ngang'; G.portraitOk = false; G.goalOpen = false; G.autoEndOn = true; G.shakeOn = true; G.soundOn = true; G.musicOn = true; G.settings = false;   // G.musicOn: nhạc nền (tuần 11)
 // Lưu game (tuần 5, 39-save): G.store = nơi lưu; G.campaign = chiến dịch đang chơi (null khi chạy map thử #map=…).
 // G.title = màn chính (Tiếp tục / Chơi mới) đang mở; G.ended = đã xử lý kết thúc trận; G.toast = thông báo ngắn.
 Object.assign(G, { store: null, campaign: null, title: null, ended: false, toast: null });
@@ -170,7 +170,7 @@ function screenOfTile(x, y) { const w = tileWorld(G.map, x, y), v = new THREE.Ve
 function selectTile(p) { G.sel = p && Core.inside(G.map, p.x, p.y) ? { x: p.x, y: p.y } : null; }
 // Một lần chạm vào bàn cờ (p = null: chạm ra ngoài). Luật chọn/đi nằm trong Play (36-play); ở đây chỉ cập nhật con trỏ ô.
 function tapTile(p) {
-  G.goalOpen = false;
+  G.goalOpen = false; G.brief = null;
   const P = G.play, ev = G.last = Play.tap(P, p ? p.x : null, p ? p.y : null);
   if (ev === 'chon') selectTile({ x: P.unit.x, y: P.unit.y });
   else if (ev === 'dich' || ev === 'xem' || ev === 'quaduoc' || ev === 'di') selectTile(p);
@@ -186,10 +186,18 @@ function tapTile(p) {
 // Nút HUD: Chờ / Hoàn tác / Hết lượt
 function hudAction(act) {
   const P = G.play; let ok = false;
+  if (act === 'vandoc') { setPortraitOk(true); G.last = act; return true; }
+  if (Huong.paused(G, R) && !['rung', 'tieng', 'nhac', 'ngonngu'].includes(act)) return false;
+  if (G.help) {
+    if (act === 'help_dong') { G.help = null; ok = true; }
+    else if (act === 'help_truoc' || act === 'help_sau') { G.help.page = clamp(G.help.page + (act === 'help_sau' ? 1 : -1), 0, HUD.HELP_PAGES - 1); ok = true; }
+    G.last = act; return ok;
+  }
   // Cài đặt: phím tắt R (rung) / M (tiếng) dùng được mọi lúc; khi bảng đang mở thì chỉ các nút của bảng có tác dụng.
   if (act === 'rung') { setShake(!G.shakeOn); G.last = act; return true; }
   if (act === 'tieng') { setSound(!G.soundOn); G.last = act; return true; }
   if (act === 'nhac') { setMusic(!G.musicOn); G.last = act; return true; }   // nhạc nền (tuần 11): phím N
+  if (act === 'huongtran') { setOrient(G.orient === 'may' || G.portraitOk ? 'ngang' : 'may'); G.last = act; return true; }
   if (act === 'tuhetluot') { setAutoEnd(!G.autoEndOn); G.last = act; return true; }
   if (act === 'caidat') { G.menu = null; G.settings = true; G.last = act; return true; }
   if (act === 'xoay_trai' || act === 'xoay_phai' || act === 'xoay_goc') { if (!canRotate()) return false; if (act === 'xoay_goc') camRotateReset(); else camRotate(act === 'xoay_phai' ? HPI : -HPI); G.menu = null; G.last = act; return true; }   // xoay camera (tuần 12)
@@ -215,6 +223,8 @@ function hudAction(act) {
   }
   // Menu ☰ (B1b): bảng mở thì chỉ các nút của bảng có tác dụng, trận tạm dừng.
   if (act === 'menu') { if (!P.over) { G.menu = { armed: false }; G.goalOpen = false; ok = true; } G.last = act; return ok; }
+  if (act === 'cachchoi') { G.menu = null; G.help = { page: 0, shot: helpShot() }; G.last = act; return true; }
+  if (act === 'avatar') { const k = G.sel ? G.sel.x + ',' + G.sel.y : null; G.brief = G.brief === k ? null : k; G.last = act; return true; }
   if (act === 'muctieu_xem') { G.goalOpen = !G.goalOpen; G.last = act; return true; }
   if (act === 'chitiet') { const u = G.sel && Core.unitAt(G.map, G.sel.x, G.sel.y); if (u) { G.detail = u; ok = true; } G.last = act; return ok; }
   if (G.detail) { if (act === 'dong_chitiet') { G.detail = null; ok = true; } G.last = act; return ok; }
@@ -285,6 +295,29 @@ function savePref(k, on) { if (!HASH.manual) try { localStorage.setItem(PREF[k],
 function setShake(on, keep = true) { G.shakeOn = !!on; FX.shakeK = G.shakeOn ? 1 : 0; if (!G.shakeOn) FX.shake = 0; if (keep) savePref('shake', G.shakeOn); }
 // Tự hết lượt (B1b): tắt → Play giữ lượt ta, HUD hiện nút Hết lượt khi mọi quân đã đi.
 function setAutoEnd(on, keep = true) { G.autoEndOn = !!on; if (G.play) G.play.holdTurn = !G.autoEndOn; if (keep) savePref('autoend', G.autoEndOn); }
+// Hướng trận: 'ngang' | 'may'; "Vẫn chơi dọc" nhớ theo phiên
+function loadOrient() { if (!HASH.manual) try { G.orient = localStorage.getItem('vandang.orient') || 'ngang'; G.portraitOk = sessionStorage.getItem('vandang.doc') === '1'; } catch (e) {} }
+function setPortraitOk(on) { G.portraitOk = on; if (!HASH.manual) try { sessionStorage.setItem('vandang.doc', on ? '1' : '0'); } catch (e) {} }
+function setOrient(v) { G.orient = v; if (v === 'ngang') setPortraitOk(false); if (!HASH.manual) try { localStorage.setItem('vandang.orient', v); } catch (e) {} }
+// Cách chơi: chụp ngay sau khi vẽ (WebGL không giữ buffer)
+function helpShot() {
+  const S = G.map, k = Math.min(1, 1200 / R.dw), img = document.createElement('canvas'), v = new THREE.Vector3();
+  R.fade = 1; applyCamera(); renderFrame(); img.width = Math.round(R.dw * k); img.height = Math.round(R.dh * k); img.getContext('2d').drawImage(R.canvas, 0, 0, img.width, img.height);
+  const px = (x, y, z) => { v.set(x, y, z).project(R.cam); return [(v.x + 1) / 2 * img.width, (1 - v.y) / 2 * img.height]; };
+  const pt = (x, y, up = 0) => { const w = tileWorld(S, x, y); return px(w.x, standY(S, Math.round(x), Math.round(y)) + up, w.z); };
+  const quad = (x, y, fill, line) => { const w = tileWorld(S, x, y), h = standY(S, x, y), e = (tileWorld(S, 1, 0).x - tileWorld(S, 0, 0).x) / 2;
+    return { q: [[-e, -e], [e, -e], [e, e], [-e, e]].map(([i, j]) => px(w.x + i, h, w.z + j)), fill, line }; };
+  const alive = s => S.units.filter(u => u.side === s && u.hp > 0 && Core.inside(S, u.x, u.y));
+  const me = alive('ta')[0] || S.units[0], gap = u => Math.abs(u.x - me.x) + Math.abs(u.y - me.y), foe = alive('dich').filter(fogShow).sort((a, b) => gap(a) - gap(b))[0], f = foe || me;
+  const Q = Core.reachable(S, me, DATA), stops = Q.stops.map(i => ({ x: i % Q.w, y: (i / Q.w) | 0 }));
+  const to = stops.slice().sort((a, b) => gap(b) - gap(a) || a.y - b.y)[0] || me, py = Math.max(0, f.y - 2);
+  const head = u => pt(u.x, u.y, 1.5), dest = pt(to.x, to.y), t0 = pt(me.x, me.y), t1 = pt(me.x + 1, me.y);
+  return { img, tile: Math.max(24, Math.hypot(t1[0] - t0[0], t1[1] - t0[1])), pages: [
+    { at: pt((me.x + to.x) / 2, (me.y + to.y) / 2), tiles: stops.map(o => quad(o.x, o.y, 'rgba(60,140,255,.38)', '#96c8ff')).concat(quad(to.x, to.y, 'rgba(255,255,255,.3)', '#fff')), marks: [[1, head(me)], [2, dest], [3, pt(to.x, to.y, .9)]] },
+    { at: pt(f.x, f.y), tiles: [quad(me.x, me.y, 'rgba(255,255,255,.2)', '#fff')].concat(foe ? quad(foe.x, foe.y, 'rgba(255,70,50,.45)', '#ff8f74') : []), marks: [[2, head(me)]].concat(foe ? [[1, head(foe)]] : []) },
+    { at: pt(f.x, f.y), tiles: [quad(f.x, py, 'rgba(170,80,230,.55)', '#d7a6ff')], marks: [[1, pt(f.x, py)], [3, head(f)]], icons: ['status.bong', 'status.troi', 'status.uot', 'status.choang'] },
+  ] };
+}
 function setSound(on, keep = true) { G.soundOn = !!on; AU.setMuted(!G.soundOn); if (keep) savePref('sound', G.soundOn); }
 // Nhạc nền (tuần 11 mục 1a): Bật/Tắt riêng với Âm thanh (Âm thanh tắt thì câm cả nhạc). #manual (công cụ chụp/quay) không bao giờ phát nhạc.
 function setMusic(on, keep = true) { G.musicOn = !!on; AU.setMusic(G.musicOn && !HASH.manual); if (keep) savePref('music', G.musicOn); }
@@ -302,6 +335,7 @@ function initInput() {
   el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }); drag = 0; if (pts.size === 2) pinch = 0; });
   el.addEventListener('pointermove', e => {
     const p = pts.get(e.pointerId); if (!p) return;
+    if (G.help) return;
     if (pts.size === 1) { const dx = e.clientX - p.x, dy = e.clientY - p.y; if (drag || Math.hypot(e.clientX - p.x0, e.clientY - p.y0) > 8) { drag = 1; if (!bookScroll(dy)) camPan(dx * R.dpr, dy * R.dpr); } }
     else if (pts.size === 2) {
       const [a, b] = [...pts.values()], d0 = Math.hypot(a.x - b.x, a.y - b.y), an0 = Math.atan2(b.y - a.y, b.x - a.x); p.x = e.clientX; p.y = e.clientY;
@@ -315,7 +349,7 @@ function initInput() {
   // Âm thanh (80-audio): trình duyệt chỉ cho bật sau một thao tác của người chơi. Nhạc + tiếng nền chạy ở AU.update trong frame (tuần 11).
   const sound = () => { try { AU.unlock(); } catch (e) {} };
   el.addEventListener('pointerdown', sound); window.addEventListener('keydown', sound);
-  const up = e => { const p = pts.get(e.pointerId); if (!p) return; pts.delete(e.pointerId); if (pts.size < 2) CAM.twist = false; if (!drag && !pinch && pts.size === 0) { const act = HUD.hit(e.clientX, e.clientY); if (act) hudAction(act); else if (G.menu) hudAction('dong_menu'); else if (G.detail) hudAction('dong_chitiet'); else if (G.cs && G.cs.moment) hudAction('bo_cut'); else if (G.rest) { if (!G.cs && G.rest.view === 'dialog') hudAction('nghi_tiep'); } else if (G.intro) hudAction('tiep'); else if (G.cs || G.ending) { /* cutscene / Hết chiến dịch: chỉ nút */ } else if (G.outro && G.play.over) hudAction('tiep_ket'); else if (!G.title && !G.settings) tapTile(pickAt(e.clientX, e.clientY)); } if (pts.size === 0) pinch = 0; };
+  const up = e => { const p = pts.get(e.pointerId); if (!p) return; pts.delete(e.pointerId); if (pts.size < 2) CAM.twist = false; if (!drag && !pinch && pts.size === 0) { const act = HUD.hit(e.clientX, e.clientY); if (act) hudAction(act); else if (Huong.paused(G, R) || G.help) {} else if (G.menu) hudAction('dong_menu'); else if (G.detail) hudAction('dong_chitiet'); else if (G.cs && G.cs.moment) hudAction('bo_cut'); else if (G.rest) { if (!G.cs && G.rest.view === 'dialog') hudAction('nghi_tiep'); } else if (G.intro) hudAction('tiep'); else if (G.cs || G.ending) { /* cutscene / Hết chiến dịch: chỉ nút */ } else if (G.outro && G.play.over) hudAction('tiep_ket'); else if (!G.title && !G.settings) tapTile(pickAt(e.clientX, e.clientY)); } if (pts.size === 0) pinch = 0; };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', e => { pts.delete(e.pointerId); drag = 1; if (pts.size < 2) CAM.twist = false; });
   el.addEventListener('wheel', e => { e.preventDefault(); if (!bookScroll(-e.deltaY)) camZoomAt(Math.exp(-e.deltaY * .0015), e.clientX * R.dpr, e.clientY * R.dpr); }, { passive: false });
   window.addEventListener('keydown', e => {
@@ -327,6 +361,8 @@ function initInput() {
     if (canRotate() && !G.settings) { if (e.key === 'q' || e.key === 'Q') { hudAction('xoay_trai'); return; } if (e.key === 'e' || e.key === 'E') { hudAction('xoay_phai'); return; } if (e.key === '0') { hudAction('xoay_goc'); return; } }
     if ((e.key === 'l' || e.key === 'L') && (G.title || G.settings)) { hudAction('ngonngu'); return; }
     if (G.settings) { if (e.key === 'Escape' || e.key === 'Enter') hudAction('dong_caidat'); return; }
+    if (G.help) { if (e.key === 'Escape') hudAction('help_dong'); else if (e.key === 'ArrowLeft') hudAction('help_truoc'); else if (e.key === 'ArrowRight') hudAction('help_sau'); return; }
+    if (Huong.paused(G, R)) return;
     if (G.menu) { if (e.key === 'Escape') hudAction('dong_menu'); return; }
     if (G.detail) { if (e.key === 'Escape' || e.key === 'Enter') hudAction('dong_chitiet'); return; }
     if (G.title) { if (e.key === 'Escape' && G.title.book) hudAction('nghi_back'); return; }
@@ -358,7 +394,7 @@ function step(dt) {
   G.t += dt; SH.uTime.value = G.t;
   beginParts();
   updateFX(dt, G.t);
-  if (!G.title && !G.intro && !G.rest && !G.settings && !G.menu && !G.detail) Play.advance(G.play, dt);   // bảng Cài đặt mở: dừng trận   // advance = update, trừ khi đang bỏ qua lượt địch
+  Huong.advance(G, Play, R, dt);   // đứng khi mở bảng / chờ xoay
   if (!HASH.manual) { const w = TuLuu.turnStart(G, Play); if (w && !w.ok) toast(T('save.err.write')); }   // tự lưu đầu lượt ta (B1b)
   cutSync(G.play);                // khoảnh khắc tháp sáng → cutscene theo P.cut (58-cut)
   Anim.sync(G.play, placeOf);   // tua Timeline GSAP tới đồng hồ của Play (54-anim)
@@ -465,7 +501,8 @@ function boot() {
   const B = G.B = rsc ? buildRestBoard(S, rsc, +(HASH.seed || 1)) : buildGridBoard(S, +(HASH.seed || 1));
   R.scene.add(B.group); activateGridBoard(B);
   G.play = Play.create(S, DATA, seed); Play.setSpeed(G.play, loadSpeed());
-  setShake(loadPref('shake'), false); setSound(loadPref('sound'), false); setMusic(loadPref('music'), false); setAutoEnd(loadPref('autoend'), false);
+  setShake(loadPref('shake'), false); setSound(loadPref('sound'), false); setMusic(loadPref('music'), false); setAutoEnd(loadPref('autoend'), false); loadOrient();
+  R.touch = !HASH.manual && matchMedia('(pointer: coarse)').matches;
   if (S.chapter) G.play.banner.chapter = S.chapter;   // băng đầu trận: tên chương · Lượt N (chữ ghép ở HUD.bannerText)
   if (S.goal) { G.play.banner.sub = 'goal'; G.play.banner.dur = 2.6; }
   if (S.mode === 'deadzone') { G.play.banner.sub = 'deadZone'; G.play.banner.dur = 2.6; }

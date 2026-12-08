@@ -285,7 +285,7 @@ const HUD = {
   // Màn chương: tên chương, mục tiêu, thua khi, luật, gia nhập; rồi hội thoại mở đầu từng câu (chạm để sang câu sau).
   intro(c, I, W, H, d, sl, sr, sb, pad) {
     const ch = I.ch, S = G.map, g = Txt.goal(S.goal), fs = 15 * d;
-    c.fillStyle = 'rgba(2,3,8,.62)'; c.fillRect(0, 0, W, H);
+    c.fillStyle = I.talk && !G.promo ? 'rgba(2,3,8,.22)' : 'rgba(2,3,8,.62)'; c.fillRect(0, 0, W, H);   // lúc thoại thì để thấy cảnh
     if (G.promo) { this.promo(c, G.promo, W, H, d, sl, sr, sb, pad, Math.max((R.safe ? R.safe[1] : 0) + 92 * d, H * .14)); return; }   // bảng Thăng class (tuần 8 mục 5) thay nội dung màn chương
     const lines = ch.intro || [], bottom = H - sb - pad;
     if (I.talk && lines.length) {   // đã đóng bảng chương: chỉ còn thoại

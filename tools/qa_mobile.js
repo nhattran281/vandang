@@ -135,7 +135,7 @@ const SETUP = {
   caidat: `(() => { const V = __vd; V.hudAction('vaotran'); V.G.play.banner = null; V.hudAction('caidat'); return { ok: V.G.settings }; })()`,
   // Trận màn ngang (B1c): màn nhắc xoay (chỉ khung dọc) · vòng đủ nút (Đánh + Kỹ năng + Vật phẩm + Chờ + Hoàn tác) · Cách chơi
   xoaynhac: `(() => { const V = __vd; V.hudAction('vaotran'); V.G.play.banner = null; V.HUD.draw(); const gate = V.HUD.btns.some(b => b.act === 'vandoc');
-    return { ok: V.R.dh > V.R.dw ? gate && V.HUD.btns.length === 1 : !gate && V.HUD.btns.some(b => b.act === 'tua') }; })()`,
+    return { ok: V.R.dh > V.R.dw ? gate && V.HUD.btns.every(b => b.act === 'vandoc' || b.act === 'xoayngang') : !gate && V.HUD.btns.some(b => b.act === 'tua') }; })()`,
   vongnut: `(() => { const V = __vd, P = V.G.play, S = P.S; V.hudAction('vaotran'); P.banner = null; const u = S.units.find(o => o.tpl === 'cuoi'), e = S.units.find(o => o.side === 'dich');
     u.items = ['thuoc']; u.hp -= 3; const f = [[0,-2],[2,0],[-2,0],[1,-1],[-1,-1],[0,2]].map(([dx,dy]) => [u.x+dx, u.y+dy]).find(([x,y]) => V.Core.inside(S,x,y) && !V.Core.unitAt(S,x,y)); e.x = f[0]; e.y = f[1]; P.ver++;   // Cuội đánh tầm 2
     V.tapTile(u); V.tapTile(u); V.tapTile(u); for (let i = 0; i < 60 && P.anim; i++) V.step(1 / 30); V.HUD.draw();

@@ -27,6 +27,7 @@ function updateCamera(dt) {
   if (CAM.man) { CAM.x = CAM.sx = CAM.mx; CAM.z = CAM.sz = CAM.mz; CAM.zoom = CAM.mzoom; }
   else { CAM.x = CAM.sx; CAM.z = CAM.sz; CAM.zoom = damp(CAM.zoom, 1, .7, dt); }
   CAM.y = damp(CAM.y, .4, 1, dt);
+  if (G.intro && G.intro.talk && !CAM.man) introCamera(dt);   // thoại mở chương: nhích vào đội ta
   // Màn hình dọc: xoay gần thẳng để chiều dài map (16 ô) chạy theo chiều dọc; màn hình ngang: góc isometric 45° như Cinderwatch.
   // Tuần 7 mục 4: nếu ở góc mặc định có ô bị sườn cao che kín (không chạm được) thì ngẩng camera thêm vừa đủ (camElevNeed, 35-board; tính một lần mỗi map).
   // Tuần 12: người chơi xoay camera 360° (nút ↺ ↻ mỗi lần 90°, vặn hai ngón, phím Q / E). yawOff bám yawTo; đang vặn tay thì đặt trực tiếp.
@@ -40,6 +41,16 @@ function updateCamera(dt) {
   const lk = window.__vd && window.__vd.lock; if (lk) { CAM.x = lk[0]; CAM.z = lk[1]; CAM.zoom = lk[2] || 1; }
   if (G.rest) restCamera();   // Nghỉ chân: camera đứng (59-nghi)
   if (G.cs) cutCamera();   // cutscene (58-cut): camera theo Timeline
+}
+
+// Lúc thoại mở chương: camera vào giữa đội ta. Hết thoại thì tự lùi ra như thường (zoom damp về 1). Chỉ phần vẽ.
+const INTRO_ZOOM = 1.8;
+function introCamera(dt) {
+  const vs = UNITS.views.filter(v => v.u.side === 'ta' && v.u.hp > 0); if (!vs.length) return;
+  let x = 0, z = 0; for (const v of vs) { x += v.x; z += v.z; }
+  const off = .2 * (CAM.base || R.viewH) / INTRO_ZOOM / Math.sin(CAM.elev);   // nhích tâm xuống để đội nằm phía trên hộp thoại
+  CAM.x = CAM.sx = CAM.fx = damp(CAM.sx, x / vs.length + Math.sin(CAM.yaw) * off, 3, dt); CAM.z = CAM.sz = CAM.fz = damp(CAM.sz, z / vs.length + Math.cos(CAM.yaw) * off, 3, dt);
+  CAM.zoom = damp(CAM.zoom, INTRO_ZOOM, 3, dt);
 }
 
 // Nhìn xuyên vật che (tuần 7 mục 4): ô đang chọn và các quân đang hành động (đi, đánh, dùng kỹ năng) — tối đa 4 điểm chân [x, y, z] (toạ độ thế giới).
@@ -189,6 +200,7 @@ function tapTile(p) {
 function hudAction(act) {
   const P = G.play; let ok = false;
   if (act === 'vandoc') { setPortraitOk(true); G.last = act; return true; }
+  if (act === 'xoayngang') { lockLandscape(); G.last = act; return true; }
   if (Huong.paused(G, R) && !['rung', 'tieng', 'nhac', 'ngonngu'].includes(act)) return false;
   if (G.help) {
     if (act === 'help_dong') { G.help = null; ok = true; }
@@ -303,6 +315,11 @@ function setAutoEnd(on, keep = true) { G.autoEndOn = !!on; if (G.play) G.play.ho
 // Hướng trận: 'ngang' | 'may'; "Vẫn chơi dọc" nhớ theo phiên
 function loadOrient() { if (!HASH.manual) try { G.orient = localStorage.getItem('vandang.orient') || 'ngang'; G.portraitOk = sessionStorage.getItem('vandang.doc') === '1'; } catch (e) {} }
 function setPortraitOk(on) { G.portraitOk = on; if (!HASH.manual) try { sessionStorage.setItem('vandang.doc', on ? '1' : '0'); } catch (e) {} }
+// Nút "Xoay ngang": toàn màn hình rồi khóa hướng ngang (Android được cả khi máy đang khóa xoay; iPhone không hỗ trợ → theo dòng hướng dẫn).
+function lockLandscape() {
+  const el = document.documentElement, lock = () => { try { const p = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if (p) p.catch(() => {}); } catch (e) {} };
+  try { const p = !document.fullscreenElement && el.requestFullscreen && el.requestFullscreen(); if (p) p.then(lock, () => {}); else lock(); } catch (e) {}
+}
 function setOrient(v) { G.orient = v; if (v === 'ngang') setPortraitOk(false); if (!HASH.manual) try { localStorage.setItem('vandang.orient', v); } catch (e) {} }
 // Cách chơi: chụp ngay sau khi vẽ (WebGL không giữ buffer)
 function helpShot() {

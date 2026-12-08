@@ -24,7 +24,10 @@ Object.assign(HUD, {
     c.font = fnt(400, 14 * d); c.fillStyle = 'rgba(230,220,200,.8)';
     for (const l of this.wrap(c, T('rotate.sub'), mw)) { c.fillText(l, cx, y + 4 * d); y += 20 * d; }
     c.textAlign = 'left';
-    this.button(c, T('rotate.stay'), 'vandoc', cx - 90 * d, y + 28 * d, 180 * d, 46 * d, false);
+    // Nút khóa hướng chỉ hiện ở trình duyệt hỗ trợ (iPhone không có).
+    const khoa = typeof screen !== 'undefined' && !!(screen.orientation && screen.orientation.lock);
+    if (khoa) this.button(c, T('rotate.go'), 'xoayngang', cx - 90 * d, y + 28 * d, 180 * d, 46 * d, false);
+    this.button(c, T('rotate.stay'), 'vandoc', cx - 90 * d, y + (khoa ? 84 : 28) * d, 180 * d, 46 * d, false);
   },
 
   speedBtn(c, P, x, y, w, h) {

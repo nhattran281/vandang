@@ -286,7 +286,9 @@ function hudAction(act) {
   else if (act === 'tiep_thoai') ok = Play.nextTalk(P);
   else if (act === 'quaylai') { ok = Play.back(P); if (ok) selectTile({ x: P.unit.x, y: P.unit.y }); }
   else if (act === 'kynang') ok = Play.skillMenu(P);
-  else if (act.startsWith('kn:')) ok = Play.pickSkill(P, act.slice(3));
+  else if (act.startsWith('kn:')) { ok = Play.pickSkill(P, act.slice(3)); if (ok && P.sAim) selectTile(P.sAim); }
+  else if (act === 'kn_foe') { ok = Play.skillOnFoe(P); if (ok) selectTile({ x: P.unit.x, y: P.unit.y }); }       // Kỹ năng lên địch đang chạm (đợt 2)
+  else if (act === 'vp_foe') { ok = Play.itemFromFoe(P); if (ok) selectTile({ x: P.unit.x, y: P.unit.y }); }   // Vật phẩm từ bảng dự báo
   else if (act === 'dungkn') { ok = Play.confirmSkill(P); if (ok) G.sel = null; }
   else if (act === 'vatpham') ok = Play.itemMenu(P);                                // Vật phẩm (tuần 9 mục 3)
   else if (act.startsWith('vp:')) { ok = Play.pickItem(P, act.slice(3)); if (ok && P.iAim) selectTile(P.iAim); }
@@ -550,6 +552,10 @@ function boot() {
   if (resting && !G.title) restEnter();
   window.addEventListener('resize', resizeRenderer);
   window.addEventListener('orientationchange', () => setTimeout(resizeRenderer, 120));
+  // iOS Safari đôi khi chậm / bỏ sót sự kiện khi xoay máy: bắt thêm sau 400 ms, 1 s và kiểm cỡ cửa sổ mỗi nửa giây.
+  window.addEventListener('orientationchange', () => { setTimeout(resizeRenderer, 400); setTimeout(resizeRenderer, 1000); });
+  try { const mq = matchMedia('(orientation: portrait)'); (mq.addEventListener ? mq.addEventListener('change', resizeRenderer) : mq.addListener(resizeRenderer)); } catch (e) {}
+  setInterval(() => { const d = Math.min(window.devicePixelRatio || 1, 3); if (Math.floor(window.innerWidth * d) !== R.dw || Math.floor(window.innerHeight * d) !== R.dh) resizeRenderer(); }, 500);
   if (window.visualViewport) window.visualViewport.addEventListener('resize', resizeRenderer);
   R.canvas.addEventListener('webglcontextlost', e => e.preventDefault());
   R.canvas.addEventListener('webglcontextrestored', () => location.reload());

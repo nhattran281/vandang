@@ -126,6 +126,8 @@
  "hint.passOnly": "Ô tím: chỉ đi qua, không dừng được",
  "hint.pickTile": "Chạm ô xanh để đi · chạm địch để đánh · chạm lại quân để đứng tại chỗ",
  "hint.idle": "Còn {k} quân chưa đi · chạm quân ta để chọn",
+ "hint.allMoved": "Cả đội đã đi · bấm Hết lượt (hoặc chạm quân để hoàn tác nước đi)",
+ "hint.moreToDo": "Cả đội đã đi · chấm xanh nháy là quân còn làm được việc · bấm Hết lượt khi xong",
  "hint.allDone": "Quân ta đã đi hết",
  "hint.allDoneHold": "Quân ta đã đi hết · bấm Hết lượt",
  "hint.skillList": "Chọn kỹ năng · Quay lại để về menu",

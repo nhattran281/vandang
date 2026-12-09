@@ -144,8 +144,9 @@ Object.assign(HUD, {
 
   wideHud(c, P, W, H, d, sl, st, sr, sb, pad, fs) {
     const S = G.map, bv = Anim.battle(P), m = P.mode, sel = G.sel, back = [T('btn.back'), 'quaylai'];
-    if (Play.canSuspend(P) && P.holdTurn && !Play.left(P)) this.ring(c, [], [T('btn.endTurn'), 'hetluot']);
-    else if (m === 'menu' && !P.anim) this.ring(c, this.menuActs(P).filter(a => a[1] !== 'hoantac'), P.undo ? [this.undoLabel(P), 'hoantac'] : null);
+    const endP = Play.endPrompt(P);   // cả đội đã đi: nút Hết lượt (ở giữa vòng; đang ở menu thì thành một nút ở rìa vòng để còn Hoàn tác)
+    if (endP && m !== 'menu') this.ring(c, [], [T('btn.endTurn'), 'hetluot']);
+    else if (m === 'menu' && !P.anim) this.ring(c, (endP ? [[T('btn.endTurn'), 'hetluot']] : []).concat(this.menuActs(P).filter(a => a[1] !== 'hoantac')), P.undo ? [this.undoLabel(P), 'hoantac'] : null);
     else if (m === 'kynang' || m === 'vatpham') this.ring(c, [], back);
     else if (m === 'muctieu_vp') this.ring(c, P.ifc ? [[T('btn.use'), 'dungvp']] : [], back);
     else if (m === 'muctieu_kn') this.ring(c, P.sfc ? [[T('btn.use'), 'dungkn']] : [], back);

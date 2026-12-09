@@ -586,10 +586,12 @@ const Play = (() => {
 
   // ----- Vòng lượt -----
   // Tự hết lượt khi mọi quân ta đã đi. P.holdTurn (Cài đặt "Tự hết lượt: Tắt", B1b) → chờ người chơi bấm Hết lượt.
-  function autoEnd(P) { if (!P.holdTurn && !left(P)) endTurn(P); }
+  // Đợt 2: hết lượt khi không quân nào còn việc (chưa đi, hoặc đã đi mà còn đánh / kỹ năng / vật phẩm…). Chỉ gọi sau Đánh / Chờ / kỹ năng…, không bao giờ sau một nước đi.
+  // Đang bận (bảng Lên cấp…) thì nhớ lại: update() hết lượt khi rảnh.
+  function autoEnd(P) { if (!P.holdTurn && !pending(P).length && !endTurn(P)) P.endWhenFree = true; }
   function endTurn(P) {
     if (P.S.phase !== 'ta' || busy(P) || !['cho', 'chon', 'menu'].includes(P.mode)) return false;
-    clearSel(P); startPhase(P, 'dich'); return true;
+    P.endWhenFree = false; clearSel(P); startPhase(P, 'dich'); return true;
   }
   function startPhase(P, side) {
     const S = P.S;
@@ -687,7 +689,7 @@ const Play = (() => {
     if (!P.anim && checkWin(P)) return;
     if (P.banner) { P.banner.t += dt; if (P.banner.t >= P.banner.dur) { P.banner = null; P.ver++; } return; }
     // Lượt ta mà mọi quân ta còn sống đều mất lượt (Ngủ): tự hết lượt.
-    if (P.S.phase === 'ta' && P.mode === 'cho' && !P.auto && !P.holdTurn && !left(P) && P.S.units.some(u => u.side === 'ta' && u.hp > 0)) { endTurn(P); return; }
+    if (P.S.phase === 'ta' && P.mode === 'cho' && !P.auto && !P.holdTurn && (!left(P) || (P.endWhenFree && !pending(P).length)) && P.S.units.some(u => u.side === 'ta' && u.hp > 0)) { endTurn(P); return; }
     const a = P.anim;
     if (a) {
       a.t += dt; if (a.t < a.dur) return;
@@ -730,8 +732,25 @@ const Play = (() => {
   }
 
   const left = P => P.S.units.filter(u => ready(P, u)).length;
+  // ----- Chấm xanh (đợt 2): quân còn làm được gì trong lượt ta -----
+  // Chưa đi: luôn có chấm. Đã đi: có chấm nếu còn đánh / kỹ năng / vật phẩm dùng được, rương, nói chuyện, chặt rễ, thắp tháp. Hết việc thì không chấm.
+  function withMenu(P, u, fn) { const m = P.mode, o = P.unit; P.mode = 'menu'; P.unit = u; try { return fn(); } finally { P.mode = m; P.unit = o; } }
+  const hasWork = (P, u) => withMenu(P, u, () => targets(P).length > 0 || (canSkill(P) && skillList(P).some(k => k.ok)) || (canItem(P) && itemList(P).some(k => k.ok))
+    || chestsOf(P).length > 0 || rootsOf(P).length > 0 || talksOf(P).length > 0 || !!towerOf(P));
+  const pending = P => P.S.units.filter(u => ready(P, u) && (!u.moved || hasWork(P, u)));
+  // Quân đang có chấm (nhớ theo P.ver vì HUD hỏi mỗi khung). Lượt máy / hết trận: không có.
+  function dots(P) {
+    if (P.over || P.auto || P.S.phase !== 'ta') return [];
+    const c = P.dotMemo; if (c && c.ver === P.ver) return c.list;
+    const list = pending(P); P.dotMemo = { ver: P.ver, list }; return list;
+  }
+  const freshLeft = P => P.S.units.filter(u => fresh(P, u)).length;
+  // Cả đội đã đi (còn quân chưa xong lượt): chấm nháy + nút Hết lượt.
+  const allMoved = P => left(P) > 0 && !freshLeft(P);
+  // Có nên hiện nút Hết lượt lớn: cả đội đã đi (kể cả không còn chấm: để còn Hoàn tác), hoặc "Tự hết lượt" tắt mà hết quân.
+  const endPrompt = P => canSuspend(P) && (allMoved(P) || (!!P.holdTurn && !left(P)));
   // Quân đang mang trạng thái (cho phần vẽ / bảng thông tin): [{ id, turns, amount? }].
   const statusesOf = u => (u && u.statuses || []).map(s => ({ id: s.id, turns: s.turns, amount: s.amount }));
 
-  return { threatTiles, attackersOf, engage, rootsOf, cutRoots, canItem, itemList, itemMenu, pickItem, aimItem, confirmItem, towerOf, light, skipCut, CUT_TIME, create, chestsOf, openChest, talksOf, talk, nextTalk, TALK_LINE, statusesOf, PULL_TIME, SFX_TIME, machine, canSkill, skillList, skillMenu, pickSkill, aimSkill, confirmSkill, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, beats, castBeats, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
+  return { dots, allMoved, endPrompt, freshLeft, fresh, threatTiles, attackersOf, engage, rootsOf, cutRoots, canItem, itemList, itemMenu, pickItem, aimItem, confirmItem, towerOf, light, skipCut, CUT_TIME, create, chestsOf, openChest, talksOf, talk, nextTalk, TALK_LINE, statusesOf, PULL_TIME, SFX_TIME, machine, canSkill, skillList, skillMenu, pickSkill, aimSkill, confirmSkill, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, beats, castBeats, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
 })();

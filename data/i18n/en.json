@@ -126,6 +126,8 @@
  "hint.passOnly": "Purple tiles: pass through only, cannot stop",
  "hint.pickTile": "Tap a blue tile to move · tap a foe to attack · tap the unit again to stay",
  "hint.idle": "{k} unit(s) yet to move · tap one of yours",
+ "hint.allMoved": "Everyone has moved · tap End turn (or tap a unit to undo its move)",
+ "hint.moreToDo": "Everyone has moved · blinking green dots can still act · tap End turn when done",
  "hint.allDone": "All your units have moved",
  "hint.allDoneHold": "All units have moved · tap End Turn",
  "hint.skillList": "Choose a skill · Back returns to the menu",

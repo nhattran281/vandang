@@ -84,7 +84,7 @@ t('ô địch đánh tới: kiếm (đi + kề), cung (không gồm ô chỉ sá
 
 // ----- Đợt 2 mục 1: chuyển quân tự do + Hoàn tác -----
 t('đi A rồi đi B rồi A đánh: đi xong không phải Chờ, chạm lại quân đã đi mở menu tại chỗ, không đi thêm', () => {
-  const S = mk(10, 1), a = put(S, 'tran', 'ta', 0, 0, 2), b = put(S, 'dang', 'ta', 9, 0, 2), e = put(S, 'vien_kiem', 'dich', 3, 0), P = start(S);
+  const S = mk(10, 1), a = put(S, 'tran', 'ta', 0, 0, 2), b = put(S, 'dang', 'ta', 9, 0, 2), e = put(S, 'vien_kiem', 'dich', 3, 0), P = start(S); P.holdTurn = true;   // không tự hết lượt: bài này xem B sau khi A đánh
   Play.tap(P, 0, 0); eq(Play.tap(P, 2, 0), 'di'); run(P); eq([P.mode, a.x, a.moved, a.done], ['menu', 2, true, false]);
   eq(Play.tap(P, 9, 0), 'chon', 'chạm quân khác khi đang ở menu: chuyển quân'); eq([P.unit.uid, a.x, a.done, a.moved], [b.uid, 2, false, true]);
   eq(Play.tap(P, 7, 0), 'di'); run(P); eq([P.mode, P.unit.uid, b.x, b.moved, b.done], ['menu', b.uid, 7, true, false]);
@@ -98,7 +98,7 @@ t('đi A rồi đi B rồi A đánh: đi xong không phải Chờ, chạm lại 
 
 t('Hoàn tác khóa đúng 3 trường hợp: có đòn đánh · lộ địch mới trong sương · ô cũ bị chiếm; ngoài ra vẫn hoàn tác được dù đã đi quân khác', () => {
   // đối chứng: A đi, B đi (không đánh), mở lại A → vẫn hoàn tác được
-  const mk3 = () => { const S = mk(12, 3), a = put(S, 'tran', 'ta', 1, 1, 3), b = put(S, 'tran', 'ta', 10, 1, 3), e = put(S, 'vien_kiem', 'dich', 7, 1); return { S, a, b, e, P: start(S) }; };
+  const mk3 = () => { const S = mk(12, 3), a = put(S, 'tran', 'ta', 1, 1, 3), b = put(S, 'tran', 'ta', 10, 1, 3), e = put(S, 'vien_kiem', 'dich', 7, 1), P = start(S); P.holdTurn = true; return { S, a, b, e, P }; };   // holdTurn: không tự hết lượt sau đòn
   { const { a, b, P } = mk3();
     Play.tap(P, 1, 1); Play.tap(P, 3, 1); run(P); Play.tap(P, 10, 1); Play.tap(P, 9, 1); run(P);
     eq(Play.tap(P, 3, 1), 'menu'); assert.ok(P.undo); assert.ok(Play.undo(P)); eq([a.x, !!a.moved, P.mode, b.moved], [1, false, 'chon', true]); }
@@ -124,6 +124,30 @@ t('lưu tạm giữa lượt có quân đã đi chưa hành động rồi nạp 
   eq([a2.x, a2.moved, a2.done, P2.mode, Play.left(P2)], [2, true, false, 'cho', 2]);
   eq(Play.tap(P2, 2, 0), 'menu'); eq([P2.unit.uid, P2.undo], [a.uid, null]); eq(Play.tap(P2, 5, 0), 'ban'); eq(a2.x, 2);
   eq(Play.tap(P2, 9, 0), 'chon'); Play.tap(P2, 7, 0); run(P2); eq(S2.units.find(u => u.uid === b.uid).x, 7);
+});
+
+// ----- Đợt 2 mục 2: chấm xanh + nút Hết lượt + tự hết lượt -----
+t('chấm xanh: chưa đi → có; đi xong không còn việc → mất; đi tới tầm địch → còn; Chờ → mất; khi cả đội đã đi (allMoved) chấm nháy + nút Hết lượt', () => {
+  const S = mk(12, 1), a = put(S, 'tran', 'ta', 0, 0, 2), b = put(S, 'tran', 'ta', 11, 0, 6), e = put(S, 'vien_kiem', 'dich', 5, 0), P = start(S);
+  eq(Play.dots(P).map(u => u.uid), [a.uid, b.uid]); eq([Play.allMoved(P), Play.endPrompt(P)], [false, false]);
+  Play.tap(P, 0, 0); Play.tap(P, 1, 0); run(P);   // A đi 1 ô: chưa tới tầm địch
+  eq(Play.dots(P).map(u => u.uid), [a.uid, b.uid].filter(x => x === b.uid), 'A đi xong hết việc: mất chấm, B còn chưa đi');
+  eq([Play.allMoved(P), Play.endPrompt(P)], [false, false]);
+  Play.tap(P, 11, 0); Play.tap(P, 8, 0); run(P); eq([b.moved, b.x], [true, 8]);
+  eq(Play.dots(P), [], 'cả đội đã đi, không còn việc → không chấm'); eq([Play.allMoved(P), Play.endPrompt(P), P.S.phase, Play.left(P)], [true, true, 'ta', 2], 'đi quân cuối KHÔNG tự hết lượt: hiện Hết lượt để còn Hoàn tác');
+  assert.ok(Play.undo(P)); eq([b.x, Play.endPrompt(P)], [11, false]);
+  Play.tap(P, 6, 0); run(P);   // sau Hoàn tác B đang được chọn: đi sát địch (kề): có việc → chấm nháy
+  eq(Play.dots(P).map(u => u.uid), [b.uid]); eq([Play.allMoved(P), Play.endPrompt(P)], [true, true]);
+  assert.ok(Play.endTurn(P)); eq(P.S.phase, 'dich');
+  assert.ok(!e.done || true);
+});
+
+t('tự hết lượt: sau Chờ / Đánh khi không còn quân nào có việc (kể cả quân đã đi nhưng hết việc); "Tự hết lượt: Tắt" thì không', () => {
+  const mk2 = () => { const S = mk(12, 1), a = put(S, 'tran', 'ta', 0, 0, 2), b = put(S, 'tran', 'ta', 11, 0, 3); put(S, 'vien_kiem', 'dich', 5, 0); return { a, b, P: start(S) }; };
+  { const { a, b, P } = mk2(); Play.tap(P, 0, 0); Play.tap(P, 1, 0); run(P); Play.tap(P, 11, 0); Play.tap(P, 9, 0); run(P);
+    eq(P.S.phase, 'ta'); assert.ok(Play.wait(P)); eq([b.done, a.moved, a.done, P.S.phase], [true, true, false, 'dich'], 'A đã đi hết việc, B Chờ → hết lượt'); }
+  { const { a, b, P } = mk2(); P.holdTurn = true; Play.tap(P, 0, 0); Play.tap(P, 1, 0); run(P); Play.tap(P, 11, 0); Play.tap(P, 9, 0); run(P); Play.wait(P);
+    eq(P.S.phase, 'ta'); eq(Play.endPrompt(P), true); assert.ok(Play.endTurn(P)); eq(P.S.phase, 'dich'); }
 });
 
 console.log(n + ' bài kiểm thử thao tác đạt');

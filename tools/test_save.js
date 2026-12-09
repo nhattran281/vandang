@@ -199,6 +199,7 @@ t('trang bị ẩn: chỉ lưu khi đang trong trận và lưu tạm được', 
   for (const k of ['title', 'intro', 'rest', 'cs', 'ending', 'leaving']) assert.strictEqual(TuLuu.hidden(Object.assign({}, G, { [k]: true }), Play), null, k);
   assert.ok(!store.resume().resumed, 'chưa có lưu tạm');
   assert.ok(TuLuu.hidden(G, Play).ok); assert.ok(store.resume().resumed);
-  P.mode = 'menu'; assert.strictEqual(TuLuu.hidden(G, Play), null, 'đã đi chưa chọn hành động');
+  P.mode = 'menu'; assert.ok(TuLuu.hidden(G, Play), 'đã đi chưa chọn hành động: lưu được (thao tác đợt 2, u.moved nằm trong bản lưu)');
+  P.mode = 'muctieu'; assert.strictEqual(TuLuu.hidden(G, Play), null, 'đang chọn mục tiêu thì chưa lưu');
 });
 console.log(`\n${n} test qua`);

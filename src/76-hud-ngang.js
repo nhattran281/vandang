@@ -144,12 +144,13 @@ Object.assign(HUD, {
 
   wideHud(c, P, W, H, d, sl, st, sr, sb, pad, fs) {
     const S = G.map, bv = Anim.battle(P), m = P.mode, sel = G.sel, back = [T('btn.back'), 'quaylai'];
-    if (Play.canSuspend(P) && P.holdTurn && !Play.left(P)) this.ring(c, [], [T('btn.endTurn'), 'hetluot']);
-    else if (m === 'menu' && !P.anim) this.ring(c, this.menuActs(P).filter(a => a[1] !== 'hoantac'), P.undo ? [this.undoLabel(P), 'hoantac'] : null);
+    const endP = Play.endPrompt(P);   // cả đội đã đi: nút Hết lượt (ở giữa vòng; đang ở menu thì thành một nút ở rìa vòng để còn Hoàn tác)
+    if (endP && m !== 'menu') this.ring(c, [], [T('btn.endTurn'), 'hetluot']);
+    else if (m === 'menu' && !P.anim) this.ring(c, (endP ? [[T('btn.endTurn'), 'hetluot']] : []).concat(this.menuActs(P).filter(a => a[1] !== 'hoantac')), P.undo ? [this.undoLabel(P), 'hoantac'] : null);
     else if (m === 'kynang' || m === 'vatpham') this.ring(c, [], back);
     else if (m === 'muctieu_vp') this.ring(c, P.ifc ? [[T('btn.use'), 'dungvp']] : [], back);
     else if (m === 'muctieu_kn') this.ring(c, P.sfc ? [[T('btn.use'), 'dungkn']] : [], back);
-    else if (m === 'muctieu') this.ring(c, P.fc ? [[T('btn.attack'), 'xacnhan']] : [], back);
+    else if (m === 'muctieu') this.ring(c, P.fc ? this.foeActs(P).reverse().concat([[T('btn.attack'), 'xacnhan']]) : [], back);   // vòng nút: Đánh (◀ ▶ ở thanh vũ khí) · Kỹ năng · Vật phẩm
     const list = Math.min(340 * d, W - sl - sr - 200 * d);
     if (m === 'kynang') this.placeWide(c, (cc, b, x, w) => this.skillMenu(cc, P, W, b, d, x, pad, w), list, [P.unit], '', P.skills);   // khóa chỗ: bảng không nhảy khi camera trượt
     if (m === 'vatpham') this.placeWide(c, (cc, b, x, w) => this.itemMenu(cc, P, W, b, d, x, pad, w), list, [P.unit]);
@@ -165,7 +166,7 @@ Object.assign(HUD, {
       const fog = typeof fogSeesTile === 'function' && !fogSeesTile(sel.x, sel.y);
       const u = (!fog && Core.unitAt(S, sel.x, sel.y)) || (m === 'chon' || m === 'menu' ? P.unit : null), card = this.unitCard(S, sel, u, d, fs, pad);
       const picks = P.pick ? S.units.filter(o => P.pick.units.includes(o.uid)) : Play.attackersOf(P, u);   // né các quân đánh được
-      this.placeWide(c, card.draw, card.w, [...picks, P.unit, P.target, sel].filter(Boolean), 'goc');
+      this.placeWide(c, card.draw, card.w, [...picks, ...Play.markFoes(P), P.unit, P.target, sel].filter(Boolean), 'goc');   // bảng quân không che dấu đỏ
     }
   },
 

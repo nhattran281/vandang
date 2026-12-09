@@ -89,18 +89,19 @@ const HUD = {
     let top = bottom; // mép trên của khối dưới cùng
     // Menu hành động sau khi đi: Kỹ năng (quân có kỹ năng, chương cho dùng) / Đánh (khi có địch trong tầm) / Chờ / Hoàn tác. Vật phẩm, Mở rương thêm sau.
     // Hết lượt an toàn (B1b): chỉ hiện nút lớn khi mọi quân đã đi mà "Tự hết lượt" đang tắt; hết lượt sớm thì qua ☰ Menu.
-    if (idle && P.holdTurn && !Play.left(P)) {
-      const bw = Math.min(220 * d, W - sl - sr - pad * 2), bh = 56 * d, bx = W - sr - pad - bw;
-      this.button(c, T('btn.endTurn'), 'hetluot', bx, bottom - pad - bh, bw, bh, true);
-      if (sl + pad + Math.min(W - sl - sr - pad * 2, 420 * d) > bx - 8 * d) top = rowTop - 6 * d;
+    let endTop = null;
+    if (Play.endPrompt(P)) {
+      const bw = Math.min(220 * d, W - sl - sr - pad * 2), bh = 56 * d, bx = W - sr - pad - bw, by = P.mode === 'menu' ? rowTop - bh : bottom - pad - bh;   // đang ở menu: nằm trên hàng nút hành động
+      this.button(c, T('btn.endTurn'), 'hetluot', bx, by, bw, bh, true); endTop = by - 6 * d;
+      if (sl + pad + Math.min(W - sl - sr - pad * 2, 420 * d) > bx - 8 * d) top = endTop;
     }
     if (P.mode === 'menu' && !P.anim) {
       const acts = this.menuActs(P);
-      this.row(c, acts, bottom, sl, sr, W, pad, d); top = rowTop;
+      this.row(c, acts, bottom, sl, sr, W, pad, d); top = endTop != null ? Math.min(rowTop, endTop) : rowTop;
     }
     if (sel && (P.mode === 'cho' || P.mode === 'chon' || P.mode === 'menu' || P.mode === 'may') && !P.note) {
       const lines = this.describe(S, sel.x, sel.y), bw = Math.min(W - sl - sr - pad * 2, 420 * d), F = [sel];
-      if (P.unit) F.push(P.unit); if (P.target) F.push(P.target); if (P.pick) F.push(...S.units.filter(o => P.pick.units.includes(o.uid)));
+      if (P.unit) F.push(P.unit); if (P.target) F.push(P.target); if (P.pick) F.push(...S.units.filter(o => P.pick.units.includes(o.uid))); F.push(...Play.markFoes(P));
       this.place(c, this.briefPanel(S, sel, lines, sl + pad, bw, fs, pad, d), top, sl + pad, bw, F);
     }
     // Menu Kỹ năng (tuần 6 mục 2): danh sách kỹ năng + tài nguyên; chọn kỹ năng → ô mục tiêu → dự báo → Dùng.
@@ -123,7 +124,7 @@ const HUD = {
     }
     // Chọn mục tiêu: Quay lại / Đánh ở đáy, thanh đổi vũ khí ◀ ▶ ngay trên, bảng dự báo trên cùng (nếu đã chạm một địch).
     if (P.mode === 'muctieu') {
-      this.row(c, P.fc ? [[T('btn.back'), 'quaylai'], [T('btn.attack'), 'xacnhan']] : [[T('btn.back'), 'quaylai']], bottom, sl, sr, W, pad, d);
+      this.row(c, P.fc ? [[T('btn.back'), 'quaylai']].concat(this.foeActs(P), [[T('btn.attack'), 'xacnhan']]) : [[T('btn.back'), 'quaylai']], bottom, sl, sr, W, pad, d);   // + Kỹ năng / Vật phẩm lên địch đang chạm (đợt 2)
       let y = rowTop;
       if (P.fc && P.wpns.length > 1) y = this.weaponBar(c, P, sl + pad, y, pw, d);
       if (P.fc) this.place(c, (cc, b, xx = sl + pad, ww = pw) => this.forecast(cc, P.unit, P.foe, P.fc, xx, b, ww, d, false, P.wpn), y, sl + pad, pw, [P.unit, P.foe]);
@@ -135,7 +136,7 @@ const HUD = {
     }
     }
     c.save(); this.clipHud(c, W, H);
-    this.statusMarks(c, P, d); this.auraMarks(c, P, d); this.lootMarks(c, P, d); this.statusFx(c, P, d); c.restore();   // + số tiếp sức (tuần 8 mục 3)   // icon trạng thái trên đầu quân + nhãn gắn/hết (tuần 8 mục 1)
+    this.workDots(c, P, d); this.foeMarks(c, P, d); this.statusMarks(c, P, d); this.auraMarks(c, P, d); this.lootMarks(c, P, d); this.statusFx(c, P, d); c.restore();   // + số tiếp sức (tuần 8 mục 3)   // icon trạng thái trên đầu quân + nhãn gắn/hết (tuần 8 mục 1)
     this.skillText(c, P, d);   // chữ / nốt nhạc của hiệu ứng kỹ năng (tuần 7 mục 2; hình 3D ở 57-skillfx)
     if (P.levelUp) this.levelUp(c, P.levelUp, W, H, d);
     else if (P.talk) { const L = P.talk.lines[P.talk.i]; if (L) this.talk(c, { who: L.who, text: T(L.key) }, bottom, W, d, sl, sr, pad); }   // hội thoại chiêu mộ (tuần 9)
@@ -151,6 +152,8 @@ const HUD = {
   },
   // Chưa rời ô (đứng tại chỗ) thì nút quay lại là "Hủy".
   undoLabel(P) { const q = P.undo; return T(q && q.u && q.u.x === q.x && q.u.y === q.y ? 'btn.cancel' : 'btn.undo'); },
+  // Nút thêm ở bảng dự báo: Kỹ năng (lên địch đang chạm) · Vật phẩm.
+  foeActs(P) { const a = []; if (Play.foeSkills(P)) a.push([T('btn.skills'), 'kn_foe']); if (Play.bagOk(P)) a.push([T('btn.items'), 'vp_foe']); return a; },
   menuActs(P) {
       const acts = (P.undo ? [[this.undoLabel(P), 'hoantac']] : []).concat([[T('btn.wait'), 'cho']]);   // sương: bị chặn / lộ địch mới thì mất Hoàn tác (tuần 8 mục 4)
       if (Play.canSkill(P)) acts.push([T('btn.skills'), 'kynang']);
@@ -747,6 +750,34 @@ const HUD = {
       c.globalAlpha = 1; c.textBaseline = 'top';
     }
   },
+  // Chấm xanh (Play.dots): quân còn làm được gì; cả đội đã đi thì nháy.
+  // Dấu đỏ mục tiêu (Play.markFoes): vòng đỏ + ngắm bốn mũi, thở nhẹ.
+  foeMarks(c, P, d) {
+    const list = Play.markFoes(P); if (!list.length) return;
+    const k = 1 + .08 * Math.sin(G.t * 5), r = 9 * d * k;
+    for (const o of list) {
+      if (!this.shown(o)) continue;
+      const sc = ((DATA.units.templates[o.tpl] || {}).look || {}).scale || 1, [x, y] = this.headOf(o, 2.1 * sc);
+      c.lineCap = 'round';
+      for (const [col, w] of [['rgba(30,0,0,.85)', 5 * d], ['#ff4a3a', 2.4 * d]]) {
+        c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.arc(x, y, r, 0, 7); c.stroke();
+        c.beginPath(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { c.moveTo(x + dx * r * .55, y + dy * r * .55); c.lineTo(x + dx * r * 1.45, y + dy * r * 1.45); } c.stroke();
+      }
+      c.beginPath(); c.arc(x, y, 2.2 * d, 0, 7); c.fillStyle = '#ff4a3a'; c.fill();
+    }
+  },
+  workDots(c, P, d) {
+    if (P.S.phase !== 'ta' || P.over || P.mode === 'may' || Play.busy(P) && !P.anim) return;
+    const list = Play.dots(P); if (!list.length) return;
+    const blink = Play.allMoved(P), a = blink ? .35 + .65 * Math.abs(Math.sin(G.t * 4)) : 1, r = 6 * d;
+    for (const u of list) {
+      if (u.hp <= 0 || !Core.inside(P.S, u.x, u.y) || !this.shown(u) || (P.anim && P.anim.u === u)) continue;
+      const sc = ((DATA.units.templates[u.tpl] || {}).look || {}).scale || 1, [x, y] = this.headOf(u, 2.1 * sc);
+      c.globalAlpha = a; c.beginPath(); c.arc(x, y, r + 3 * d, 0, 7); c.fillStyle = 'rgba(20,60,40,.7)'; c.fill();
+      c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = '#5ee08a'; c.fill(); c.lineWidth = 1.5 * d; c.strokeStyle = '#e9ffe9'; c.stroke();
+    }
+    c.globalAlpha = 1;
+  },
   // Ch.1 đêm (view.enemyLamps): lính ngoài tầm nhìn chỉ hiện một đốm đèn — không lộ loại, máu.
   enemyLamps(c, P, d) {
     const S = P && P.S; if (!S || typeof chView !== 'function' || !chView(S).enemyLamps) return;
@@ -1049,7 +1080,8 @@ const HUD = {
     const tp = P.S.tide && Core.tidePlan ? Core.tidePlan(P.S) : [], tw = tp.filter(c => !c.bridge);
     const th = (tw.length ? T(tw.some(c => c.to === 'sau') ? 'hint.tideDeep' : 'hint.tide') : '')   // nước lên lượt sau (tuần 10 mục 3a)
       + (Core.surgeNext && Core.surgeNext(P.S) ? T('hint.surge') : '') + (tp.some(c => c.bridge) ? T('hint.bridge') : '');   // triều cường, cầu sắp sập (tuần 10 mục 3b)
-    return (n ? T('hint.idle', { k: n }) : T(P.holdTurn ? 'hint.allDoneHold' : 'hint.allDone')) + (rw ? T((typeof chView === 'function' && chView(P.S).reinfHint) || 'hint.reinf') : '') + rt + th;
+    const fl = Play.freshLeft(P), allMoved = Play.allMoved(P);
+    return (fl ? T('hint.idle', { k: fl }) : allMoved ? T(Play.dots(P).length ? 'hint.moreToDo' : 'hint.allMoved') : T(P.holdTurn ? 'hint.allDoneHold' : 'hint.allDone')) + (rw ? T((typeof chView === 'function' && chView(P.S).reinfHint) || 'hint.reinf') : '') + rt + th;
   },
   // Bảng thông tin gọn (B1b). full = bảng "Chi tiết" của quân ở ô (x,y).
   describe(S, x, y, full) {

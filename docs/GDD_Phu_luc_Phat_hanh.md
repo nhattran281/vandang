@@ -128,6 +128,7 @@
 
 ### G.1 Công cụ tạo ảnh quảng bá bằng AI: `scenario-labs/skills` (ghi 03/12)
 - **Là gì:** bộ Agent Skills (repo MIT) để AI tạo ảnh, sprite, 3D, texture, nhạc, video qua **máy chủ MCP của Scenario** (cần tài khoản Scenario hoặc API key; **tính phí theo lượt tạo, ngoài gói Claude Pro**). Có skill giữ phong cách nhất quán và huấn luyện model riêng.
+- **Skill phù hợp:** [`scenario-game-assets`](https://github.com/scenario-labs/skills/tree/main/skills/scenario-game-assets) tạo sprite, icon, tileset và cảnh isometric; [`scenario-sprite-animation`](https://github.com/scenario-labs/skills/tree/main/skills/scenario-sprite-animation) hỗ trợ sprite sheet / animation 2D.
 - **Dùng cho Vân Đăng:** **chỉ cho tài liệu quảng bá ở tuần 14** — ảnh đại diện trên cổng game, icon + ảnh bìa Google Play, ảnh bìa video ngắn, cảnh cho trailer. Có thể (không bắt buộc) dùng làm moodboard/concept cho map Ch.4–8.
 - **Không dùng cho đồ họa trong game:** nhân vật, cây cối, icon HUD đều sinh bằng code (mục 7, 9.1 GDD); mô hình GLB/sprite lệch phong cách và làm nặng file. Âm thanh vẫn ưu tiên ZzFX/ZzFXM (mục F); Scenario audio chỉ là dự phòng ở tuần 11. *(06/12, chủ dự án chốt lại)* Ảnh AI **vẫn không dùng trong game** (kể cả hình thẻ Sổ tay); ảnh ngoài trong game chỉ lấy loại **phạm vi công cộng / giấy phép rõ** (mục F).
 - **Điều kiện trước khi dùng:**
@@ -136,6 +137,11 @@
   3. **Chỉ cài 1–2 skill** (tạo ảnh + giữ phong cách nhất quán), không cài cả bộ — mỗi skill nạp vào chat đều tốn hạn mức Claude.
   4. Ảnh quảng bá phải trung thực với game (không vẽ cảnh/nhân vật không có trong game); không tạo nhân vật trông giống nhân vật có bản quyền (mục 11 GDD).
 - **Model:** Sonnet là đủ cho việc này.
+
+### G.2 Đánh giá `xikhar/pixelcore` (09/12)
+- **Là gì:** repo MIT gồm skill và engine WebGL2 không phụ thuộc thư viện ngoài, dựng cảnh pixel 2D có lớp chiều sâu, ánh sáng và chuyển động; kèm script Node để tạo / kiểm tra sản phẩm.
+- **Mức phù hợp:** dùng được làm tham khảo hoặc thử nghiệm riêng nếu muốn khảo sát hướng pixel 2D. Pixelcore ghi rõ không dành cho đồ họa 3D; Vân Đăng hiện dùng cảnh 3D isometric bằng Three.js.
+- **Quyết định:** **không đưa engine Pixelcore vào game hoặc `index.html` hiện tại**. Chỉ xem xét lại nếu chủ dự án chủ động đổi hướng nghệ thuật sang pixel 2D; giấy phép MIT của repo không tự cấp quyền cho nội dung do người dùng tạo.
 
 ---
 

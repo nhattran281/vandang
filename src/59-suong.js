@@ -50,6 +50,8 @@ function fogShow(u) {
   const ap = P && P.anim && P.anim.u === u ? Play.animPos(P, u) : null; if (ap) { x = Math.round(ap.x); y = Math.round(ap.y); }
   return !!FOGV.vis[y * FOGV.S.w + x];
 }
+// Cấu hình chỉ-để-vẽ của chương (chapters.json → view): đốm đèn lính ngoài tầm nhìn, lính đuốc, khoảnh khắc hạ gục.
+const chView = S => { const L = (S && S.chapter && DATA.chapters && DATA.chapters.chapters) || [], c = L.find(o => o.id === S.chapter); return (c && c.view) || {}; };
 // Ô (x,y) phe ta đang thấy (HUD: bảng thông tin).
 const fogSeesTile = (x, y) => !FOGV.on || !FOGV.vis || !!FOGV.vis[y * FOGV.S.w + x];
 

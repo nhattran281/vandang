@@ -60,6 +60,7 @@ const HUD = {
     const P = G.play, battle = !G.title && !G.intro;
     // Giao diện gọn (B1b): tên màn · lượt · mục tiêu 1 dòng bên trái, một nút ☰ bên phải; gợi ý nằm dưới cả hai (75-hud-gon).
     let hy;
+    if (battle) this.enemyLamps(c, P, d);   // dưới mọi bảng / chữ
     if (battle) { hy = this.topBar(c, P, W, d, sl, st, sr, pad, fs) + 8 * d; this.box(sl + pad, st + pad, this.barW, hy - 8 * d - st - pad); }
     else {   // màn chính / màn chương: chỉ tên game + tên màn phía sau bảng
       c.font = `600 ${fs * 1.15}px system-ui, sans-serif`; c.fillStyle = '#e8b04a';
@@ -742,6 +743,18 @@ const HUD = {
       if (has) { if (e.kind === 'off') c.globalAlpha *= .6; Icons.drawOutlined(c, D.icon, x0, y - is / 2, is, col); c.globalAlpha = Math.max(0, Math.min(1, a)); }
       const tx = x0 + (has ? is + 4 * d : 0); c.strokeText(text, tx, y); c.fillStyle = col; c.fillText(text, tx, y);
       c.globalAlpha = 1; c.textBaseline = 'top';
+    }
+  },
+  // Ch.1 đêm (view.enemyLamps): lính ngoài tầm nhìn chỉ hiện một đốm đèn — không lộ loại, máu.
+  enemyLamps(c, P, d) {
+    const S = P && P.S; if (!S || typeof chView !== 'function' || !chView(S).enemyLamps) return;
+    for (const u of S.units) {
+      if (u.side !== 'dich' || u.hp <= 0 || this.shown(u)) continue;
+      const ap = P.anim && P.anim.u === u ? Play.animPos(P, u) : null, x = ap ? Math.round(ap.x) : u.x, y = ap ? Math.round(ap.y) : u.y;
+      const [sx, sy] = this.headOf({ x, y }, 1.3), r = (11 + 1.2 * Math.sin(G.t * 5 + u.uid * 2.1)) * d;
+      const g = c.createRadialGradient(sx, sy, 0, sx, sy, r);
+      g.addColorStop(0, 'rgba(255,226,160,.95)'); g.addColorStop(.28, 'rgba(255,160,60,.75)'); g.addColorStop(1, 'rgba(255,120,30,0)');
+      c.fillStyle = g; c.beginPath(); c.arc(sx, sy, r, 0, 7); c.fill();
     }
   },
   // Sương (tuần 8 mục 4, 59-suong): quân có đang được vẽ không (quân địch trong sương thì không). Không nạp 59-suong (test) → luôn hiện.

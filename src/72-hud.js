@@ -443,6 +443,12 @@ const HUD = {
     c.font = `400 ${12 * d}px system-ui, sans-serif`; c.fillStyle = 'rgba(200,190,170,.7)'; c.textAlign = 'center';
     this.wrap(c, T('title.modeNote'), W - 24 * d).forEach((line, i) =>
       this.fitText(c, line, W / 2, y + (4 + 15 * i) * d, W - 24 * d));
+    if (TI.a2hs && !TI.book) {   // nhắc cài lên Màn hình chính (C2): một dòng nhỏ + nút ✕ (≥ 44 px chạm); ở đáy, trên vùng an toàn, nhưng không đè lên nút
+      const hh = 44 * d, ty = Math.max(y + 22 * d, H - sb - hh - 6 * d), tw = Math.min(W - 24 * d - hh, 420 * d);
+      c.font = `400 ${12 * d}px system-ui, sans-serif`; c.fillStyle = '#ffd27a'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      this.fitText(c, T('title.a2hs'), (W - hh) / 2, ty + hh / 2, tw);
+      this.button(c, '✕', 'tat_a2hs', (W + tw) / 2 - hh / 2 + 4 * d, ty, hh, hh, false); c.textBaseline = 'top';
+    }
     c.textAlign = 'left';
   },
   // Một hàng nút canh phải, nằm trên mép `bottom`. Nút cuối là nút chính.

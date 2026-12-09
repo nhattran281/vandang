@@ -64,7 +64,8 @@ const INTRO_ZOOM = 1.8;
 function introCamera(dt) {
   const vs = UNITS.views.filter(v => v.u.side === 'ta' && v.u.hp > 0); if (!vs.length) return;
   let x = 0, z = 0; for (const v of vs) { x += v.x; z += v.z; }
-  const off = .2 * (CAM.base || R.viewH) / INTRO_ZOOM / Math.sin(CAM.elev);   // nhích tâm xuống để đội nằm phía trên hộp thoại
+  // Chân quân đặt hơi dưới giữa phần màn hình trên khung thoại (thân người cao lên phía trên chân).
+  const feet = clamp((HUD.talkTop || .7) / 2 + .07, .36, .52), off = (.5 - feet) * (CAM.base || R.viewH) / CAM.zoom / Math.sin(CAM.elev);
   CAM.x = CAM.sx = CAM.fx = damp(CAM.sx, x / vs.length + Math.sin(CAM.yaw) * off, 3, dt); CAM.z = CAM.sz = CAM.fz = damp(CAM.sz, z / vs.length + Math.cos(CAM.yaw) * off, 3, dt);
   CAM.zoom = damp(CAM.zoom, INTRO_ZOOM, 3, dt);
 }

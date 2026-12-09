@@ -295,6 +295,7 @@ const HUD = {
       this.row(c, li >= lines.length - 1 ? [[T('btn.enter'), 'vaotran']] : [[T('btn.skip'), 'vaotran'], [T('btn.next'), 'tiep']], bottom, sl, sr, W, pad, d);
       const ty = this.talk(c, { who: lines[li].who, text: Txt.line(ch.id, 'intro', li) }, bottom - 50 * d - pad * 2, W, d, sl, sr, pad);
       c.font = `400 ${12 * d}px system-ui, sans-serif`; c.fillStyle = 'rgba(200,190,170,.6)'; c.textAlign = 'center';
+      this.talkTop = (ty - 18 * d) / H;   // mép trên phần thoại (tính theo cả màn): introCamera canh đội ta vào giữa phần còn lại
       c.fillText(T('intro.progress', { i: li + 1, n: lines.length }), W / 2, ty - 18 * d); c.textAlign = 'left';
       return;
     }

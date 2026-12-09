@@ -10716,6 +10716,7 @@ const HUD = {
       this.row(c, li >= lines.length - 1 ? [[T('btn.enter'), 'vaotran']] : [[T('btn.skip'), 'vaotran'], [T('btn.next'), 'tiep']], bottom, sl, sr, W, pad, d);
       const ty = this.talk(c, { who: lines[li].who, text: Txt.line(ch.id, 'intro', li) }, bottom - 50 * d - pad * 2, W, d, sl, sr, pad);
       c.font = `400 ${12 * d}px system-ui, sans-serif`; c.fillStyle = 'rgba(200,190,170,.6)'; c.textAlign = 'center';
+      this.talkTop = (ty - 18 * d) / H;   // mép trên phần thoại (tính theo cả màn): introCamera canh đội ta vào giữa phần còn lại
       c.fillText(T('intro.progress', { i: li + 1, n: lines.length }), W / 2, ty - 18 * d); c.textAlign = 'left';
       return;
     }
@@ -13100,7 +13101,8 @@ const INTRO_ZOOM = 1.8;
 function introCamera(dt) {
   const vs = UNITS.views.filter(v => v.u.side === 'ta' && v.u.hp > 0); if (!vs.length) return;
   let x = 0, z = 0; for (const v of vs) { x += v.x; z += v.z; }
-  const off = .2 * (CAM.base || R.viewH) / INTRO_ZOOM / Math.sin(CAM.elev);   // nhích tâm xuống để đội nằm phía trên hộp thoại
+  // Chân quân đặt hơi dưới giữa phần màn hình trên khung thoại (thân người cao lên phía trên chân).
+  const feet = clamp((HUD.talkTop || .7) / 2 + .07, .36, .52), off = (.5 - feet) * (CAM.base || R.viewH) / CAM.zoom / Math.sin(CAM.elev);
   CAM.x = CAM.sx = CAM.fx = damp(CAM.sx, x / vs.length + Math.sin(CAM.yaw) * off, 3, dt); CAM.z = CAM.sz = CAM.fz = damp(CAM.sz, z / vs.length + Math.cos(CAM.yaw) * off, 3, dt);
   CAM.zoom = damp(CAM.zoom, INTRO_ZOOM, 3, dt);
 }

@@ -18,17 +18,59 @@
         "linh",
         "tran"
       ],
-      "win": [
-        "rout",
-        {
-          "type": "reach",
-          "units": [
-            "dang",
-            "linh"
-          ],
-          "textKey": "ch1_thuyen"
-        }
+      "terrain": [
+        "WWWWWWWWWWWW",
+        "WWWWWBBWWWWW",
+        "WW~~~BB~~~WW",
+        "~~...==....~",
+        "F....==..#..",
+        "F.#..==..##.",
+        "F.#.====....",
+        ".F#==..=..F.",
+        "F.#=...=.#..",
+        "FF#=..F=.#..",
+        ".F..=..==...",
+        ".##.=....##.",
+        "....==..=...",
+        "F....====..F",
+        ".....==.....",
+        "...........F"
       ],
+      "units": [
+        "............",
+        "............",
+        "............",
+        "....E..E....",
+        "......E.....",
+        "....E.......",
+        ".E...E......",
+        "........E...",
+        "............",
+        "............",
+        "............",
+        "...E........",
+        "............",
+        "............",
+        ".....AA.....",
+        ".....A......"
+      ],
+      "roster": {
+        "A": ["dang", "tran", "linh"],
+        "E": [
+          { "tpl": "vien_giao", "ai": { "type": "cho_tam" } },
+          { "tpl": "vien_kiem", "ai": { "type": "cho_tam" } },
+          { "tpl": "vien_cung", "ai": { "type": "cho_tam" } },
+          { "tpl": "vien_giao", "ai": { "type": "cho_tam" } },
+          { "tpl": "vien_kiem", "ai": { "type": "cho_tam" } },
+          { "tpl": "vien_kiem", "ai": { "type": "cho_tam" } },
+          { "tpl": "vien_kiem", "ai": { "type": "cho_tam" } },
+          { "tpl": "vien_giao", "ai": { "type": "cho_tam" } }
+        ]
+      },
+      "reinforce": [
+        { "turn": 5, "at": [[4, 15], [7, 15]], "units": ["vien_kiem", "vien_kiem"] }
+      ],
+      "win": { "type": "reach", "units": ["dang", "linh"], "textKey": "ch1_thuyen" },
       "reward": { "tien": 150 },
       "rules": {
         "noSkills": true,

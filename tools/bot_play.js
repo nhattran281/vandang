@@ -33,6 +33,7 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
   const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: (process.env.BOT_GPU === '1' ? [] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']).concat('--ignore-gpu-blocklist') });   // BOT_GPU=1 (máy chủ dự án): không ép vẽ bằng CPU
   const ctx = await browser.newContext({ viewport: { width: VW, height: VH }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await ctx.addInitScript(INIT);
+  await ctx.addInitScript({ path: path.join(__dirname, "bot_route.js") });
   const page = await ctx.newPage(), cdp = await ctx.newCDPSession(page);
   await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: VW > VH ? { top: 0, bottom: 21, left: 47, right: 47 } : { top: 47, bottom: 34, left: 0, right: 0 } }).catch(() => {});
   const log = m => { console.log('  · ' + m); };
@@ -118,7 +119,15 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
 
   // Một quân ta: kế hoạch từ AI → chạm chọn quân → chạm ô đích (sương: 2 lần) → (Đánh / Kỹ năng + chạm mục tiêu 2 lần) hoặc Chờ.
   async function playUnit(uid) {
-    const plan = await ev(uid => { const V = window.__vd, P = V.G.play, S = P.S, u = S.units.find(o => o.uid === uid), area = S.goal && ([].concat(S.goal.win || []).some(w => w && (w.type === 'area' || w.type === 'light')) || (S.rules && S.rules.fog)) && !V.DATA.units.templates[u.tpl].ai   // như AI vs AI của test_chapter / test_ch4 / test_ch5: Tới đích cho chương 'area', 'light' và chương có sương (Ch.4–5; quân không có hành vi riêng — tuần 9 mục 4: trước đó bot thua Ch.4 lượt 2 vì Linh Lao vào trong sương);
+    const plan = await ev(uid => { const V = window.__vd, P = V.G.play, S = P.S, u = S.units.find(o => o.uid === uid);
+      if (S.chapter === 'ch1' && S.goal.win.some(g => g.type === 'reach')) {
+        const route = window.__botRoute, view = route.visibleBoard(V.Core, S, V.DATA);
+        const p = route.planRoute(V.Core, view, uid, V.DATA), a = p.action;
+        const target = a && view.units.find(o => o.uid === a.target);
+        window.__botW = a ? u.inventory[a.slot] : null;
+        return { x: u.x, y: u.y, tx: p.x, ty: p.y, a, tg: target && [target.x, target.y] };
+      }
+      const area = S.goal && ([].concat(S.goal.win || []).some(w => w && (w.type === 'area' || w.type === 'light')) || (S.rules && S.rules.fog)) && !V.DATA.units.templates[u.tpl].ai   // như AI vs AI của test_chapter / test_ch4 / test_ch5: Tới đích cho chương 'area', 'light' và chương có sương (Ch.4–5; quân không có hành vi riêng — tuần 9 mục 4: trước đó bot thua Ch.4 lượt 2 vì Linh Lao vào trong sương);
       const old = u.ai; if (area) u.ai = { type: 'toi_dich' }; let p = V.Core.planTurn(S, u, V.DATA); u.ai = old;
       // Chương 'area' kéo dài (AI phe ta quá thận trọng với Đăng/Linh, GDD 12): quá 10 lượt thì quân ngoài vùng đi thẳng về vùng đích.
       const zone = area && [].concat(S.goal.win).find(w => w && w.type === 'area'), inZ = (x, y) => V.Core.inZone(S, zone, x, y);

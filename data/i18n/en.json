@@ -54,6 +54,7 @@
  "title.done": "Campaign complete · Lanterns: {n}",
  "title.loadFail": "⚠ Could not load: {e}",
  "title.modeNote": "Casual: fallen units retreat and return next chapter · Classic: death is permanent",
+ "title.a2hs": "Add to Home Screen to play full screen",
  "save.err.corrupt": "the save is damaged",
  "save.err.version": "the save is from another version",
  "save.err.write": "Could not write the save",

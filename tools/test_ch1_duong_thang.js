@@ -84,15 +84,42 @@ for (const tpl of ['dang', 'linh']) {
   assert.ok(first.S.exits.some(([x, y]) => x === u.x && y === u.y), `${tpl} chưa tới ô thuyền`);
 }
 
-// Không di chuyển quân ta đến hết giới hạn lượt: điều kiện reach vẫn chưa đạt và không có hòa.
-const idle = Save.startChapter(Save.newCampaign(DATA, { mode: 'casual', seed: SEED }), DATA).S;
-let idleOutcome = null;
-for (idle.turn = 1; idle.turn <= 30; idle.turn++) {
-  idle.phase = 'ta';
-  for (const u of idle.units) if (u.side === 'ta') u.done = true;
-  idle.phase = 'dich';
-  idleOutcome = Core.outcome(idle);
-  assert.strictEqual(idleOutcome, null, `đứng yên lượt ${idle.turn} phải chưa có kết quả`);
+// Phe ta đứng nguyên; địch/NPC vẫn chạy AI và toàn bộ luật đầu/cuối pha như trong play().
+function standStill(seed) {
+  const C = Save.newCampaign(DATA, { mode: 'casual', seed });
+  const { S, seed: chapterSeed } = Save.startChapter(C, DATA), rng = Core.rng(chapterSeed);
+  let outcome = null;
+  game: for (S.turn = 1; S.turn <= 30; S.turn++) {
+    for (const side of ['ta', 'dich', 'npc']) {
+      S.phase = side;
+      for (const u of S.units) if (u.side === side) u.done = false;
+      Core.envPhaseStart(S, side, DATA);
+      Core.statusPhaseStart(S, side);
+      if ((outcome = Core.outcome(S))) break game;
+      for (const u of S.units.filter(unit => unit.side === side && unit.hp > 0)) {
+        if (u.done) continue;
+        if (side === 'ta') {
+          u.done = true;
+          continue;
+        }
+        const p = Core.planTurn(S, u, DATA);
+        assert.ok(Core.canStopAt(Core.reachable(S, u, DATA), p.x, p.y), `điểm đến không hợp lệ: ${u.tpl}`);
+        u.x = p.x; u.y = p.y; u.done = true;
+        if (p.wake) u.awake = true;
+        if (p.action) {
+          const r = Core.aiAct(S, u, p.action, DATA, { rng, mode: S.mode });
+          assert.ok(r.ok, `${u.tpl}: ${p.action.type} thất bại: ${r.error}`);
+        }
+        if ((outcome = Core.outcome(S))) break game;
+      }
+      Core.statusPhaseEnd(S, side);
+      if (S.reinforce) Core.reinforce(S, side, DATA);
+    }
+  }
+  const result = outcome ? `${outcome.win ? 'thắng' : 'thua'} ${outcome.type}` : 'chưa có kết quả';
+  return { result, outcome, turn: S.turn };
 }
-assert.strictEqual(idle.turn, 31, 'đã kiểm tra hết 30 lượt tối đa');
-console.log(`ok Ch.1 thắng reach lượt ${first.turn}, seed ${SEED}; ${first.moves.length} nước đi tất định; đứng yên 30 lượt vẫn chưa có kết quả`);
+const idleFirst = standStill(SEED), idleSecond = standStill(SEED);
+assert.deepStrictEqual(idleFirst, idleSecond, 'đứng yên cùng seed phải cho cùng kết quả');
+assert.ok(!idleFirst.outcome || !idleFirst.outcome.win, `đứng yên không được thắng: ${idleFirst.result}`);
+console.log(`ok Ch.1 thắng reach lượt ${first.turn}, seed ${SEED}; ${first.moves.length} nước đi tất định; đứng yên với địch chạy AI: ${idleFirst.result}, lượt ${idleFirst.turn}`);

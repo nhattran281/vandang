@@ -77,6 +77,7 @@ const HUD = {
     if (HASH.fps && R.fpsText) { c.font = `400 ${fs * .8}px system-ui, sans-serif`; c.fillStyle = 'rgba(200,190,170,.8)'; for (const l of this.wrap(c, R.fpsText, hw)) { c.fillText(l, sl + pad, hy); hy += fs * 1.0; } }
     if (G.title) { this.title(c, G.title, W, H, d); return; }
     if (G.intro) { this.intro(c, G.intro, W, H, d, sl, sr, sb, pad); if (G.toast) this.banner(c, { text: G.toast.text, side: 'ta', t: G.toast.t, dur: G.toast.dur }, W, H, d); return; }   // toast: vd đã thăng class (tuần 8 mục 5)
+    this.killLabel(c, d);
     this.textTop = hy + 4 * d;   // mép dưới chữ gợi ý / mục tiêu: bảng dời lên trên đặt dưới mép này
     const bottom = H - sb - pad, sel = G.sel, bv = Anim.battle(P);   // trận đang phát: giá trị do GSAP Timeline ghi (54-anim)
     if (W > H) this.wideHud(c, P, W, H, d, sl, st, sr, sb, pad, fs);
@@ -756,6 +757,12 @@ const HUD = {
       g.addColorStop(0, 'rgba(255,226,160,.95)'); g.addColorStop(.28, 'rgba(255,160,60,.75)'); g.addColorStop(1, 'rgba(255,120,30,0)');
       c.fillStyle = g; c.beginPath(); c.arc(sx, sy, r, 0, 7); c.fill();
     }
+  },
+  killLabel(c, d) {
+    const k = G.kill; if (!k || k.t > 1.4) return;
+    const [sx, sy] = this.headOf(k.at, 3.2), text = T('hud.firstKill');
+    c.save(); c.globalAlpha = Math.min(1, k.t / .12, (1.4 - k.t) / .3); c.font = `800 ${22 * d}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.lineWidth = 5 * d; c.strokeStyle = 'rgba(0,0,0,.85)'; c.strokeText(text, sx, sy - 18 * d); c.fillStyle = '#ffd27a'; c.fillText(text, sx, sy - 18 * d); c.restore();
   },
   // Sương (tuần 8 mục 4, 59-suong): quân có đang được vẽ không (quân địch trong sương thì không). Không nạp 59-suong (test) → luôn hiện.
   shown(u) { return typeof fogShow !== 'function' || fogShow(u); },

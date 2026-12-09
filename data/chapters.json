@@ -12,7 +12,7 @@
         { "x": 2, "y": 11, "r": 1, "kind": "duoc" },
         { "x": 5, "y": 7, "r": 2, "kind": "duoc" }
       ],
-      "view": { "enemyLamps": true },
+      "view": { "enemyLamps": true, "torch": [3, 11], "killCam": true },
       "join": [
         "dang",
         "linh",
@@ -64,7 +64,7 @@
           { "tpl": "vien_kiem", "ai": { "type": "canh_gac" } },
           { "tpl": "vien_kiem", "ai": { "type": "canh_gac" } },
           { "tpl": "vien_kiem", "ai": { "type": "canh_gac" } },
-          { "tpl": "vien_giao", "ai": { "type": "canh_gac" } }
+          { "tpl": "vien_giao", "hp": 5, "ai": { "type": "canh_gac" } }
         ]
       },
       "reinforce": [

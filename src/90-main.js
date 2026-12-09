@@ -4,7 +4,7 @@ const _cr = new THREE.Vector3(), _cu = new THREE.Vector3(), _cd = new THREE.Vect
 function applyCamera() {
   const cam = R.cam, e = CAM.elev, sy = Math.sin(CAM.yaw), cy = Math.cos(CAM.yaw);
   _cd.set(Math.cos(e) * sy, Math.sin(e), Math.cos(e) * cy); _cr.set(cy, 0, -sy); _cu.set(-Math.sin(e) * sy, Math.cos(e), -Math.sin(e) * cy);
-  const aspect = R.dw / R.dh, base = Math.max(R.viewH, lerp(R.fitTall, R.fitW, smooth(.62, 1.15, aspect)) / aspect), vh = base / CAM.zoom;
+  const aspect = R.dw / R.dh, base = Math.max(R.viewH, lerp(R.fitTall, R.fitW, smooth(.62, 1.15, aspect)) / aspect), vh = base / CAM.zoom / (CAM.punch || 1);
   CAM.base = base; CAM.aspect = aspect;
   R.px = vh / R.ih; R.viewW = vh * aspect; R.dofScale = base / R.viewH / CAM.zoom;
   _ct.set(CAM.x, CAM.y, CAM.z).addScaledVector(_cr, FX.shakeX).addScaledVector(_cu, FX.shakeY - R.shiftY + (R.hudTop || 0) / R.dh * vh * .5);
@@ -13,6 +13,7 @@ function applyCamera() {
   R.ditherOfs.set(((Math.round(us / R.px) % 8) + 8) % 8, ((Math.round(vs / R.px) % 8) + 8) % 8);
   _ct.addScaledVector(_cr, us - u).addScaledVector(_cu, vs - v);
   cam.left = -vh * aspect / 2; cam.right = vh * aspect / 2; cam.top = vh / 2; cam.bottom = -vh / 2; cam.near = 1; cam.far = 210;
+  if (CAM.punch > 1) { const k = Math.min(1, (CAM.punch - 1) / (KILL_ZOOM - 1)) * .6; _ct.x += (G.kill.x - _ct.x) * k; _ct.z += (G.kill.z - _ct.z) * k; }   // khoảnh khắc hạ gục: tâm nhích về chỗ ngã
   cam.position.copy(_ct).addScaledVector(_cd, CAM.dist); cam.up.set(0, 1, 0); cam.lookAt(_ct);
   cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
   R.focusZ = CAM.dist;
@@ -39,8 +40,23 @@ function updateCamera(dt) {
   if (S && S[ek] === undefined) S[ek] = camElevNeed(S, CAM.yaw, e0);
   const eT = S ? S[ek] : e0; CAM.elev = CAM.elevT === undefined || Math.abs(CAM.yawTo - CAM.yawOff) < .002 && !CAM.twist ? eT : damp(CAM.elev, eT, 8, dt); CAM.elevT = eT;
   const lk = window.__vd && window.__vd.lock; if (lk) { CAM.x = lk[0]; CAM.z = lk[1]; CAM.zoom = lk[2] || 1; }
+  killMoment(dt);
   if (G.rest) restCamera();   // Nghỉ chân: camera đứng (59-nghi)
   if (G.cs) cutCamera();   // cutscene (58-cut): camera theo Timeline
+}
+
+// Lần hạ gục đầu tiên của chương (view.killCam): camera nhích vào ~0,4 s rồi lùi ra, HUD hiện nhãn "Hạ gục!". Chỉ phần vẽ.
+const KILL_ZOOM = 1.35;
+function killMoment(dt) {
+  CAM.punch = 1;
+  const P = G.play; if (!P || typeof chView !== 'function' || !chView(G.map).killCam) return;
+  if (!G.kill) {
+    const bv = Anim.battle(P), o = bv && bv.ko && [bv.a, bv.d].find(u => u.uid === bv.ko.uid);
+    if (!o || o.side !== 'dich') return;
+    const w = tileWorld(G.map, o.x, o.y); G.kill = { t: 0, x: w.x, z: w.z, at: { x: o.x, y: o.y } };
+  }
+  const t = (G.kill.t += dt);
+  if (t < 1) CAM.punch = 1 + (KILL_ZOOM - 1) * (t < .4 ? smooth(0, .4, t) : 1 - smooth(.6, 1, t));
 }
 
 // Lúc thoại mở chương: camera vào giữa đội ta. Hết thoại thì tự lùi ra như thường (zoom damp về 1). Chỉ phần vẽ.

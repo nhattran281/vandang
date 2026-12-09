@@ -31,6 +31,7 @@ Object.assign(Core, (() => {
     lao_vao: {},                         // Lao vào: chấm điểm đầy đủ, không có nước đánh thì tiến về địch
     giu_vi_tri: { radius: 2 },           // Giữ vị trí: chỉ đứng trong bán kính quanh ô xuất phát (u.home), ra ngoài thì quay về
     cho_tam: {},                         // Chỉ phản ứng khi vào tầm: đứng yên tới khi có địch đánh được lượt này hoặc bị thương
+    canh_gac: { alert: 3 },                 // Lính canh (Ch.1 đêm): đứng yên tới khi chính nó, hoặc lính canh cách ≤ alert ô, TỰ nhìn thấy địch; hoặc bị thương
     dung_yen: {},                        // Đứng yên (boss): không bao giờ rời ô, đánh ai vào tầm
     ho_ve: { follow: null, radius: 2, protect: 2 },   // Hộ vệ: chỉ đứng trong bán kính quanh đơn vị follow (id mẫu hoặc uid)
     dao_tac: { then: 'lao_vao' },        // Đạo tặc: tới rương chưa mở → mở → chạy tới ô thoát; hết rương thì dùng hành vi 'then'
@@ -460,6 +461,12 @@ Object.assign(Core, (() => {
       wake = true;
     }
 
+    // Lính canh: chỉ cụm quanh người thấy mới lao tới (không dùng tầm nhìn chung cả phe để thức). Thức rồi thì như Lao vào.
+    if (B.type === 'canh_gac' && !charm && !u.awake && u.hp >= u.stats.hp) {
+      if (!alerted(S, u, B, data)) return plan(u.x, u.y, null, { score: -wTile * tileRisk(u.x, u.y, null, 0) });
+      wake = true;
+    }
+
     // Phương án không đánh theo hành vi; cũng chịu rủi ro ô đứng → nước đánh được chọn khi hơn nó quá minScore.
     const risk0 = ([x, y]) => tileRisk(x, y, null, 0);
     const safest = list => list.reduce((b, p) => risk0(p) < risk0(b) ? p : b);           // hòa: giữ ô gặp trước
@@ -558,6 +565,20 @@ Object.assign(Core, (() => {
     const fbScore = -wTile * risk0(fb) + goi(fb[0], fb[1]), w8 = wake ? { wake: true } : {};
     if (best && (charm || best.score - fbScore > minScore)) return plan(best.x, best.y, best, Object.assign({ score: best.score }, w8));
     return plan(fb[0], fb[1], null, Object.assign({ score: fbScore }, w8));
+  }
+
+  // Lính canh g tự thấy quân o: trong tầm nhìn gốc của mức sương; ô che (rừng) phải kề, trừ khi được đèn soi.
+  function selfSees(S, g, o, data) {
+    const F = Core.fogCfg(S, data); if (!F) return true;
+    const d = dist(g.x, g.y, o.x, o.y), lit = Core.litAt(S, o.x, o.y), t = Core.terrainOf(S, o.x, o.y, data);
+    if (!lit && d > F.coverRange && (t.flags || []).includes(F.cover)) return false;
+    return d <= F.vision + (g.vision | 0);
+  }
+  // u có được báo động không: một lính canh cùng phe cách u (hoặc có ô gác cách u) ≤ alert ô, kể cả chính u, đang tự thấy địch.
+  function alerted(S, u, B, data) {
+    return S.units.some(g => g.hp > 0 && g.side === u.side && g.ai && g.ai.type === 'canh_gac' && Core.canAct(g)
+      && (g === u || dist(g.x, g.y, u.x, u.y) <= B.alert || dist(g.home[0], g.home[1], u.x, u.y) <= B.alert)
+      && S.units.some(o => o.hp > 0 && hostile(g, o) && selfSees(S, g, o, data)));
   }
 
   // Vùng đích của chương cho quân u (S.goal, Core.outcome): area → vùng rect/tiles/exits (mọi quân cùng phe ta);

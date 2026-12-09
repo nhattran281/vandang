@@ -57,14 +57,14 @@
       "roster": {
         "A": ["dang", "tran", "linh"],
         "E": [
-          { "tpl": "vien_giao", "ai": { "type": "cho_tam" } },
-          { "tpl": "vien_kiem", "ai": { "type": "cho_tam" } },
-          { "tpl": "vien_cung", "ai": { "type": "cho_tam" } },
-          { "tpl": "vien_giao", "ai": { "type": "cho_tam" } },
-          { "tpl": "vien_kiem", "ai": { "type": "cho_tam" } },
-          { "tpl": "vien_kiem", "ai": { "type": "cho_tam" } },
-          { "tpl": "vien_kiem", "ai": { "type": "cho_tam" } },
-          { "tpl": "vien_giao", "ai": { "type": "cho_tam" } }
+          { "tpl": "vien_giao", "ai": { "type": "canh_gac" } },
+          { "tpl": "vien_kiem", "ai": { "type": "canh_gac" } },
+          { "tpl": "vien_cung", "ai": { "type": "canh_gac" } },
+          { "tpl": "vien_giao", "ai": { "type": "canh_gac" } },
+          { "tpl": "vien_kiem", "ai": { "type": "canh_gac" } },
+          { "tpl": "vien_kiem", "ai": { "type": "canh_gac" } },
+          { "tpl": "vien_kiem", "ai": { "type": "canh_gac" } },
+          { "tpl": "vien_giao", "ai": { "type": "canh_gac" } }
         ]
       },
       "reinforce": [

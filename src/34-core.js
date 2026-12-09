@@ -282,7 +282,7 @@ const Core = (() => {
         const c = m.units[y][x]; if (c === '.') continue;
         const e = m.roster[c][next[c]++], id = rosterTpl(e), lv = e && typeof e === 'object' ? e.lv : undefined;
         if (c === 'C') S.chests.push(e && typeof e === 'object' && Number.isInteger(e.tien) ? { x, y, item: null, money: e.tien, open: false } : { x, y, item: id, open: false });   // { tien: N } = rương quan tiền (tuần 9 mục 3)
-        else { const u = makeUnit(id, data, SIDES[c], x, y, uid++, { lv }); if (e && e.ai) Object.assign(u.ai, e.ai); if (e && e.held) u.held = true; if (e && e.items && e.items.length) u.items = e.items.slice(); S.units.push(u); }   // items: vật phẩm mang sẵn, địch bị hạ thì rơi (tuần 9 mục 3); held: bị giữ (Linh ở Ch.7, tuần 10 mục 2) — không bị nhắm, không hành động, giải cứu bằng recruit
+        else { const u = makeUnit(id, data, SIDES[c], x, y, uid++, { lv }); if (e && e.ai) Object.assign(u.ai, e.ai); if (e && e.hp) u.hp = u.stats.hp = e.hp; if (e && e.held) u.held = true; if (e && e.items && e.items.length) u.items = e.items.slice(); S.units.push(u); }   // items: vật phẩm mang sẵn, địch bị hạ thì rơi (tuần 9 mục 3); held: bị giữ (Linh ở Ch.7, tuần 10 mục 2) — không bị nhắm, không hành động, giải cứu bằng recruit
       }
     }
     if (Core.mocInit) Core.mocInit(S, m);   // xác / rễ đặt sẵn (tuần 10 mục 1, 35-moc)

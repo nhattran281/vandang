@@ -1,77 +1,87 @@
 {
-  "_doc": "Chương của chiến dịch theo thứ tự (GDD 9, 9.2; tuần 5 mục 4). map = id trong data/maps; units/roster (tùy chọn) ghi đè lớp quân + roster của map để dùng lại map. join = quân ta gia nhập ở chương (phải có trong roster A). win = điều kiện thắng (một hoặc mảng, khớp cái nào cũng thắng): 'rout' hạ hết địch · { type:'reach', units:[id mẫu], tiles? } tới ô đích (mặc định exits của map) · { type:'boss', tpl? } hạ boss · { type:'area', rect:[x0,y0,x1,y1] | tiles } đưa cả đội tới vùng · { type:'survive', turns } giữ sống N lượt. lose = điều kiện thua thêm (Đăng/Linh ngã luôn thua, GDD 2.9): { type:'turns', turns } · { type:'protect', tpl }. rules: noSkills · noStatus · fog · deadZone (Vùng Chết); noStatus chạy thật từ tuần 8 mục 1 (chặn 6 trạng thái GDD 2.7; chỉ số tạm −Thủ/−Trúng/+Sức/Khiên vẫn có), fog mới ghi cờ. intro/outro: hội thoại ngắn [{ who: id mẫu hoặc null = lời kể }]; câu ở data/i18n (ch.<id>.intro.<i> / ch.<id>.outro.<i>, mỗi câu ≤ 140 ký tự ở mọi ngôn ngữ). recruit (tuần 9): chiêu mộ bằng hội thoại [{ tpl (quân NPC ở roster N của map), by?: [id mẫu được nói], lines: ['_by' = người nói | id mẫu, ...] }] — câu ở data/i18n talk.<tpl>.<i>; quân trong recruit được ghi ở join. reinforce (tuần 8 mục 5): viện binh, xem 35-status. tutorial: { turns, hints: [trạng thái] } — câu gợi ý (ch.<id>.hint.<trạng thái>) thay dòng gợi ý thường trong turns lượt đầu; trạng thái: cho · chon · dich · menu · menuDanh · muctieu · dubao. Tên chương: ch.<id>.title. Điều kiện thắng/thua có câu riêng thì ghi textKey → goal.custom.<textKey>. reward (tuần 9 mục 3, GDD 5.5): thưởng hết chương { tien: quan tiền, items?: [vật phẩm vào kho đồ] } — số TẠM, cân bằng tuần 11. Tuần 10 mục 1: terrain / height / biome / decor (ghi đè map, dùng lại map với địa hình khác — vd tháp đèn 2 ở map C cho Ch.6), corpses (xác đặt sẵn) / roots (rễ đặt sẵn) — 35-moc; story = mốc cốt truyện ghi vào chiến dịch khi thắng chương (vd 'linh_bi_bat' cho Ch.7). more (cấp trên cùng) = chương / hiệp kế trong lộ trình chưa làm (chữ: more.<id> trong i18n, không có thì bỏ tiền tố ch): hết chương có sẵn thì báo \"Còn tiếp\" thay vì \"Hết chiến dịch\".",
+  "_doc": "Chương của chiến dịch theo thứ tự (GDD 9, 9.2; tuần 5 mục 4). map = id trong data/maps; units/roster (tùy chọn) ghi đè lớp quân + roster của map để dùng lại map. join = quân ta gia nhập ở chương (phải có trong roster A). win = điều kiện thắng (một hoặc mảng, khớp cái nào cũng thắng): 'rout' hạ hết địch · { type:'reach', units:[id mẫu], tiles? } tới ô đích (mặc định exits của map) · { type:'boss', tpl? } hạ boss · { type:'area', rect:[x0,y0,x1,y1] | tiles } đưa cả đội tới vùng · { type:'survive', turns } giữ sống N lượt. lose = điều kiện thua thêm (Đăng/Linh ngã luôn thua, GDD 2.9): { type:'turns', turns } · { type:'protect', tpl }. rules: noSkills · noStatus · fog · deadZone (Vùng Chết) · noLantern (đèn lồng Đăng tắt); view (chỉ để vẽ): enemyLamps (lính ngoài tầm nhìn hiện đốm đèn) · torch [x,y] (lính cầm đuốc, theo ô xuất phát) · killCam (lần hạ đầu: camera nhích + nhãn); noStatus chạy thật từ tuần 8 mục 1 (chặn 6 trạng thái GDD 2.7; chỉ số tạm −Thủ/−Trúng/+Sức/Khiên vẫn có), fog mới ghi cờ. intro/outro: hội thoại ngắn [{ who: id mẫu hoặc null = lời kể }]; câu ở data/i18n (ch.<id>.intro.<i> / ch.<id>.outro.<i>, mỗi câu ≤ 140 ký tự ở mọi ngôn ngữ). recruit (tuần 9): chiêu mộ bằng hội thoại [{ tpl (quân NPC ở roster N của map), by?: [id mẫu được nói], lines: ['_by' = người nói | id mẫu, ...] }] — câu ở data/i18n talk.<tpl>.<i>; quân trong recruit được ghi ở join. reinforce (tuần 8 mục 5): viện binh, xem 35-status. tutorial: { turns, hints: [trạng thái] } — câu gợi ý (ch.<id>.hint.<trạng thái>) thay dòng gợi ý thường trong turns lượt đầu; trạng thái: cho · chon · dich · menu · menuDanh · muctieu · dubao. Tên chương: ch.<id>.title. Điều kiện thắng/thua có câu riêng thì ghi textKey → goal.custom.<textKey>. reward (tuần 9 mục 3, GDD 5.5): thưởng hết chương { tien: quan tiền, items?: [vật phẩm vào kho đồ] } — số TẠM, cân bằng tuần 11. Tuần 10 mục 1: terrain / height / biome / decor (ghi đè map, dùng lại map với địa hình khác — vd tháp đèn 2 ở map C cho Ch.6), corpses (xác đặt sẵn) / roots (rễ đặt sẵn) — 35-moc; story = mốc cốt truyện ghi vào chiến dịch khi thắng chương (vd 'linh_bi_bat' cho Ch.7). more (cấp trên cùng) = chương / hiệp kế trong lộ trình chưa làm (chữ: more.<id> trong i18n, không có thì bỏ tiền tố ch): hết chương có sẵn thì báo \"Còn tiếp\" thay vì \"Hết chiến dịch\".",
   "ending": "ruoc_den",
   "_ending": "Tuần 10 mục 3b-2: cutscene kết game (data/cutscenes.json) phát sau hội thoại kết của chương cuối, rồi tới màn Hết chiến dịch.",
   "chapters": [
     {
       "id": "ch1",
       "map": "lang_chai",
+      "biome": "trung_thu",
+      "lights": [
+        { "x": 5, "y": 2, "r": 2, "kind": "duoc" },
+        { "x": 2, "y": 11, "r": 1, "kind": "duoc" },
+        { "x": 5, "y": 7, "r": 2, "kind": "duoc" }
+      ],
+      "view": { "enemyLamps": true, "torch": [3, 11], "killCam": true, "reinfHint": "hint.reinfTrongMo" },
       "join": [
         "dang",
         "linh",
         "tran"
       ],
-      "win": [
-        "rout",
-        {
-          "type": "reach",
-          "units": [
-            "dang",
-            "linh"
-          ],
-          "textKey": "ch1_thuyen"
-        }
+      "terrain": [
+        "WWWWWWWWWWWW",
+        "WWWWWBBWWWWW",
+        "WW~~~BB~~~WW",
+        "~~...==....~",
+        "F....==..#..",
+        "F.#..==..##.",
+        "F.#.====....",
+        ".F#==..=..F.",
+        "F.#=...=.#..",
+        "FF#=..F=.#..",
+        ".F..=..==...",
+        ".##.=....##.",
+        "....==..=...",
+        "F....====..F",
+        ".....==.....",
+        "...........F"
       ],
+      "units": [
+        "............",
+        "............",
+        "............",
+        "....E..E....",
+        "......E.....",
+        "....E.......",
+        ".E...E......",
+        "........E...",
+        "............",
+        "............",
+        "............",
+        "...E........",
+        "............",
+        "............",
+        ".....AA.....",
+        ".....A......"
+      ],
+      "roster": {
+        "A": ["dang", "tran", "linh"],
+        "E": [
+          { "tpl": "vien_giao", "ai": { "type": "canh_gac" } },
+          { "tpl": "vien_kiem", "ai": { "type": "canh_gac" } },
+          { "tpl": "vien_cung", "ai": { "type": "canh_gac" } },
+          { "tpl": "vien_giao", "ai": { "type": "canh_gac" } },
+          { "tpl": "vien_kiem", "ai": { "type": "canh_gac" } },
+          { "tpl": "vien_kiem", "ai": { "type": "canh_gac" } },
+          { "tpl": "vien_kiem", "ai": { "type": "canh_gac" } },
+          { "tpl": "vien_giao", "hp": 5, "ai": { "type": "canh_gac" } }
+        ]
+      },
+      "reinforce": [
+        { "turn": 5, "at": [[4, 15], [7, 15]], "units": ["vien_kiem", "vien_kiem"] }
+      ],
+      "win": { "type": "reach", "units": ["dang", "linh"], "textKey": "ch1_thuyen" },
       "reward": { "tien": 150 },
       "rules": {
         "noSkills": true,
         "noStatus": true,
-        "fog": false,
+        "fog": true,
+        "noLantern": true,
         "deadZone": false
       },
-      "intro": [
-        {
-          "who": null
-        },
-        {
-          "who": "tran"
-        },
-        {
-          "who": "linh"
-        },
-        {
-          "who": "dang"
-        },
-        {
-          "who": "tran"
-        }
-      ],
-      "outro": [
-        {
-          "who": "dang"
-        },
-        {
-          "who": "linh"
-        },
-        {
-          "who": "tran"
-        },
-        {
-          "who": "dang"
-        }
-      ],
-      "tutorial": {
-        "turns": 2,
-        "hints": [
-          "cho",
-          "chon",
-          "dich",
-          "menuDanh",
-          "muctieu",
-          "dubao",
-          "menu"
-        ]
-      }
+      "intro": [{ "who": null }, { "who": "linh" }, { "who": "dang" }],
+      "outro": [{ "who": null }, { "who": "dang" }, { "who": "linh" }],
+      "tutorial": { "turns": 1, "hints": ["cho", "chon", "menuDanh", "dubao"] }
     },
     {
       "id": "ch2",

@@ -28,7 +28,9 @@ function initUnitViews(S) {
 function syncUnitViews(S) { if (UNITS.views.length < S.units.length) for (const u of S.units) if (!UNITS.views.some(v => v.u === u)) addUnitView(u); }
 function addUnitView(u) {
   {
-    const look = (DATA.units.templates[u.tpl] || {}).look || {};
+    let look = (DATA.units.templates[u.tpl] || {}).look || {};
+    const tc = u.side === 'dich' && typeof chView === 'function' && typeof G !== 'undefined' && chView(G.map).torch;   // lính đuốc của chương (theo ô xuất phát)
+    if (tc && u.home && u.home[0] === tc[0] && u.home[1] === tc[1]) look = Object.assign({}, look, { torch: true });
     const v = { u, look, draw: lookDraw(look), group: lookGroup(look), seed: u.uid * 1.7, yaw: u.side === 'dich' ? 0 : PI, x: 0, y: 0, z: 0, flame: null, light: null };
     if (Core.traitOf(u, 'den_gia')) {   // Ma trơi (tuần 8 mục 4): chính nó là đốm lửa xanh lục lạnh — to hơn đốm quanh các ma khác
       v.flame = addFlame({ x: 0, y: 0, z: 0, size: .2, r: .35, g: 1.6, b: .95, embers: .45, glow: 1.1 });
@@ -36,7 +38,7 @@ function addUnitView(u) {
     } else if (v.group === 'ma' && HM[look.form]) {   // ma trơi: đốm lửa lạnh nhỏ bay quanh ma
       v.flame = addFlame({ x: 0, y: 0, z: 0, size: .07, r: .45, g: 1.5, b: 1.2, embers: .15, glow: .45 });
       v.light = { lI: 3, lx: 0, ly: 0, lz: 0, lCol: 0x7fffd0, lseed: u.uid, alive: true };
-    } else if (look.lantern) {
+    } else if (!(typeof G !== 'undefined' && G.map && G.map.rules && G.map.rules.noLantern) && look.lantern) {   // noLantern: chương tắt đèn Đăng
       // lửa xanh bằng shader riêng (loại 8, 40-fx; tuần 7 mục 5): I = cường độ, gc = màu quầng, ec = màu tàn lửa; fl do 57-skillfx đặt mỗi khung (denFlick)
       v.flame = addFlame({ x: 0, y: 0, z: 0, size: .17, type: 8, I: 1.9, gc: [.12, .3, .95], ec: [.45, 1.1, 2.6], embers: .3, glow: .8, seed: u.uid * 2.3 });
       v.light = { lI: 9, lx: 0, ly: 0, lz: 0, lCol: 0x5aa8ff, lseed: u.uid, alive: true };

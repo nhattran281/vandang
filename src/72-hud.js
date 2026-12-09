@@ -60,6 +60,7 @@ const HUD = {
     const P = G.play, battle = !G.title && !G.intro;
     // Giao diện gọn (B1b): tên màn · lượt · mục tiêu 1 dòng bên trái, một nút ☰ bên phải; gợi ý nằm dưới cả hai (75-hud-gon).
     let hy;
+    if (battle) this.enemyLamps(c, P, d);   // dưới mọi bảng / chữ
     if (battle) { hy = this.topBar(c, P, W, d, sl, st, sr, pad, fs) + 8 * d; this.box(sl + pad, st + pad, this.barW, hy - 8 * d - st - pad); }
     else {   // màn chính / màn chương: chỉ tên game + tên màn phía sau bảng
       c.font = `600 ${fs * 1.15}px system-ui, sans-serif`; c.fillStyle = '#e8b04a';
@@ -76,6 +77,7 @@ const HUD = {
     if (HASH.fps && R.fpsText) { c.font = `400 ${fs * .8}px system-ui, sans-serif`; c.fillStyle = 'rgba(200,190,170,.8)'; for (const l of this.wrap(c, R.fpsText, hw)) { c.fillText(l, sl + pad, hy); hy += fs * 1.0; } }
     if (G.title) { this.title(c, G.title, W, H, d); return; }
     if (G.intro) { this.intro(c, G.intro, W, H, d, sl, sr, sb, pad); if (G.toast) this.banner(c, { text: G.toast.text, side: 'ta', t: G.toast.t, dur: G.toast.dur }, W, H, d); return; }   // toast: vd đã thăng class (tuần 8 mục 5)
+    this.killLabel(c, d);
     this.textTop = hy + 4 * d;   // mép dưới chữ gợi ý / mục tiêu: bảng dời lên trên đặt dưới mép này
     const bottom = H - sb - pad, sel = G.sel, bv = Anim.battle(P);   // trận đang phát: giá trị do GSAP Timeline ghi (54-anim)
     if (W > H) this.wideHud(c, P, W, H, d, sl, st, sr, sb, pad, fs);
@@ -293,6 +295,7 @@ const HUD = {
       this.row(c, li >= lines.length - 1 ? [[T('btn.enter'), 'vaotran']] : [[T('btn.skip'), 'vaotran'], [T('btn.next'), 'tiep']], bottom, sl, sr, W, pad, d);
       const ty = this.talk(c, { who: lines[li].who, text: Txt.line(ch.id, 'intro', li) }, bottom - 50 * d - pad * 2, W, d, sl, sr, pad);
       c.font = `400 ${12 * d}px system-ui, sans-serif`; c.fillStyle = 'rgba(200,190,170,.6)'; c.textAlign = 'center';
+      this.talkTop = (ty - 18 * d) / H;   // mép trên phần thoại (tính theo cả màn): introCamera canh đội ta vào giữa phần còn lại
       c.fillText(T('intro.progress', { i: li + 1, n: lines.length }), W / 2, ty - 18 * d); c.textAlign = 'left';
       return;
     }
@@ -744,6 +747,24 @@ const HUD = {
       c.globalAlpha = 1; c.textBaseline = 'top';
     }
   },
+  // Ch.1 đêm (view.enemyLamps): lính ngoài tầm nhìn chỉ hiện một đốm đèn — không lộ loại, máu.
+  enemyLamps(c, P, d) {
+    const S = P && P.S; if (!S || typeof chView !== 'function' || !chView(S).enemyLamps) return;
+    for (const u of S.units) {
+      if (u.side !== 'dich' || u.hp <= 0 || this.shown(u)) continue;
+      const ap = P.anim && P.anim.u === u ? Play.animPos(P, u) : null, x = ap ? Math.round(ap.x) : u.x, y = ap ? Math.round(ap.y) : u.y;
+      const [sx, sy] = this.headOf({ x, y }, 1.3), r = (11 + 1.2 * Math.sin(G.t * 5 + u.uid * 2.1)) * d;
+      const g = c.createRadialGradient(sx, sy, 0, sx, sy, r);
+      g.addColorStop(0, 'rgba(255,226,160,.95)'); g.addColorStop(.28, 'rgba(255,160,60,.75)'); g.addColorStop(1, 'rgba(255,120,30,0)');
+      c.fillStyle = g; c.beginPath(); c.arc(sx, sy, r, 0, 7); c.fill();
+    }
+  },
+  killLabel(c, d) {
+    const k = G.kill; if (!k || k.t > 1.4) return;
+    const [sx, sy] = this.headOf(k.at, 3.2), text = T('hud.firstKill');
+    c.save(); c.globalAlpha = Math.min(1, k.t / .12, (1.4 - k.t) / .3); c.font = `800 ${22 * d}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.lineWidth = 5 * d; c.strokeStyle = 'rgba(0,0,0,.85)'; c.strokeText(text, sx, sy - 18 * d); c.fillStyle = '#ffd27a'; c.fillText(text, sx, sy - 18 * d); c.restore();
+  },
   // Sương (tuần 8 mục 4, 59-suong): quân có đang được vẽ không (quân địch trong sương thì không). Không nạp 59-suong (test) → luôn hiện.
   shown(u) { return typeof fogShow !== 'function' || fogShow(u); },
   // Nhãn nổi chỉ có chữ (cơ chế quái): bay lên rồi tắt như statusFx.
@@ -1028,7 +1049,7 @@ const HUD = {
     const tp = P.S.tide && Core.tidePlan ? Core.tidePlan(P.S) : [], tw = tp.filter(c => !c.bridge);
     const th = (tw.length ? T(tw.some(c => c.to === 'sau') ? 'hint.tideDeep' : 'hint.tide') : '')   // nước lên lượt sau (tuần 10 mục 3a)
       + (Core.surgeNext && Core.surgeNext(P.S) ? T('hint.surge') : '') + (tp.some(c => c.bridge) ? T('hint.bridge') : '');   // triều cường, cầu sắp sập (tuần 10 mục 3b)
-    return (n ? T('hint.idle', { k: n }) : T(P.holdTurn ? 'hint.allDoneHold' : 'hint.allDone')) + (rw ? T('hint.reinf') : '') + rt + th;
+    return (n ? T('hint.idle', { k: n }) : T(P.holdTurn ? 'hint.allDoneHold' : 'hint.allDone')) + (rw ? T((typeof chView === 'function' && chView(P.S).reinfHint) || 'hint.reinf') : '') + rt + th;
   },
   // Bảng thông tin gọn (B1b). full = bảng "Chi tiết" của quân ở ô (x,y).
   describe(S, x, y, full) {

@@ -35,7 +35,7 @@ const Save = (() => {
   //   win / lose: xem Core.outcome. rules: { noSkills, noStatus, fog, deadZone } — deadZone = Vùng Chết (GDD 2.9);
   //     noStatus / fog: mới ghi cờ, chạy thật ở tuần 8.
   //   intro / outro: hội thoại ngắn [{ who: id mẫu | null (lời kể) }], câu ở data/i18n ch.<id>.<intro|outro>.<i>. tutorial: { turns, hints: [trạng thái] }, câu ở ch.<id>.hint.<trạng thái>.
-  const RULES = ['noSkills', 'noStatus', 'fog', 'deadZone'];
+  const RULES = ['noSkills', 'noStatus', 'fog', 'deadZone', 'noLantern'];   // noLantern: Đăng không mang đèn ở chương này (Ch.1 đêm)
   const HINT_KEYS = ['cho', 'chon', 'dich', 'menu', 'menuDanh', 'muctieu', 'dubao'];
   const LINE_MAX = 140;
   const MAP_OVERRIDE = ['terrain', 'height', 'biome', 'decor', 'corpses', 'roots', 'lights', 'tide', 'lanterns'];   // + thủy triều, đèn lồng của dân (tuần 10 mục 3a, Ch.8)   // + lights (tuần 10 mục 2: Ch.7 tối hoàn toàn, chỉ còn ánh cổng âm)
@@ -193,6 +193,7 @@ const Save = (() => {
       if (m) applyMember(u, m, data);
       return true;
     });
+    if (rules.noLantern) for (const u of S.units) if (u.side === 'ta') delete u.light;   // đèn lồng của Đăng tắt theo chương
     for (const u of S.units) { u.hp = u.stats.hp; u.res = Object.assign({}, u.resMax); u.done = false; }
     if (Core.monsterInit) Core.monsterInit(S, data);   // tiếp sức + Ma da lặn (tuần 8 mục 3)
     if (S.lanternCfg && Core.lanternInit) Core.lanternInit(S, lanterns(C), data);   // đèn lồng của dân = rương + làng giữ được (GDD 9, tuần 10 mục 3a)

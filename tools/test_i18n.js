@@ -146,8 +146,8 @@ t('tên tiếng Anh theo bảng GDD 12.1 (tên thuần, không phải tên Việ
 });
 t('Txt: mục tiêu, lý do thắng/thua, tên vũ khí/kỹ năng đổi theo ngôn ngữ', () => {
   const C = Save.newCampaign(DATA, { seed: 3 }), S = Save.startChapter(C, DATA).S;
-  I18N.setLang('vi'); eq(Txt.goal(S.goal), { win: 'Hạ hết quân địch hoặc đưa Đăng và Linh lên thuyền', lose: 'Đăng hoặc Linh ngã' });
-  I18N.setLang('en'); eq(Txt.goal(S.goal), { win: 'Defeat all enemies or get Lucian and Ember onto the boat', lose: 'Lucian or Ember falls' });
+  I18N.setLang('vi'); eq(Txt.goal(S.goal), { win: 'Đưa Đăng và Linh lên thuyền', lose: 'Đăng hoặc Linh ngã' });
+  I18N.setLang('en'); eq(Txt.goal(S.goal), { win: 'Get Lucian and Ember onto the boat', lose: 'Lucian or Ember falls' });
   const linh = S.units.find(u => u.tpl === 'linh');
   assert.strictEqual(Txt.outcome({ win: false, type: 'lord', uid: linh.uid }, S), 'Ember has fallen');
   assert.strictEqual(Txt.outcome({ win: false, type: 'turns', limit: 12 }, S), 'More than 12 turns passed');
@@ -160,7 +160,7 @@ t('dịch tiếng Anh Ch.1–5 đủ hội thoại mở/kết và gợi ý, khô
   let lines = 0;
   for (const ch of Save.chapters(DATA)) for (const kind of ['intro', 'outro']) (ch[kind] || []).forEach((l, i) => { const s = DICT.en[`ch.${ch.id}.${kind}.${i}`]; assert.ok(s && !isWord(s.replace(/[…—’]/g, '')), s); lines++; });
   for (const ch of Save.chapters(DATA)) for (const r of ch.rounds || []) for (const kind of ['intro', 'outro']) (r[kind] || []).forEach((l, i) => { const s = DICT.en[`ch.${ch.id}.${r.id}.${kind}.${i}`]; assert.ok(s && !isWord(s.replace(/[…—’]/g, '')), s); lines++; });   // câu riêng của hiệp (tuần 10 mục 3b)
-  assert.strictEqual(lines, 91);   // Ch.1–3: 27 câu · Ch.4 (tuần 9): +10 · Ch.5 (tuần 9 mục 4): +11 · Ch.6 (tuần 10 mục 1): +15 · Ch.7 (tuần 10 mục 2): +12 · Ch.8 hiệp 1 (tuần 10 mục 3a): +10 · Ch.8 hiệp 2 kết game (mục 3b): +6
+  assert.strictEqual(lines, 88);   // Ch.1–3: 24 câu (Ch.1 đêm còn 3 mở + 3 kết) · Ch.4 (tuần 9): +10 · Ch.5 (tuần 9 mục 4): +11 · Ch.6 (tuần 10 mục 1): +15 · Ch.7 (tuần 10 mục 2): +12 · Ch.8 hiệp 1 (tuần 10 mục 3a): +10 · Ch.8 hiệp 2 kết game (mục 3b): +6
   for (const k of keysOf('en')) if (!/^game\./.test(k) && !/^boot\./.test(k)) assert.ok(!isWord(DICT.en[k].replace(/[…—’×→▶◀▲·⚠–−]/g, '')), `en ${k} còn chữ có dấu: ${DICT.en[k]}`);
 });
 t('logic không ghép chữ: đơn vị/vũ khí không có name; outcome không có reason', () => {

@@ -2,28 +2,29 @@
 Object.assign(HUD, {
   // Trái: tên màn · Lượt N, dưới là mục tiêu 1 dòng (chạm mở đủ). Phải: nút ☰ 48 px. Trả về mép dưới thanh.
   topBar(c, P, W, d, sl, st, sr, pad, fs) {
-    const S = G.map, mb = 48 * d, mx = W - sr - pad - mb, y = st + pad, x = sl + pad, wide = W > R.dh, sw = 60 * d;
+    const S = G.map, sh = this.short, mb = (sh ? 44 : 48) * d, mx = W - sr - pad - mb, y = st + pad, x = sl + pad, wide = W > R.dh, sw = 60 * d;
     const w = wide ? Math.min(mx - sw - 20 * d - x, Math.max(360 * d, W * .46)) : mx - 10 * d - x;
     this.barW = w;
     if (!P.over && wide) this.speedBtn(c, P, mx - 8 * d - sw, y, sw, mb);
     if (!P.over) {
       this.button(c, '', 'menu', mx, y, mb, mb, false);
-      c.fillStyle = '#ffd27a'; for (let i = 0; i < 3; i++) c.fillRect(mx + 13 * d, y + (16 + i * 7) * d, 22 * d, 2.5 * d);
+      c.fillStyle = '#ffd27a'; for (let i = 0; i < 3; i++) c.fillRect(mx + 13 * d, y + ((sh ? 14 : 16) + i * 7) * d, 22 * d, 2.5 * d);
     }
     const g = S.goal && Txt.goal(S.goal);
     let lines = [], h = mb;
     if (g && G.goalOpen) {
-      c.font = `400 ${fs * .85}px system-ui, sans-serif`;
+      c.font = `400 ${sh ? 12 * d : fs * .85}px system-ui, sans-serif`;
       lines = this.wrap(c, T('hud.goal', { goal: g.win }), w - 8 * d).concat(this.wrap(c, T('hud.lose', { lose: g.lose }), w - 8 * d));
-      h = Math.max(mb, 28 * d + lines.length * fs * 1.15 + 6 * d);
+      h = Math.max(mb, (sh ? 21 : 28) * d + lines.length * fs * 1.15 + 6 * d);
       this.panel(c, x - 6 * d, y - 4 * d, w + 8 * d, h + 8 * d);
     }
-    c.font = `600 ${fs * 1.15}px system-ui, sans-serif`; c.fillStyle = '#e8b04a';
-    this.fitText(c, Txt.map(S.id) + ' · ' + T('hud.turn', { n: S.turn }), x, y + 3 * d, w);
+    c.font = `600 ${sh ? 14 * d : fs * 1.15}px system-ui, sans-serif`; c.fillStyle = '#e8b04a';
+    this.fitText(c, Txt.map(S.id) + ' · ' + T('hud.turn', { n: S.turn }), x, y + (sh ? 2 : 3) * d, w);
     if (g) {
       c.fillStyle = 'rgba(255,210,122,.9)';
-      if (G.goalOpen) { c.font = `400 ${fs * .85}px system-ui, sans-serif`; lines.forEach((l, i) => c.fillText(l, x, y + 28 * d + i * fs * 1.15)); }
-      else { c.font = `400 ${fs * .85}px system-ui, sans-serif`; this.fitText(c, T('hud.goal', { goal: g.win }), x, y + 28 * d, w); }
+      const gf = sh ? 12 * d : fs * .85, gy = (sh ? 21 : 28) * d;
+      if (G.goalOpen) { c.font = `400 ${gf}px system-ui, sans-serif`; lines.forEach((l, i) => c.fillText(l, x, y + gy + i * fs * 1.15)); }
+      else { c.font = `400 ${gf}px system-ui, sans-serif`; this.fitText(c, T('hud.goal', { goal: g.win }), x, y + gy, w); }
       // Đang mở danh sách kỹ năng / vật phẩm: danh sách có thể cao tới thanh trên (màn ngang) → mục tiêu không nhận chạm.
       if (P.mode !== 'kynang' && P.mode !== 'vatpham') this.btns.push({ x, y, w, h, act: 'muctieu_xem' });
     }

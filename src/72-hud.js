@@ -89,7 +89,7 @@ const HUD = {
     let top = bottom; // mép trên của khối dưới cùng
     // Menu hành động sau khi đi: Kỹ năng (quân có kỹ năng, chương cho dùng) / Đánh (khi có địch trong tầm) / Chờ / Hoàn tác. Vật phẩm, Mở rương thêm sau.
     // Hết lượt an toàn (B1b): chỉ hiện nút lớn khi mọi quân đã đi mà "Tự hết lượt" đang tắt; hết lượt sớm thì qua ☰ Menu.
-    let endTop = null;   // mép trên nút Hết lượt (nếu hiện): bảng thông tin dời lên trên nó
+    let endTop = null;
     if (Play.endPrompt(P)) {
       const bw = Math.min(220 * d, W - sl - sr - pad * 2), bh = 56 * d, bx = W - sr - pad - bw, by = P.mode === 'menu' ? rowTop - bh : bottom - pad - bh;   // đang ở menu: nằm trên hàng nút hành động
       this.button(c, T('btn.endTurn'), 'hetluot', bx, by, bw, bh, true); endTop = by - 6 * d;
@@ -101,7 +101,7 @@ const HUD = {
     }
     if (sel && (P.mode === 'cho' || P.mode === 'chon' || P.mode === 'menu' || P.mode === 'may') && !P.note) {
       const lines = this.describe(S, sel.x, sel.y), bw = Math.min(W - sl - sr - pad * 2, 420 * d), F = [sel];
-      if (P.unit) F.push(P.unit); if (P.target) F.push(P.target); if (P.pick) F.push(...S.units.filter(o => P.pick.units.includes(o.uid)));
+      if (P.unit) F.push(P.unit); if (P.target) F.push(P.target); if (P.pick) F.push(...S.units.filter(o => P.pick.units.includes(o.uid))); F.push(...Play.markFoes(P));
       this.place(c, this.briefPanel(S, sel, lines, sl + pad, bw, fs, pad, d), top, sl + pad, bw, F);
     }
     // Menu Kỹ năng (tuần 6 mục 2): danh sách kỹ năng + tài nguyên; chọn kỹ năng → ô mục tiêu → dự báo → Dùng.
@@ -152,7 +152,7 @@ const HUD = {
   },
   // Chưa rời ô (đứng tại chỗ) thì nút quay lại là "Hủy".
   undoLabel(P) { const q = P.undo; return T(q && q.u && q.u.x === q.x && q.u.y === q.y ? 'btn.cancel' : 'btn.undo'); },
-  // Nút thêm ở bảng dự báo đánh (đã chạm một địch): Kỹ năng (chiêu dùng được lên địch đó) · Vật phẩm (khi có món dùng được). Đánh ◀ ▶ đổi vũ khí đã có ở thanh vũ khí.
+  // Nút thêm ở bảng dự báo: Kỹ năng (lên địch đang chạm) · Vật phẩm.
   foeActs(P) { const a = []; if (Play.foeSkills(P)) a.push([T('btn.skills'), 'kn_foe']); if (Play.bagOk(P)) a.push([T('btn.items'), 'vp_foe']); return a; },
   menuActs(P) {
       const acts = (P.undo ? [[this.undoLabel(P), 'hoantac']] : []).concat([[T('btn.wait'), 'cho']]);   // sương: bị chặn / lộ địch mới thì mất Hoàn tác (tuần 8 mục 4)
@@ -750,8 +750,8 @@ const HUD = {
       c.globalAlpha = 1; c.textBaseline = 'top';
     }
   },
-  // Chấm xanh (thao tác đợt 2): quân ta còn làm được gì trong lượt (Play.dots). Cả đội đã đi thì chấm nháy. Chỉ lúc người chơi rảnh tay.
-  // Dấu đỏ mục tiêu (đợt 2): địch quân đang chọn đánh tới được (Play.markFoes); hình vẽ riêng — vòng đỏ + ngắm bốn mũi, nhịp thở nhẹ.
+  // Chấm xanh (Play.dots): quân còn làm được gì; cả đội đã đi thì nháy.
+  // Dấu đỏ mục tiêu (Play.markFoes): vòng đỏ + ngắm bốn mũi, thở nhẹ.
   foeMarks(c, P, d) {
     const list = Play.markFoes(P); if (!list.length) return;
     const k = 1 + .08 * Math.sin(G.t * 5), r = 9 * d * k;

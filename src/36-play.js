@@ -42,10 +42,8 @@
 //   → không dò sương bằng Hoàn tác. Chỉ nhắm / dự báo quân thấy rõ (Core.canTarget). Quân máy đi hoàn toàn trong sương (phe ta không thấy ô nào
 //   trên đường) thì không phát hoạt cảnh đi (dur 0) — chỉ đổi nhịp hiển thị, không đổi kết quả hay RNG. S.explored cập nhật ở Play (fogTick).
 // Thao tác (B1d): chạm ô xanh = đi ngay (cả màn sương, chốt 08/12: chạm nhầm người chơi chịu); còn Hoàn tác (P.undo) thì chạm ô xanh khác = đổi chỗ, tính từ ô xuất phát (P.undo.R).
-// Thao tác đợt 2 (chủ dự án chốt 09/12): chuyển quân tự do. Đi xong KHÔNG bắt bấm Chờ: chạm quân khác để đi luôn (quân vừa đi giữ cờ u.moved, chưa done).
-//   Chạm lại quân đã đi (u.moved) → mở lại menu hành động tại chỗ (đánh / kỹ năng / vật phẩm), không đi thêm. P.moves[uid] = { u, x, y, R } = nước đi còn Hoàn tác;
-//   Hoàn tác chỉ khi: từ nước đi đó chưa có đòn / hành động nào đổi thế trận (lockMoves), chưa lộ địch mới trong sương (P.undo = null lúc đi), ô cũ còn trống (undoOf).
-//   u.moved nằm trên quân nên đi theo bản lưu tạm (packBattle clone cả quân); P.moves thì không lưu → nạp lại thì hết Hoàn tác.
+// Đợt 2 (09/12): chuyển quân tự do — đi xong không bắt Chờ (u.moved, chưa done); chạm lại quân đã đi → menu tại chỗ, không đi thêm.
+//   P.moves[uid] = nước đi còn Hoàn tác; khóa khi có hành động đổi thế trận (lockMoves), lộ địch trong sương, hoặc ô cũ bị chiếm (undoOf). u.moved đi theo bản lưu tạm, P.moves thì không.
 //   P.threat = uid địch đang xem tầm đánh; P.pick = { foe, units } đang chờ chọn quân sẽ đánh (nút Đánh ở bảng địch).
 const Play = (() => {
   const STEP_TIME = .16;   // giây mỗi ô khi đi (nhịp hiển thị; logic chốt ngay khi ra lệnh)
@@ -96,7 +94,6 @@ const Play = (() => {
 
   // Quân có nhận lệnh được không: quân ta, còn sống, chưa đi, đang lượt ta.
   const ready = (P, u) => !!(u && u.side === 'ta' && u.hp > 0 && !u.done && P.S.phase === 'ta');
-  // Quân ta chưa đi trong lượt này (còn chọn ô đi được).
   const fresh = (P, u) => ready(P, u) && !u.moved;
   const busy = P => !!(P.over || P.levelUp || P.talk || P.cut || P.banner || P.anim || P.battle || P.cast || P.mode === 'may');
   // Máy đang điều khiển: lượt Địch/NPC, hoặc quân ta bị Mê hoặc chạy đầu lượt ta (P.auto).
@@ -131,19 +128,18 @@ const Play = (() => {
     if (u.moved) return reopen(P, u);   // đã đi rồi thì không đi thêm: mở menu tại chỗ
     P.mode = 'chon'; P.unit = u; P.R = Core.reachable(P.S, u, P.data, blindOf(P.S, u.side, P.data)); P.target = null; P.path = null; P.ver++;
   }
-  // Quân đã đi chưa hành động: mở lại menu tại ô đang đứng; còn Hoàn tác nếu nước đi đó chưa bị khóa.
+  // Quân đã đi chưa hành động: mở lại menu tại chỗ (còn Hoàn tác nếu chưa khóa).
   function reopen(P, u) {
     P.mode = 'menu'; P.unit = u; P.R = null; P.target = null; P.path = null; P.targets = []; P.foe = null; P.fc = null; P.wpns = []; P.wpn = null; clearSkill(P);
     P.undo = undoOf(P, u); P.ver++;
   }
-  // Hoàn tác của quân u nếu còn hợp lệ: ô cũ không bị quân khác đứng; vùng đi tính lại từ ô cũ (các quân khác có thể đã đổi chỗ).
+  // Hoàn tác của u nếu còn hợp lệ (ô cũ trống); vùng đi tính lại từ ô cũ.
   function undoOf(P, u) {
     const m = P.moves[u.uid]; if (!m || m.u !== u) return null;
     const o = Core.unitAt(P.S, m.x, m.y); if (o && o !== u) return null;
     const ux = u.x, uy = u.y; u.x = m.x; u.y = m.y;
     try { return { u, x: m.x, y: m.y, R: Core.reachable(P.S, u, P.data, blindOf(P.S, u.side, P.data)) }; } finally { u.x = ux; u.y = uy; }
   }
-  // Khóa mọi Hoàn tác (có đòn đánh / hành động đổi thế trận).
   const lockMoves = P => { P.moves = {}; };
   // ----- Sương (tuần 8 mục 4) -----
   const fogOn = S => !!(Core.fogOn && Core.fogOn(S));
@@ -214,8 +210,7 @@ const Play = (() => {
     P.atkMemo = { ver: P.ver, d, list };
     return list;
   }
-  // Dấu đỏ mục tiêu (đợt 2, tham khảo cách làm của Polytopia): khi đang chọn quân, địch mà quân đó đánh tới được (kể cả phải đi). Chỉ địch người chơi đang thấy
-  // (sương: địch khuất không có dấu, không dò sương bằng dấu). Nhớ theo P.ver vì HUD / lớp tô hỏi mỗi khung.
+  // Dấu đỏ: địch quân đang chọn đánh tới được (kể cả phải đi); chỉ địch đang thấy, không lộ sương. Nhớ theo P.ver.
   function markFoes(P) {
     if (P.mode !== 'chon' || !P.unit || !P.R || busy(P)) return [];
     const c = P.markMemo; if (c && c.ver === P.ver && c.u === P.unit) return c.list;
@@ -544,7 +539,7 @@ const Play = (() => {
     const u = P.unit, L = u.items || [], ids = L.filter((id, i) => L.indexOf(id) === i);
     return ids.map(id => { const n = Core.itemTargets(P.S, u, id, P.data).length; return { id, count: L.filter(x => x === id).length, targets: n, ok: n > 0 }; });
   }
-  // Từ bảng dự báo đánh (đã chạm một địch) sang Kỹ năng / Vật phẩm: về menu rồi mở danh sách; Kỹ năng chỉ liệt kê chiêu dùng được lên địch đang chạm.
+  // Từ bảng dự báo đánh sang Kỹ năng (chỉ chiêu lên địch đang chạm) / Vật phẩm.
   function skillOnFoe(P) {
     if (P.mode !== 'muctieu' || !P.foe || !canSkill(P)) return false;
     const foe = P.foe; back(P); P.touch = { x: foe.x, y: foe.y };
@@ -553,7 +548,6 @@ const Play = (() => {
   }
   const bagOk = P => canItem(P) && itemList(P).some(k => k.ok);
   function itemFromFoe(P) { if (P.mode !== 'muctieu' || !bagOk(P)) return false; back(P); return itemMenu(P); }
-  // Nút Kỹ năng ở bảng dự báo: có kỹ năng dùng được lên địch đang chạm không (HUD hỏi mỗi khung; không đổi P).
   function foeSkills(P) {
     if (P.mode !== 'muctieu' || !P.foe || !canSkill(P)) return false;
     const t = P.touch; P.touch = { x: P.foe.x, y: P.foe.y };
@@ -611,8 +605,7 @@ const Play = (() => {
 
   // ----- Vòng lượt -----
   // Tự hết lượt khi mọi quân ta đã đi. P.holdTurn (Cài đặt "Tự hết lượt: Tắt", B1b) → chờ người chơi bấm Hết lượt.
-  // Đợt 2: hết lượt khi không quân nào còn việc (chưa đi, hoặc đã đi mà còn đánh / kỹ năng / vật phẩm…). Chỉ gọi sau Đánh / Chờ / kỹ năng…, không bao giờ sau một nước đi.
-  // Đang bận (bảng Lên cấp…) thì nhớ lại: update() hết lượt khi rảnh.
+  // Hết lượt khi không quân nào còn việc; chỉ gọi sau Đánh / Chờ / kỹ năng…, không sau nước đi. Đang bận thì nhớ (endWhenFree).
   function autoEnd(P) { if (!P.holdTurn && !pending(P).length && !endTurn(P)) P.endWhenFree = true; }
   function endTurn(P) {
     if (P.S.phase !== 'ta' || busy(P) || !['cho', 'chon', 'menu'].includes(P.mode)) return false;
@@ -757,22 +750,19 @@ const Play = (() => {
   }
 
   const left = P => P.S.units.filter(u => ready(P, u)).length;
-  // ----- Chấm xanh (đợt 2): quân còn làm được gì trong lượt ta -----
-  // Chưa đi: luôn có chấm. Đã đi: có chấm nếu còn đánh / kỹ năng / vật phẩm dùng được, rương, nói chuyện, chặt rễ, thắp tháp. Hết việc thì không chấm.
+  // ----- Chấm xanh: chưa đi luôn có; đã đi thì còn đánh / kỹ năng / vật phẩm / rương / nói chuyện / chặt rễ / thắp tháp mới có -----
   function withMenu(P, u, fn) { const m = P.mode, o = P.unit; P.mode = 'menu'; P.unit = u; try { return fn(); } finally { P.mode = m; P.unit = o; } }
   const hasWork = (P, u) => withMenu(P, u, () => targets(P).length > 0 || (canSkill(P) && skillList(P).some(k => k.ok)) || (canItem(P) && itemList(P).some(k => k.ok))
     || chestsOf(P).length > 0 || rootsOf(P).length > 0 || talksOf(P).length > 0 || !!towerOf(P));
   const pending = P => P.S.units.filter(u => ready(P, u) && (!u.moved || hasWork(P, u)));
-  // Quân đang có chấm (nhớ theo P.ver vì HUD hỏi mỗi khung). Lượt máy / hết trận: không có.
   function dots(P) {
     if (P.over || P.auto || P.S.phase !== 'ta') return [];
     const c = P.dotMemo; if (c && c.ver === P.ver) return c.list;
     const list = pending(P); P.dotMemo = { ver: P.ver, list }; return list;
   }
   const freshLeft = P => P.S.units.filter(u => fresh(P, u)).length;
-  // Cả đội đã đi (còn quân chưa xong lượt): chấm nháy + nút Hết lượt.
   const allMoved = P => left(P) > 0 && !freshLeft(P);
-  // Có nên hiện nút Hết lượt lớn: cả đội đã đi (kể cả không còn chấm: để còn Hoàn tác), hoặc "Tự hết lượt" tắt mà hết quân.
+  // Nút Hết lượt: cả đội đã đi (kể cả hết việc, để còn Hoàn tác) hoặc "Tự hết lượt" tắt mà hết quân.
   const endPrompt = P => canSuspend(P) && (allMoved(P) || (!!P.holdTurn && !left(P)));
   // Quân đang mang trạng thái (cho phần vẽ / bảng thông tin): [{ id, turns, amount? }].
   const statusesOf = u => (u && u.statuses || []).map(s => ({ id: s.id, turns: s.turns, amount: s.amount }));

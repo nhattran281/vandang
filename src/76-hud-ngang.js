@@ -166,7 +166,7 @@ Object.assign(HUD, {
       const fog = typeof fogSeesTile === 'function' && !fogSeesTile(sel.x, sel.y);
       const u = (!fog && Core.unitAt(S, sel.x, sel.y)) || (m === 'chon' || m === 'menu' ? P.unit : null), card = this.unitCard(S, sel, u, d, fs, pad);
       const picks = P.pick ? S.units.filter(o => P.pick.units.includes(o.uid)) : Play.attackersOf(P, u);   // né các quân đánh được
-      this.placeWide(c, card.draw, card.w, [...picks, P.unit, P.target, sel].filter(Boolean), 'goc');
+      this.placeWide(c, card.draw, card.w, [...picks, ...Play.markFoes(P), P.unit, P.target, sel].filter(Boolean), 'goc');   // bảng quân không che dấu đỏ
     }
   },
 

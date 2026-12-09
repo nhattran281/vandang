@@ -136,7 +136,7 @@ t('chỉ lưu tạm khi rảnh ở lượt ta (không giữa nước đi, không
   const { P } = fresh(); assert.ok(!Play.canSuspend(P));                 // đang băng chữ
   Play.update(P, 5); assert.ok(Play.canSuspend(P));
   const d = byTpl(P.S, 'dang'); Play.tap(P, d.x, d.y); assert.ok(Play.canSuspend(P));
-  Play.tap(P, d.x, d.y); Play.tap(P, d.x, d.y); Play.update(P, 1); assert.strictEqual(P.mode, 'menu'); assert.ok(!Play.canSuspend(P));
+  Play.tap(P, d.x, d.y); Play.tap(P, d.x, d.y); Play.update(P, 1); assert.strictEqual(P.mode, 'menu'); assert.ok(Play.canSuspend(P));   // thao tác đợt 2: quân đã đi giữ cờ u.moved trong bản lưu nên lưu tạm được cả khi đang ở menu
 });
 t('thắng chương (hạ hết địch) → P.over.win; map thử không có S.win thì không thắng', () => {
   const { P, S } = fresh(); Play.update(P, 5);

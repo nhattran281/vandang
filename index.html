@@ -1897,7 +1897,7 @@ const Core = (() => {
         const c = m.units[y][x]; if (c === '.') continue;
         const e = m.roster[c][next[c]++], id = rosterTpl(e), lv = e && typeof e === 'object' ? e.lv : undefined;
         if (c === 'C') S.chests.push(e && typeof e === 'object' && Number.isInteger(e.tien) ? { x, y, item: null, money: e.tien, open: false } : { x, y, item: id, open: false });   // { tien: N } = rương quan tiền (tuần 9 mục 3)
-        else { const u = makeUnit(id, data, SIDES[c], x, y, uid++, { lv }); if (e && e.ai) Object.assign(u.ai, e.ai); if (e && e.hp) u.hp = u.stats.hp = e.hp; if (e && e.held) u.held = true; if (e && e.items && e.items.length) u.items = e.items.slice(); S.units.push(u); }   // items: vật phẩm mang sẵn, địch bị hạ thì rơi (tuần 9 mục 3); held: bị giữ (Linh ở Ch.7, tuần 10 mục 2) — không bị nhắm, không hành động, giải cứu bằng recruit
+        else { const u = makeUnit(id, data, SIDES[c], x, y, uid++, { lv }); if (e && e.ai) Object.assign(u.ai, e.ai); if (e && Number.isInteger(e.hp) && e.hp > 0) u.hp = u.stats.hp = e.hp;   /* hp = HP tối đa (và HP đầu trận), số nguyên dương */ if (e && e.held) u.held = true; if (e && e.items && e.items.length) u.items = e.items.slice(); S.units.push(u); }   // items: vật phẩm mang sẵn, địch bị hạ thì rơi (tuần 9 mục 3); held: bị giữ (Linh ở Ch.7, tuần 10 mục 2) — không bị nhắm, không hành động, giải cứu bằng recruit
       }
     }
     if (Core.mocInit) Core.mocInit(S, m);   // xác / rễ đặt sẵn (tuần 10 mục 1, 35-moc)
@@ -5445,11 +5445,12 @@ Object.assign(Core, (() => {
     if (!lit && d > F.coverRange && (t.flags || []).includes(F.cover)) return false;
     return d <= F.vision + (g.vision | 0);
   }
-  // u có được báo động không: một lính canh cùng phe cách u (hoặc có ô gác cách u) ≤ alert ô, kể cả chính u, đang tự thấy địch.
+  // u có được báo động không: một lính canh cùng phe, còn tỉnh táo (không Ngủ / Mê hoặc), đang đứng cách u ≤ alert ô (kể cả chính u),
+  // đang tự thấy một địch hợp lệ (không ẩn nước, không bị giữ — cùng bộ lọc với bước chọn mục tiêu).
   function alerted(S, u, B, data) {
-    return S.units.some(g => g.hp > 0 && g.side === u.side && g.ai && g.ai.type === 'canh_gac' && Core.canAct(g)
-      && (g === u || dist(g.x, g.y, u.x, u.y) <= B.alert || dist(g.home[0], g.home[1], u.x, u.y) <= B.alert)
-      && S.units.some(o => o.hp > 0 && hostile(g, o) && selfSees(S, g, o, data)));
+    return S.units.some(g => g.hp > 0 && g.side === u.side && g.ai && g.ai.type === 'canh_gac' && Core.canAct(g) && !Core.charmed(g)
+      && (g === u || dist(g.x, g.y, u.x, u.y) <= B.alert)
+      && S.units.some(o => o.hp > 0 && hostile(g, o) && !Core.isHidden(S, o) && !(Core.isHeld && Core.isHeld(o)) && selfSees(S, g, o, data)));
   }
 
   // Vùng đích của chương cho quân u (S.goal, Core.outcome): area → vùng rect/tiles/exits (mọi quân cùng phe ta);

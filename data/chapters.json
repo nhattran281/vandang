@@ -12,7 +12,7 @@
         { "x": 2, "y": 11, "r": 1, "kind": "duoc" },
         { "x": 5, "y": 7, "r": 2, "kind": "duoc" }
       ],
-      "view": { "enemyLamps": true, "torch": [3, 11], "killCam": true },
+      "view": { "enemyLamps": true, "torch": [3, 11], "killCam": true, "reinfHint": "hint.reinfTrongMo" },
       "join": [
         "dang",
         "linh",
@@ -79,49 +79,9 @@
         "noLantern": true,
         "deadZone": false
       },
-      "intro": [
-        {
-          "who": null
-        },
-        {
-          "who": "tran"
-        },
-        {
-          "who": "linh"
-        },
-        {
-          "who": "dang"
-        },
-        {
-          "who": "tran"
-        }
-      ],
-      "outro": [
-        {
-          "who": "dang"
-        },
-        {
-          "who": "linh"
-        },
-        {
-          "who": "tran"
-        },
-        {
-          "who": "dang"
-        }
-      ],
-      "tutorial": {
-        "turns": 2,
-        "hints": [
-          "cho",
-          "chon",
-          "dich",
-          "menuDanh",
-          "muctieu",
-          "dubao",
-          "menu"
-        ]
-      }
+      "intro": [{ "who": null }, { "who": "linh" }, { "who": "dang" }],
+      "outro": [{ "who": null }, { "who": "dang" }, { "who": "linh" }],
+      "tutorial": { "turns": 1, "hints": ["cho", "chon", "menuDanh", "dubao"] }
     },
     {
       "id": "ch2",

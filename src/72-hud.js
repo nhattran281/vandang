@@ -1048,7 +1048,7 @@ const HUD = {
     const tp = P.S.tide && Core.tidePlan ? Core.tidePlan(P.S) : [], tw = tp.filter(c => !c.bridge);
     const th = (tw.length ? T(tw.some(c => c.to === 'sau') ? 'hint.tideDeep' : 'hint.tide') : '')   // nước lên lượt sau (tuần 10 mục 3a)
       + (Core.surgeNext && Core.surgeNext(P.S) ? T('hint.surge') : '') + (tp.some(c => c.bridge) ? T('hint.bridge') : '');   // triều cường, cầu sắp sập (tuần 10 mục 3b)
-    return (n ? T('hint.idle', { k: n }) : T(P.holdTurn ? 'hint.allDoneHold' : 'hint.allDone')) + (rw ? T('hint.reinf') : '') + rt + th;
+    return (n ? T('hint.idle', { k: n }) : T(P.holdTurn ? 'hint.allDoneHold' : 'hint.allDone')) + (rw ? T((typeof chView === 'function' && chView(P.S).reinfHint) || 'hint.reinf') : '') + rt + th;
   },
   // Bảng thông tin gọn (B1b). full = bảng "Chi tiết" của quân ở ô (x,y).
   describe(S, x, y, full) {

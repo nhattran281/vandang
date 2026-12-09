@@ -13587,6 +13587,10 @@ function boot() {
   if (resting && !G.title) restEnter();
   window.addEventListener('resize', resizeRenderer);
   window.addEventListener('orientationchange', () => setTimeout(resizeRenderer, 120));
+  // iOS Safari đôi khi chậm / bỏ sót sự kiện khi xoay máy: bắt thêm sau 400 ms, 1 s và kiểm cỡ cửa sổ mỗi nửa giây.
+  window.addEventListener('orientationchange', () => { setTimeout(resizeRenderer, 400); setTimeout(resizeRenderer, 1000); });
+  try { const mq = matchMedia('(orientation: portrait)'); (mq.addEventListener ? mq.addEventListener('change', resizeRenderer) : mq.addListener(resizeRenderer)); } catch (e) {}
+  setInterval(() => { const d = Math.min(window.devicePixelRatio || 1, 3); if (Math.floor(window.innerWidth * d) !== R.dw || Math.floor(window.innerHeight * d) !== R.dh) resizeRenderer(); }, 500);
   if (window.visualViewport) window.visualViewport.addEventListener('resize', resizeRenderer);
   R.canvas.addEventListener('webglcontextlost', e => e.preventDefault());
   R.canvas.addEventListener('webglcontextrestored', () => location.reload());

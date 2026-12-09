@@ -44,7 +44,8 @@ t('không sương: visionGrid null, thấy hết; đèn lồng không phải ngu
   assert.strictEqual(Core.visionGrid(S, 'ta', DATA), null); assert.ok(Core.knownBy(S, 'ta', md, DATA));
   assert.ok(!Core.litAt(S, 2, 1) && Core.isHidden(S, md) && !Core.seenBy(S, 'ta', md, DATA));
   eq(Core.fakeLights(S), []); eq(Core.attractors(S, 'dich'), []);
-  for (const ch of DATA.chapters.chapters.slice(0, 3)) assert.strictEqual(ch.rules.fog, false, ch.id);
+  for (const ch of DATA.chapters.chapters.slice(1, 3)) assert.strictEqual(ch.rules.fog, false, ch.id);
+  assert.strictEqual(DATA.chapters.chapters[0].rules.fog, true, 'Ch.1 đêm sương');
   const w = Core.walkPath(S, d, [[1, 1], [1, 0]]); eq(w.ambush, null);
 });
 

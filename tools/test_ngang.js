@@ -3,6 +3,8 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), assert = r
 const ROOT = path.dirname(__dirname), rd = p => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
 const DATA = { maps: {} };
 for (const k of ['terrain', 'units', 'classes', 'weapons', 'skills', 'status', 'ai', 'items', 'chapters']) DATA[k] = rd(`data/${k}.json`);
+// Ch.1 đêm chỉ thắng khi lên thuyền, AI của game không tự đi tới được → thêm giới hạn lượt (chỉ trong test) để trận chắc chắn kết thúc.
+DATA.chapters.chapters[0].lose = { type: 'turns', turns: 15 };
 for (const f of fs.readdirSync(path.join(ROOT, 'data/maps'))) if (f.endsWith('.json')) { const m = rd('data/maps/' + f); DATA.maps[m.id] = m; }
 const files = ['34-core.js', '35-status.js', '35-suong.js', '35-thap.js', '36-combat.js', '36-play.js', '37-skills.js', '37-items.js', '38-ai.js', '39-level.js', '39-save.js'];
 const src = files.map(f => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8')).join('\n') + '\n' + /const Huong = \{[\s\S]*?\n\};/.exec(fs.readFileSync(path.join(ROOT, 'src/76-hud-ngang.js'), 'utf8'))[0];

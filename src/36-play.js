@@ -126,7 +126,7 @@ const Play = (() => {
   }
 
   function clearSel(P) { P.threat = null; P.pick = null; P.mode = 'cho'; P.unit = null; P.R = null; P.target = null; P.path = null; P.undo = null; P.targets = []; P.foe = null; P.fc = null; P.wpns = []; P.wpn = null; clearSkill(P); P.ver++; }
-  function clearSkill(P) { P.skills = []; P.skill = null; P.sTargets = []; P.sAim = null; P.sfc = null; P.bag = []; P.item = null; P.iTargets = []; P.iAim = null; P.ifc = null; }
+  function clearSkill(P) { P.touch = null; P.skills = []; P.skill = null; P.sTargets = []; P.sAim = null; P.sfc = null; P.bag = []; P.item = null; P.iTargets = []; P.iAim = null; P.ifc = null; }
   function select(P, u) {
     if (u.moved) return reopen(P, u);   // đã đi rồi thì không đi thêm: mở menu tại chỗ
     P.mode = 'chon'; P.unit = u; P.R = Core.reachable(P.S, u, P.data, blindOf(P.S, u.side, P.data)); P.target = null; P.path = null; P.ver++;
@@ -213,6 +213,14 @@ const Play = (() => {
     const list = !visible(P, d) || Core.isHidden(P.S, d) ? [] : P.S.units.filter(u => fresh(P, u) && hitTile({ S: P.S, data: P.data, unit: u, R: Core.reachable(P.S, u, P.data, blindOf(P.S, u.side, P.data)) }, d));
     P.atkMemo = { ver: P.ver, d, list };
     return list;
+  }
+  // Dấu đỏ mục tiêu (đợt 2, tham khảo cách làm của Polytopia): khi đang chọn quân, địch mà quân đó đánh tới được (kể cả phải đi). Chỉ địch người chơi đang thấy
+  // (sương: địch khuất không có dấu, không dò sương bằng dấu). Nhớ theo P.ver vì HUD / lớp tô hỏi mỗi khung.
+  function markFoes(P) {
+    if (P.mode !== 'chon' || !P.unit || !P.R || busy(P)) return [];
+    const c = P.markMemo; if (c && c.ver === P.ver && c.u === P.unit) return c.list;
+    const u = P.unit, list = P.S.units.filter(o => o.hp > 0 && hostile(u, o) && visible(P, o) && !Core.isHidden(P.S, o) && hitTile(P, o));
+    P.markMemo = { ver: P.ver, u, list }; return list;
   }
   // Nút Đánh ở bảng địch: một quân → đi tới + mở dự báo ('didanh'); nhiều quân → chờ chạm quân sẽ đánh ('chonquan'). Không bao giờ đánh ngay.
   function engage(P, d) {
@@ -485,7 +493,8 @@ const Play = (() => {
     const u = P.unit, S = P.S, data = P.data;
     return (u.skills || []).map(id => {
       const k = data.skills.skills[id], afford = Core.canAfford(u, id, data), n = Core.skillTargets(S, u, id, data).length;
-      return { id, cost: k.cost, resource: k.resource, afford, targets: n, ok: afford && n > 0 };
+      const tg = P.touch ? (k.target === 'enemy' ? Core.skillTargets(S, u, id, data).filter(t => t.x === P.touch.x && t.y === P.touch.y).length : 0) : n;   // đang chạm địch: chỉ kỹ năng dùng được lên địch đó
+      return { id, cost: k.cost, resource: k.resource, afford, targets: tg, ok: afford && tg > 0 };
     });
   }
   // Menu → Kỹ năng.
@@ -499,6 +508,7 @@ const Play = (() => {
     if (P.mode !== 'kynang') return false;
     const e = P.skills.find(s => s.id === id); if (!e || !e.ok) return false;
     P.mode = 'muctieu_kn'; P.skill = id; P.sTargets = Core.skillTargets(P.S, P.unit, id, P.data); P.sAim = null; P.sfc = null; P.ver++;
+    if (P.touch) aimSkill(P, P.touch.x, P.touch.y);   // đang chạm địch: xem dự báo kỹ năng lên đúng địch đó
     return true;
   }
   // Xem dự báo kỹ năng ở ô (x,y) (Core.skillForecast không đổi trạng thái).
@@ -533,6 +543,21 @@ const Play = (() => {
   function itemList(P) {
     const u = P.unit, L = u.items || [], ids = L.filter((id, i) => L.indexOf(id) === i);
     return ids.map(id => { const n = Core.itemTargets(P.S, u, id, P.data).length; return { id, count: L.filter(x => x === id).length, targets: n, ok: n > 0 }; });
+  }
+  // Từ bảng dự báo đánh (đã chạm một địch) sang Kỹ năng / Vật phẩm: về menu rồi mở danh sách; Kỹ năng chỉ liệt kê chiêu dùng được lên địch đang chạm.
+  function skillOnFoe(P) {
+    if (P.mode !== 'muctieu' || !P.foe || !canSkill(P)) return false;
+    const foe = P.foe; back(P); P.touch = { x: foe.x, y: foe.y };
+    if (!skillMenu(P)) { P.touch = null; return false; }
+    return true;
+  }
+  const bagOk = P => canItem(P) && itemList(P).some(k => k.ok);
+  function itemFromFoe(P) { if (P.mode !== 'muctieu' || !bagOk(P)) return false; back(P); return itemMenu(P); }
+  // Nút Kỹ năng ở bảng dự báo: có kỹ năng dùng được lên địch đang chạm không (HUD hỏi mỗi khung; không đổi P).
+  function foeSkills(P) {
+    if (P.mode !== 'muctieu' || !P.foe || !canSkill(P)) return false;
+    const t = P.touch; P.touch = { x: P.foe.x, y: P.foe.y };
+    try { return skillList(P).some(k => k.ok); } finally { P.touch = t; }
   }
   function itemMenu(P) {
     if (P.mode !== 'menu' || !canItem(P)) return false;
@@ -752,5 +777,5 @@ const Play = (() => {
   // Quân đang mang trạng thái (cho phần vẽ / bảng thông tin): [{ id, turns, amount? }].
   const statusesOf = u => (u && u.statuses || []).map(s => ({ id: s.id, turns: s.turns, amount: s.amount }));
 
-  return { dots, allMoved, endPrompt, freshLeft, fresh, threatTiles, attackersOf, engage, rootsOf, cutRoots, canItem, itemList, itemMenu, pickItem, aimItem, confirmItem, towerOf, light, skipCut, CUT_TIME, create, chestsOf, openChest, talksOf, talk, nextTalk, TALK_LINE, statusesOf, PULL_TIME, SFX_TIME, machine, canSkill, skillList, skillMenu, pickSkill, aimSkill, confirmSkill, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, beats, castBeats, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
+  return { markFoes, skillOnFoe, itemFromFoe, foeSkills, bagOk, dots, allMoved, endPrompt, freshLeft, fresh, threatTiles, attackersOf, engage, rootsOf, cutRoots, canItem, itemList, itemMenu, pickItem, aimItem, confirmItem, towerOf, light, skipCut, CUT_TIME, create, chestsOf, openChest, talksOf, talk, nextTalk, TALK_LINE, statusesOf, PULL_TIME, SFX_TIME, machine, canSkill, skillList, skillMenu, pickSkill, aimSkill, confirmSkill, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, beats, castBeats, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
 })();

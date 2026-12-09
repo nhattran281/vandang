@@ -286,7 +286,9 @@ function hudAction(act) {
   else if (act === 'tiep_thoai') ok = Play.nextTalk(P);
   else if (act === 'quaylai') { ok = Play.back(P); if (ok) selectTile({ x: P.unit.x, y: P.unit.y }); }
   else if (act === 'kynang') ok = Play.skillMenu(P);
-  else if (act.startsWith('kn:')) ok = Play.pickSkill(P, act.slice(3));
+  else if (act.startsWith('kn:')) { ok = Play.pickSkill(P, act.slice(3)); if (ok && P.sAim) selectTile(P.sAim); }
+  else if (act === 'kn_foe') { ok = Play.skillOnFoe(P); if (ok) selectTile({ x: P.unit.x, y: P.unit.y }); }       // Kỹ năng lên địch đang chạm (đợt 2)
+  else if (act === 'vp_foe') { ok = Play.itemFromFoe(P); if (ok) selectTile({ x: P.unit.x, y: P.unit.y }); }   // Vật phẩm từ bảng dự báo
   else if (act === 'dungkn') { ok = Play.confirmSkill(P); if (ok) G.sel = null; }
   else if (act === 'vatpham') ok = Play.itemMenu(P);                                // Vật phẩm (tuần 9 mục 3)
   else if (act.startsWith('vp:')) { ok = Play.pickItem(P, act.slice(3)); if (ok && P.iAim) selectTile(P.iAim); }

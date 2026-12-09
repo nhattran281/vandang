@@ -124,7 +124,7 @@ const HUD = {
     }
     // Chọn mục tiêu: Quay lại / Đánh ở đáy, thanh đổi vũ khí ◀ ▶ ngay trên, bảng dự báo trên cùng (nếu đã chạm một địch).
     if (P.mode === 'muctieu') {
-      this.row(c, P.fc ? [[T('btn.back'), 'quaylai'], [T('btn.attack'), 'xacnhan']] : [[T('btn.back'), 'quaylai']], bottom, sl, sr, W, pad, d);
+      this.row(c, P.fc ? [[T('btn.back'), 'quaylai']].concat(this.foeActs(P), [[T('btn.attack'), 'xacnhan']]) : [[T('btn.back'), 'quaylai']], bottom, sl, sr, W, pad, d);   // + Kỹ năng / Vật phẩm lên địch đang chạm (đợt 2)
       let y = rowTop;
       if (P.fc && P.wpns.length > 1) y = this.weaponBar(c, P, sl + pad, y, pw, d);
       if (P.fc) this.place(c, (cc, b, xx = sl + pad, ww = pw) => this.forecast(cc, P.unit, P.foe, P.fc, xx, b, ww, d, false, P.wpn), y, sl + pad, pw, [P.unit, P.foe]);
@@ -136,7 +136,7 @@ const HUD = {
     }
     }
     c.save(); this.clipHud(c, W, H);
-    this.workDots(c, P, d); this.statusMarks(c, P, d); this.auraMarks(c, P, d); this.lootMarks(c, P, d); this.statusFx(c, P, d); c.restore();   // + số tiếp sức (tuần 8 mục 3)   // icon trạng thái trên đầu quân + nhãn gắn/hết (tuần 8 mục 1)
+    this.workDots(c, P, d); this.foeMarks(c, P, d); this.statusMarks(c, P, d); this.auraMarks(c, P, d); this.lootMarks(c, P, d); this.statusFx(c, P, d); c.restore();   // + số tiếp sức (tuần 8 mục 3)   // icon trạng thái trên đầu quân + nhãn gắn/hết (tuần 8 mục 1)
     this.skillText(c, P, d);   // chữ / nốt nhạc của hiệu ứng kỹ năng (tuần 7 mục 2; hình 3D ở 57-skillfx)
     if (P.levelUp) this.levelUp(c, P.levelUp, W, H, d);
     else if (P.talk) { const L = P.talk.lines[P.talk.i]; if (L) this.talk(c, { who: L.who, text: T(L.key) }, bottom, W, d, sl, sr, pad); }   // hội thoại chiêu mộ (tuần 9)
@@ -152,6 +152,8 @@ const HUD = {
   },
   // Chưa rời ô (đứng tại chỗ) thì nút quay lại là "Hủy".
   undoLabel(P) { const q = P.undo; return T(q && q.u && q.u.x === q.x && q.u.y === q.y ? 'btn.cancel' : 'btn.undo'); },
+  // Nút thêm ở bảng dự báo đánh (đã chạm một địch): Kỹ năng (chiêu dùng được lên địch đó) · Vật phẩm (khi có món dùng được). Đánh ◀ ▶ đổi vũ khí đã có ở thanh vũ khí.
+  foeActs(P) { const a = []; if (Play.foeSkills(P)) a.push([T('btn.skills'), 'kn_foe']); if (Play.bagOk(P)) a.push([T('btn.items'), 'vp_foe']); return a; },
   menuActs(P) {
       const acts = (P.undo ? [[this.undoLabel(P), 'hoantac']] : []).concat([[T('btn.wait'), 'cho']]);   // sương: bị chặn / lộ địch mới thì mất Hoàn tác (tuần 8 mục 4)
       if (Play.canSkill(P)) acts.push([T('btn.skills'), 'kynang']);
@@ -749,6 +751,21 @@ const HUD = {
     }
   },
   // Chấm xanh (thao tác đợt 2): quân ta còn làm được gì trong lượt (Play.dots). Cả đội đã đi thì chấm nháy. Chỉ lúc người chơi rảnh tay.
+  // Dấu đỏ mục tiêu (đợt 2): địch quân đang chọn đánh tới được (Play.markFoes); hình vẽ riêng — vòng đỏ + ngắm bốn mũi, nhịp thở nhẹ.
+  foeMarks(c, P, d) {
+    const list = Play.markFoes(P); if (!list.length) return;
+    const k = 1 + .08 * Math.sin(G.t * 5), r = 9 * d * k;
+    for (const o of list) {
+      if (!this.shown(o)) continue;
+      const sc = ((DATA.units.templates[o.tpl] || {}).look || {}).scale || 1, [x, y] = this.headOf(o, 2.1 * sc);
+      c.lineCap = 'round';
+      for (const [col, w] of [['rgba(30,0,0,.85)', 5 * d], ['#ff4a3a', 2.4 * d]]) {
+        c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.arc(x, y, r, 0, 7); c.stroke();
+        c.beginPath(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { c.moveTo(x + dx * r * .55, y + dy * r * .55); c.lineTo(x + dx * r * 1.45, y + dy * r * 1.45); } c.stroke();
+      }
+      c.beginPath(); c.arc(x, y, 2.2 * d, 0, 7); c.fillStyle = '#ff4a3a'; c.fill();
+    }
+  },
   workDots(c, P, d) {
     if (P.S.phase !== 'ta' || P.over || P.mode === 'may' || Play.busy(P) && !P.anim) return;
     const list = Play.dots(P); if (!list.length) return;

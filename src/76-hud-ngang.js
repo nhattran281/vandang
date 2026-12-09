@@ -150,7 +150,7 @@ Object.assign(HUD, {
     else if (m === 'kynang' || m === 'vatpham') this.ring(c, [], back);
     else if (m === 'muctieu_vp') this.ring(c, P.ifc ? [[T('btn.use'), 'dungvp']] : [], back);
     else if (m === 'muctieu_kn') this.ring(c, P.sfc ? [[T('btn.use'), 'dungkn']] : [], back);
-    else if (m === 'muctieu') this.ring(c, P.fc ? [[T('btn.attack'), 'xacnhan']] : [], back);
+    else if (m === 'muctieu') this.ring(c, P.fc ? this.foeActs(P).reverse().concat([[T('btn.attack'), 'xacnhan']]) : [], back);   // vòng nút: Đánh (◀ ▶ ở thanh vũ khí) · Kỹ năng · Vật phẩm
     const list = Math.min(340 * d, W - sl - sr - 200 * d);
     if (m === 'kynang') this.placeWide(c, (cc, b, x, w) => this.skillMenu(cc, P, W, b, d, x, pad, w), list, [P.unit], '', P.skills);   // khóa chỗ: bảng không nhảy khi camera trượt
     if (m === 'vatpham') this.placeWide(c, (cc, b, x, w) => this.itemMenu(cc, P, W, b, d, x, pad, w), list, [P.unit]);

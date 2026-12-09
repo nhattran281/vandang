@@ -150,4 +150,32 @@ t('tự hết lượt: sau Chờ / Đánh khi không còn quân nào có việc 
     eq(P.S.phase, 'ta'); eq(Play.endPrompt(P), true); assert.ok(Play.endTurn(P)); eq(P.S.phase, 'dich'); }
 });
 
+// ----- Đợt 2 mục 3: dấu đỏ mục tiêu + Kỹ năng / Vật phẩm lên địch đang chạm -----
+t('dấu đỏ: chọn quân → địch đánh tới được (kể cả phải đi) có dấu, địch xa không; chạm địch có dấu → đi tới + dự báo, chạm lần hai mới đánh', () => {
+  const S = mk(14, 1), a = put(S, 'dang', 'ta', 0, 0, 4), near = put(S, 'vien_kiem', 'dich', 3, 0), far = put(S, 'vien_kiem', 'dich', 13, 0), P = start(S);
+  eq(Play.markFoes(P), [], 'chưa chọn quân: không dấu');
+  Play.tap(P, 0, 0); eq(Play.markFoes(P).map(o => o.uid), [near.uid]);
+  eq(Play.tap(P, 3, 0), 'didanh'); run(P); eq([P.mode, P.foe.uid, near.hp], ['muctieu', near.uid, near.stats.hp], 'đi tới + dự báo, chưa đánh');
+  eq(Play.markFoes(P), [], 'đã chọn mục tiêu: hết dấu');
+  eq(Play.tap(P, 3, 0), 'danh'); run(P); assert.ok(near.hp < near.stats.hp || near.hp <= 0, 'chạm lần hai mới đánh');
+  assert.ok(far.hp === far.stats.hp);
+});
+
+t('dấu đỏ không lộ địch trong sương', () => {
+  const S = mk(14, 1, true), a = put(S, 'dang', 'ta', 0, 0, 4), hid = put(S, 'vien_kiem', 'dich', 6, 0), P = start(S);
+  assert.ok(!Core.knownBy(S, 'ta', hid, DATA), 'địch ở ô 6 chưa lộ'); Play.tap(P, 0, 0); eq(Play.markFoes(P), []);
+});
+
+t('bảng dự báo đánh: Kỹ năng chỉ liệt kê chiêu dùng được lên địch đang chạm, chọn xong xem dự báo ngay trên địch đó; Vật phẩm khi có món dùng được', () => {
+  const S = mk(12, 1), a = put(S, 'dang', 'ta', 0, 0, 4), e = put(S, 'vien_kiem', 'dich', 3, 0), P = start(S);
+  Play.tap(P, 0, 0); eq(Play.tap(P, 3, 0), 'didanh'); run(P); eq(P.mode, 'muctieu');
+  assert.ok(Play.foeSkills(P)); eq(Play.bagOk(P), false, 'túi trống: không có nút Vật phẩm');
+  a.items = ['thuoc']; a.hp = Math.max(1, a.hp - 5); P.ver++; assert.ok(Play.bagOk(P), 'bị thương + có Thuốc → có nút Vật phẩm');
+  assert.ok(Play.itemFromFoe(P)); eq(P.mode, 'vatpham'); Play.back(P); eq(P.mode, 'menu'); assert.ok(Play.attack(P)); Play.aim(P, e); a.items = [];
+  assert.ok(Play.skillOnFoe(P)); eq(P.mode, 'kynang');
+  const ok = P.skills.filter(k => k.ok).map(k => k.id); assert.ok(ok.length && !ok.includes('ho') && !ok.includes('soi'), 'không có chiêu lên đồng minh / ô trống: ' + ok);
+  assert.ok(Play.pickSkill(P, ok[0])); eq([P.mode, P.sAim.x, P.sAim.y], ['muctieu_kn', e.x, e.y]); assert.ok(P.sfc);
+  eq(e.hp, e.stats.hp, 'mới dự báo'); Play.back(P); Play.back(P); eq(P.mode, 'menu'); eq(P.touch, null);
+});
+
 console.log(n + ' bài kiểm thử thao tác đạt');

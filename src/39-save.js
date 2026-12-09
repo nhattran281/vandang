@@ -225,7 +225,7 @@ const Save = (() => {
     delete N.towers; delete N.towerCut; if (ch.towers && Core.initTowers) Core.initTowers(N, m);
     delete N.bridgeWarn;
     Core.statusPhaseEnd(N, 'ta');
-    N.turn = (N.turn | 0) + 1; N.phase = 'ta'; for (const u of N.units) u.done = false;
+    N.turn = (N.turn | 0) + 1; N.phase = 'ta'; for (const u of N.units) { u.done = false; delete u.moved; }   // moved: cờ đã đi của thao tác đợt 2 (36-play)
     if (Core.monsterInit) Core.monsterInit(N, data);
     if (Core.tideSurgeInit) Core.tideSurgeInit(N, N.turn);
     Core.envPhaseStart(N, 'ta', data); Core.statusPhaseStart(N, 'ta');

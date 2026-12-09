@@ -574,11 +574,12 @@ Object.assign(Core, (() => {
     if (!lit && d > F.coverRange && (t.flags || []).includes(F.cover)) return false;
     return d <= F.vision + (g.vision | 0);
   }
-  // u có được báo động không: một lính canh cùng phe cách u (hoặc có ô gác cách u) ≤ alert ô, kể cả chính u, đang tự thấy địch.
+  // u có được báo động không: một lính canh cùng phe, còn tỉnh táo (không Ngủ / Mê hoặc), đang đứng cách u ≤ alert ô (kể cả chính u),
+  // đang tự thấy một địch hợp lệ (không ẩn nước, không bị giữ — cùng bộ lọc với bước chọn mục tiêu).
   function alerted(S, u, B, data) {
-    return S.units.some(g => g.hp > 0 && g.side === u.side && g.ai && g.ai.type === 'canh_gac' && Core.canAct(g)
-      && (g === u || dist(g.x, g.y, u.x, u.y) <= B.alert || dist(g.home[0], g.home[1], u.x, u.y) <= B.alert)
-      && S.units.some(o => o.hp > 0 && hostile(g, o) && selfSees(S, g, o, data)));
+    return S.units.some(g => g.hp > 0 && g.side === u.side && g.ai && g.ai.type === 'canh_gac' && Core.canAct(g) && !Core.charmed(g)
+      && (g === u || dist(g.x, g.y, u.x, u.y) <= B.alert)
+      && S.units.some(o => o.hp > 0 && hostile(g, o) && !Core.isHidden(S, o) && !(Core.isHeld && Core.isHeld(o)) && selfSees(S, g, o, data)));
   }
 
   // Vùng đích của chương cho quân u (S.goal, Core.outcome): area → vùng rect/tiles/exits (mọi quân cùng phe ta);

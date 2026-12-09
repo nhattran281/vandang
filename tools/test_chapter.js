@@ -59,6 +59,14 @@ t('Ch.1 lính canh: đầu trận đứng yên; chỉ cụm quanh người tự 
   eq(woke(), []); eq(woke([3, 12]), ['3,11']); eq(woke([5, 8]), ['4,5', '5,6', '6,4']); eq(woke([0, 7]), ['1,6']);
 });
 
+t('Ch.1 lính canh: lính Ngủ / Mê hoặc / đã ngã không báo động cho ai (đối chứng: tỉnh thì báo)', () => {
+  const run = mod => { const { S } = ch1(), t = byTpl(S, 'tran'); t.x = 3; t.y = 12; S.phase = 'dich'; const g = foes(S).find(u => u.x === 3 && u.y === 11); if (mod) mod(S, g); return foes(S).filter(u => u.hp > 0 && Core.planTurn(S, u, DATA).wake).map(u => `${u.x},${u.y}`).sort(); };
+  eq(run(), ['3,11']);
+  eq(run((S, g) => { Core.applyStatus(g, { id: 'ngu', turns: 3 }, DATA); }), [], 'Ngủ');
+  eq(run((S, g) => { Core.applyStatus(g, { id: 'me_hoac', turns: 3 }, DATA); }), [], 'Mê hoặc');
+  eq(run((S, g) => { g.hp = 0; }), [], 'đã ngã');
+});
+
 // ---------- Điều kiện thắng / thua ----------
 const mini = (goal, layout) => {
   const units = layout || ['A....E', '.A....', '......'], nE = units.join('').split('E').length - 1;

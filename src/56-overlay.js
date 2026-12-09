@@ -8,7 +8,7 @@
 //       mục tiêu kỹ năng (tuần 6 mục 2): địch = đỏ · đồng minh = xanh lam · ô = vàng nhạt · ô đang xem = sáng
 const OVL = {
   COL: { stop: [.24, .55, 1, .42], pass: [.66, .5, .9, .34], dest: [.45, .75, 1, .62], path: [1, .82, .45, .95],
-    reach: [1, .3, .2, .2], foe: [1, .28, .18, .55], aim: [1, .45, .3, .85], goal: [1, .78, .3, .38], reinf: [.75, .35, 1, .5], tide: [.3, .62, 1, .42], tideDeep: [.15, .35, 1, .62], reinfOff: [.6, .6, .6, .3], ally: [.3, .7, 1, .5], skillAim: [.55, .9, 1, .85], skillTile: [1, .9, .55, .3], threat: [1, .16, .3, .5], pick: [1, .85, .25, .8] },
+    reach: [1, .3, .2, .2], mark: [1, .2, .12, .55], foe: [1, .28, .18, .55], aim: [1, .45, .3, .85], goal: [1, .78, .3, .38], reinf: [.75, .35, 1, .5], tide: [.3, .62, 1, .42], tideDeep: [.15, .35, 1, .62], reinfOff: [.6, .6, .6, .3], ally: [.3, .7, 1, .5], skillAim: [.55, .9, 1, .85], skillTile: [1, .9, .55, .3], threat: [1, .16, .3, .5], pick: [1, .85, .25, .8] },
   mesh: null, ver: -1,
 };
 
@@ -82,6 +82,7 @@ function buildOverlay(P) {
   for (const i of Play.threatTiles(P)) { const x = i % S.w, y = (i / S.w) | 0, w = tileWorld(S, x, y), yy = ovlY(S, x, y) + .015, h = TS / 2 * (R0 ? .55 : .86);
     quad([w.x - h, yy, w.z - h], [w.x - h, yy, w.z + h], [w.x + h, yy, w.z + h], [w.x + h, yy, w.z - h], OVL.COL.threat); }
   if (P.pick) for (const o of S.units) if (o.hp > 0 && P.pick.units.includes(o.uid)) sq(o.x, o.y, OVL.COL.pick, .98);
+  for (const o of Play.markFoes(P)) sq(o.x, o.y, OVL.COL.mark, .98);   // dấu đỏ mục tiêu (đợt 2): địch quân đang chọn đánh tới được
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
   OVL.mesh.geometry.dispose(); OVL.mesh.geometry = g; OVL.mesh.visible = pos.length > 0;

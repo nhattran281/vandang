@@ -47,6 +47,23 @@ t('màn ngang: không đủ chỗ trên/dưới bên trái → bản hẹp cạn
   const p = c.drawn[0]; assert.ok(p.w <= 320, 'bản hẹp'); assert.ok(p.x > 330, 'nằm bên phải quân');
   for (const b of [col, ...row]) assert.ok(!over(p, b), 'không đè nút ' + b.act);
 });
+t('Ch.7 ngang: bảng 420×176 tránh ô Đầu bay ở (296,242)', () => {
+  reset(844, 390); R.safe = [47, 0, 47, 21]; HUD.textTop = 54;
+  setFocus([[296, 242]]);
+  const c = mk();
+  HUD.btns.push({ x: 580, y: 64, w: 100, h: 44 }, { x: 681, y: 116, w: 104, h: 44 },
+    { x: 645, y: 307, w: 140, h: 50 });
+  const draw = (cc, b, x, w) => {
+    const h = w >= 400 ? 176 : 206;
+    if (cc === c) c.drawn.push({ x, y: b - h, w, h });
+    return h;
+  };
+  HUD.place(c, draw, 357, 59, 420, [{}]);
+  const p = c.drawn[0];
+  assert.ok(!HUD.covers(p.x, p.y, p.w, p.h, HUD.focusOf()), 'không che ô');
+  for (const b of HUD.btns) assert.ok(!over(p, b), 'không đè nút');
+  R.safe = [0, 47, 0, 34];
+});
 t('giữ chỗ theo key suốt một trận (quân lao tới / lùi về không làm bảng nhảy)', () => {
   reset(390, 844); const c = mk(), key = {}, ref = {};
   setFocus([[200, 620]]); HUD.place(c, panel(c, 366), 700, 12, 366, [ref], key); const y0 = c.drawn[0].y;

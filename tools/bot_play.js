@@ -120,7 +120,7 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
   // Một quân ta: kế hoạch từ AI → chạm chọn quân → chạm ô đích (sương: 2 lần) → (Đánh / Kỹ năng + chạm mục tiêu 2 lần) hoặc Chờ.
   async function playUnit(uid) {
     const plan = await ev(uid => { const V = window.__vd, P = V.G.play, S = P.S, u = S.units.find(o => o.uid === uid);
-      if (S.chapter === 'ch1' && S.goal.win.some(g => g.type === 'reach')) {
+      if ((S.chapter === 'ch1' && S.goal.win.some(g => g.type === 'reach')) || S.chapter === 'ch7') {
         const route = window.__botRoute, view = route.visibleBoard(V.Core, S, V.DATA);
         const p = route.planRoute(V.Core, view, uid, V.DATA), a = p.action;
         const target = a && view.units.find(o => o.uid === a.target);

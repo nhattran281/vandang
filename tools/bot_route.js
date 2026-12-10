@@ -8,6 +8,42 @@
     return { w: S.w, h: S.h, tiles: S.tiles, chests: S.chests, exits: S.exits, goal: S.goal, units };
   }
 
+  function rescueRoute(Core, S, uid, data) {
+    const u = S.units.find(o => o.uid === uid);
+    if (!u || u.side !== 'ta' || u.hp <= 0) return { x: u ? u.x : 0, y: u ? u.y : 0, action: null };
+    const goal = S.goal.win.find(g => g.type === 'rescue');
+    const npc = S.units.find(o => o.hp > 0 && o.side === 'npc' && o.held && o.tpl === (goal.tpl || 'linh'));
+    if (!npc) return { x: u.x, y: u.y, action: null };
+    const goals = [[npc.x, npc.y - 1], [npc.x - 1, npc.y], [npc.x + 1, npc.y], [npc.x, npc.y + 1]]
+      .filter(([x, y]) => Core.inside(S, x, y) && Core.moveCost(S, x, y, u.moveType, data) !== null);
+    const R = Core.reachable(S, u, data), distToGoal = distanceTo(Core, S, u, data, goals);
+    const here = R.start, dHere = distToGoal[here];
+    if (Math.abs(u.x - npc.x) + Math.abs(u.y - npc.y) === 1) return { x: u.x, y: u.y, action: { type: 'talk', x: npc.x, y: npc.y } };
+    let best = null;
+    for (const i of R.stops) {
+      if (i === here || !Number.isFinite(distToGoal[i])) continue;
+      const value = distToGoal[i] + R.cost.get(i) * 0.001;
+      if (!best || value < best.value) best = { i, value };
+    }
+    if (best && best.value < dHere) return { x: best.i % S.w, y: Math.floor(best.i / S.w), action: null };
+
+    // No reachable stop shortens the route: attack a visible foe from a stop no farther from the goal.
+    const foes = S.units.filter(o => o.side === 'dich' && o.hp > 0);
+    let attack = null;
+    for (const i of R.stops) {
+      const x = i % S.w, y = Math.floor(i / S.w);
+      if (!Number.isFinite(distToGoal[i]) || distToGoal[i] > dHere) continue;
+      for (const o of foes) for (let slot = 0; slot < (u.inventory || []).length; slot++) {
+        const weapon = u.inventory[slot], d = Math.abs(o.x - x) + Math.abs(o.y - y);
+        if (!Core.usable(u, weapon) || d > weapon.maxRange + (weapon.highGround || 0)) continue;
+        const f = Core.forecast({ ...u, x, y, weapon }, o, { distance: d, atkTerrain: Core.terrainOf(S, x, y, data), defTerrain: Core.terrainOf(S, o.x, o.y, data), atkH: Core.heightAt(S, x, y), defH: Core.heightAt(S, o.x, o.y) });
+        if (f.attacker.canAttack && f.attacker.dmg > 0 && (!attack || distToGoal[i] < attack.distance || (distToGoal[i] === attack.distance && d < attack.range))) attack = { x, y, distance: distToGoal[i], range: d, action: { type: 'attack', target: o.uid, slot } };
+      }
+    }
+    if (attack) return { x: attack.x, y: attack.y, action: attack.action };
+    return { x: u.x, y: u.y, action: null };
+  }
+
   // Khoảng cách đến ô thuyền theo chi phí địa hình, tính ngược để giữ đúng chiều leo.
   function distanceTo(Core, S, u, data, goals) {
     const costs = new Float64Array(S.w * S.h).fill(Infinity), open = [];
@@ -31,6 +67,7 @@
 
   // S ở đây chỉ chứa quân thấy rõ. Không gọi RNG, không sửa bàn cờ hay đơn vị.
   function planRoute(Core, S, uid, data) {
+    if (S.goal && S.goal.win.some(g => g.type === 'rescue')) return rescueRoute(Core, S, uid, data);
     const u = S.units.find(o => o.uid === uid);
     const reach = S.goal.win.find(g => g.type === 'reach');
     const boats = Core.goalTiles(S, reach), lord = reach.units.includes(u.tpl);

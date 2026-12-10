@@ -368,6 +368,24 @@ const HUD = {
     // dựng nội dung trước để biết chiều cao: [{ kind:'text'|'btn', ... }]
     const items = [];
     const text = (t, col, f) => { c.font = `${f || 400} ${fs}px system-ui, sans-serif`; for (const l of this.wrap(c, t, w - pad * 2)) items.push({ kind: 'text', t: l, col: col || '#f2e6cc', f }); };
+    if (Q.step === 'list' && side && R.cssH < this.SHORT_H) {
+      const lowW = W - sl - sr - pad * 2, gap = 6 * d, cols = 3, cw = (lowW - gap * (cols - 1)) / cols;
+      const bh = 44 * d, yy = y + 44 * d;
+      this.panel(c, sl + pad, y, lowW, 38 * d);
+      c.font = `700 ${18 * d}px system-ui, sans-serif`; c.fillStyle = '#e8b04a'; c.textBaseline = 'top';
+      this.fitText(c, T('promo.title'), sl + pad * 2, y + 8 * d, lowW - pad * 2);
+      L.forEach((o, i) => {
+        const label = `${Txt.unit(o.tpl)} · ${Txt.cls(o.cls)}`, xx = sl + pad + (i % cols) * (cw + gap);
+        const rowY = yy + Math.floor(i / cols) * (bh + gap);
+        if (o.ok) this.button(c, label, 'pc:' + o.tpl, xx, rowY, cw, bh, false);
+        else {
+          c.font = `400 ${12 * d}px system-ui, sans-serif`; c.fillStyle = '#bdb5a5'; c.textBaseline = 'top';
+          this.fitText(c, label, xx + 4 * d, rowY + 5 * d, cw - 8 * d);
+          this.fitText(c, this.promoWhy(o), xx + 4 * d, rowY + 21 * d, cw - 8 * d);
+        }
+      });
+      return this.row(c, [[T('btn.close'), 'pc_back']], bottom, sl, sr, W, pad, d);
+    }
     if (Q.step === 'list') {
       text(T('promo.pick'), 'rgba(200,190,170,.85)');
       for (const o of L) {

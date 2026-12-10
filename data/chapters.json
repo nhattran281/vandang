@@ -81,7 +81,7 @@
       },
       "intro": [{ "who": null }, { "who": "linh" }, { "who": "dang" }],
       "outro": [{ "who": null }, { "who": "dang" }, { "who": "linh" }],
-      "tutorial": { "turns": 1, "hints": ["cho", "chon", "menuDanh", "dubao"] }
+      "tutorial": { "turns": 1, "hints": ["cho", "chon", "menu", "menuDanh", "dubao"] }
     },
     {
       "id": "ch2",

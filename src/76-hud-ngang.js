@@ -11,6 +11,16 @@ const Huong = {
 Object.assign(HUD, {
   RING: 60,
   inset: () => R.safe || [0, 0, 0, 0],
+  // Màn thấp (C1, 09/12): cao < 340 CSS px (iPhone ngang trong Safari ~280 pt) → HUD gọn: chữ nhỏ, nút vòng 54 px, khung quân một dòng, gợi ý chỉ hiện vài giây.
+  SHORT_H: 340,
+  // Gợi ý (và gợi ý hướng dẫn) ở màn thấp: hiện `secs` giây từ lúc đổi câu rồi mờ 0,5 s và ẩn; câu cần chạm tiếp / kết trận thì giữ. Đồng hồ = G.t (chỉ phần vẽ).
+  hintAlpha(text, secs) {
+    if (!this.short) return 1;
+    const P = G.play; if (P && (P.over || P.levelUp || P.talk)) return 1;
+    if (!this._hint || this._hint.text !== text) this._hint = { text, t0: G.t };
+    const age = G.t - this._hint.t0; return age < secs ? 1 : Math.max(0, 1 - (age - secs) / .5);
+  },
+  ringD() { return this.short ? 54 : this.RING; },
   rotateScreen() {
     const c = this.ctx, W = R.dw, H = R.dh, d = R.dpr, [sl, , sr] = this.inset();
     this.btns = [];
@@ -41,35 +51,56 @@ Object.assign(HUD, {
   },
 
   roundBtn(c, label, act, cx, cy, main) {
-    const d = R.dpr, r = this.RING * d / 2;
+    const d = R.dpr, r = this.ringD() * d / 2;
     c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2);
     c.fillStyle = main ? 'rgba(232,176,74,.94)' : 'rgba(8,10,16,.82)'; c.fill();
     c.strokeStyle = 'rgba(232,176,74,.9)'; c.lineWidth = 1.5 * d; c.stroke();
-    c.font = fnt(600, 13 * d); c.fillStyle = main ? '#1a1208' : '#ffd27a'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = fnt(600, this.short ? 12 * d : 13 * d); c.fillStyle = main ? '#1a1208' : '#ffd27a'; c.textAlign = 'center'; c.textBaseline = 'middle';
     const L = this.wrap(c, label, r * 2 - 8 * d).slice(0, 2);
-    L.forEach((l, i) => this.fitText(c, l, cx, cy + (i - (L.length - 1) / 2) * 15 * d, r * 2 - 6 * d));
+    L.forEach((l, i) => this.fitText(c, l, cx, cy + (i - (L.length - 1) / 2) * (this.short ? 13 : 15) * d, r * 2 - 6 * d));
     c.textAlign = 'left'; c.textBaseline = 'top';
     this.btns.push({ x: cx - r, y: cy - r, w: r * 2, h: r * 2, act, round: true });
   },
   ring(c, acts, center) {
-    const d = R.dpr, [, , sr, sb] = this.inset(), r = this.RING * d / 2, cx = R.dw - sr - 12 * d - r, cy = R.dh - sb - 12 * d - r;
+    const d = R.dpr, [, , sr, sb] = this.inset(), r = this.ringD() * d / 2, m = (this.short ? 8 : 12) * d, k = this.short ? .92 : 1, cx = R.dw - sr - m - r, cy = R.dh - sb - m - r;
     const SLOT = [[88, 225], [88, 180], [88, 270], [170, 202.5], [170, 247.5], [170, 180], [170, 270], [170, 225]];
     const wait = acts.find(a => a[1] === 'cho'), list = acts.filter(a => a !== wait).reverse();
     if (wait) list.splice(Math.min(1, list.length), 0, wait);
-    list.slice(0, SLOT.length).forEach(([label, act], i) => { const [q, a] = SLOT[i]; this.roundBtn(c, label, act, cx + Math.cos(a * Math.PI / 180) * q * d, cy + Math.sin(a * Math.PI / 180) * q * d, !i); });
+    list.slice(0, SLOT.length).forEach(([label, act], i) => { const [q, a] = SLOT[i]; this.roundBtn(c, label, act, cx + Math.cos(a * Math.PI / 180) * q * k * d, cy + Math.sin(a * Math.PI / 180) * q * k * d, !i); });
     if (center) this.roundBtn(c, center[0], center[1], cx, cy, center[1] === 'hetluot');
   },
 
   unitCard(S, sel, u, d, fs, pad) {
     const key = sel.x + ',' + sel.y, plain = Txt.terrain(Core.terrainOf(S, sel.x, sel.y, DATA).id);
     let lines = this.describe(S, sel.x, sel.y);
-    if (!u) return { w: 260 * d, draw: (c, b, x, w) => this.info(c, lines, x, b, w, 13 * d, pad, d) };
+    const sh = this.short;   // màn thấp: ô trống chỉ 2 dòng, quân một dòng (tên · Lv · HP + thanh máu)
+    if (!u) return { w: 260 * d, draw: (c, b, x, w) => this.info(c, sh ? lines.slice(0, 2) : lines, x, b, w, 13 * d, pad, d) };
     const basic = [], at = Core.unitAt(S, sel.x, sel.y) === u;
     this.unitBrief(S, u, Core.terrainOf(S, u.x, u.y, DATA), basic);
     const skip = new Set(basic.slice(0, 4).map(l => JSON.stringify(l))), st = this.statusLine(u);
     if (st) skip.add(JSON.stringify(st));
     if (!at) lines = lines.filter(l => l !== plain);
     const extra = lines.filter(l => !skip.has(JSON.stringify(l))).slice(0, 2), open = at && G.brief === key;
+    if (sh) return {
+      w: 236 * d,
+      draw: (c, b, x, w) => {
+        const ah = at && this.foeAttackable(S, sel) ? 52 * d : 0, av = 36 * d, h = av + 14 * d + ah, y = b - h, tx = x + av + 14 * d, tw = w - av - 20 * d;
+        this.panel(c, x, y, w, h);
+        const col = u.side === 'ta' ? '#8fc4ff' : u.side === 'dich' ? '#ff8f74' : '#9fd98a';
+        c.fillStyle = 'rgba(232,176,74,.14)'; c.fillRect(x + 6 * d, y + 6 * d, av, av);
+        c.fillStyle = col; c.fillRect(x + 6 * d, y + av + 2 * d, av, 3 * d);
+        c.textBaseline = 'middle'; c.textAlign = 'center'; c.font = fnt(700, 20 * d);
+        c.fillText(Txt.unit(u).charAt(0), x + 6 * d + av / 2, y + 6 * d + av / 2);
+        c.textAlign = 'left'; c.textBaseline = 'top';
+        c.font = fnt(700, 13 * d); this.fitText(c, Txt.unit(u) + ' · Lv ' + u.lv, tx, y + 6 * d, tw * .62);
+        c.font = fnt(400, 12 * d); c.fillStyle = '#e6dccb'; c.textAlign = 'right'; this.fitText(c, T('info.hp', { a: u.hp, b: u.stats.hp }), tx + tw, y + 7 * d, tw * .38); c.textAlign = 'left';
+        this.hpBar(c, tx, y + 24 * d, tw, 5 * d, u.hp / u.stats.hp, col);
+        this.statusRow(c, Play.statusesOf(u), tx + tw, y + 28 * d, 16 * d, 'right', tw);
+        if (at) this.btns.push({ x: x + 2 * d, y: y + 2 * d, w: 44 * d, h: 44 * d, act: 'avatar' });   // vùng chạm ≥ 44
+        if (ah) this.button(c, T('btn.attack'), 'danh_dich', x + 6 * d, y + h - ah + 4 * d, w - 12 * d, 44 * d, true);
+        return h;
+      },
+    };
     return {
       w: 250 * d,
       draw: (c, b, x, w) => {

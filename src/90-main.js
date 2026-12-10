@@ -24,20 +24,26 @@ function applyCamera() {
 // Chỉ phần vẽ: không đụng logic / RNG.
 function camFrame() {
   const P = G.play, S = G.map; if (!P || !S || !R.cssH || R.cssH >= HUD.SHORT_H || R.dw < R.dh) return null;
-  const us = S.units.filter(u => u.side === 'ta' && u.hp > 0 && Core.inside(S, u.x, u.y)), bv = Anim.battle(P);
-  if (bv) for (const u of [bv.a, bv.d]) if (u && u.hp > 0 && !us.includes(u)) us.push(u);
-  if (!us.length) return null;
-  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const u of us) { x0 = Math.min(x0, u.x); x1 = Math.max(x1, u.x); y0 = Math.min(y0, u.y); y1 = Math.max(y1, u.y); }
+  // Hộp bao (ô) của quân ta còn sống + hai bên đang giao tranh + ô đích 'reach' (thuyền Ch.1), không cấp phát mảng mỗi khung.
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, n = 0;
+  const add = (x, y) => { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; n++; };
+  for (const u of S.units) if (u.side === 'ta' && u.hp > 0 && Core.inside(S, u.x, u.y)) add(u.x, u.y);
+  const bv = Anim.battle(P); if (bv) for (const u of [bv.a, bv.d]) if (u && u.hp > 0 && u.side !== 'ta') add(u.x, u.y);
+  if (!n) return null;
+  for (const g of S.goal.win) if (g.type === 'reach') for (const t of g.tiles || S.exits || []) add(t[0], t[1]);   // ô đích phải nằm trong khung (không thì người chơi không thấy mục tiêu)
   const M = 2; x0 = Math.max(0, x0 - M); y0 = Math.max(0, y0 - M); x1 = Math.min(S.w - 1, x1 + M); y1 = Math.min(S.h - 1, y1 + M);
+  const c = CAM._ff;   // bộ nhớ: cùng hộp / cỡ / góc → trả lại kết quả cũ (không tính + cấp phát lại mỗi khung)
+  if (c && c.s === S && c.x0 === x0 && c.x1 === x1 && c.y0 === y0 && c.y1 === y1 && c.W === R.cssW && c.H === R.cssH && c.yaw === CAM.yaw && c.elev === CAM.elev && c.sf === R.safe) return c.r;
   const sy = Math.sin(CAM.yaw), cy = Math.cos(CAM.yaw), se = Math.sin(CAM.elev), ce = Math.cos(CAM.elev);
   let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
-  for (const [gx, gy] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1]]) { const w = tileWorld(S, gx, gy), u = w.x * cy - w.z * sy, v = -se * (w.x * sy + w.z * cy); u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+  for (let i = 0; i < 4; i++) { const w = tileWorld(S, i & 1 ? x1 : x0, i & 2 ? y1 : y0), u = w.x * cy - w.z * sy, v = -se * (w.x * sy + w.z * cy); u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
   v1 += 2 * ce; u0 -= .7; u1 += .7; v0 -= .7;   // thân quân cao ~2 đơn vị; nửa ô lề
-  const k = 1 / R.dpr, [sl, st, sr, sb] = (R.safe || [0, 0, 0, 0]).map(v => v * k), ml = sl + 10, mr = sr + 100, mt = st + 54, mb = sb + 50, W = R.cssW, H = R.cssH;
+  const k = 1 / R.dpr, sf = R.safe || [0, 0, 0, 0], ml = sf[0] * k + 10, mr = sf[2] * k + 100, mt = sf[1] * k + 54, mb = sf[3] * k + 50, W = R.cssW, H = R.cssH;
   const zw = CAM.base * (W - ml - mr) / (H * (u1 - u0)), zh = CAM.base * (H - mt - mb) / (H * (v1 - v0)), zoom = clamp(Math.min(zw, zh), 1, 2.2);
-  if (zoom < 1.05) return null;
-  const upp = CAM.base / zoom / H, cu = (u0 + u1) / 2 - (ml - mr) / 2 * upp, cv = (v0 + v1) / 2 + (mt - mb) / 2 * upp, w = (ce * CAM.y - cv) / se;
-  return { x: cy * cu + sy * w, z: -sy * cu + cy * w, zoom };
+  let r = null;
+  if (zoom >= 1.05) { const upp = CAM.base / zoom / H, cu = (u0 + u1) / 2 - (ml - mr) / 2 * upp, cv = (v0 + v1) / 2 + (mt - mb) / 2 * upp, w = (ce * CAM.y - cv) / se; r = { x: cy * cu + sy * w, z: -sy * cu + cy * w, zoom }; }
+  CAM._ff = { s: S, x0, x1, y0, y1, W, H, yaw: CAM.yaw, elev: CAM.elev, sf: R.safe, r };
+  return r;
 }
 function updateCamera(dt) {
   // Camera tự nhìn vào giữa bàn cờ (hoặc ô đang chọn) cho tới khi người chơi kéo/thu phóng.

@@ -27,22 +27,24 @@ const HUD = {
     const onOff = v => T(v ? 'ui.on' : 'ui.off');
     const rows = [[T('settings.shake', { v: onOff(G.shakeOn) }), 'rung'], [T('settings.sound', { v: onOff(G.soundOn) }), 'tieng'],
       [T('settings.music', { v: onOff(G.musicOn) }), 'nhac'], [T('settings.autoEnd', { v: onOff(G.autoEndOn) }), 'tuhetluot'], [T('settings.orient', { v: T(G.orient === 'may' || G.portraitOk ? 'orient.auto' : 'orient.land') }), 'huongtran'], [T('ui.lang', { v: T('lang.name') }), 'ngonngu']];
-    const bh = 52 * d, gap = 12 * d, two = 56 * d + (rows.length + 1) * (bh + gap) + 34 * d > H - 16 * d && W > H;
-    const bw = two ? Math.min((W - 72 * d) / 2, 260 * d) : Math.min(W - 48 * d, 300 * d), pw = two ? bw * 2 + gap + 32 * d : bw + 32 * d;
-    const n = (two ? Math.ceil(rows.length / 2) : rows.length) + 1, ph = 56 * d + n * (bh + gap) + 34 * d, x = (W - pw) / 2, y = (H - ph) / 2;
+    const low = W > H && R.cssH < this.SHORT_H;   // màn ngang rất thấp (~280 pt): 3 cột, nút 40 px (T12-13: nút Đóng ra ngoài vùng an toàn)
+    const bh = (low ? 44 : 52) * d, gap = (low ? 6 : 12) * d, top = (low ? 28 : 56) * d, foot = (low ? 2 : 34) * d;
+    const two = !low && top + (rows.length + 1) * (bh + gap) + foot > H - 16 * d && W > H, cols = low ? 3 : two ? 2 : 1;
+    const bw = cols > 1 ? Math.min((W - (R.safe ? R.safe[0] + R.safe[2] : 0) - 16 * d - 32 * d - gap * (cols - 1)) / cols, 260 * d) : Math.min(W - 48 * d, 300 * d), pw = bw * cols + gap * (cols - 1) + 32 * d;
+    const n = Math.ceil(rows.length / cols) + 1, ph = top + n * (bh + gap) + foot, x = (W - pw) / 2, [, sT, , sB] = R.safe || [0, 0, 0, 0], y = low ? sT + (H - sT - sB - ph) / 2 : (H - ph) / 2;
     c.fillStyle = '#0b0d14'; c.fillRect(x, y, pw, ph); this.panel(c, x, y, pw, ph);
-    c.textAlign = 'center'; c.textBaseline = 'top'; c.font = `700 ${22 * d}px system-ui, sans-serif`; c.fillStyle = '#e8b04a';
-    c.fillText(T('settings.title'), W / 2, y + 16 * d); c.textAlign = 'left';
-    let yy = y + 56 * d;
+    c.textAlign = 'center'; c.textBaseline = 'top'; c.font = `700 ${(low ? 18 : 22) * d}px system-ui, sans-serif`; c.fillStyle = '#e8b04a';
+    c.fillText(T('settings.title'), W / 2, y + (low ? 8 : 16) * d); c.textAlign = 'left';
+    let yy = y + top;
     rows.forEach((r, i) => {
-      const cx = x + 16 * d + (two && i % 2 ? bw + gap : 0);
+      const cx = x + 16 * d + (i % cols) * (bw + gap);
       this.button(c, r[0], r[1], cx, yy, bw, bh, false);
-      if (!two || i % 2 || i === rows.length - 1) yy += bh + gap;
+      if (i % cols === cols - 1 || i === rows.length - 1) yy += bh + gap;
     });
-    const cw = two ? bw * 2 + gap : bw;
+    const cw = bw * cols + gap * (cols - 1);
     this.button(c, T('btn.close'), 'dong_caidat', x + 16 * d, yy, cw, bh, true); yy += bh + 10 * d;
     c.font = `400 ${12 * d}px system-ui, sans-serif`; c.fillStyle = 'rgba(200,190,170,.75)'; c.textAlign = 'center';
-    this.fitText(c, T('settings.keys'), W / 2, yy, cw); c.textAlign = 'left';
+    if (!low) this.fitText(c, T('settings.keys'), W / 2, yy, cw); c.textAlign = 'left';
   },
   drawMain() {
     const c = this.ctx; if (!c) return;
@@ -452,7 +454,7 @@ const HUD = {
     btns.push([T('btn.settings'), 'caidat', false]);
     const [, , , sb] = R.safe || [0, 0, 0, 0], room = H - sb - 40 * d - y;
     if (btns.length * (bh + gap) > room && W > H) {   // màn ngang thấp: 2 cột (tuần 6 mục 3, nút không ra ngoài vùng an toàn)
-      const cw = Math.min((W - 72 * d) / 2, 300 * d), x0 = (W - cw * 2 - gap) / 2, rows = Math.ceil(btns.length / 2);
+      const cw = Math.min((W - (R.safe ? R.safe[0] + R.safe[2] : 0) - 24 * d - gap) / 2, 300 * d), x0 = (W - cw * 2 - gap) / 2, rows = Math.ceil(btns.length / 2);
       btns.forEach(([label, act, main], i) => this.button(c, label, act, x0 + (i % 2) * (cw + gap), y + ((i / 2) | 0) * (bh + gap), cw, bh, main));
       y += rows * (bh + gap);
     } else {
@@ -950,7 +952,7 @@ const HUD = {
   skillMenu(c, P, W, bottom, d, x, pad, ww) {
     const [sl, , sr] = R.safe || [0, 0, 0, 0], u = P.unit, fs = 15 * d, w = ww || Math.min(W - sl - sr - pad * 2, 420 * d), gap = 8 * d;
     const resL = Object.keys(u.resMax || {}).map(r => ['res.' + r, T('info.res', { name: Txt.res(r), a: (u.res || {})[r] | 0, b: u.resMax[r] })]), res = resL.map(g => g[1]).join(' · ');
-    const bx = x + pad * .6, bw = w - pad * 1.2, descWidth = bw - pad * 1.4, descStep = 14 * d;
+    const bx = x + pad * .6, bwAll = w - pad * 1.2, cols = W > R.dh && R.cssH < this.SHORT_H && P.skills.length > 2 ? 2 : 1, bw = (bwAll - gap * (cols - 1)) / cols, descWidth = bw - pad * 1.4, descStep = 14 * d;   // màn ngang rất thấp: 2 cột (T12-13)
     const maxLines = W > R.dh ? 2 : 3;
     c.font = `400 ${fs * .8}px system-ui, sans-serif`;
     const list = P.skills.map(k => {
@@ -960,7 +962,8 @@ const HUD = {
       if (wrapped.length > maxLines) lines[maxLines - 1] += '…';
       return { ...k, why, lines, bh: Math.max(58 * d, 30 * d + lines.length * descStep) };
     });
-    const h = pad * 2 + fs * 1.4 + list.reduce((total, k) => total + k.bh + gap, 0), y = bottom - h;
+    const rowsH = []; list.forEach((k, i) => { rowsH[(i / cols) | 0] = Math.max(rowsH[(i / cols) | 0] || 0, k.bh); });
+    const h = pad * 2 + fs * 1.4 + rowsH.reduce((total, r) => total + r + gap, 0), y = bottom - h;
     this.panel(c, x, y, w, h);
     c.textBaseline = 'top'; c.textAlign = 'left';
     c.font = `700 ${fs}px system-ui, sans-serif`; c.fillStyle = '#8fc4ff'; this.fitText(c, T('skill.menuTitle', { who: Txt.unit(u) }), x + pad, y + pad, w * .5);
@@ -968,19 +971,20 @@ const HUD = {
     { const rw = Icons.segsWidth(c, resL, fs * .85); if (rw <= w * .48) Icons.segs(c, resL, x + w - pad - rw, y + pad + 1 * d, fs * .85, '#ffd27a');   // icon tài nguyên (tuần 7 mục 6)
       else { c.textAlign = 'right'; this.fitText(c, res, x + w - pad, y + pad + 1 * d, w * .48); c.textAlign = 'left'; } }
     let yy = y + pad + fs * 1.4;
+    let ki = 0;
     for (const k of list) {
-      const { bh, why, lines } = k;
-      c.fillStyle = k.ok ? 'rgba(232,176,74,.16)' : 'rgba(255,255,255,.04)'; c.fillRect(bx, yy, bw, bh);
-      c.strokeStyle = k.ok ? 'rgba(232,176,74,.85)' : 'rgba(200,190,170,.25)'; c.lineWidth = Math.max(1, d); c.strokeRect(bx + .5, yy + .5, bw - 1, bh - 1);
-      c.font = `700 ${fs}px system-ui, sans-serif`; c.fillStyle = k.ok ? '#ffd27a' : 'rgba(200,190,170,.5)'; this.fitText(c, Txt.skill(k.id), bx + pad * .7, yy + 7 * d, bw * .6);
+      const { why, lines } = k, bh = rowsH[(ki / cols) | 0], bx0 = bx + (ki % cols) * (bw + gap); ki++;
+      c.fillStyle = k.ok ? 'rgba(232,176,74,.16)' : 'rgba(255,255,255,.04)'; c.fillRect(bx0, yy, bw, bh);
+      c.strokeStyle = k.ok ? 'rgba(232,176,74,.85)' : 'rgba(200,190,170,.25)'; c.lineWidth = Math.max(1, d); c.strokeRect(bx0 + .5, yy + .5, bw - 1, bh - 1);
+      c.font = `700 ${fs}px system-ui, sans-serif`; c.fillStyle = k.ok ? '#ffd27a' : 'rgba(200,190,170,.5)'; this.fitText(c, Txt.skill(k.id), bx0 + pad * .7, yy + 7 * d, bw * .6);
       c.font = `600 ${fs * .85}px system-ui, sans-serif`; c.fillStyle = k.ok ? '#f2e6cc' : 'rgba(200,190,170,.5)';
       { const cl = [['res.' + k.resource, T('skill.cost', { n: k.cost, res: Txt.res(k.resource) })]], cw2 = Icons.segsWidth(c, cl, fs * .85);
-        if (cw2 <= bw * .38) { if (!k.ok) c.globalAlpha = .5; Icons.segs(c, cl, bx + bw - pad * .7 - cw2, yy + 8 * d, fs * .85, c.fillStyle); c.globalAlpha = 1; }
-        else { c.textAlign = 'right'; this.fitText(c, cl[0][1], bx + bw - pad * .7, yy + 8 * d, bw * .38); c.textAlign = 'left'; } }
+        if (cw2 <= bw * .38) { if (!k.ok) c.globalAlpha = .5; Icons.segs(c, cl, bx0 + bw - pad * .7 - cw2, yy + 8 * d, fs * .85, c.fillStyle); c.globalAlpha = 1; }
+        else { c.textAlign = 'right'; this.fitText(c, cl[0][1], bx0 + bw - pad * .7, yy + 8 * d, bw * .38); c.textAlign = 'left'; } }
       c.font = `400 ${fs * .8}px system-ui, sans-serif`; c.fillStyle = why ? '#ff8f74' : 'rgba(220,210,190,.8)';
-      lines.forEach((line, i) => this.fitText(c, line, bx + pad * .7, yy + 7 * d + fs * 1.4 + i * descStep, descWidth));
-      if (k.ok) this.btns.push({ x: bx, y: yy, w: bw, h: bh, act: 'kn:' + k.id });
-      yy += bh + gap;
+      lines.forEach((line, i) => this.fitText(c, line, bx0 + pad * .7, yy + 7 * d + fs * 1.4 + i * descStep, descWidth));
+      if (k.ok) this.btns.push({ x: bx0, y: yy, w: bw, h: bh, act: 'kn:' + k.id });
+      if (ki % cols === 0 || ki === list.length) yy += bh + gap;
     }
     return h;
   },

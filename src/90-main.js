@@ -266,6 +266,7 @@ function hudAction(act) {
     if (act === 'tieptuc' && G.title.hasSave) { G.title = null; if (!restEnter() && !G.title_resumed && G.chapter) G.intro = { ch: G.chapter, i: 0 }; ok = true; }
     else if (act === 'moi_casual' || act === 'moi_classic') ok = newGame(act === 'moi_casual' ? 'casual' : 'classic');
     else if (act === 'sotay') { G.title.book = { view: 'lore', page: 0 }; ok = true; }
+    else if (act === 'tat_a2hs') { a2hsDismiss(); ok = true; }
     else if (G.title.book) ok = bookAction(act);
     G.last = act; return ok;
   }
@@ -359,6 +360,15 @@ function setShake(on, keep = true) { G.shakeOn = !!on; FX.shakeK = G.shakeOn ? 1
 function setAutoEnd(on, keep = true) { G.autoEndOn = !!on; if (G.play) G.play.holdTurn = !G.autoEndOn; if (keep) savePref('autoend', G.autoEndOn); }
 // Hướng trận: 'ngang' | 'may'; "Vẫn chơi dọc" nhớ theo phiên
 function loadOrient() { if (!HASH.manual) try { G.orient = localStorage.getItem('vandang.orient') || 'ngang'; G.portraitOk = sessionStorage.getItem('vandang.doc') === '1'; } catch (e) {} }
+// Nhắc "Thêm vào Màn hình chính" (C2): chỉ trình duyệt iOS (navigator.standalone là false, nơi khác là undefined) chưa chạy ở chế độ standalone;
+// tắt thì nhớ (vandang.a2hs = 0). #manual không hiện; #a2hs=1 ép hiện để chụp / test. Chỉ màn chính, không đụng trận.
+function a2hsWanted() {
+  if (HASH.manual) return false;
+  try { if (localStorage.getItem('vandang.a2hs') === '0') return false; } catch (e) {}
+  if (HASH.a2hs) return true;
+  try { return navigator.standalone === false && !(window.matchMedia && matchMedia('(display-mode: standalone)').matches); } catch (e) { return false; }
+}
+function a2hsDismiss() { if (G.title) G.title.a2hs = false; try { localStorage.setItem('vandang.a2hs', '0'); } catch (e) {} }
 function setPortraitOk(on) { G.portraitOk = on; if (!HASH.manual) try { sessionStorage.setItem('vandang.doc', on ? '1' : '0'); } catch (e) {} }
 // Nút "Xoay ngang": toàn màn hình rồi khóa hướng ngang (Android được cả khi máy đang khóa xoay; iPhone không hỗ trợ → theo dòng hướng dẫn).
 function lockLandscape() {
@@ -554,7 +564,7 @@ function boot() {
     const C = usable ? r.C : Save.newCampaign(DATA), st = usable ? r : Save.begin(Save.envChapter(C), DATA);
     G.campaign = C; S = st.S; seed = st.rng; G.chapter = st.chapter || null; G.title_resumed = !!(usable && r.resumed);
     const errors = r.errors || [];
-    G.title = HASH.go && usable ? null : { hasSave: usable, resumed: usable && r.resumed, done: !!(r.ok && r.done), more: r.ok && r.done && r.C ? r.C.more || null : null, lanterns: r.ok && r.done ? Save.lanterns(r.C) : 0, errors, codes: r.codes || [], confirm: null,
+    G.title = HASH.go && usable ? null : { hasSave: usable, resumed: usable && r.resumed, done: !!(r.ok && r.done), more: r.ok && r.done && r.C ? r.C.more || null : null, lanterns: r.ok && r.done ? Save.lanterns(r.C) : 0, errors, codes: r.codes || [], confirm: null, a2hs: a2hsWanted(),
       C: r.ok && r.C ? r.C : C, book: null };   // Sổ tay xem từ màn chính: bản lưu thật, kể cả khi đã hết chiến dịch
     if (!G.title && !G.title_resumed && G.chapter) G.intro = { ch: G.chapter, i: 0 };   // vào chương mới (Chơi mới / Chương sau): màn chương trước
     if (HASH.go) try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}

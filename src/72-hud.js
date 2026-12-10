@@ -447,6 +447,12 @@ const HUD = {
     c.font = `400 ${12 * d}px system-ui, sans-serif`; c.fillStyle = 'rgba(200,190,170,.7)'; c.textAlign = 'center';
     this.wrap(c, T('title.modeNote'), W - 24 * d).forEach((line, i) =>
       this.fitText(c, line, W / 2, y + (4 + 15 * i) * d, W - 24 * d));
+    if (TI.a2hs && !TI.book) {   // nhắc cài lên Màn hình chính (C2): một dòng nhỏ + nút ✕ (≥ 44 px chạm); ở đáy, trên vùng an toàn, nhưng không đè lên nút
+      const hh = 44 * d, ty = Math.max(y + 22 * d, H - sb - hh - 6 * d), tw = Math.min(W - 24 * d - hh, 420 * d);
+      c.font = `400 ${12 * d}px system-ui, sans-serif`; c.fillStyle = '#ffd27a'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      this.fitText(c, T('title.a2hs'), (W - hh) / 2, ty + hh / 2, tw);
+      this.button(c, '✕', 'tat_a2hs', (W + tw) / 2 - hh / 2 + 4 * d, ty, hh, hh, false); c.textBaseline = 'top';
+    }
     c.textAlign = 'left';
   },
   // Một hàng nút canh phải, nằm trên mép `bottom`. Nút cuối là nút chính.
@@ -773,11 +779,11 @@ const HUD = {
   workDots(c, P, d) {
     if (P.S.phase !== 'ta' || P.over || P.mode === 'may' || Play.busy(P) && !P.anim) return;
     const list = Play.dots(P); if (!list.length) return;
-    const blink = Play.allMoved(P), a = blink ? .35 + .65 * Math.abs(Math.sin(G.t * 4)) : 1, r = 6 * d;
+    const blink = Play.allMoved(P), a = blink ? .35 + .65 * Math.abs(Math.sin(G.t * 4)) : 1, r = 4.2 * d;   // nhỏ, nằm trên đỉnh đầu — không che mặt
     for (const u of list) {
       if (u.hp <= 0 || !Core.inside(P.S, u.x, u.y) || !this.shown(u) || (P.anim && P.anim.u === u)) continue;
-      const sc = ((DATA.units.templates[u.tpl] || {}).look || {}).scale || 1, [x, y] = this.headOf(u, 2.1 * sc);
-      c.globalAlpha = a; c.beginPath(); c.arc(x, y, r + 3 * d, 0, 7); c.fillStyle = 'rgba(20,60,40,.7)'; c.fill();
+      const sc = ((DATA.units.templates[u.tpl] || {}).look || {}).scale || 1, [x, y0] = this.headOf(u, 3.1 * sc), y = y0 - 2 * d * Math.abs(Math.sin(G.t * 3 + u.uid));   // nhấp nhô nhẹ phía trên đầu
+      c.globalAlpha = a; c.beginPath(); c.arc(x, y, r + 2.2 * d, 0, 7); c.fillStyle = 'rgba(20,60,40,.7)'; c.fill();
       c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = '#5ee08a'; c.fill(); c.lineWidth = 1.5 * d; c.strokeStyle = '#e9ffe9'; c.stroke();
     }
     c.globalAlpha = 1;

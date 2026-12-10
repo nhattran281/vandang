@@ -54,6 +54,7 @@
  "title.done": "Đã hoàn thành chiến dịch · Đèn lồng: {n}",
  "title.loadFail": "⚠ Không nạp được: {e}",
  "title.modeNote": "Casual: quân ngã rút lui, chương sau quay lại · Classic: chết vĩnh viễn",
+ "title.a2hs": "Thêm vào Màn hình chính để chơi toàn màn hình",
  "save.err.corrupt": "bản lưu hỏng",
  "save.err.version": "bản lưu của phiên bản khác",
  "save.err.write": "Không ghi được bản lưu",

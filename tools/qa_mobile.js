@@ -16,6 +16,12 @@ const VIEWS = [
   { id: 'ngang', w: 844, h: 390, dpr: 3, safe: { top: 0, bottom: 21, left: 47, right: 47 } },  // xoay ngang
   { id: 'nho', w: 360, h: 640, dpr: 2, safe: { top: 24, bottom: 0, left: 0, right: 0 } },      // Android nhỏ
 ];
+// Màn ngang rất thấp (iPhone ngang trong Safari ~280 pt) — chỉ chạy khi đặt QA_VIEW=thap (T12-13): QA_VIEW=thap QA_ONLY='^(caidat|menuchinh)$' node tools/qa_mobile.js en
+const LOW = [
+  { id: 'thap844', w: 844, h: 280, dpr: 2, safe: { top: 0, bottom: 21, left: 47, right: 47 } },
+  { id: 'thap667', w: 667, h: 280, dpr: 2, safe: { top: 0, bottom: 21, left: 47, right: 47 } },
+];
+if (process.env.QA_VIEW === 'thap') VIEWS.splice(0, VIEWS.length, ...LOW);
 const MIN_TAP = 44, MIN_GAP = 6, MIN_FONT = 12;
 
 // Dựng từng trạng thái trong trang (chạy trong trình duyệt). Trả về { ok, focus: [[x,y]...] } — ô cần không bị che.

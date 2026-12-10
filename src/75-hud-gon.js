@@ -36,15 +36,17 @@ Object.assign(HUD, {
     this.btns = [];
     c.fillStyle = 'rgba(2,3,8,.6)'; c.fillRect(0, 0, W, H);
     const items = this.menuItems(P, idle);
-    const bh = 48 * d, gap = 8 * d, two = 44 * d + (items.length + 1) * (bh + gap) + 12 * d > H - 40 * d && W > H;
-    const bw = two ? Math.min((W - 72 * d) / 2, 280 * d) : Math.min(W - 48 * d, 300 * d), pw = two ? bw * 2 + gap + 32 * d : bw + 32 * d;
-    const n = (two ? Math.ceil(items.length / 2) : items.length) + 1, ph = 44 * d + n * (bh + gap) + 8 * d, x = (W - pw) / 2, y = (H - ph) / 2;
+    const low = W > H && R.cssH < this.SHORT_H;   // màn ngang rất thấp: 3 cột, nút 40 px (T12-13: nút Đóng ra ngoài vùng an toàn)
+    const bh = (low ? 44 : 48) * d, gap = (low ? 6 : 8) * d, top = (low ? 28 : 44) * d;
+    const two = !low && top + (items.length + 1) * (bh + gap) + 12 * d > H - 40 * d && W > H, cols = low ? 3 : two ? 2 : 1;
+    const bw = cols > 1 ? Math.min((W - (R.safe ? R.safe[0] + R.safe[2] : 0) - 16 * d - 32 * d - gap * (cols - 1)) / cols, 280 * d) : Math.min(W - 48 * d, 300 * d), pw = bw * cols + gap * (cols - 1) + 32 * d;
+    const n = Math.ceil(items.length / cols) + 1, ph = top + n * (bh + gap) + 8 * d, x = (W - pw) / 2, [, sT, , sB] = R.safe || [0, 0, 0, 0], y = low ? sT + (H - sT - sB - ph) / 2 : (H - ph) / 2;
     c.fillStyle = '#0b0d14'; c.fillRect(x, y, pw, ph); this.panel(c, x, y, pw, ph);
-    c.textAlign = 'center'; c.textBaseline = 'top'; c.font = `700 ${20 * d}px system-ui, sans-serif`; c.fillStyle = '#e8b04a';
-    c.fillText(T('menu.title'), W / 2, y + 12 * d); c.textAlign = 'left';
-    let yy = y + 44 * d;
+    c.textAlign = 'center'; c.textBaseline = 'top'; c.font = `700 ${(low ? 17 : 20) * d}px system-ui, sans-serif`; c.fillStyle = '#e8b04a';
+    c.fillText(T('menu.title'), W / 2, y + (low ? 8 : 12) * d); c.textAlign = 'left';
+    let yy = y + top;
     items.forEach((it, i) => {
-      const cx = x + 16 * d + (two && i % 2 ? bw + gap : 0);
+      const cx = x + 16 * d + (i % cols) * (bw + gap);
       if (it.rotate) {
         const w3 = (bw - gap * 2) / 3;
         this.button(c, '', 'xoay_trai', cx, yy, w3, bh, false); this.rotIcon(c, cx, yy, w3, bh, -1);
@@ -53,9 +55,9 @@ Object.assign(HUD, {
       } else if (it.off) {   // không dùng được lúc này: vẽ mờ, không nhận chạm
         c.globalAlpha = .4; this.button(c, it.label, it.act, cx, yy, bw, bh, false); this.btns.pop(); c.globalAlpha = 1;
       } else this.button(c, it.label, it.act, cx, yy, bw, bh, !!it.main);
-      if (!two || i % 2 || i === items.length - 1) yy += bh + gap;
+      if (i % cols === cols - 1 || i === items.length - 1) yy += bh + gap;
     });
-    this.button(c, T('btn.close'), 'dong_menu', x + 16 * d, yy, two ? bw * 2 + gap : bw, bh, true);
+    this.button(c, T('btn.close'), 'dong_menu', x + 16 * d, yy, bw * cols + gap * (cols - 1), bh, true);
   },
   // Hết lượt sớm từ Menu: còn quân chưa đi thì lần chạm đầu chỉ đổi nút thành câu xác nhận.
   menuEndTurn(P) {

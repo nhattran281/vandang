@@ -10514,22 +10514,24 @@ const HUD = {
     const onOff = v => T(v ? 'ui.on' : 'ui.off');
     const rows = [[T('settings.shake', { v: onOff(G.shakeOn) }), 'rung'], [T('settings.sound', { v: onOff(G.soundOn) }), 'tieng'],
       [T('settings.music', { v: onOff(G.musicOn) }), 'nhac'], [T('settings.autoEnd', { v: onOff(G.autoEndOn) }), 'tuhetluot'], [T('settings.orient', { v: T(G.orient === 'may' || G.portraitOk ? 'orient.auto' : 'orient.land') }), 'huongtran'], [T('ui.lang', { v: T('lang.name') }), 'ngonngu']];
-    const bh = 52 * d, gap = 12 * d, two = 56 * d + (rows.length + 1) * (bh + gap) + 34 * d > H - 16 * d && W > H;
-    const bw = two ? Math.min((W - 72 * d) / 2, 260 * d) : Math.min(W - 48 * d, 300 * d), pw = two ? bw * 2 + gap + 32 * d : bw + 32 * d;
-    const n = (two ? Math.ceil(rows.length / 2) : rows.length) + 1, ph = 56 * d + n * (bh + gap) + 34 * d, x = (W - pw) / 2, y = (H - ph) / 2;
+    const low = W > H && R.cssH < this.SHORT_H;   // màn ngang rất thấp (~280 pt): 3 cột, nút 40 px (T12-13: nút Đóng ra ngoài vùng an toàn)
+    const bh = (low ? 44 : 52) * d, gap = (low ? 6 : 12) * d, top = (low ? 28 : 56) * d, foot = (low ? 2 : 34) * d;
+    const two = !low && top + (rows.length + 1) * (bh + gap) + foot > H - 16 * d && W > H, cols = low ? 3 : two ? 2 : 1;
+    const bw = cols > 1 ? Math.min((W - (R.safe ? R.safe[0] + R.safe[2] : 0) - 16 * d - 32 * d - gap * (cols - 1)) / cols, 260 * d) : Math.min(W - 48 * d, 300 * d), pw = bw * cols + gap * (cols - 1) + 32 * d;
+    const n = Math.ceil(rows.length / cols) + 1, ph = top + n * (bh + gap) + foot, x = (W - pw) / 2, [, sT, , sB] = R.safe || [0, 0, 0, 0], y = low ? sT + (H - sT - sB - ph) / 2 : (H - ph) / 2;
     c.fillStyle = '#0b0d14'; c.fillRect(x, y, pw, ph); this.panel(c, x, y, pw, ph);
-    c.textAlign = 'center'; c.textBaseline = 'top'; c.font = `700 ${22 * d}px system-ui, sans-serif`; c.fillStyle = '#e8b04a';
-    c.fillText(T('settings.title'), W / 2, y + 16 * d); c.textAlign = 'left';
-    let yy = y + 56 * d;
+    c.textAlign = 'center'; c.textBaseline = 'top'; c.font = `700 ${(low ? 18 : 22) * d}px system-ui, sans-serif`; c.fillStyle = '#e8b04a';
+    c.fillText(T('settings.title'), W / 2, y + (low ? 8 : 16) * d); c.textAlign = 'left';
+    let yy = y + top;
     rows.forEach((r, i) => {
-      const cx = x + 16 * d + (two && i % 2 ? bw + gap : 0);
+      const cx = x + 16 * d + (i % cols) * (bw + gap);
       this.button(c, r[0], r[1], cx, yy, bw, bh, false);
-      if (!two || i % 2 || i === rows.length - 1) yy += bh + gap;
+      if (i % cols === cols - 1 || i === rows.length - 1) yy += bh + gap;
     });
-    const cw = two ? bw * 2 + gap : bw;
+    const cw = bw * cols + gap * (cols - 1);
     this.button(c, T('btn.close'), 'dong_caidat', x + 16 * d, yy, cw, bh, true); yy += bh + 10 * d;
     c.font = `400 ${12 * d}px system-ui, sans-serif`; c.fillStyle = 'rgba(200,190,170,.75)'; c.textAlign = 'center';
-    this.fitText(c, T('settings.keys'), W / 2, yy, cw); c.textAlign = 'left';
+    if (!low) this.fitText(c, T('settings.keys'), W / 2, yy, cw); c.textAlign = 'left';
   },
   drawMain() {
     const c = this.ctx; if (!c) return;
@@ -10939,7 +10941,7 @@ const HUD = {
     btns.push([T('btn.settings'), 'caidat', false]);
     const [, , , sb] = R.safe || [0, 0, 0, 0], room = H - sb - 40 * d - y;
     if (btns.length * (bh + gap) > room && W > H) {   // màn ngang thấp: 2 cột (tuần 6 mục 3, nút không ra ngoài vùng an toàn)
-      const cw = Math.min((W - 72 * d) / 2, 300 * d), x0 = (W - cw * 2 - gap) / 2, rows = Math.ceil(btns.length / 2);
+      const cw = Math.min((W - (R.safe ? R.safe[0] + R.safe[2] : 0) - 24 * d - gap) / 2, 300 * d), x0 = (W - cw * 2 - gap) / 2, rows = Math.ceil(btns.length / 2);
       btns.forEach(([label, act, main], i) => this.button(c, label, act, x0 + (i % 2) * (cw + gap), y + ((i / 2) | 0) * (bh + gap), cw, bh, main));
       y += rows * (bh + gap);
     } else {
@@ -12030,15 +12032,17 @@ Object.assign(HUD, {
     this.btns = [];
     c.fillStyle = 'rgba(2,3,8,.6)'; c.fillRect(0, 0, W, H);
     const items = this.menuItems(P, idle);
-    const bh = 48 * d, gap = 8 * d, two = 44 * d + (items.length + 1) * (bh + gap) + 12 * d > H - 40 * d && W > H;
-    const bw = two ? Math.min((W - 72 * d) / 2, 280 * d) : Math.min(W - 48 * d, 300 * d), pw = two ? bw * 2 + gap + 32 * d : bw + 32 * d;
-    const n = (two ? Math.ceil(items.length / 2) : items.length) + 1, ph = 44 * d + n * (bh + gap) + 8 * d, x = (W - pw) / 2, y = (H - ph) / 2;
+    const low = W > H && R.cssH < this.SHORT_H;   // màn ngang rất thấp: 3 cột, nút 40 px (T12-13: nút Đóng ra ngoài vùng an toàn)
+    const bh = (low ? 44 : 48) * d, gap = (low ? 6 : 8) * d, top = (low ? 28 : 44) * d;
+    const two = !low && top + (items.length + 1) * (bh + gap) + 12 * d > H - 40 * d && W > H, cols = low ? 3 : two ? 2 : 1;
+    const bw = cols > 1 ? Math.min((W - (R.safe ? R.safe[0] + R.safe[2] : 0) - 16 * d - 32 * d - gap * (cols - 1)) / cols, 280 * d) : Math.min(W - 48 * d, 300 * d), pw = bw * cols + gap * (cols - 1) + 32 * d;
+    const n = Math.ceil(items.length / cols) + 1, ph = top + n * (bh + gap) + 8 * d, x = (W - pw) / 2, [, sT, , sB] = R.safe || [0, 0, 0, 0], y = low ? sT + (H - sT - sB - ph) / 2 : (H - ph) / 2;
     c.fillStyle = '#0b0d14'; c.fillRect(x, y, pw, ph); this.panel(c, x, y, pw, ph);
-    c.textAlign = 'center'; c.textBaseline = 'top'; c.font = `700 ${20 * d}px system-ui, sans-serif`; c.fillStyle = '#e8b04a';
-    c.fillText(T('menu.title'), W / 2, y + 12 * d); c.textAlign = 'left';
-    let yy = y + 44 * d;
+    c.textAlign = 'center'; c.textBaseline = 'top'; c.font = `700 ${(low ? 17 : 20) * d}px system-ui, sans-serif`; c.fillStyle = '#e8b04a';
+    c.fillText(T('menu.title'), W / 2, y + (low ? 8 : 12) * d); c.textAlign = 'left';
+    let yy = y + top;
     items.forEach((it, i) => {
-      const cx = x + 16 * d + (two && i % 2 ? bw + gap : 0);
+      const cx = x + 16 * d + (i % cols) * (bw + gap);
       if (it.rotate) {
         const w3 = (bw - gap * 2) / 3;
         this.button(c, '', 'xoay_trai', cx, yy, w3, bh, false); this.rotIcon(c, cx, yy, w3, bh, -1);
@@ -12047,9 +12051,9 @@ Object.assign(HUD, {
       } else if (it.off) {   // không dùng được lúc này: vẽ mờ, không nhận chạm
         c.globalAlpha = .4; this.button(c, it.label, it.act, cx, yy, bw, bh, false); this.btns.pop(); c.globalAlpha = 1;
       } else this.button(c, it.label, it.act, cx, yy, bw, bh, !!it.main);
-      if (!two || i % 2 || i === items.length - 1) yy += bh + gap;
+      if (i % cols === cols - 1 || i === items.length - 1) yy += bh + gap;
     });
-    this.button(c, T('btn.close'), 'dong_menu', x + 16 * d, yy, two ? bw * 2 + gap : bw, bh, true);
+    this.button(c, T('btn.close'), 'dong_menu', x + 16 * d, yy, bw * cols + gap * (cols - 1), bh, true);
   },
   // Hết lượt sớm từ Menu: còn quân chưa đi thì lần chạm đầu chỉ đổi nút thành câu xác nhận.
   menuEndTurn(P) {

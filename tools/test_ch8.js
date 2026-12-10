@@ -17,6 +17,7 @@ const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), c
 for (const f of fs.readdirSync(path.join(ROOT, 'data/maps'))) if (f.endsWith('.json')) { const m = rd('data/maps/' + f); DATA.maps[m.id] = m; }
 I18N.load(DATA.i18n); I18N.setLang('vi');
 const eq = (a, b, m) => assert.strictEqual(JSON.stringify(a), JSON.stringify(b), m);
+const trials = process.env.QA_FAST === '1' ? 10 : 100;
 let n = 0; const ONLY = process.env.CH8_ONLY; const t = (name, fn) => { if (ONLY && !name.includes(ONLY)) return; fn(); n++; console.log('ok', name); };   // CH8_ONLY=<chuỗi>: chỉ chạy bài có tên chứa chuỗi đó (đo cân bằng)
 const CH8 = Save.chapters(DATA).findIndex(c => c.id === 'ch8');
 // record: số rương / làng giữ được của các chương trước → số đèn lồng
@@ -362,10 +363,10 @@ function sim(seed, record) {
     fallen: S.units.filter(u => u.hp <= 0 && !u.escaped).map(u => u.tpl + ':' + u.side) };
 }
 t('AI vs AI Ch.8 (2 hiệp): tất định theo seed (cùng seed → cùng nhật ký); ít đèn / nhiều đèn đều chạy', () => { eq(sim(7).log, sim(7).log); eq(sim(11).s, sim(11).s); sim(3, []); sim(3, [{ kept: 20 }]); });
-t('AI vs AI 100 trận cả Ch.8 (hiệp 1 + hiệp 2): không lỗi, không ai đứng ô không đứng được; in tỷ lệ thắng từng hiệp, lượt, quân ngã, triều / cầu / tháp', () => {
+t(`AI vs AI ${trials} trận cả Ch.8 (hiệp 1 + hiệp 2): không lỗi, không ai đứng ô không đứng được; in tỷ lệ thắng từng hiệp, lượt, quân ngã, triều / cầu / tháp`, () => {
   const T = { ta: 0, dich: 0, hoa: 0 }, types = {}, fall = {}, turns = [], r1 = [], r2t = [], sk = {}, lost = { r1: 0, r2: 0 }, draw = { r1: 0, r2: 0 };
   let push = 0, wet = 0, buff = 0, surge = 0, warn = 0, down = 0, bpush = 0, lit = 0, brk = 0, ngu = 0, luong = 0, reached = 0;
-  for (let q = 1; q <= 100; q++) {
+  for (let q = 1; q <= trials; q++) {
     const r = sim(q); T[r.result]++; types[r.type] = (types[r.type] || 0) + 1;
     if (r.s.r1) { reached++; r1.push(r.s.r1); } if (r.result === 'ta') { turns.push(r.turns); r2t.push(r.r2turns); }
     if (r.result === 'dich') lost[r.round ? 'r2' : 'r1']++; if (r.result === 'hoa') draw[r.round ? 'r2' : 'r1']++;
@@ -375,13 +376,13 @@ t('AI vs AI 100 trận cả Ch.8 (hiệp 1 + hiệp 2): không lỗi, không ai 
   }
   const avg = a => a.length ? (a.reduce((x, y) => x + y, 0) / a.length).toFixed(2) : '-', rg = a => a.length ? `(${Math.min(...a)}–${Math.max(...a)})` : '';
   const side = sd => Object.fromEntries(Object.entries(fall).filter(([k]) => k.endsWith(':' + sd)).map(([k, v]) => [k.split(':')[0], v]));
-  console.log('   Ch.8 cả 2 hiệp · 100 trận:', JSON.stringify(T), '· kiểu kết thúc:', JSON.stringify(types), '· thua hiệp 1/2:', lost.r1 + '/' + lost.r2, '· hòa (quá ' + MAX + ' lượt) hiệp 1/2:', draw.r1 + '/' + draw.r2);
+  console.log(`   Ch.8 cả 2 hiệp · ${trials} trận:`, JSON.stringify(T), '· kiểu kết thúc:', JSON.stringify(types), '· thua hiệp 1/2:', lost.r1 + '/' + lost.r2, '· hòa (quá ' + MAX + ' lượt) hiệp 1/2:', draw.r1 + '/' + draw.r2);
   console.log('   qua hiệp 1:', reached, '· lượt hạ Vô Minh TB', avg(r1), rg(r1), '· thắng chương: tổng lượt TB', avg(turns), rg(turns), '· lượt hiệp 2 TB', avg(r2t), rg(r2t));
   console.log('   quân ta ngã (số trận, cả 2 hiệp):', JSON.stringify(side('ta')), '· địch ngã:', JSON.stringify(side('dich')));
   console.log('   nước cuốn (đẩy):', push, '· Ướt do triều / sập cầu:', wet, '· buff đèn:', buff, '· triều cường:', surge, '· báo sập cầu:', warn, '· cầu sập:', down, '· hất khỏi cầu:', bpush);
   console.log('   tháp cuối sáng:', lit, '· thắp gián đoạn:', brk, '· Ngư tinh bị hạ:', ngu, '· Thuồng luồng bị hạ:', luong);
   console.log('   kỹ năng:', JSON.stringify(sk));
-  assert.ok(T.ta + T.dich + T.hoa === 100); assert.ok(reached > 0 && T.ta > 0, 'có trận qua hiệp 1 và thắng chương'); assert.ok(push > 0 && wet > 0 && buff > 0, 'triều + đèn có chạy');
+  assert.ok(T.ta + T.dich + T.hoa === trials); assert.ok(reached > 0 && T.ta > 0, 'có trận qua hiệp 1 và thắng chương'); assert.ok(push > 0 && wet > 0 && buff > 0, 'triều + đèn có chạy');
   assert.ok(surge > 0 && down > 0 && lit > 0, 'triều cường, sập cầu, tháp cuối có chạy');
 });
 

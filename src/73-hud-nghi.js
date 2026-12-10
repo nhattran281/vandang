@@ -7,17 +7,19 @@ Object.assign(HUD, {
     const info = [T('nghi.kind.' + r.kind) + ' · ' + T('money.n', { n: C.money | 0 })];
     if (r.kind === 'lang') info.push(T('nghi.lanterns', { n: Save.lanterns(C) }));
     const away = Save.restParty(C, r).filter(p => p.away).map(p => Txt.unit(p.tpl)); if (away.length) info.push(T('nghi.away', { list: away.join(T('join.list')) }));
-    const h = pad * 1.4 + 24 * d + info.length * fs * 1.35;
+    const low = W > R.dh && R.cssH < this.SHORT_H;
+    const lines = low ? [info.join(' · ')] : info;
+    const h = pad * 1.4 + 24 * d + lines.length * fs * 1.35;
     this.panel(c, x, y, w, h); c.textBaseline = 'top'; c.textAlign = 'left';
     c.font = `700 ${19 * d}px system-ui, sans-serif`; c.fillStyle = '#e8b04a'; this.fitText(c, T('nghi.' + r.id + '.title'), x + pad, y + pad * .7, w - pad * 2);
     c.font = `400 ${fs}px system-ui, sans-serif`; c.fillStyle = '#f2e6cc';
-    info.forEach((l, i) => this.fitText(c, l, x + pad, y + pad * .7 + 26 * d + i * fs * 1.35, w - pad * 2));
+    lines.forEach((l, i) => this.fitText(c, l, x + pad, y + pad * .7 + 26 * d + i * fs * 1.35, w - pad * 2));
     return y + h;
   },
   rest(c, W, H, d, sl, st, sr, sb, pad) {
     const Q = G.rest, C = G.campaign, r = Save.restById(Q.id, DATA); if (!r) return;
     if (Q.view === 'card' && !G.promo) return this.loreCard(c, W, H, d, sl, st, sr, sb, pad);   // thẻ Sổ tay chiếm cả màn (74-so-tay)
-    const top = this.restHead(c, W, d, sl, st, sr, pad) + 8 * d, bottom = H - sb - pad, A = { W, H, d, sl, sr, pad, top, bottom };
+    const top = this.restHead(c, W, d, sl, st, sr, pad) + (W > H && R.cssH < this.SHORT_H ? 2 : 8) * d, bottom = H - sb - pad, A = { W, H, d, sl, sr, pad, top, bottom };
     if (G.promo) { c.fillStyle = 'rgba(2,3,8,.62)'; c.fillRect(0, 0, W, H); this.promo(c, G.promo, W, H, d, sl, sr, sb, pad, st + pad, W > H); return; }
     const back = [[T('btn.back'), 'nghi_back']];
     if (Q.view === 'main') return this.restMain(c, A, r);
@@ -96,20 +98,23 @@ Object.assign(HUD, {
   // Bảng danh sách: tiêu đề + dòng phụ ('\n' ngắt đoạn, tự xuống dòng) + dòng { label, act (null = mờ), main } | { text: [dòng đậm, dòng nhỏ], dim };
   // hàng nút `back` ở đáy; nhiều dòng quá thì chia trang (nút ◀ ▶). cols: số cột mong muốn ở màn dọc.
   list(c, A, title, sub, rows, back, cols) {
-    const { W, H, d, sl, sr, pad, top, bottom } = A, Q = A.state || G.rest, fs = 14 * d, lh = fs * 1.4, rh = 46 * d, gap = 6 * d;
+    const { W, H, d, sl, sr, pad, top, bottom } = A, Q = A.state || G.rest;
+    const low = W > H && R.cssH < this.SHORT_H;
+    const fs = 14 * d, lh = fs * (low ? 1.2 : 1.4), rh = (low ? 44 : 46) * d, gap = 6 * d;
+    const titleH = (low ? 24 : 28) * d;
     const w = Math.min(W - sl - sr - pad * 2, (W > H ? 640 : 460) * d), x = (W - w) / 2, nc = W > H ? 2 : cols && rows.length > 5 ? cols : 1, cw = (w - pad * 2 - gap * (nc - 1)) / nc;
     c.font = `400 ${fs}px system-ui, sans-serif`;
     const S = []; if (sub) for (const part of sub.split('\n')) S.push(...this.wrap(c, part, w - pad * 2));
-    const headH = pad + 28 * d + S.length * lh + 4 * d, floor = bottom - 50 * d - pad * 2;   // đáy bảng: trên hàng nút Quay lại
+    const headH = pad + titleH + S.length * lh + 4 * d, floor = bottom - 50 * d - pad * 2;   // đáy bảng: trên hàng nút Quay lại
     const room = floor - top - headH - pad;
     let per = Math.max(1, Math.floor((room + gap) / (rh + gap))) * nc, pages = 1;
-    if (rows.length > per) { per = Math.max(1, Math.floor((room - rh - gap + gap) / (rh + gap))) * nc; pages = Math.ceil(rows.length / per); }
+    if (rows.length > per) { if (!low) per = Math.max(1, Math.floor((room - rh - gap + gap) / (rh + gap))) * nc; pages = Math.ceil(rows.length / per); }
     Q.page = Math.max(0, Math.min(pages - 1, Q.page | 0));
     const part = rows.slice(Q.page * per, (Q.page + 1) * per), nr = Math.ceil(part.length / nc);
-    const h = headH + nr * (rh + gap) + (pages > 1 ? rh + gap : 0) + pad - gap, y = Math.max(top, floor - h);
+    const h = headH + nr * (rh + gap) + (pages > 1 && !low ? rh + gap : 0) + pad - gap, y = Math.max(top, floor - h);
     this.panel(c, x, y, w, h); c.textBaseline = 'top'; c.textAlign = 'left';
-    c.font = `700 ${18 * d}px system-ui, sans-serif`; c.fillStyle = '#e8b04a'; this.fitText(c, title, x + pad, y + pad, w - pad * 2);
-    c.font = `400 ${fs}px system-ui, sans-serif`; c.fillStyle = 'rgba(230,220,200,.92)'; S.forEach((l, i) => this.fitText(c, l, x + pad, y + pad + 28 * d + i * lh, w - pad * 2));
+    c.font = `700 ${18 * d}px system-ui, sans-serif`; c.fillStyle = '#e8b04a'; this.fitText(c, low && pages > 1 ? title + ' · ' + T('nghi.page', { i: Q.page + 1, n: pages }) : title, x + pad, y + pad, w - pad * 2);
+    c.font = `400 ${fs}px system-ui, sans-serif`; c.fillStyle = 'rgba(230,220,200,.92)'; S.forEach((l, i) => this.fitText(c, l, x + pad, y + pad + titleH + i * lh, w - pad * 2));
     const y0 = y + headH;
     part.forEach((o, i) => {
       const xx = x + pad + (i % nc) * (cw + gap), yy = y0 + ((i / nc) | 0) * (rh + gap);
@@ -125,6 +130,9 @@ Object.assign(HUD, {
       }
     });
     c.textAlign = 'left'; c.textBaseline = 'top';
+    if (low && pages > 1) {
+      return this.row(c, [['◀', 'nghi_prev'], ['▶', 'nghi_next'], ...back], bottom, sl, sr, W, pad, d);
+    }
     if (pages > 1) {
       const yy = y0 + nr * (rh + gap), bw = 64 * d;
       this.button(c, '◀', 'nghi_prev', x + pad, yy, bw, rh, false); this.button(c, '▶', 'nghi_next', x + w - pad - bw, yy, bw, rh, false);

@@ -66,7 +66,7 @@ const HUD = {
     if (battle) { hy = this.topBar(c, P, W, d, sl, st, sr, pad, fs) + (short ? 4 : 8) * d; this.box(sl + pad, st + pad, this.barW, hy - 8 * d - st - pad); }
     else {   // màn chính / màn chương: chỉ tên game + tên màn phía sau bảng
       c.font = `600 ${fs * 1.15}px system-ui, sans-serif`; c.fillStyle = '#e8b04a';
-      this.fitText(c, T('game.short') + ' · ' + Txt.map(S.id), sl + pad, st + pad, W - sl - sr - pad * 2);   // tên ngắn cho thanh trên (en: Mist & Lantern)
+      if (!G.title || W <= H) this.fitText(c, T('game.short') + ' · ' + Txt.map(S.id), sl + pad, st + pad, W - sl - sr - pad * 2);   // tên ngắn cho thanh trên (en: Mist & Lantern)
       hy = st + pad + fs * 1.5;
     }
     const hw = battle && W > H ? this.barW : W - sl - sr - pad * 2, tut = battle && this.tutorial();
@@ -368,6 +368,24 @@ const HUD = {
     // dựng nội dung trước để biết chiều cao: [{ kind:'text'|'btn', ... }]
     const items = [];
     const text = (t, col, f) => { c.font = `${f || 400} ${fs}px system-ui, sans-serif`; for (const l of this.wrap(c, t, w - pad * 2)) items.push({ kind: 'text', t: l, col: col || '#f2e6cc', f }); };
+    if (Q.step === 'list' && side && R.cssH < this.SHORT_H) {
+      const lowW = W - sl - sr - pad * 2, gap = 6 * d, cols = 3, cw = (lowW - gap * (cols - 1)) / cols;
+      const bh = 44 * d, yy = y + 44 * d;
+      this.panel(c, sl + pad, y, lowW, 38 * d);
+      c.font = `700 ${18 * d}px system-ui, sans-serif`; c.fillStyle = '#e8b04a'; c.textBaseline = 'top';
+      this.fitText(c, T('promo.title'), sl + pad * 2, y + 8 * d, lowW - pad * 2);
+      L.forEach((o, i) => {
+        const label = `${Txt.unit(o.tpl)} · ${Txt.cls(o.cls)}`, xx = sl + pad + (i % cols) * (cw + gap);
+        const rowY = yy + Math.floor(i / cols) * (bh + gap);
+        if (o.ok) this.button(c, label, 'pc:' + o.tpl, xx, rowY, cw, bh, false);
+        else {
+          c.font = `400 ${12 * d}px system-ui, sans-serif`; c.fillStyle = '#bdb5a5'; c.textBaseline = 'top';
+          this.fitText(c, label, xx + 4 * d, rowY + 5 * d, cw - 8 * d);
+          this.fitText(c, this.promoWhy(o), xx + 4 * d, rowY + 21 * d, cw - 8 * d);
+        }
+      });
+      return this.row(c, [[T('btn.close'), 'pc_back']], bottom, sl, sr, W, pad, d);
+    }
     if (Q.step === 'list') {
       text(T('promo.pick'), 'rgba(200,190,170,.85)');
       for (const o of L) {
@@ -527,7 +545,8 @@ const HUD = {
   // bv (khi phát lại): HP lấy theo HP đang hiện, có thanh máu tụt dần. wa: vũ khí bên đánh đang xem (mặc định món đang cầm).
   forecast(c, a, b, fc, x, bottom, w, d, bv, wa) {
     const wA = wa || a.weapon, wB = b.weapon;
-    const A = fc.attacker, D = fc.defender, fs = 15 * d, lh = fs * 1.55, pad = 10 * d;
+    const A = fc.attacker, D = fc.defender, fs = 15 * d,
+      lh = fs * (this.short && !bv ? 1.2 : 1.55), pad = (this.short ? 6 : 10) * d;
     const COL = { ta: '#8fc4ff', dich: '#ff8f74', npc: '#9fd98a' }, EFF = '#ffb347', DIM = 'rgba(200,190,170,.75)';
     const dash = '–', can = [A.canAttack, D.canCounter];
     const hasUses = A.uses !== null || D.uses !== null;

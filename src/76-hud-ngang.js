@@ -132,17 +132,20 @@ Object.assign(HUD, {
     const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
     return Math.hypot(Math.max(x - cx, 0, cx - x - w), Math.max(y - cy, 0, cy - y - h)) < b.w / 2 + gap;
   },
-  placeWide(c, draw, w, list, side, key) {
+  placeWide(c, draw, w, list, side, key, narrow) {
     const d = R.dpr, [sl, st, sr, sb] = this.inset(), pad = 12 * d, nb = this.btns.length, F = this.focusOf(list);
     let pos = key && this._placed && this._placed.key === key ? this._placed.pos : null;
     if (!pos) {
       const bot = R.dh - sb - pad, top = st + pad, x0 = sl + pad;
       let best = Infinity;
-      for (const ww of [w, Math.min(w, 260 * d)]) {
+      const widths = [w, Math.min(w, 260 * d)];
+      if (this.short && narrow) widths.push(Math.min(w, 210 * d));
+      for (const ww of widths) {
         const h = draw(this.dryCtx(), bot, x0, ww); this.btns.length = nb;
         const x1 = R.dw - sr - pad - ww, xs = [x0, x1];
         for (let x = x0 + 20 * d; x < x1; x += 20 * d) xs.push(x);
         const bs = [bot, Math.max(top + h, (this.textTop || 0) + h), top + h, (R.dh + h) / 2];
+        if (this.short) for (let b = top + h; b < bot; b += 8 * d) bs.push(b);
         const spots = side === 'goc' ? [].concat(...xs.map(x => bs.map(b => [x, b]))) : [].concat(...bs.map(b => xs.map(x => [x, b])));
         for (const [x, b] of spots) {
           const y = b - h; if (y < top - 1 || b > bot + 1) continue;
@@ -187,9 +190,9 @@ Object.assign(HUD, {
     if (m === 'vatpham') this.placeWide(c, (cc, b, x, w) => this.itemMenu(cc, P, W, b, d, x, pad, w), list, [P.unit]);
     const fw = 300 * d;
     if (m === 'muctieu_vp' && P.ifc) this.placeWide(c, (cc, b, x, w) => this.itemForecast(cc, P, x, b, w, d), fw, [P.unit, P.iAim]);
-    if (m === 'muctieu_kn' && P.sfc) this.placeWide(c, (cc, b, x, w) => this.skillForecast(cc, P, x, b, w, d), fw, [P.unit, P.sAim]);
+    if (m === 'muctieu_kn' && P.sfc) this.placeWide(c, (cc, b, x, w) => this.skillForecast(cc, P, x, b, w, d), fw, [P.unit, P.sAim], null, null, true);
     if (m === 'muctieu' && P.fc) {
-      const q = this.placeWide(c, (cc, b, x, w) => this.forecast(cc, P.unit, P.foe, P.fc, x, b, w, d, false, P.wpn), fw, [P.unit, P.foe]);
+      const q = this.placeWide(c, (cc, b, x, w) => this.forecast(cc, P.unit, P.foe, P.fc, x, b, w, d, false, P.wpn), fw, [P.unit, P.foe], null, null, true);
       if (P.wpns.length > 1) this.swapBar(c, P, q, d);
     }
     if (bv) { this.placeWide(c, (cc, b, x, w) => this.forecast(cc, bv.a, bv.d, bv.fc, x, b, w, d, bv), fw, [bv.a, bv.d], '', P.battle); this.popups(c, bv, d); }

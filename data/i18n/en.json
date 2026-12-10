@@ -387,6 +387,7 @@
  "ch.ch1.outro.2": "Father… who is knocking back over there?",
  "ch.ch1.hint.cho": "A soldier is torching a house! Tap {who} to see where they can move (blue).",
  "ch.ch1.hint.chon": "Tap an enemy soldier to attack, or tap a blue tile to move there.",
+ "ch.ch1.hint.menu": "A green dot on a unit means it can still act. When all are done, tap End turn.",
  "ch.ch1.hint.menuDanh": "An enemy is in range: tap it or choose Attack.",
  "ch.ch1.hint.dubao": "Check Hit and Dmg, then tap the target again to attack.",
  "ch.ch2.title": "Ch.2 — The Misty Ferry",

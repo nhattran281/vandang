@@ -19,14 +19,46 @@ function applyCamera() {
   R.focusZ = CAM.dist;
   R.dofD = (BH - _ct.x) * _cd.x - _ct.y * _cd.y + (BH - _ct.z) * _cd.z;
 }
+// Màn thấp (C1, 09/12; cao < HUD.SHORT_H CSS px, iPhone ngang trong Safari ~280 pt): camera tự căn để thấy đủ quân ta + vùng chơi quanh họ (2 ô mỗi phía) + hai bên đang giao tranh,
+// trong khung trừ chỗ HUD (thanh trên, cột nút phải / vòng nút, bảng quân dưới). Trả { x, z, zoom } (zoom 1–2,2) hoặc null khi cả bàn cờ đã vừa (đội rải rộng) → camera mặc định.
+// Chỉ phần vẽ: không đụng logic / RNG.
+function camFrame() {
+  const P = G.play, S = G.map; if (!P || !S || !R.cssH || R.cssH >= HUD.SHORT_H || R.dw < R.dh) return null;
+  // Hộp bao (ô) của quân ta còn sống + hai bên đang giao tranh + ô đích 'reach' (thuyền Ch.1), không cấp phát mảng mỗi khung.
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, n = 0;
+  const add = (x, y) => { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; n++; };
+  for (const u of S.units) if (u.side === 'ta' && u.hp > 0 && Core.inside(S, u.x, u.y)) add(u.x, u.y);
+  const bv = Anim.battle(P); if (bv) for (const u of [bv.a, bv.d]) if (u && u.hp > 0 && u.side !== 'ta') add(u.x, u.y);
+  if (!n) return null;
+  for (const g of S.goal.win) if (g.type === 'reach') for (const t of g.tiles || S.exits || []) add(t[0], t[1]);   // ô đích phải nằm trong khung (không thì người chơi không thấy mục tiêu)
+  const M = 2; x0 = Math.max(0, x0 - M); y0 = Math.max(0, y0 - M); x1 = Math.min(S.w - 1, x1 + M); y1 = Math.min(S.h - 1, y1 + M);
+  const c = CAM._ff;   // bộ nhớ: cùng hộp / cỡ / góc → trả lại kết quả cũ (không tính + cấp phát lại mỗi khung)
+  if (c && c.s === S && c.x0 === x0 && c.x1 === x1 && c.y0 === y0 && c.y1 === y1 && c.W === R.cssW && c.H === R.cssH && c.yaw === CAM.yaw && c.elev === CAM.elev && c.sf === R.safe) return c.r;
+  const sy = Math.sin(CAM.yaw), cy = Math.cos(CAM.yaw), se = Math.sin(CAM.elev), ce = Math.cos(CAM.elev);
+  let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
+  for (let i = 0; i < 4; i++) { const w = tileWorld(S, i & 1 ? x1 : x0, i & 2 ? y1 : y0), u = w.x * cy - w.z * sy, v = -se * (w.x * sy + w.z * cy); u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+  v1 += 2 * ce; u0 -= .7; u1 += .7; v0 -= .7;   // thân quân cao ~2 đơn vị; nửa ô lề
+  const k = 1 / R.dpr, sf = R.safe || [0, 0, 0, 0], ml = sf[0] * k + 10, mr = sf[2] * k + 100, mt = sf[1] * k + 54, mb = sf[3] * k + 50, W = R.cssW, H = R.cssH;
+  const zw = CAM.base * (W - ml - mr) / (H * (u1 - u0)), zh = CAM.base * (H - mt - mb) / (H * (v1 - v0)), zoom = clamp(Math.min(zw, zh), 1, 2.2);
+  let r = null;
+  if (zoom >= 1.05) { const upp = CAM.base / zoom / H, cu = (u0 + u1) / 2 - (ml - mr) / 2 * upp, cv = (v0 + v1) / 2 + (mt - mb) / 2 * upp, w = (ce * CAM.y - cv) / se; r = { x: cy * cu + sy * w, z: -sy * cu + cy * w, zoom }; }
+  CAM._ff = { s: S, x0, x1, y0, y1, W, H, yaw: CAM.yaw, elev: CAM.elev, sf: R.safe, r };
+  return r;
+}
 function updateCamera(dt) {
   // Camera tự nhìn vào giữa bàn cờ (hoặc ô đang chọn) cho tới khi người chơi kéo/thu phóng.
+  // C1: sau resize / xoay (đổi cỡ ≥ 24 CSS px) bỏ chỗ kéo tay để camera căn lại — chờ người chơi nhả tay (CAM.touching) rồi mới căn, không giật giữa lúc kéo.
+  if (CAM.dim && (Math.abs(CAM.dim[0] - R.cssW) > 24 || Math.abs(CAM.dim[1] - R.cssH) > 24)) CAM.refit = true;
+  CAM.dim = [R.cssW, R.cssH];
+  if (CAM.refit && !CAM.touching) { CAM.refit = false; if (CAM.man) camReset(); }
+  const fr = !G.title && !G.intro && !G.rest && !G.cs && !CAM.man ? camFrame() : null, fk = (G.map ? G.map.id : '') + ':' + R.cssW + 'x' + R.cssH + (fr ? 'f' : '');
+  if (CAM.frameKey !== fk) { CAM.frameKey = fk; if (fr) { CAM.fx = CAM.sx = fr.x; CAM.fz = CAM.sz = fr.z; CAM.zoom = fr.zoom; } }   // đổi cỡ / vào màn thấp: căn ngay, không trượt
   const sel = G.sel, tw = sel ? tileWorld(G.map, sel.x, sel.y) : { x: 0, z: 0 }, k = sel ? .2 : 0;
-  CAM.fx = damp(CAM.fx, tw.x * k, .9, dt); CAM.fz = damp(CAM.fz, tw.z * k, .9, dt);
-  CAM.sx = damp(CAM.sx, CAM.fx, .8, dt); CAM.sz = damp(CAM.sz, CAM.fz, .8, dt);
+  CAM.fx = damp(CAM.fx, fr ? fr.x : tw.x * k, fr ? 3 : .9, dt); CAM.fz = damp(CAM.fz, fr ? fr.z : tw.z * k, fr ? 3 : .9, dt);
+  CAM.sx = damp(CAM.sx, CAM.fx, fr ? 6 : .8, dt); CAM.sz = damp(CAM.sz, CAM.fz, fr ? 6 : .8, dt);
   if (CAM.za) { const a = CAM.za, z0 = CAM.man ? CAM.mzoom : CAM.zoom, r = a.to / z0; camZoomAt(Math.pow(r, 1 - Math.exp(-dt * (a.rate || 9))), a.px, a.py); if (Math.abs(Math.log(a.to / CAM.mzoom)) < .012 || Math.abs(CAM.mzoom - z0) < 1e-5) CAM.za = null; }
   if (CAM.man) { CAM.x = CAM.sx = CAM.mx; CAM.z = CAM.sz = CAM.mz; CAM.zoom = CAM.mzoom; }
-  else { CAM.x = CAM.sx; CAM.z = CAM.sz; CAM.zoom = damp(CAM.zoom, 1, .7, dt); }
+  else { CAM.x = CAM.sx; CAM.z = CAM.sz; CAM.zoom = damp(CAM.zoom, fr ? fr.zoom : 1, fr ? 3 : .7, dt); }
   CAM.y = damp(CAM.y, .4, 1, dt);
   if (G.intro && G.intro.talk && !CAM.man) introCamera(dt);   // thoại mở chương: nhích vào đội ta
   // Màn hình dọc: xoay gần thẳng để chiều dài map (16 ô) chạy theo chiều dọc; màn hình ngang: góc isometric 45° như Cinderwatch.
@@ -383,7 +415,7 @@ const placeOf = (x, y) => { const w = tileWorld(G.map, x, y); return { x: w.x, y
 
 function initInput() {
   const el = R.canvas, pts = new Map(); let drag = 0, pinch = 0;
-  el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }); drag = 0; if (pts.size === 2) pinch = 0; });
+  el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }); CAM.touching = pts.size; drag = 0; if (pts.size === 2) pinch = 0; });
   el.addEventListener('pointermove', e => {
     const p = pts.get(e.pointerId); if (!p) return;
     if (G.help) return;
@@ -400,8 +432,8 @@ function initInput() {
   // Âm thanh (80-audio): trình duyệt chỉ cho bật sau một thao tác của người chơi. Nhạc + tiếng nền chạy ở AU.update trong frame (tuần 11).
   const sound = () => { try { AU.unlock(); } catch (e) {} };
   el.addEventListener('pointerdown', sound); window.addEventListener('keydown', sound);
-  const up = e => { const p = pts.get(e.pointerId); if (!p) return; pts.delete(e.pointerId); if (pts.size < 2) CAM.twist = false; if (!drag && !pinch && pts.size === 0) { const act = HUD.hit(e.clientX, e.clientY); if (act) hudAction(act); else if (Huong.paused(G, R) || G.help) {} else if (G.menu) hudAction('dong_menu'); else if (G.detail) hudAction('dong_chitiet'); else if (G.cs && G.cs.moment) hudAction('bo_cut'); else if (G.rest) { if (!G.cs && G.rest.view === 'dialog') hudAction('nghi_tiep'); } else if (G.intro) hudAction('tiep'); else if (G.cs || G.ending) { /* cutscene / Hết chiến dịch: chỉ nút */ } else if (G.outro && G.play.over) hudAction('tiep_ket'); else if (!G.title && !G.settings) tapTile(pickAt(e.clientX, e.clientY)); } if (pts.size === 0) pinch = 0; };
-  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', e => { pts.delete(e.pointerId); drag = 1; if (pts.size < 2) CAM.twist = false; });
+  const up = e => { const p = pts.get(e.pointerId); if (!p) return; pts.delete(e.pointerId); CAM.touching = pts.size; if (pts.size < 2) CAM.twist = false; if (!drag && !pinch && pts.size === 0) { const act = HUD.hit(e.clientX, e.clientY); if (act) hudAction(act); else if (Huong.paused(G, R) || G.help) {} else if (G.menu) hudAction('dong_menu'); else if (G.detail) hudAction('dong_chitiet'); else if (G.cs && G.cs.moment) hudAction('bo_cut'); else if (G.rest) { if (!G.cs && G.rest.view === 'dialog') hudAction('nghi_tiep'); } else if (G.intro) hudAction('tiep'); else if (G.cs || G.ending) { /* cutscene / Hết chiến dịch: chỉ nút */ } else if (G.outro && G.play.over) hudAction('tiep_ket'); else if (!G.title && !G.settings) tapTile(pickAt(e.clientX, e.clientY)); } if (pts.size === 0) pinch = 0; };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', e => { pts.delete(e.pointerId); CAM.touching = pts.size; drag = 1; if (pts.size < 2) CAM.twist = false; });
   el.addEventListener('wheel', e => { e.preventDefault(); if (!bookScroll(-e.deltaY)) camZoomAt(Math.exp(-e.deltaY * .0015), e.clientX * R.dpr, e.clientY * R.dpr); }, { passive: false });
   window.addEventListener('keydown', e => {
     const s = G.sel; let m = null;

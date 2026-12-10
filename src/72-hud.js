@@ -527,7 +527,8 @@ const HUD = {
   // bv (khi phát lại): HP lấy theo HP đang hiện, có thanh máu tụt dần. wa: vũ khí bên đánh đang xem (mặc định món đang cầm).
   forecast(c, a, b, fc, x, bottom, w, d, bv, wa) {
     const wA = wa || a.weapon, wB = b.weapon;
-    const A = fc.attacker, D = fc.defender, fs = 15 * d, lh = fs * 1.55, pad = 10 * d;
+    const A = fc.attacker, D = fc.defender, fs = 15 * d,
+      lh = fs * (this.short && !bv ? 1.2 : 1.55), pad = (this.short ? 6 : 10) * d;
     const COL = { ta: '#8fc4ff', dich: '#ff8f74', npc: '#9fd98a' }, EFF = '#ffb347', DIM = 'rgba(200,190,170,.75)';
     const dash = '–', can = [A.canAttack, D.canCounter];
     const hasUses = A.uses !== null || D.uses !== null;

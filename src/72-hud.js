@@ -952,7 +952,7 @@ const HUD = {
   skillMenu(c, P, W, bottom, d, x, pad, ww) {
     const [sl, , sr] = R.safe || [0, 0, 0, 0], u = P.unit, fs = 15 * d, w = ww || Math.min(W - sl - sr - pad * 2, 420 * d), gap = 8 * d;
     const resL = Object.keys(u.resMax || {}).map(r => ['res.' + r, T('info.res', { name: Txt.res(r), a: (u.res || {})[r] | 0, b: u.resMax[r] })]), res = resL.map(g => g[1]).join(' · ');
-    const bx = x + pad * .6, bw = w - pad * 1.2, descWidth = bw - pad * 1.4, descStep = 14 * d;
+    const bx = x + pad * .6, bwAll = w - pad * 1.2, cols = W > R.dh && R.cssH < this.SHORT_H && P.skills.length > 2 ? 2 : 1, bw = (bwAll - gap * (cols - 1)) / cols, descWidth = bw - pad * 1.4, descStep = 14 * d;   // màn ngang rất thấp: 2 cột (T12-13)
     const maxLines = W > R.dh ? 2 : 3;
     c.font = `400 ${fs * .8}px system-ui, sans-serif`;
     const list = P.skills.map(k => {
@@ -962,7 +962,8 @@ const HUD = {
       if (wrapped.length > maxLines) lines[maxLines - 1] += '…';
       return { ...k, why, lines, bh: Math.max(58 * d, 30 * d + lines.length * descStep) };
     });
-    const h = pad * 2 + fs * 1.4 + list.reduce((total, k) => total + k.bh + gap, 0), y = bottom - h;
+    const rowsH = []; list.forEach((k, i) => { rowsH[(i / cols) | 0] = Math.max(rowsH[(i / cols) | 0] || 0, k.bh); });
+    const h = pad * 2 + fs * 1.4 + rowsH.reduce((total, r) => total + r + gap, 0), y = bottom - h;
     this.panel(c, x, y, w, h);
     c.textBaseline = 'top'; c.textAlign = 'left';
     c.font = `700 ${fs}px system-ui, sans-serif`; c.fillStyle = '#8fc4ff'; this.fitText(c, T('skill.menuTitle', { who: Txt.unit(u) }), x + pad, y + pad, w * .5);
@@ -970,19 +971,20 @@ const HUD = {
     { const rw = Icons.segsWidth(c, resL, fs * .85); if (rw <= w * .48) Icons.segs(c, resL, x + w - pad - rw, y + pad + 1 * d, fs * .85, '#ffd27a');   // icon tài nguyên (tuần 7 mục 6)
       else { c.textAlign = 'right'; this.fitText(c, res, x + w - pad, y + pad + 1 * d, w * .48); c.textAlign = 'left'; } }
     let yy = y + pad + fs * 1.4;
+    let ki = 0;
     for (const k of list) {
-      const { bh, why, lines } = k;
-      c.fillStyle = k.ok ? 'rgba(232,176,74,.16)' : 'rgba(255,255,255,.04)'; c.fillRect(bx, yy, bw, bh);
-      c.strokeStyle = k.ok ? 'rgba(232,176,74,.85)' : 'rgba(200,190,170,.25)'; c.lineWidth = Math.max(1, d); c.strokeRect(bx + .5, yy + .5, bw - 1, bh - 1);
-      c.font = `700 ${fs}px system-ui, sans-serif`; c.fillStyle = k.ok ? '#ffd27a' : 'rgba(200,190,170,.5)'; this.fitText(c, Txt.skill(k.id), bx + pad * .7, yy + 7 * d, bw * .6);
+      const { why, lines } = k, bh = rowsH[(ki / cols) | 0], bx0 = bx + (ki % cols) * (bw + gap); ki++;
+      c.fillStyle = k.ok ? 'rgba(232,176,74,.16)' : 'rgba(255,255,255,.04)'; c.fillRect(bx0, yy, bw, bh);
+      c.strokeStyle = k.ok ? 'rgba(232,176,74,.85)' : 'rgba(200,190,170,.25)'; c.lineWidth = Math.max(1, d); c.strokeRect(bx0 + .5, yy + .5, bw - 1, bh - 1);
+      c.font = `700 ${fs}px system-ui, sans-serif`; c.fillStyle = k.ok ? '#ffd27a' : 'rgba(200,190,170,.5)'; this.fitText(c, Txt.skill(k.id), bx0 + pad * .7, yy + 7 * d, bw * .6);
       c.font = `600 ${fs * .85}px system-ui, sans-serif`; c.fillStyle = k.ok ? '#f2e6cc' : 'rgba(200,190,170,.5)';
       { const cl = [['res.' + k.resource, T('skill.cost', { n: k.cost, res: Txt.res(k.resource) })]], cw2 = Icons.segsWidth(c, cl, fs * .85);
-        if (cw2 <= bw * .38) { if (!k.ok) c.globalAlpha = .5; Icons.segs(c, cl, bx + bw - pad * .7 - cw2, yy + 8 * d, fs * .85, c.fillStyle); c.globalAlpha = 1; }
-        else { c.textAlign = 'right'; this.fitText(c, cl[0][1], bx + bw - pad * .7, yy + 8 * d, bw * .38); c.textAlign = 'left'; } }
+        if (cw2 <= bw * .38) { if (!k.ok) c.globalAlpha = .5; Icons.segs(c, cl, bx0 + bw - pad * .7 - cw2, yy + 8 * d, fs * .85, c.fillStyle); c.globalAlpha = 1; }
+        else { c.textAlign = 'right'; this.fitText(c, cl[0][1], bx0 + bw - pad * .7, yy + 8 * d, bw * .38); c.textAlign = 'left'; } }
       c.font = `400 ${fs * .8}px system-ui, sans-serif`; c.fillStyle = why ? '#ff8f74' : 'rgba(220,210,190,.8)';
-      lines.forEach((line, i) => this.fitText(c, line, bx + pad * .7, yy + 7 * d + fs * 1.4 + i * descStep, descWidth));
-      if (k.ok) this.btns.push({ x: bx, y: yy, w: bw, h: bh, act: 'kn:' + k.id });
-      yy += bh + gap;
+      lines.forEach((line, i) => this.fitText(c, line, bx0 + pad * .7, yy + 7 * d + fs * 1.4 + i * descStep, descWidth));
+      if (k.ok) this.btns.push({ x: bx0, y: yy, w: bw, h: bh, act: 'kn:' + k.id });
+      if (ki % cols === 0 || ki === list.length) yy += bh + gap;
     }
     return h;
   },

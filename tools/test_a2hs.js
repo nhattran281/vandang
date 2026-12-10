@@ -5,16 +5,22 @@
 //   · dòng nhắc ở màn chính: chỉ khi navigator.standalone === false (iOS Safari) — không hiện khi undefined (trình duyệt khác) hay true (đã cài);
 //     nút ✕ ≥ 44 px, tắt thì nhớ trong localStorage (vandang.a2hs = 0) và không hiện lại; không hiện khi đang trong trận / #manual
 // Chạy: CHROME=/usr/bin/google-chrome timeout 240 node tools/test_a2hs.js
-const path = require('path');
+const path = require('path'), fs = require('fs');
 const { chromium } = require('playwright');
-const ROOT = path.dirname(__dirname), URL = 'file://' + ROOT + '/index.html';
+const ROOT = path.dirname(__dirname), html = process.env.QA_A2HS_HTML || path.join(ROOT, 'index.html');
+const http = process.env.QA_A2HS_HTTP === '1';
+const URL = http ? 'http://127.0.0.1/index.html' : 'file://' + html;
+const chrome = process.env.CHROME || ['/usr/bin/google-chrome', '/usr/bin/chromium', chromium.executablePath()]
+  .find(file => fs.existsSync(file));
 let fails = 0; const ok = (c, m) => { console.log((c ? '  ok  ' : ' LỖI  ') + m); if (!c) fails++; };
 const hasBtn = page => page.evaluate(() => { const b = __vd.HUD.btns.find(x => x.act === 'tat_a2hs'); return b ? { w: b.w, h: b.h, x: b.x, y: b.y } : null; });
 (async () => {
-  const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const browser = await chromium.launch({ executablePath: chrome, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const errs = [];
   const open = async (hash, { standalone, viewport = { width: 844, height: 390 } } = {}) => {
     const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2, isMobile: true, hasTouch: true }), page = await ctx.newPage();
+    // Cloud chặn file://. Dùng cùng HTML dưới origin loopback để kiểm localStorage.
+    if (http) await ctx.route(URL, route => route.fulfill({ path: html, contentType: 'text/html' }));
     page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
     if (standalone !== undefined) await page.addInitScript(v => Object.defineProperty(navigator, 'standalone', { get: () => v }), standalone);
     await page.goto(URL + hash); await page.waitForFunction(() => window.__vd && __vd.G.title !== undefined && (!!__vd.G.title || !!__vd.G.play)); await page.waitForTimeout(600);

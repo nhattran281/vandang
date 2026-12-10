@@ -10,6 +10,7 @@ const rd = p => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
 const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), status: rd('data/status.json'), ai: rd('data/ai.json'), items: rd('data/items.json'), chapters: rd('data/chapters.json'), maps: {}, i18n: { vi: rd('data/i18n/vi.json'), en: rd('data/i18n/en.json') } };
 I18N.load(DATA.i18n); I18N.setLang('vi');
 for (const f of fs.readdirSync(path.join(ROOT, 'data/maps'))) if (f.endsWith('.json')) { const m = rd('data/maps/' + f); DATA.maps[m.id] = m; }
+const trials = process.env.QA_FAST === '1' ? 10 : 100;
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
 const clone = o => JSON.parse(JSON.stringify(o));
 const byTpl = (S, id) => S.units.find(u => u.tpl === id);
@@ -220,16 +221,16 @@ function sim(seed, mode, opts) {
   }
   return { stat, result: out ? (out.win ? 'ta' : 'dich') : 'hoa', type: out && out.type, turns: Math.min(S.turn, 30), fallen: fallen(), log, kills, hits };
 }
-t('AI vs AI 100 trận trên Ch.1: không lỗi, không kỹ năng, tất định theo seed; in tỷ lệ thắng, số lượt, ai hay ngã (chỉ để tham khảo)', () => {
+t(`AI vs AI ${trials} trận trên Ch.1: không lỗi, không kỹ năng, tất định theo seed; in tỷ lệ thắng, số lượt, ai hay ngã (chỉ để tham khảo)`, () => {
   const tally = { ta: 0, dich: 0, hoa: 0 }, types = {}, fall = {}, turns = [], kills = {}, dmg = {};
-  for (let s = 1; s <= 100; s++) {
+  for (let s = 1; s <= trials; s++) {
     const r = sim(s); tally[r.result]++; types[r.type] = (types[r.type] || 0) + 1; turns.push(r.turns);
     for (const f of r.fallen) fall[f] = (fall[f] || 0) + 1;
     for (const k in r.kills) kills[k] = (kills[k] || 0) + r.kills[k]; for (const k in r.hits) dmg[k] = (dmg[k] || 0) + r.hits[k];
   }
   const avg = turns.reduce((a, b) => a + b, 0) / turns.length;
   const taFall = Object.fromEntries(Object.entries(fall).filter(([k]) => k.endsWith(':ta')).map(([k, v]) => [k.split(':')[0], v]));
-  console.log('   Ch.1 · 100 trận:', JSON.stringify(tally), '· kiểu kết thúc:', JSON.stringify(types));
+  console.log(`   Ch.1 · ${trials} trận:`, JSON.stringify(tally), '· kiểu kết thúc:', JSON.stringify(types));
   console.log('   số lượt trung bình:', avg.toFixed(2), '· ít nhất', Math.min(...turns), '· nhiều nhất', Math.max(...turns));
   console.log('   quân ta ngã (số trận):', JSON.stringify(taFall), '· lính Viện ngã:', Object.entries(fall).filter(([k]) => k.endsWith(':dich')).reduce((a, [, v]) => a + v, 0));
   console.log('   hạ gục theo quân:', JSON.stringify(kills), '· tổng sát thương gây ra:', JSON.stringify(dmg));
@@ -382,13 +383,13 @@ t('AI Tới đích (toi_dich): quân ta tiến về vùng đích; Đăng/Linh kh
 // AI vs AI Ch.2 / Ch.3: quân ta dùng toi_dich (biết sang vùng đích). In tỷ lệ thắng, số lượt, ai hay ngã.
 function report(name, opts) {
   const tally = { ta: 0, dich: 0, hoa: 0 }, types = {}, fall = {}, turns = [], kills = {}, dmg = {}, sk = {}, on = {}; let again = 0, pull = 0;
-  for (let s = 1; s <= 100; s++) {
+  for (let s = 1; s <= trials; s++) {
     const r = sim(s, 'casual', opts); tally[r.result]++; pull += r.stat.pull; for (const k in r.stat.on) on[k] = (on[k] || 0) + r.stat.on[k]; for (const k in r.stat.skill) sk[k] = (sk[k] || 0) + r.stat.skill[k]; again += r.stat.again; types[r.type] = (types[r.type] || 0) + 1; turns.push(r.turns);
     for (const f of r.fallen) fall[f] = (fall[f] || 0) + 1; for (const k in r.kills) kills[k] = (kills[k] || 0) + r.kills[k];
   }
   const done = turns.filter((x, i) => x < 30), avg = done.reduce((a, b) => a + b, 0) / Math.max(1, done.length);
   const side = sd => Object.fromEntries(Object.entries(fall).filter(([k]) => k.endsWith(':' + sd)).map(([k, v]) => [k.split(':')[0], v]));
-  console.log(`   ${name} · 100 trận:`, JSON.stringify(tally), '· kiểu kết thúc:', JSON.stringify(types));
+  console.log(`   ${name} · ${trials} trận:`, JSON.stringify(tally), '· kiểu kết thúc:', JSON.stringify(types));
   console.log('   số lượt trung bình (trận có kết quả):', avg.toFixed(2), '· ít nhất', Math.min(...turns), '· nhiều nhất', Math.max(...turns));
   console.log('   quân ta ngã (số trận):', JSON.stringify(side('ta')), '· địch ngã:', JSON.stringify(side('dich')));
   console.log('   hạ gục theo quân:', JSON.stringify(kills));
@@ -396,14 +397,14 @@ function report(name, opts) {
   console.log('   cơ chế quái (tuần 8 mục 3): Ma da kéo nước', pull, 'lần · trạng thái gắn khi trúng:', JSON.stringify(on));
   return Object.assign(tally, { skills: sk, again });
 }
-t('AI vs AI 100 trận trên Ch.2 (quân ta Tới đích): không lỗi, tất định; in tỷ lệ thắng, số lượt, ai hay ngã (chỉ để tham khảo)', () => {
+t(`AI vs AI ${trials} trận trên Ch.2 (quân ta Tới đích): không lỗi, tất định; in tỷ lệ thắng, số lượt, ai hay ngã (chỉ để tham khảo)`, () => {
   const T = report('Ch.2', { chapter: 1, ai: 'toi_dich' });
-  assert.ok(T.ta >= 80, 'phe ta thắng ≥ 80/100'); assert.ok(T.hoa <= 5, 'ít trận kéo quá 30 lượt');
+  assert.ok(T.ta >= trials * .8, `phe ta thắng ≥ 80% (${trials} trận)`); assert.ok(T.hoa <= trials * .05, 'ít trận kéo quá 30 lượt');
   eq(sim(7, 'casual', { chapter: 1, ai: 'toi_dich' }).log, sim(7, 'casual', { chapter: 1, ai: 'toi_dich' }).log);
 });
-t('AI vs AI 100 trận trên Ch.3 (quân ta Tới đích = Lao vào): không lỗi, tất định; in tỷ lệ thắng, số lượt, ai hay ngã (chỉ để tham khảo)', () => {
+t(`AI vs AI ${trials} trận trên Ch.3 (quân ta Tới đích = Lao vào): không lỗi, tất định; in tỷ lệ thắng, số lượt, ai hay ngã (chỉ để tham khảo)`, () => {
   const T = report('Ch.3', { chapter: 2, ai: 'toi_dich' });
-  assert.ok(T.ta >= 80, 'phe ta thắng ≥ 80/100'); assert.ok(T.dich <= 2, 'thua ≤ 2/100 (tuần 9 mục 3: địch có Thuốc → 1 trận Linh ngã)'); assert.ok(T.hoa <= 10, 'hòa = AI phe ta kẹt khi chỉ còn Đăng/Linh (GDD 12)');
+  assert.ok(T.ta >= trials * .8, `phe ta thắng ≥ 80% (${trials} trận)`); assert.ok(T.dich <= trials * .02, 'thua ≤ 2% (tuần 9 mục 3: địch có Thuốc → 1 trận Linh ngã)'); assert.ok(T.hoa <= trials * .1, 'hòa = AI phe ta kẹt khi chỉ còn Đăng/Linh (GDD 12)');
   eq(sim(7, 'casual', { chapter: 2, ai: 'toi_dich' }).log, sim(7, 'casual', { chapter: 2, ai: 'toi_dich' }).log);
 });
 

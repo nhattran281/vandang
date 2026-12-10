@@ -15,6 +15,7 @@ for (const f of fs.readdirSync(path.join(ROOT, 'data/maps'))) if (f.endsWith('.j
 I18N.load(DATA.i18n); I18N.setLang('vi');
 const eq = (a, b, m) => assert.strictEqual(JSON.stringify(a), JSON.stringify(b), m);
 const clone = o => JSON.parse(JSON.stringify(o));
+const trials = process.env.QA_FAST === '1' ? 10 : 100;
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
 const CH4 = Save.chapters(DATA).findIndex(c => c.id === 'ch4');
 const ch4 = (seed, mode) => { const C = Save.newCampaign(DATA, { mode: mode || 'casual', seed: seed || 5 }); C.chapter = CH4; const r = Save.startChapter(C, DATA); return { C, S: r.S, seed: r.seed }; };
@@ -195,9 +196,9 @@ function sim(seed, lordsLast) {   // lordsLast (tuần 10 mục 0): thứ tự n
     fallen: S.units.filter(u => u.hp <= 0 && !u.escaped).map(u => u.tpl + ':' + u.side) };
 }
 t('AI vs AI Ch.4: tất định theo seed (cùng seed → cùng nhật ký)', () => { eq(sim(7).log, sim(7).log); eq(sim(11).st, sim(11).st); });
-t('AI vs AI 100 trận trên Ch.4: không lỗi; in tỷ lệ thắng, số lượt, ai hay ngã, rương giữ được, chiêu mộ, viện binh', () => {
+t(`AI vs AI ${trials} trận trên Ch.4: không lỗi; in tỷ lệ thắng, số lượt, ai hay ngã, rương giữ được, chiêu mộ, viện binh`, () => {
   const T = { ta: 0, dich: 0, hoa: 0 }, types = {}, fall = {}, turns = [], sk = {}; let amb = 0, kept = 0, rec = 0, reinf = 0, rblock = 0, openTa = 0, openDich = 0, esc = 0, cured = 0;
-  for (let s = 1; s <= 100; s++) {
+  for (let s = 1; s <= trials; s++) {
     const r = sim(s); T[r.result]++; types[r.type] = (types[r.type] || 0) + 1; turns.push(r.turns); kept += r.kept;
     rec += r.st.recruit; reinf += r.st.reinf; rblock += r.st.rblock; openTa += r.st.open.ta; openDich += r.st.open.dich; esc += r.st.escape; cured += r.st.cured; amb += r.st.ambush | 0;
     for (const k in r.st.skill) sk[k] = (sk[k] || 0) + r.st.skill[k];
@@ -205,13 +206,13 @@ t('AI vs AI 100 trận trên Ch.4: không lỗi; in tỷ lệ thắng, số lư�
   }
   const done = turns.filter(x => x < 30), avg = done.reduce((a, b) => a + b, 0) / Math.max(1, done.length);
   const side = sd => Object.fromEntries(Object.entries(fall).filter(([k]) => k.endsWith(':' + sd)).map(([k, v]) => [k.split(':')[0], v]));
-  console.log('   Ch.4 · 100 trận:', JSON.stringify(T), '· kiểu kết thúc:', JSON.stringify(types));
+  console.log(`   Ch.4 · ${trials} trận:`, JSON.stringify(T), '· kiểu kết thúc:', JSON.stringify(types));
   console.log('   số lượt trung bình (trận có kết quả):', avg.toFixed(2), '· ít nhất', Math.min(...turns), '· nhiều nhất', Math.max(...turns));
   console.log('   quân ta ngã (số trận):', JSON.stringify(side('ta')), '· địch ngã:', JSON.stringify(side('dich')));
-  console.log('   rương giữ được:', kept, '/ 500 · Mèo/ta mở:', openTa, '· đạo tặc mở:', openDich, '· đạo tặc thoát:', esc);
-  console.log('   chiêu mộ Sư Không:', rec, '/ 100 · Ngạ quỷ viện binh tới:', reinf, '· đợt bị chặn ở miếu:', rblock, '· trạng thái được giải:', cured);
+  console.log('   rương giữ được:', kept, `/ ${trials * 5} · Mèo/ta mở:`, openTa, '· đạo tặc mở:', openDich, '· đạo tặc thoát:', esc);
+  console.log('   chiêu mộ Sư Không:', rec, `/ ${trials} · Ngạ quỷ viện binh tới:`, reinf, '· đợt bị chặn ở miếu:', rblock, '· trạng thái được giải:', cured);
   console.log('   kỹ năng đã dùng:', JSON.stringify(sk), '· bị chặn trong sương:', amb);
-  assert.ok(T.ta + T.dich + T.hoa === 100);
+  assert.ok(T.ta + T.dich + T.hoa === trials);
 });
 
 // ---------- Tuần 10 mục 0: bot Ch.4 thua lượt 2 (Đăng bị đèn giả Ma trơi dụ đi một mình trong sương) ----------

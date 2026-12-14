@@ -8,6 +8,15 @@ Nền kỹ thuật fork từ [Cinderwatch](https://github.com/kevintngo/cinderwa
 
 **Chơi ngay:** https://nhattran281.github.io/vandang/ (GitHub Pages, nhánh `main`).
 
+## Chơi lượt đầu ở Làng Chài Cháy
+
+Mục tiêu của Chương 1 là đưa **cả Đăng và Linh tới thuyền**. Khi chọn đường cho Đăng, hãy xem Linh còn có thể theo kịp cha hay không.
+
+1. Chạm vào một quân có chấm xanh. Các ô xanh cho biết quân đó đi được tới đâu trong lượt này.
+2. Chạm một ô xanh còn trống về phía thuyền để đi. Chạm lại chính quân đang chọn nếu muốn đứng tại chỗ.
+3. Khi có địch trong tầm, chọn **Đánh** rồi chạm địch để xem dự báo. **Trúng** là khả năng đánh trúng, **ST** là sát thương. Chạm lại mục tiêu để ra đòn. Chọn **Chờ** nếu chỉ muốn giữ vị trí.
+4. Cho quân còn lại hành động. Khi mọi quân đã hành động, lượt tự kết thúc. Chạm **Hết lượt** nếu muốn kết thúc sớm. Trong sương, một lối đi có vẻ trống vẫn có thể có địch ở phía trước.
+
 ## Trạng thái: Bản 0.2 + tuần 9 mục 1–2 (Ch.4 Chợ Ma; Thắp tháp + Linh thăng Đèn Thiêng) + tuần 8 mục 1–4 (trạng thái; kỹ năng Đăng/Cuội chạy thật: đẩy lùi, đốt rừng, Soi, Hát Xẩm; cơ chế quái Ch.1–3: Ma da kéo + ẩn nước, trành tiếp sức Hùm tinh, Ma đè gây Ngủ; sương & ánh sáng + Ma trơi) + hết tuần 7 (tạo hình nhân vật theo nhóm, hiệu ứng kỹ năng, bảng màu + cây Việt, camera nhìn xuyên, ánh sáng & nước theo độ sâu) — hết tuần 6: GSAP Timeline cho di chuyển + trận đánh, tua lượt địch, hit-stop + rung camera; đa ngôn ngữ Việt/Anh, Nhạc khí của Cuội, menu Kỹ năng; UX mobile + checklist phát hành)
 
 - Đã gỡ logic tower defense (`60-towers`, `61-monsters`, `62-game`).

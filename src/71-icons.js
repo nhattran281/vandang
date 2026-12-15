@@ -53,19 +53,61 @@ const Icons = {
     c.drawImage(im, x - im._pad / m, y - im._pad / m, im.width / m, im.height / m);
     return true;
   },
-  // Ô chiêu có nền tối và viền theo nhóm, dùng chung trong cây và menu trận.
+  // Sơn then, son và thếp vàng. Dựng một lần theo cỡ pixel để dùng lại trong HUD.
+  _lacquer: new Map(),
+  lacquerTile(k, pixels) {
+    const key = k + '|' + pixels;
+    const cached = this._lacquer.get(key);
+    if (cached) return cached;
+    const image = document.createElement('canvas');
+    image.width = image.height = pixels;
+    const c = image.getContext('2d');
+    c.scale(pixels / 48, pixels / 48);
+    const ramp = (x, y, stops) => {
+      const g = c.createLinearGradient(0, 0, x, y);
+      for (const [at, color] of stops) g.addColorStop(at, color);
+      return g;
+    };
+    const silhouette = new Path2D('M6 1H42L47 6V42L42 47H6L1 42V6Z');
+    c.fillStyle = ramp(42, 48, [[0, '#ffefb1'], [.27, '#9e5730'], [.51, '#f1b660'], [.77, '#74401e'], [1, '#e2b36b']]);
+    c.fill(silhouette);
+    const bevel = new Path2D('M7 3H41L45 7V41L41 45H7L3 41V7Z');
+    c.fillStyle = ramp(33, 45, [[0, '#902a22'], [.43, '#431817'], [1, '#250d13']]);
+    c.fill(bevel);
+    const field = new Path2D('M8 5H40L43 8V40L40 43H8L5 40V8Z');
+    c.fillStyle = ramp(20, 44, [[0, '#381a1b'], [.37, '#191518'], [.70, '#111015'], [1, '#260f16']]);
+    c.fill(field);
+    if (pixels >= 32) {
+      c.save();
+      c.clip(field);
+      c.lineWidth = .55;
+      c.strokeStyle = '#edb86348';
+      c.stroke(new Path2D('M5 15Q13 5 28 5M19 43Q36 42 43 31'));
+      c.fillStyle = '#ffdb9668';
+      for (const [x, y, r] of [[9, 13, .47], [11, 9, .44], [16, 8, .34], [35, 42, .42], [38, 39, .48], [41, 34, .35], [6, 22, .29]]) {
+        c.fillRect(x, y, r * 2, r * 2);
+      }
+      c.restore();
+      c.fillStyle = '#ffe4a1';
+      c.fill(new Path2D('M5 5l2 1-1 2-2-1Zm38 38-2-1 1-2 2 1Z'));
+    }
+    const tint = this.color(k, '#f7cb78');
+    this.flat(c, k, 7, 8, 34, '#070609', 1.25);
+    const inlay = ramp(16, 45, [[0, '#fff5d1'], [.26, '#fff1bd'], [.53, tint], [.72, tint], [1, '#ce8753']]);
+    this.flat(c, k, 7, 7, 34, inlay);
+    if (this._lacquer.size >= 160) this._lacquer.clear();
+    this._lacquer.set(key, image);
+    return image;
+  },
   skillBadge(c, id, x, y, size, muted = false) {
     const k = 'skill.' + id;
-    if (!this.has(k) || !c || typeof c.save !== 'function') return;
-    const tint = this.color(k, '#ffd27a');
+    if (!this.has(k) || !c || typeof c.drawImage !== 'function' || typeof document === 'undefined') return;
+    const scale = Math.abs(c.getTransform().a) || 1;
+    const pixels = Math.min(256, Math.max(14, Math.round(size * scale)));
+    const image = this.lacquerTile(k, pixels);
     c.save();
-    if (muted) c.globalAlpha *= .56;
-    c.fillStyle = '#0c1420';
-    c.fillRect(x, y, size, size);
-    c.strokeStyle = tint;
-    c.lineWidth = 1;
-    c.strokeRect(x + .5, y + .5, size - 1, size - 1);
-    this.draw(c, k, x + size * .13, y + size * .13, size * .74, tint);
+    if (muted) c.globalAlpha *= .69;
+    c.drawImage(image, Math.round(x * scale) / scale, Math.round(y * scale) / scale, size, size);
     c.restore();
   },
   // Giữ tên cũ (tuần 8 dùng cho icon trên đầu quân): bản đậm đã có viền tối.

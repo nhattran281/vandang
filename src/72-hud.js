@@ -96,15 +96,16 @@ const HUD = {
     // Menu hành động sau khi đi: Kỹ năng (quân có kỹ năng, chương cho dùng) / Đánh (khi có địch trong tầm) / Chờ / Hoàn tác. Vật phẩm, Mở rương thêm sau.
     // Hết lượt an toàn (B1b): chỉ hiện nút lớn khi mọi quân đã đi mà "Tự hết lượt" đang tắt; hết lượt sớm thì qua ☰ Menu.
     let endTop = null;
+    const menuRows = P.mode === 'menu' && !P.anim ? this.actRows(this.menuActs(P)) : null, menuTop = menuRows ? this.rowsTop(menuRows.length, bottom, pad, d) - 6 * d : rowTop;
     if (Play.endPrompt(P)) {
-      const bw = Math.min(220 * d, W - sl - sr - pad * 2), bh = 56 * d, bx = W - sr - pad - bw, by = P.mode === 'menu' ? rowTop - bh : bottom - pad - bh;   // đang ở menu: nằm trên hàng nút hành động
+      const bw = Math.min(220 * d, W - sl - sr - pad * 2), bh = 56 * d, bx = W - sr - pad - bw, by = P.mode === 'menu' ? menuTop - bh : bottom - pad - bh;   // đang ở menu: nằm trên các hàng nút hành động
       this.button(c, T('btn.endTurn'), 'hetluot', bx, by, bw, bh, true); endTop = by - 6 * d;
       if (sl + pad + Math.min(W - sl - sr - pad * 2, 420 * d) > bx - 8 * d) top = endTop;
     }
-    if (P.mode === 'menu' && !P.anim) {
-      const acts = this.menuActs(P);
-      this.row(c, acts, bottom, sl, sr, W, pad, d); top = endTop != null ? Math.min(rowTop, endTop) : rowTop;
+    if (menuRows) {
+      this.rows(c, menuRows, bottom, sl, sr, W, pad, d); top = endTop != null ? Math.min(menuTop, endTop) : menuTop;
     }
+    if (this.dangerOk(P, bv)) top = Math.min(top, this.dangerBtn(c, P, sl + pad, bottom - pad, d) - 6 * d);   // bảng thông tin nằm trên nút Vùng nguy hiểm
     if (sel && (P.mode === 'cho' || P.mode === 'chon' || P.mode === 'menu' || P.mode === 'may') && !P.note) {
       const lines = this.describe(S, sel.x, sel.y), bw = Math.min(W - sl - sr - pad * 2, 420 * d), F = [sel];
       if (P.unit) F.push(P.unit); if (P.target) F.push(P.target); if (P.pick) F.push(...S.units.filter(o => P.pick.units.includes(o.uid))); F.push(...Play.markFoes(P));
@@ -600,6 +601,45 @@ const HUD = {
     c.textAlign = 'left';
     this.row(c, [[T('btn.mainMenu'), 'manchinh']], H - sb - pad, sl, sr, W, pad, d);
   },
+  // Bố trí nút sau khi đi (màn dọc): hàng dưới = Hoàn tác · Chờ · việc của màn · Đánh (Đánh sát mép phải, nền vàng);
+  // hàng trên = Kỹ năng · Vật phẩm · Nói chuyện · Sáo. Tối đa 4 nút một hàng, dư thì thêm hàng. Trả về các hàng, hàng dưới trước.
+  GOAL_ACTS: ['moruong', 'thap', 'chatre'],
+  UP_ORDER: ['kynang', 'vatpham', 'noichuyen', 'sao'],
+  actRows(acts) {
+    const isGoal = a => a[1].startsWith('trial.') || this.GOAL_ACTS.includes(a[1]) || (a[1] === 'noichuyen' && a[0] === T('btn.rescue'));
+    const get = id => acts.find(a => a[1] === id), undo = get('hoantac'), wait = get('cho'), hit = get('danh'), goals = acts.filter(isGoal);
+    const rank = a => { const i = this.UP_ORDER.indexOf(a[1]); return i < 0 ? 99 : i; };
+    const rest = acts.filter(a => a !== undo && a !== wait && a !== hit && !goals.includes(a)).sort((a, b) => rank(a) - rank(b));
+    const room = Math.max(0, 4 - [undo, wait, hit].filter(Boolean).length), low = [undo, wait, ...goals.slice(0, room), hit].filter(Boolean);
+    const style = a => a === hit ? true : goals.includes(a) ? 'goal' : !hit && !goals.length && a === low[low.length - 1];
+    const up = rest.concat(goals.slice(room)), rows = [low];
+    for (let i = 0; i < up.length; i += 4) rows.push(up.slice(i, i + 4));
+    return rows.filter(r => r.length).map(r => r.map(a => [a[0], a[1], style(a)]));
+  },
+  ROW_H: 50, ROW_GAP: 8,
+  rowsTop(n, bottom, pad, d) { return bottom - pad - n * this.ROW_H * d - Math.max(0, n - 1) * this.ROW_GAP * d; },
+  // Vẽ các hàng (hàng dưới trước), cùng độ rộng cột, canh phải; trả về mép trên hàng cao nhất.
+  rows(c, rows, bottom, sl, sr, W, pad, d) {
+    const k = Math.max(1, ...rows.map(r => r.length)), bh = this.ROW_H * d, gap = this.ROW_GAP * d, bw = Math.min(140 * d, (W - sl - sr - pad * 2 - gap * (k - 1)) / k);
+    rows.forEach((r, j) => { const y = bottom - pad - bh - j * (bh + gap); r.forEach(([label, act, main], i) => this.button(c, label, act, W - sr - pad - (r.length - i) * bw - (r.length - 1 - i) * gap, y, bw, bh, main)); });
+    return this.rowsTop(rows.length, bottom, pad, d);
+  },
+  // Vùng nguy hiểm (bật/tắt viền tầm địch): nút tròn góc dưới trái, có nhãn bên dưới. Chỉ lúc chọn quân ở lượt ta.
+  dangerOk(P, bv) { return (P.mode === 'cho' || P.mode === 'chon') && !P.anim && !P.over && !P.battle && !bv && !P.levelUp && !P.talk; },
+  dangerR(d) { return (this.short ? 24 : 26) * d; },
+  dangerBtn(c, P, x, bottom, d) {
+    const r = this.dangerR(d), lh = 14 * d, cx = x + r, cy = bottom - lh - r, on = !!P.danger;
+    c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.fillStyle = on ? 'rgba(232,176,74,.94)' : 'rgba(8,10,16,.82)'; c.fill();
+    c.strokeStyle = 'rgba(232,176,74,.9)'; c.lineWidth = 1.5 * d; c.stroke();
+    c.strokeStyle = c.fillStyle = on ? '#39161d' : '#ff8ba4'; c.lineWidth = 2 * d;
+    c.beginPath(); c.moveTo(cx, cy - 10 * d); c.lineTo(cx + 11 * d, cy + 8 * d); c.lineTo(cx - 11 * d, cy + 8 * d); c.closePath(); c.stroke();
+    c.fillRect(cx - d, cy - 4 * d, 2 * d, 6 * d); c.fillRect(cx - d, cy + 4 * d, 2 * d, 2 * d);
+    c.font = `600 ${11 * d}px system-ui, sans-serif`; c.fillStyle = '#e6dccb'; c.textAlign = 'left'; c.textBaseline = 'top';
+    const lw = Math.min(r * 2 + 48 * d, c.measureText(T('danger.btn')).width);
+    this.fitText(c, T('danger.btn'), x, cy + r + 2 * d, lw);
+    this.btns.push({ x: cx - r, y: cy - r, w: r * 2, h: r * 2, act: 'vungnguyhiem', span: Math.max(r * 2, lw) });   // span: bề rộng cả nhãn, để bảng quân màn ngang né
+    return cy - r;
+  },
   row(c, acts, bottom, sl, sr, W, pad, d) {
     const n = acts.length, bh = 50 * d, bw = Math.min(140 * d, (W - sl - sr - pad * (n + 1)) / n), y = bottom - pad - bh;
     acts.forEach(([label, act], i) => this.button(c, label, act, W - sr - pad - (n - i) * bw - (n - 1 - i) * pad, y, bw, bh, i === n - 1));
@@ -965,10 +1005,12 @@ const HUD = {
     c.beginPath(); c.moveTo(px + tx * 6 * d, py + ty * 6 * d); c.lineTo(px + nx * 4.5 * d, py + ny * 4.5 * d); c.lineTo(px - nx * 4.5 * d, py - ny * 4.5 * d); c.closePath(); c.fill();
     c.restore();
   },
+  // main: true = nút chính (nền vàng); 'goal' = việc của màn (Mở rương, Thắp tháp…): nền tối, viền vàng đậm.
   button(c, label, act, x, y, w, h, main) {
-    const d = R.dpr;
+    const d = R.dpr, goal = main === 'goal'; main = !!main && !goal;
     c.fillStyle = main ? 'rgba(232,176,74,.92)' : 'rgba(8,10,16,.8)'; c.fillRect(x, y, w, h);
-    c.strokeStyle = 'rgba(232,176,74,.85)'; c.lineWidth = Math.max(1, d * 1.2); c.strokeRect(x + .5, y + .5, w - 1, h - 1);
+    if (goal) { c.fillStyle = 'rgba(232,176,74,.22)'; c.fillRect(x, y, w, h); }
+    c.strokeStyle = goal ? '#ffd27a' : 'rgba(232,176,74,.85)'; c.lineWidth = goal ? 2.2 * d : Math.max(1, d * 1.2); c.strokeRect(x + c.lineWidth / 2, y + c.lineWidth / 2, w - c.lineWidth, h - c.lineWidth);
     c.font = `600 ${16 * d}px system-ui, sans-serif`; c.fillStyle = main ? '#1a1208' : '#ffd27a'; c.textBaseline = 'middle';
     const ic = this.BTN_ICON[act], is = 20 * d, gap = 6 * d;
     if (ic && Icons.has(ic) && c.measureText(label).width + is + gap <= w - 12 * d) {   // icon (tuần 7 mục 6) + chữ, canh giữa cả cụm; hẹp quá thì chỉ chữ

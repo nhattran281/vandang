@@ -27,16 +27,18 @@ const tryBolt = (S, L, H, seed) => Core.useSkill(S, L, 'set_uot', H.x, H.y, DATA
 t('dữ liệu hợp lệ: Phép xưa, Yêu khí, trạng thái giam, mẫu quân', () => {
   eq(Core.validatePhepxua(DATA), []);
   eq(Core.validateStatus(DATA), []);
-  eq((DATA.units.templates.ho_tinh.traits.find(x => x.type === 'yeu_khi') || {}).def, 2);
+  const yk = DATA.units.templates.ho_tinh.traits.find(x => x.type === 'yeu_khi') || {}; eq([yk.def, yk.classic], [2, 3]);
   assert.ok(!DATA.units.templates.ngu_tinh.traits.some(x => x.type === 'yeu_khi'), 'Ngư tinh không có Yêu khí');
   const I = { vi: rd('data/i18n/vi.json'), en: rd('data/i18n/en.json') };
   for (const l in I) for (const k of ['status.giam', 'phepxua.label', 'phepxua.solved', 'info.yeuKhi', 'info.yeuKhiGone', 'info.phepxua', 'info.phepxuaDone', 'phepxua.ho_tinh.lore', 'phepxua.ho_tinh.hint1', 'phepxua.ho_tinh.hint2', 'phepxua.ho_tinh.recipe'])
     assert.ok(I[l][k] && I[l][k].length <= 140, `${l} ${k}`);
 });
 
-t('Yêu khí: Hồ tinh +2 Thủ cho tới khi bị giải', () => {
-  const { H } = setup();
+t('Yêu khí: Hồ tinh +2 Thủ (Casual), +3 (Classic) cho tới khi bị giải', () => {
+  const { S, H } = setup();
   assert.strictEqual(Core.effStats(H).def, H.stats.def + 2);
+  S.mode = 'classic'; Core.yeuKhiInit(S); assert.strictEqual(Core.effStats(H).def, H.stats.def + 3, 'Classic');
+  S.mode = 'casual'; Core.yeuKhiInit(S); assert.strictEqual(Core.effStats(H).def, H.stats.def + 2, 'Casual');
   H.phepxua = true; assert.strictEqual(Core.effStats(H).def, H.stats.def);
 });
 

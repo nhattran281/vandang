@@ -348,11 +348,20 @@ Object.assign(Core, (() => {
     }
     for (const t in data.units.templates) {
       const tpl = data.units.templates[t];
-      for (const r in tpl.resources || {}) if (!K.resources[r]) errs.push(`mẫu ${t}: tài nguyên lạ '${r}'`);
-      for (const id of tpl.skills || []) {
+      const resources = { ...tpl.resources, ...tpl.skillResources };
+      for (const r in resources) if (!K.resources[r]) errs.push(`mẫu ${t}: tài nguyên lạ '${r}'`);
+      const nodes = tpl.skillTree || [], seen = new Set();
+      for (const node of nodes) {
+        if (seen.has(node.id) || (node.after && !seen.has(node.after))
+          || (!node.lv && !node.class) || (node.lv != null && !(Number.isInteger(node.lv) && node.lv > 0 && node.lv <= Core.maxLv(data)))
+          || (node.class && !data.classes?.classes[node.class])) errs.push(`mẫu ${t}: nút kỹ năng không hợp lệ '${node.id}'`);
+        seen.add(node.id);
+      }
+      if (nodes.length && (tpl.skills || []).some(id => !seen.has(id))) errs.push(`mẫu ${t}: thiếu kỹ năng gốc trong cây`);
+      for (const id of new Set([...(tpl.skills || []), ...seen])) {
         const k = K.skills[id];
         if (!k) { errs.push(`mẫu ${t}: không có kỹ năng '${id}'`); continue; }
-        if (!((tpl.resources || {})[k.resource] >= k.cost)) errs.push(`mẫu ${t}: thiếu tài nguyên '${k.resource}' đủ dùng ${id}`);
+        if (!(resources[k.resource] >= k.cost)) errs.push(`mẫu ${t}: thiếu tài nguyên '${k.resource}' đủ dùng ${id}`);
       }
     }
     return errs;

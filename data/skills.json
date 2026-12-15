@@ -6,7 +6,8 @@
     "dau_den":  {},
     "nhip_dan": {},
     "linh_luc": {},
-    "niem_luc": {}
+    "niem_luc": {},
+    "the_luc": {}
   },
   "_targets": "target: enemy = đơn vị phe địch còn sống · ally = đơn vị không thù địch còn sống (gồm chính mình nếu range min = 0) · tile = ô bất kỳ trong map.",
   "effects": {
@@ -53,6 +54,26 @@
       "owner": "dang", "resource": "dau_den", "cost": 1,
       "target": "ally", "range": [0, 1],
       "effects": [ { "type": "shield", "amount": 5, "turns": 1 } ]
+    },
+    "den_ho_menh": {
+      "owner": "linh", "resource": "dau_den", "cost": 1,
+      "target": "ally", "range": [0, 1],
+      "effects": [ { "type": "shield", "amount": 5, "turns": 1 } ]
+    },
+    "che_chan": {
+      "owner": "tran", "resource": "the_luc", "cost": 1,
+      "target": "ally", "range": [1, 1],
+      "effects": [ {"type": "shield", "amount": 5, "turns": 1} ]
+    },
+    "yem_ho": {
+      "owner": "hung_no", "resource": "the_luc", "cost": 1,
+      "target": "ally", "range": [1, 2],
+      "effects": [ { "type": "buff", "stat": "str", "amount": 2, "turns": 1 } ]
+    },
+    "nghi_binh": {
+      "owner": "meo", "resource": "the_luc", "cost": 1,
+      "target": "enemy", "range": [1, 2],
+      "effects": [ {"type": "debuff", "stat": "hit", "amount": -15, "turns": 1} ]
     },
     "hat_xam": {
       "owner": "cuoi", "resource": "nhip_dan", "cost": 2,

@@ -84,6 +84,46 @@ ARROW_DN = [(10.6, 5.5), (13.4, 5.5), (13.4, 10.5), (16.2, 10.5), (12, 15.5), (7
 ARROW_UP = [(x, 24 - y) for x, y in ARROW_DN]
 
 
+def skill_icons():
+    # Nét khắc cô đọng trên lưới 24: mỗi chiêu có hình riêng, màu giúp nhận ra nhóm.
+    jade, amber, coral, lilac, water, earth = '#89e0bd', '#f8cb7a', '#ff9577', '#d5b8f8', '#88d8ef', '#deb48c'
+    designs = {
+        'soi': (jade, 'M5 12Q12 4 19 12Q12 20 5 12ZM10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0Z', 'M12 2v3m0 14v3M2 12h2m16 0h2'),
+        'tran': (amber, 'M9 3h6l2 4-2 2 2 9h-3v3h-4v-3H7l2-9-2-2Z', 'M4 8l-2 4 2 4m16-8 2 4-2 4'),
+        'hoa': (coral, 'M12 2c5 6 1 8 5 9l2-4c5 10 0 15-7 15S2 16 7 10c0 4 2 3 2 2 2-3 2-5 3-10ZM12 15c-3 3-2 5 0 5s3-2 0-5Z', ''),
+        'ho': (jade, 'M12 2l8 4v6c0 5-4 8-8 10-4-2-8-5-8-10V6Zm0 3L7 8v4c0 3 2 6 5 7 3-1 5-4 5-7V8Z', 'M12 8l2 4-2 4-2-4Z'),
+        'den_ho_menh': (amber, 'M9 7h6l3 4-2 7H8l-2-7Zm3 3-2 4 2 2 2-2ZM9 20h6v2H9Z', 'M9 6V4a3 3 0 0 1 6 0v2M3 10l-1 3 1 3m18-6 1 3-1 3'),
+        'che_chan': (earth, 'M3 8l5-3 4 3v6l-4 5-5-5Zm10-2 4-3 4 3v8l-4 5-4-4Z', 'M5 11l3 3m8-4 3 3'),
+        'yem_ho': (amber, 'M3 5l6 2-2 2 6 6-2 2-6-6-2 2Zm11 2h7v2h-5v4h-2Z', 'M15 17l6 4m-4-6 4 2M4 20l3-2'),
+        'nghi_binh': (lilac, 'M3 7l8-2 1 4-2 7-2 2-4-4Zm2 3 4 2-3 1Zm8-1 8 2-1 6-4 4-3-4Zm2 5 4-1-2 3Z', 'M14 3l4 2'),
+        'hat_xam': (lilac, 'M4 13l4 3-4 4v-3H2v-2h2Zm12-10 5 4-5 4V8h-2V6h2Z', 'M4 11a8 8 0 0 1 8-7m8 9a8 8 0 0 1-8 7M11 8v7l-3 1'),
+        'noi_phet': (lilac, 'M2 13q6-5 11-4l5 4q-7 8-16 0Zm4 0q5 3 9 0-5-2-9 0Z', 'M17 7l3-3m0 7 3-1M8 7l2-3'),
+        've_khich': (amber, 'M11 4h2v15h-2ZM5 7h2v8H5Zm12 0h2v8h-2ZM2 10h2v3H2Zm18 0h2v3h-2Z', 'M8 20l4 2 4-2'),
+        'tung_kinh': (jade, 'M3 6q5-2 9 1 4-3 9-1v12q-5-2-9 1-4-3-9-1Z', 'M12 8v9M6 10l3 1m-3 3 3 1m6-4 3-1m-3 5 3-1'),
+        'tinh_tam': (jade, 'M12 4q5 5 0 10-5-5 0-10ZM3 11q7 0 9 5-6 3-9-5Zm18 0q-7 0-9 5 6 3 9-5Z', 'M5 20q7 3 14 0'),
+        'tru_ta': (amber, 'M9 2h6v4l3 2v13H6V8l3-2Zm2 7v4H9v2h2v4h2v-4h2v-2h-2V9Z', 'M3 5l2-2m14 0 2 2'),
+        'trieu': (water, 'M2 12q7-7 13-3l3-2 4 1-3-5q-6-3-11 1Z', 'M2 17q3-3 7 0t7 0t6 0M2 21q3-3 7 0t7 0t6 0'),
+        'cuon': (water, 'M3 9a9 9 0 1 1 1 9l3-2a6 6 0 1 0 0-8l3 3H3Z', 'M15 11q-5-4-5 1 0 2 3 2'),
+        'suong_mat': (jade, 'M6 13a4 4 0 0 1 1-8 5 5 0 0 1 9 2 3 3 0 1 1 1 6Z', 'M2 17q4-3 8 0t11 0M6 21h12'),
+        'set_uot': (water, 'M12 2h7l-5 7h5l-10 9 2-7H7Z', 'M2 18l4 2 4-2m5 2 3-2 4 2M4 11l-2 3'),
+        'dung_vach': (earth, 'M2 20l2-10 4-3 1 13ZM9 20l1-14 3-3 3 4v13Zm8 0 1-11 3 2 1 9Z', 'M3 22h18'),
+        'nang_dat': (earth, 'M3 16l9-4 9 4-9 5Zm9-14 5 6h-3v4h-4V8H7Z', 'M4 21l8 2 8-2'),
+        'thach_giap': (earth, 'M12 3l9 6-2 8-7 5-7-5-2-8Z', 'M12 5v15m-7-9 7 4 7-4m-9-4 2 4 2-4'),
+        'da_lo': (earth, 'M12 11l5-4 5 3-1 8-6 3-5-4ZM3 6l3-3 3 2-2 4Z', 'M11 4l2 2M2 13l5 3m-4 2 4 2'),
+        'chua': (jade, 'M7 8q-3-4 2-5 4 0 3 5l-1 3q5 3 3 7-2 5-8 3-5-2-3-7 1-2 4-4ZM6 14q-2 4 2 5-2-2-2-5ZM14 8q1-5 8-6-1 6-8 6Z', 'M15 12q2-6 5-8'),
+    }
+    # Các đường khắc bên trong sách và giáp được khoét để đọc rõ trên nền tối.
+    holes = {
+        'tung_kinh': 'M11.4 8h1.2v8h-1.2ZM5 9l4 1v1.2l-4-1Zm0 4 4 1v1.2l-4-1Zm10-3 4-1v1.2l-4 1Zm0 4 4-1v1.2l-4 1Z',
+        'thach_giap': 'M11.3 5h1.4v14h-1.4ZM6 10l6 4 6-4v1.5l-6 4-6-4Z',
+    }
+    return {
+        'skill.' + key: {'c': color, 'p': ([['f', shape + holes.get(key, '')]] if shape else [])
+                         + ([['s', line, 1.55]] if line and key not in holes else [])}
+        for key, (color, shape, line) in designs.items()
+    }
+
+
 def icons():
     I = {}
     # ----- Tài nguyên kỹ năng (GDD 2.6) -----
@@ -106,6 +146,8 @@ def icons():
     petal = lambda deg, L, W: poly(rot(quad((12, 17), (12 - W, 17 - L * .55), (12, 17 - L)) + quad((12, 17 - L), (12 + W, 17 - L * .55), (12, 17))[1:], deg, 12, 17))
     I['res.niem_luc'] = {'c': '#ffb0a0', 'p': [['f', petal(0, 14, 4.2)], ['f', petal(-38, 12, 3.6)], ['f', petal(38, 12, 3.6)], ['f', petal(-72, 9.5, 3)], ['f', petal(72, 9.5, 3)],
                                                 ['f', poly(quad((3, 19), (12, 23.5), (21, 19)) + quad((21, 19), (12, 20.5), (3, 19))[1:])]]}
+    # Thể lực: hai vạch chuyển động hướng lên.
+    I['res.the_luc'] = {'c': '#9fe08a', 'p': [['s', 'M5 12L12 5L19 12M5 19L12 12L19 19', 2.8]]}
     # ----- Trạng thái (GDD 2.7) -----
     I['status.bong'] = {'c': '#8fc8ff', 'p': [['f', poly(quad((12, 1.5), (13.5, 7), (17.5, 10)) + quad((17.5, 10), (21, 14.5), (17.6, 19.3)) + quad((17.6, 19.3), (12, 24), (6.4, 19.3))
                                                        + quad((6.4, 19.3), (3.6, 15.4), (6.9, 9.9)) + quad((6.9, 9.9), (7.6, 13.1), (10.1, 13.6)) + quad((10.1, 13.6), (8.6, 7), (12, 1.5)))
@@ -203,6 +245,9 @@ def kenney(name):
 
 def main():
     I = icons()
+    I.update(skill_icons())
+    I['buff.def'] = {'c': '#c8b48a', 'p': [['f', 'M12 2L20.5 4.6L20.5 10.4L20.3 12.5L19.8 14.4L19.1 16.1L18.1 17.6L16.9 19L15.5 20.1L13.9 21.2L12 22L10.1 21.2L8.5 20.1L7.1 19L5.9 17.6L4.9 16.1L4.2 14.4L3.7 12.5L3.5 10.4L3.5 4.6ZM10.6 15.5L13.4 15.5L13.4 10.5L16.2 10.5L12 5.5L7.8 10.5L10.6 10.5Z']]}
+    I['wtype.dat'] = {'c': '#c8a878', 'p': [['f', 'M3 20L5.5 13L9 10.5L12.5 11.5L15 8L19 9.5L21 14L20 20ZM8 4L10.5 3L12 5.5L10 7.5L7.5 6.5Z']]}
     for key, name in (('nut.het_luot', 'step-forward'), ('nut.luu_tam', 'save'), ('nut.tua', 'forward'), ('nut.cai_dat', 'cog')):
         I[key] = {'src': 'kenney', 'p': [['f', kenney(name)]]}
     for v in I.values(): v.setdefault('src', 'tu_ve')

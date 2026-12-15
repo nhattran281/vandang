@@ -160,7 +160,7 @@ function toast(text) { G.toast = { text, t: 0, dur: 1.8 }; }
 function newGame(mode) {
   const T = G.title;
   if (T && T.hasSave && T.confirm !== mode) { T.confirm = mode; return true; }
-  const C = Save.newCampaign(DATA, { mode, seed: (Date.now() ^ (Math.random() * 4294967296)) >>> 0 });
+  const C = Save.newCampaign(DATA, { mode, skillProgress: true, seed: (Date.now() ^ (Math.random() * 4294967296)) >>> 0 });
   G.store.clear('suspend'); const w = G.store.saveChapter(C);
   if (!w.ok) { if (T) T.codes = ['write']; return false; }
   relaunch(true); return true;
@@ -295,7 +295,8 @@ function hudAction(act) {
   if (act === 'chitiet') { const u = G.sel && Core.unitAt(G.map, G.sel.x, G.sel.y); if (u) { G.detail = u; ok = true; } G.last = act; return ok; }
   if (G.detail) { if (act === 'dong_chitiet') { G.detail = null; ok = true; } G.last = act; return ok; }
   if (G.menu) {
-    if (act === 'dong_menu') { G.menu = null; ok = true; }
+    if (act === 'caykynang') { showSkillTree(P); ok = true; }
+    else if (act === 'dong_menu') { G.menu = null; ok = true; }
     else if (act === 'muctieu_menu') { G.menu = null; G.goalOpen = true; ok = true; }
     else if (act === 'hetluot_menu') ok = HUD.menuEndTurn(P);
     else if (act === 'tua') { ok = Play.nextSpeed(P); if (ok) saveSpeed(P.ff); }
@@ -347,7 +348,9 @@ function promoAction(act) {
     const r = Save.promote(G.campaign, Q.tpl, Q.to, DATA); if (!r.ok) return false;
     G.campaign = r.C; const w = G.store.saveChapter(r.C);
     const u = G.map.units.find(o => o.side === 'ta' && o.tpl === Q.tpl); if (u) Core.promote(u, Q.to, DATA);
-    G.promo = null; toast(T('promo.done', { who: Txt.unit(Q.tpl), cls: Txt.cls(Q.to) }) + (w.ok ? '' : ' · ' + T('save.err.write')));
+    G.promo = null;
+    const learned = r.log.learned ? ' · ' + T('tree.new', { skills: r.log.learned.map(Txt.skill).join(', ') }) : '';
+    toast(T('promo.done', { who: Txt.unit(Q.tpl), cls: Txt.cls(Q.to) }) + learned + (w.ok ? '' : ' · ' + T('save.err.write')));
     return true;
   }
   return false;
@@ -437,6 +440,7 @@ function initInput() {
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', e => { pts.delete(e.pointerId); CAM.touching = pts.size; drag = 1; if (pts.size < 2) CAM.twist = false; });
   el.addEventListener('wheel', e => { e.preventDefault(); if (!bookScroll(-e.deltaY)) camZoomAt(Math.exp(-e.deltaY * .0015), e.clientX * R.dpr, e.clientY * R.dpr); }, { passive: false });
   window.addEventListener('keydown', e => {
+    if (document.getElementById('skill-tree')?.open) return;
     const s = G.sel; let m = null;
     const P = G.play;
     if (e.key === 'r' || e.key === 'R') { hudAction('rung'); return; }
@@ -557,7 +561,7 @@ function boot() {
     if (r0 && r0.ok && !r0.done) { G.campaign = r0.C; S = r0.S; seed = r0.rng; G.chapter = r0.chapter; G.title_resumed = !!r0.resumed; if (!r0.resumed && !r0.C.rest) G.intro = { ch: G.chapter, i: 0 }; }
     else {
     if (!HASH.cont) { G.store.clear('suspend'); G.store.clear('chapter'); }
-    const C = Object.assign(Save.newCampaign(DATA, { seed }), { chapter: i });
+    const C = Object.assign(Save.newCampaign(DATA, { seed, skillProgress: HASH.skilltree === '1' }), { chapter: i });
     if (HASH.den) C.record = [{ chapter: 'thu', turns: 0, chests: +HASH.den | 0, kept: +HASH.den | 0, villages: 0, money: 0 }];   // #den=N: thử với N đèn lồng của dân (Ch.8, tuần 10 mục 3a)
     const st = Save.begin(Save.envChapter(C), DATA);
     G.campaign = C; S = st.S; seed = st.rng; G.chapter = st.chapter;

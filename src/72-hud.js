@@ -638,7 +638,7 @@ const HUD = {
     const fs = 15 * d, pad = 12 * d, lh = fs * 1.45;
     const keys = Core.STAT_KEYS, rows = Math.ceil(keys.length / 2);
     let h = pad * 2 + fs * .9;
-    for (const it of L.list) h += it.kind === 'lv' ? fs * 1.6 + rows * lh + pad * .4 : lh;
+    for (const it of L.list) h += it.kind === 'lv' ? fs * 1.6 + rows * lh + pad * .4 + (it.learned ? lh : 0) : lh;
     const w = Math.min(W - 24 * d, 360 * d), x = (W - w) / 2, y = Math.max(12 * d, (H - h) / 2);
     this.btns.push({ x: 0, y: 0, w: W, h: H, act: 'lencap' });   // chạm bất kỳ đâu để đóng
     c.fillStyle = 'rgba(4,5,9,.55)'; c.fillRect(0, 0, W, H);   // làm tối nền cho dễ đọc
@@ -659,6 +659,11 @@ const HUD = {
         c.fillText(String(it.stats[k]) + (g ? `  +${g}` : '     '), cx + cw, ty);
       });
       yy += rows * lh + pad * .4;
+      if (it.learned) {
+        c.fillStyle = '#ffd27a'; c.textAlign = 'left';
+        this.fitText(c, T('tree.new', { skills: it.learned.map(Txt.skill).join(', ') }), x + pad, yy, w - pad * 2);
+        yy += lh;
+      }
     }
     c.font = `400 ${fs * .8}px system-ui, sans-serif`; c.fillStyle = 'rgba(200,190,170,.7)'; c.textAlign = 'center';
     c.fillText(T('hint.tapContinue'), x + w / 2, yy); c.textAlign = 'left';
@@ -915,7 +920,7 @@ const HUD = {
   cutCard(c, q, W, H, d, sl, sr) {
     const k = q.t / q.dur, a = Math.min(1, k * 5, (1 - k) * 4); if (a <= 0) return;
     const u = G.play.S.units.find(o => o.uid === q.uid), sub = q.promote && u ? T('cut.promote', { who: Txt.unit(u), cls: Txt.cls(q.promote) }) : '';
-    const h = (sub ? 92 : 68) * d, y = Math.max(H * (G.cs ? .09 : .16), (R.safe || [0, 0])[1] + (G.cs ? 12 : 64) * d), mw = W - sl - sr - 24 * d;
+    const h = (q.learned ? 112 : sub ? 92 : 68) * d, y = Math.max(H * (G.cs ? .09 : .16), (R.safe || [0, 0])[1] + (G.cs ? 12 : 64) * d), mw = W - sl - sr - 24 * d;
     c.globalAlpha = a;
     const g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, 'rgba(40,24,6,.82)'); g.addColorStop(1, 'rgba(14,10,6,.86)');
     c.fillStyle = g; c.fillRect(0, y, W, h);
@@ -923,6 +928,7 @@ const HUD = {
     c.textAlign = 'center'; c.textBaseline = 'middle';
     c.font = `800 ${20 * d}px system-ui, sans-serif`; c.fillStyle = '#ffe3a0'; this.fitText(c, T('cut.thap'), W / 2, y + 24 * d, mw);
     if (sub) { c.font = `700 ${16 * d}px system-ui, sans-serif`; c.fillStyle = '#fff2c8'; this.fitText(c, sub, W / 2, y + 50 * d, mw); }
+    if (q.learned) this.fitText(c, T('tree.new', { skills: q.learned.map(Txt.skill).join(', ') }), W / 2, y + 74 * d, mw);
     c.font = `500 ${12 * d}px system-ui, sans-serif`; c.fillStyle = 'rgba(240,225,190,.8)'; this.fitText(c, T('cut.skip'), W / 2, y + h - 14 * d, mw);
     c.textAlign = 'left'; c.textBaseline = 'top'; c.globalAlpha = 1;
   },
@@ -995,7 +1001,11 @@ const HUD = {
       const { why, lines } = k, bh = rowsH[(ki / cols) | 0], bx0 = bx + (ki % cols) * (bw + gap); ki++;
       c.fillStyle = k.ok ? 'rgba(232,176,74,.16)' : 'rgba(255,255,255,.04)'; c.fillRect(bx0, yy, bw, bh);
       c.strokeStyle = k.ok ? 'rgba(232,176,74,.85)' : 'rgba(200,190,170,.25)'; c.lineWidth = Math.max(1, d); c.strokeRect(bx0 + .5, yy + .5, bw - 1, bh - 1);
-      c.font = `700 ${fs}px system-ui, sans-serif`; c.fillStyle = k.ok ? '#ffd27a' : 'rgba(200,190,170,.5)'; this.fitText(c, Txt.skill(k.id), bx0 + pad * .7, yy + 7 * d, bw * .6);
+      const iconX = bx0 + pad * .7, iconSize = 18 * d;
+      Icons.skillBadge(c, k.id, iconX, yy + 5 * d, iconSize, !k.ok);
+      const nameX = iconX + iconSize + 5 * d;
+      c.font = `700 ${fs}px system-ui, sans-serif`; c.fillStyle = k.ok ? '#ffd27a' : 'rgba(200,190,170,.5)';
+      this.fitText(c, Txt.skill(k.id), nameX, yy + 7 * d, bx0 + bw * .62 - nameX);
       c.font = `600 ${fs * .85}px system-ui, sans-serif`; c.fillStyle = k.ok ? '#f2e6cc' : 'rgba(200,190,170,.5)';
       { const cl = [['res.' + k.resource, T('skill.cost', { n: k.cost, res: Txt.res(k.resource) })]], cw2 = Icons.segsWidth(c, cl, fs * .85);
         if (cw2 <= bw * .38) { if (!k.ok) c.globalAlpha = .5; Icons.segs(c, cl, bx0 + bw - pad * .7 - cw2, yy + 8 * d, fs * .85, c.fillStyle); c.globalAlpha = 1; }

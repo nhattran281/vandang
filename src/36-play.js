@@ -353,7 +353,7 @@ const Play = (() => {
   // Khoảnh khắc tháp sáng: P.cut = { id, uid, x, y, promote?, t, dur } — phần vẽ (57-thap) đọc; không có logic trận trong lúc này.
   // Thời lượng = dur của kịch bản data/cutscenes.json (tuần 10 mục 4; id lạ dùng 'thap'), không có dữ liệu thì CUT_TIME.
   const cutDur = (P, id) => { const D = (P.data && P.data.cutscenes) || {}, c = D[id] || D.thap; return c && c.dur > 0 ? c.dur : CUT_TIME; };
-  function startCut(P, e) { const id = e.cutscene || 'thap'; P.cut = { id, uid: e.uid, x: e.x, y: e.y, promote: e.promote ? e.promote.to : null, t: 0, dur: cutDur(P, id) }; P.ver++; }
+  function startCut(P, e) { const id = e.cutscene || 'thap'; P.cut = { id, uid: e.uid, x: e.x, y: e.y, promote: e.promote ? e.promote.to : null, ...(e.promote?.learned ? { learned: e.promote.learned } : {}), t: 0, dur: cutDur(P, id) }; P.ver++; }
   function skipCut(P) { if (!P.cut) return false; P.cut = null; P.ver++; return true; }
   // Hoàn tác: về ô cũ, chọn lại quân đó (như lúc vừa chạm vào nó).
   function undo(P) {

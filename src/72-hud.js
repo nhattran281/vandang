@@ -343,6 +343,7 @@ const HUD = {
       L.forEach((l, i) => c.fillText(l, x + pad + 84 * d, yy + i * lh)); yy += L.length * lh + 4 * d;
     }
     const acts = lines.length ? [[T('btn.skip'), 'vaotran'], [T('btn.next'), 'tiep']] : [[T('btn.enter'), 'vaotran']];
+    if (G.campaign) acts.unshift([T('prep.title'), 'chuan_bi']);
     const pn = this.promoList().filter(e => e.ok).length; if (pn) acts.unshift([T('btn.promote', { n: pn }), 'thangclass']);
     this.row(c, acts, bottom, sl, sr, W, pad, d);
   },
@@ -421,14 +422,29 @@ const HUD = {
     const n = O.turns || S.turn, list = fell.map(u => u.dead ? T('result.deadMark', { who: Txt.unit(u) }) : Txt.unit(u)).join(T('join.list'));
     const info = [Txt.outcome(O, S), S.chapter ? T('result.chapterTurns', { ch: Txt.chapter(S.chapter), n }) : T('result.turns', { n }),
       fell.length ? T(fell.some(u => u.dead) ? 'result.fellDead' : 'result.retreated', { list }) : T('result.noneFell')];
+    if (!O.win) for (const q of Core.lossProgress(S)) {
+      if (q.type === 'reach') {
+        if (q.arrived.length) info.push(T('result.arrived', { who: Txt.names(q.arrived) }));
+        if (q.missing.length) info.push(T('result.missing', { who: Txt.names(q.missing) }));
+      } else if (q.type === 'light') {
+        info.push(T('result.towers', { lit: q.lit, target: q.target }));
+        if (q.lit < q.target && q.next != null) info.push(T(q.next ? 'result.towerTurns' : 'result.towerReady', { n: q.next }));
+      } else if (q.type === 'area') info.push(T('result.areaProgress', { arrived: q.arrived, total: q.total }));
+      else if (q.type === 'boss') info.push(T('result.bossAlive', { who: Txt.unit(q.tpl) }));
+      else if (q.type === 'rescue') info.push(T('result.notRescued', { who: Txt.unit(q.tpl) }));
+    }
     if (O.saved) info.push(this.savedText(O.saved));
     if (O.saved && O.saved.money) info.push(T('result.money', { gain: O.saved.money.gain, total: O.saved.money.total }));   // quan tiền (tuần 9 mục 3)
-    const h = pad * 2 + 40 * d + info.length * fs * 1.45, y = Math.max((R.safe ? R.safe[1] : 0) + 92 * d, H * .16);
+    c.font = `400 ${fs}px system-ui, sans-serif`;
+    const lines = info.flatMap(l => this.wrap(c, l, w - pad * 2));
+    const lh = (this.short ? 18 : 22) * d, h = pad * 2 + 40 * d + lines.length * lh;
+    const safeTop = (R.safe ? R.safe[1] : 0) + pad;
+    const y = Math.max(safeTop, Math.min(Math.max(safeTop + 92 * d, H * .16), H - sb - h - 66 * d));
     this.panel(c, x, y, w, h);
     c.font = `800 ${28 * d}px system-ui, sans-serif`; c.fillStyle = O.win ? '#8fc4ff' : '#ff8f74'; c.textAlign = 'center';
     c.fillText(T(O.win ? 'result.win' : 'result.lose'), W / 2, y + pad);
     c.font = `400 ${fs}px system-ui, sans-serif`; c.fillStyle = '#f2e6cc';
-    info.forEach((l, i) => this.fitText(c, l, W / 2, y + pad + 40 * d + i * fs * 1.45, w - pad * 2)); c.textAlign = 'left';
+    lines.forEach((l, i) => this.fitText(c, l, W / 2, y + pad + 40 * d + i * lh, w - pad * 2)); c.textAlign = 'left';
     const bottom = H - sb - pad, Q = G.outro;
     if (Q && Q.i < Q.lines.length) {
       this.row(c, [[T('btn.skip'), 'boqua_ket'], [T('btn.next'), 'tiep_ket']], bottom, sl, sr, W, pad, d);
@@ -467,6 +483,7 @@ const HUD = {
     const btns = [];
     if (TI.hasSave) btns.push([T('btn.continue'), 'tieptuc', true]);
     for (const [m, label] of [['casual', T('btn.newCasual')], ['classic', T('btn.newClassic')]]) btns.push([TI.confirm === m ? T('btn.confirmWipe') : label, 'moi_' + m, !TI.hasSave && m === 'casual']);
+    btns.push([T('training.menu'), 'tap_luyen', false]);
     btns.push([T('title.lore', { n: Save.loreList(TI.C, DATA).length, m: Object.keys(DATA.nghi_chan.cards).length }), 'sotay', false]);
     btns.push([T('ui.lang', { v: T('lang.name') }), 'ngonngu', false]);   // chọn ngôn ngữ ở màn chính (GDD 12.1), nhớ qua các lần chơi
     btns.push([T('btn.settings'), 'caidat', false]);

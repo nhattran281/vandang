@@ -196,6 +196,7 @@ const Save = (() => {
     if (C.skillProgress) for (const u of S.units) {
       if (u.side !== 'dich' && Core.skillTree(u, data).length) {
         u.skillProgress = true;
+        if (u.tpl === 'dang') u.skillPath = C.dangPath;
         Core.syncSkillTree(u, data);
       }
     }
@@ -237,6 +238,27 @@ const Save = (() => {
     Core.envPhaseStart(N, 'ta', data); Core.statusPhaseStart(N, 'ta');
     N.roundStart = N.turn;
     return N;
+  }
+
+  // Lựa chọn trước trận. Chưa vào trận thì việc trang bị không tiêu hao lượt.
+  function prepareWeapon(C, u, slot) {
+    if (!u || u.side !== 'ta' || u.hp <= 0 || u.dead || !Number.isInteger(slot) || !u.inventory?.[slot]
+      || !Core.usable(u, u.inventory[slot])) return null;
+    const N = prepareMember(C, u), m = N.party.find(p => p.tpl === u.tpl);
+    m.slot = slot;
+    return { C: N, member: m };
+  }
+  function prepareMember(C, u) {
+    const m = memberOf(u), N = clone(C), i = N.party.findIndex(p => p.tpl === u.tpl);
+    if (i < 0) N.party.push(m); else N.party[i] = m;
+    return N;
+  }
+  function chooseDangPath(C, u, path, data) {
+    if (!C.skillProgress || C.dangPath || !u || u.tpl !== 'dang' || u.side !== 'ta' || u.hp <= 0 || u.dead
+      || !data.units.templates.dang.skillPaths.includes(path)) return null;
+    const first = Core.skillTree(u, data).find(n => n.path === path);
+    if (!first || Core.effLevel(u) < first.lv) return null;
+    return { ...prepareMember(C, u), dangPath: path };
   }
 
   // Kết thúc chương (thắng): ghi đội hình, rương giữ được, đồ lấy được → chiến dịch mới (không sửa C).
@@ -608,6 +630,7 @@ const Save = (() => {
 
   function checkCampaign(C, data) {
     if (!C || C.kind !== 'campaign' || !MODES.includes(C.mode) || !Number.isInteger(C.chapter) || C.chapter < 0 || !Array.isArray(C.party) || !Array.isArray(C.convoy) || !Array.isArray(C.record)) return 'trạng thái chiến dịch không hợp lệ';   // [dev] lỗi dữ liệu cho người làm game, không hiện cho người chơi
+    if (C.dangPath !== undefined && !data.units.templates.dang.skillPaths?.includes(C.dangPath)) return 'dangPath';   // [dev]
     if (C.skillProgress !== undefined && typeof C.skillProgress !== 'boolean') return 'skillProgress phải là boolean';   // [dev]
     if (C.story !== undefined && !(Array.isArray(C.story) && C.story.every(k => typeof k === 'string'))) return 'story phải là mảng chuỗi';   // [dev] tuần 9 mục 2
     if (C.more !== undefined && typeof C.more !== 'string') return 'more phải là id chương';   // [dev] tuần 10 mục 1: "còn tiếp"
@@ -690,5 +713,5 @@ const Save = (() => {
     };
   }
 
-  return { REST_KINDS, validateRests, restById, restAfter, restOf, restParty, leaveRest, talkList, talkMax, hearTalk, loreList, readLore, collectRelics, restScene, skipTo, campaignStats, validateCutscenes, roundOf, roundCount, outroOf, nextRound, shopList, buy, sell, give, stash, sellPrice, promotable, promote, VERSION, KEYS, MODES, RULES, HINT_KEYS, validateCampaign, validateChapters: validateCampaign, chapterMap, chapters, newCampaign, chapterOf, chapterSeed, lanterns, memberOf, applyMember, startChapter, finishChapter, packBattle, unpackBattle, parse, begin, envChapter, envSuspend, memory, local, store };
+  return { prepareWeapon, prepareMember, chooseDangPath, REST_KINDS, validateRests, restById, restAfter, restOf, restParty, leaveRest, talkList, talkMax, hearTalk, loreList, readLore, collectRelics, restScene, skipTo, campaignStats, validateCutscenes, roundOf, roundCount, outroOf, nextRound, shopList, buy, sell, give, stash, sellPrice, promotable, promote, VERSION, KEYS, MODES, RULES, HINT_KEYS, validateCampaign, validateChapters: validateCampaign, chapterMap, chapters, newCampaign, chapterOf, chapterSeed, lanterns, memberOf, applyMember, startChapter, finishChapter, packBattle, unpackBattle, parse, begin, envChapter, envSuspend, memory, local, store };
 })();

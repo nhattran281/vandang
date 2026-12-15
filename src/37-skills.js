@@ -354,7 +354,8 @@ Object.assign(Core, (() => {
       for (const node of nodes) {
         if (seen.has(node.id) || (node.after && !seen.has(node.after))
           || (!node.lv && !node.class) || (node.lv != null && !(Number.isInteger(node.lv) && node.lv > 0 && node.lv <= Core.maxLv(data)))
-          || (node.class && !data.classes?.classes[node.class])) errs.push(`mẫu ${t}: nút kỹ năng không hợp lệ '${node.id}'`);
+          || (node.class && !data.classes?.classes[node.class])
+          || (node.path && !(tpl.skillPaths || []).includes(node.path))) errs.push(`mẫu ${t}: nút kỹ năng không hợp lệ '${node.id}'`);
         seen.add(node.id);
       }
       if (nodes.length && (tpl.skills || []).some(id => !seen.has(id))) errs.push(`mẫu ${t}: thiếu kỹ năng gốc trong cây`);

@@ -272,6 +272,7 @@ function hudAction(act) {
   if (G.title) {   // màn chính: chỉ các nút của nó
     if (act === 'tieptuc' && G.title.hasSave) { G.title = null; if (!restEnter() && !G.title_resumed && G.chapter) G.intro = { ch: G.chapter, i: 0 }; ok = true; }
     else if (act === 'moi_casual' || act === 'moi_classic') ok = newGame(act === 'moi_casual' ? 'casual' : 'classic');
+    else if (act === 'tap_luyen') ok = showTraining();
     else if (act === 'sotay') { G.title.book = { view: 'lore', page: 0 }; ok = true; }
     else if (act === 'tat_a2hs') { a2hsDismiss(); ok = true; }
     else if (G.title.book) ok = bookAction(act);
@@ -282,6 +283,7 @@ function hudAction(act) {
   }
   if (G.intro) {   // màn chương: Tiếp (câu sau; hết câu thì vào trận) · Vào trận / Bỏ qua
     if (G.promo || act === 'thangclass') { ok = promoAction(act); G.last = act; return ok; }   // Thăng class (tuần 8 mục 5)
+    if (act === 'chuan_bi' && G.campaign && !G.intro.talk) { ok = showPreparation(); G.last = act; return ok; }
     if (act === 'tiep') {   // bảng chương trước (talk chưa bật), đóng rồi mới chạy thoại
       const n = (G.intro.ch.intro || []).length; if (!G.intro.talk && n) G.intro.talk = true; else if (++G.intro.i >= n) startBattle(); ok = true; }
     else if (act === 'vaotran') { startBattle(); ok = true; }
@@ -444,7 +446,7 @@ function initInput() {
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', e => { pts.delete(e.pointerId); CAM.touching = pts.size; drag = 1; if (pts.size < 2) CAM.twist = false; });
   el.addEventListener('wheel', e => { e.preventDefault(); if (!bookScroll(-e.deltaY)) camZoomAt(Math.exp(-e.deltaY * .0015), e.clientX * R.dpr, e.clientY * R.dpr); }, { passive: false });
   window.addEventListener('keydown', e => {
-    if (document.getElementById('skill-tree')?.open) return;
+    if (document.querySelector('#skill-tree[open], .campaign-dialog[open]')) return;
     const s = G.sel; let m = null;
     const P = G.play;
     if (e.key === 'r' || e.key === 'R') { hudAction('rung'); return; }

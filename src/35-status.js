@@ -226,6 +226,7 @@ Object.assign(Core, (() => {
   // log = nhật ký đòn. Trả về { pull?, surfaced? } để ghi vào kết quả trận.
   function afterFight(S, att, def, log, data, ctx) {
     const out = {};
+    if (Core.phepxuaMark) Core.phepxuaMark(S, att, log, data);   // boss Phép xưa kiểu vật phẩm vừa đánh → mở cửa ném lượt ta kế (35-phepxua)
     if (att.sub) { delete att.sub; out.surfaced = att.uid; }
     for (const [src, tg] of [[att, def], [def, att]]) {
       const tr = traitOf(src, 'keo_nuoc');

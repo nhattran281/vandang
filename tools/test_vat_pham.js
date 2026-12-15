@@ -23,7 +23,7 @@ const ITEMS = DATA.items.items;
 // ---------- Dữ liệu ----------
 t('items.json hợp lệ: Thuốc / Nước gừng / Đuốc có giá, tên + mô tả vi/en; túi 4 món; bán ½ giá; cửa hàng; rương + thưởng chương hợp lệ', () => {
   eq(Core.validateItems(DATA), []); eq(Save.validateCampaign(DATA), []); eq(Core.validateAi(DATA), []);
-  eq(Object.keys(ITEMS), ['thuoc', 'nuoc_gung', 'duoc']); eq([DATA.items.bagMax, DATA.items.sellRate], [4, .5]);
+  eq(Object.keys(ITEMS), ['khoi_sat', 'khoi_sat_nung', 'thuoc', 'nuoc_gung', 'duoc']);   // + Khối sắt (Phép xưa Ngư tinh, 15/12/2026) eq([DATA.items.bagMax, DATA.items.sellRate], [4, .5]);
   for (const id in ITEMS) for (const L of ['vi', 'en']) assert.ok(DATA.i18n[L]['item.' + id] && DATA.i18n[L]['item.' + id + '.desc'], L + ' ' + id);
   eq(ITEMS.thuoc.fx, 'tung_kinh'); eq(ITEMS.nuoc_gung.fx, 'tinh_tam'); eq(ITEMS.duoc.fx, 'soi');   // dùng lại hiệu ứng kỹ năng
   for (const ch of Save.chapters(DATA)) assert.ok(ch.rounds ? ch.rounds.every(r => r.reward && r.reward.tien > 0) : ch.reward && ch.reward.tien > 0, ch.id + ' thiếu reward');   // chương nhiều hiệp: thưởng từng hiệp (tuần 10 mục 3b)

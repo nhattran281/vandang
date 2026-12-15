@@ -82,6 +82,7 @@ Object.assign(Core, (() => {
       for (const f of S[k].filter(out)) ev.push({ kind: k === 'fires' ? 'fireOut' : 'lightOut', x: f.x, y: f.y });
       S[k] = S[k].filter(f => !out(f)); if (!S[k].length) delete S[k];
     }
+    if (side === 'ta' && Core.heatIron) ev.push(...Core.heatIron(S, data));   // nung Khối sắt kề ô cháy (35-phepxua)
     // Cơ chế quái (tuần 8 mục 3): Ma da phe side lặn lại nếu đứng ô nước; tính lại tiếp sức.
     ev.push(...Core.dive(S, side, data)); Core.refreshAuras(S);
     for (const f of S.fires || []) {
@@ -311,6 +312,7 @@ Object.assign(Core, (() => {
     }
     // Lửa đốt rễ (tuần 10 mục 1, 35-moc): kỹ năng có hiệu ứng ignite (Hỏa) đốt mất rễ ở ô đích, trúng hay trượt, rừng hay không.
     if (k.effects.some(e => e.type === 'ignite') && Core.rootAt && Core.clearRoot(S, x, y)) effects.push({ type: 'rootBurn', x, y, applied: true });
+    if (k.effects.some(e => e.type === 'ignite') && Core.heatIron) for (const h of Core.heatIron(S, data, u)) effects.push({ type: 'heat', target: h.uid, applied: true });   // Hỏa nung Khối sắt của mình / quân kề (35-phepxua)
     Core.refreshAuras(S);   // tiếp sức (tuần 8 mục 3)
     return { ok: true, skill: id, cost: k.cost, resource: k.resource, left: u.res[k.resource], x, y, target: tg ? tg.uid : null, combat, effects };
   }

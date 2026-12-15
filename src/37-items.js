@@ -12,7 +12,7 @@ Object.assign(Core, (() => {
   const dist = (ax, ay, bx, by) => Math.abs(ax - bx) + Math.abs(ay - by);
   const FOES = { ta: ['dich'], dich: ['ta', 'npc'], npc: ['dich'] };
   const hostile = (a, b) => (FOES[a.side] || []).includes(b.side);
-  const TARGETS = ['ally', 'tile'], EFFECTS = ['heal', 'cure', 'light'];
+  const TARGETS = ['ally', 'tile', 'foe'], EFFECTS = ['heal', 'cure', 'light', 'throw'];
   const itemsOf = data => (data && data.items && data.items.items) || {};
   const itemDef = (id, data) => itemsOf(data)[id] || null;
   const isItem = (id, data) => typeof id === 'string' && !!itemDef(id, data);   // vật phẩm dùng trong trận (không phải vũ khí / vật phẩm thăng)
@@ -35,6 +35,7 @@ Object.assign(Core, (() => {
           out.push({ x, y }); continue;
         }
         const o = (x === fx && y === fy) ? u : Core.unitAt(S, x, y);
+        if (k.target === 'foe') { if (o && o !== u && o.hp > 0 && !o.escaped && !o.sub && hostile(u, o)) out.push({ x, y, unit: o }); continue; }   // ném (Khối sắt, 35-phepxua)
         if (!o || o.hp <= 0 || (o === u && (x !== fx || y !== fy)) || hostile(u, o) || (Core.isHeld && Core.isHeld(o))) continue;   // bị giữ (tuần 10 mục 2): không dùng lên được
         if (!useful(k, o, data)) continue;
         out.push({ x, y, unit: o });
@@ -61,6 +62,7 @@ Object.assign(Core, (() => {
       if (e.type === 'heal') out.heal = healOf(e, tg);
       if (e.type === 'cure') out.cure = tg ? curable(e, tg, data) : [];
       if (e.type === 'light') out.light = { radius: e.radius | 0, turns: e.turns | 0 };
+      if (e.type === 'throw' && tg && Core.throwPreview) Object.assign(out, Core.throwPreview(S, id, tg, e, data));   // { dmg, rite }
     }
     return out;
   }
@@ -79,6 +81,7 @@ Object.assign(Core, (() => {
     if (u.sub) delete u.sub;   // hành động = lộ mình (ẩn nước, tuần 8 mục 3)
     const tg = Core.unitAt(S, x, y), effects = [];
     for (const e of k.effects) {
+      if (e.type === 'throw') { const r = Core.throwItem(S, u, id, tg, e, data); effects.push(...r.effects); if (r.keep) (u.items = u.items || []).push(r.keep); continue; }   // ném hụt: sắt nguội lại, không mất
       if (e.type === 'heal') { const amount = healOf(e, tg); tg.hp += amount; effects.push({ type: 'heal', target: tg.uid, x, y, applied: amount > 0, amount, hp: tg.hp }); }
       else if (e.type === 'cure') {
         const cured = curable(e, tg, data).filter(c => Core.removeStatus(tg, c));
@@ -128,8 +131,10 @@ Object.assign(Core, (() => {
         if (!EFFECTS.includes(e.type)) { errs.push(`${p}: loại hiệu ứng lạ '${e.type}' (${EFFECTS.join('/')})`); continue; }
         if (e.type === 'heal' && !(Number.isInteger(e.amount) && e.amount > 0 && k.target === 'ally')) errs.push(`${p}: heal cần amount > 0 và target ally`);
         if (e.type === 'cure' && (!(e.count >= 1) || k.target !== 'ally' || (e.order || []).some(s => !ST[s] || ST[s].group !== 'status'))) errs.push(`${p}: cure cần count ≥ 1, target ally, order là trạng thái nhóm status`);
+        if (e.type === 'throw' && !(Number.isInteger(e.damage) && e.damage >= 0 && k.target === 'foe')) errs.push(`${p}: throw cần damage ≥ 0 và target foe`);
         if (e.type === 'light' && !(Number.isInteger(e.radius) && e.radius >= 0 && Number.isInteger(e.turns) && e.turns >= 1 && k.target === 'tile')) errs.push(`${p}: light cần radius ≥ 0, turns ≥ 1, target tile`);
       }
+      for (const f of ['heatTo', 'coolTo']) if (k[f] !== undefined && !I[k[f]]) errs.push(`${p}: ${f} '${k[f]}' không phải vật phẩm`);
       if (k.fx !== undefined && !(data.skills && data.skills.skills[k.fx])) errs.push(`${p}: fx '${k.fx}' không phải kỹ năng`);
       for (const l in data.i18n || {}) if (!data.i18n[l]['item.' + id]) errs.push(`${p}: i18n ${l} thiếu 'item.${id}'`);
     }

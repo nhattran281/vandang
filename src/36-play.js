@@ -117,6 +117,8 @@ const Play = (() => {
       if (e.type === 'push' && e.bump > 0) out.push({ uid: e.target, id: 'bump', kind: 'bump', amount: e.bump });   // va (tuần 8 mục 2)
       if (e.type === 'refresh' && e.applied) out.push({ uid: e.target, id: 'again', kind: 'again' });                // Hát Xẩm: hành động thêm
       if (e.type === 'phepxua') out.unshift({ uid: e.target, id: 'phepxua', kind: 'phepxua' });                      // Phép xưa (35-phepxua)
+      if (e.type === 'heat') out.push({ uid: e.target, id: 'heat', kind: 'heat' });                                   // Khối sắt nung đỏ
+      if (e.type === 'hurl') out.push({ uid: e.target, id: 'hurl', kind: 'hurl', amount: e.amount });                // ném Khối sắt: −N HP
       for (const h of e.type === 'chain' ? e.hits || [] : []) out.push({ uid: h.target, id: 'chain', kind: h.hit ? 'chain' : 'chainMiss', amount: h.damage });   // Sét Ướt: sét lan (tuần 9 mục 4)
       for (const h of e.type === 'chain' ? e.hits || [] : []) { const r = h.combat; if (r && r.loot) out.push({ uid: r.loot.uid, id: 'loot', kind: 'loot', item: r.loot.items[0] }); if (r && r.drop) out.push({ uid: r.drop.uid, id: 'drop', kind: 'drop', item: r.drop.items[0], n: r.drop.items.length }); }
     }

@@ -12,6 +12,7 @@
     "cong_suc":  { "group": "mod", "turns": 1, "stack": "strongest", "stat": "str", "amount": 2, "icon": "buff.str", "color": "#ffb070" },
     "cong_thu":  { "group": "mod", "turns": 1, "stack": "strongest", "stat": "def", "amount": 3, "icon": "buff.def", "color": "#c8b48a" },
     "khien":     { "group": "mod", "turns": 1, "stack": "strongest", "shield": true, "amount": 5, "icon": "shield", "color": "#bfe0ff" },
+    "giam": {"group": "mod", "turns": 2, "stack": "refresh", "noMove": true, "noPush": true, "noTrait": true, "icon": "status.troi", "color": "#ffd27a"},
     "tinh_tam":  { "group": "mod", "turns": 1, "stack": "strongest", "stat": "res", "amount": 2, "cures": ["ngu", "me_hoac", "troi"], "icon": "buff", "color": "#ffe6a0" }
   },
   "_fromEffect": "Hiệu ứng kỹ năng / vũ khí (skills.json, weapons.json onHit) → trạng thái: '<type>.<stat>' cho buff/debuff, 'shield' cho khiên.",

@@ -139,7 +139,7 @@ Object.assign(Core, (() => {
       if (woke && woke.length) st.woke = woke;
       // Trúng mà mục tiêu còn sống: gắn trạng thái của vũ khí (onHit, vd Sáo trúc −2 Thủ) và của quái (traits gay_trang_thai, vd Ma đè → Ngủ).
       if (h.hit && tg.hp > 0) {
-        const src2 = (w && w.onHit || []).concat((src.traits || []).filter(t => t.type === 'gay_trang_thai'));
+        const src2 = (w && w.onHit || []).concat((src.traits || []).filter(t => t.type === 'gay_trang_thai' && !(Core.traitsOff && Core.traitsOff(src))));   // giam (Phép xưa) tắt Mê hoặc
         if (src2.length) st.effects = src2.map(e => onHitStatus(src, tg, e, rng, ctx));
       }
       log.push(st);   // wid/wtype: cho EXP vũ khí (39-level)

@@ -231,7 +231,7 @@ Object.assign(Core, (() => {
     if (u.sub) delete u.sub;   // dùng kỹ năng = lộ mình (ẩn nước, tuần 8 mục 3)
     // Một RNG cho cả lần dùng: đòn sát thương (Core.fight) rồi xác suất trạng thái (1RN) theo thứ tự hiệu ứng → tất định theo seed.
     ctx = Object.assign({}, ctx); if (!ctx.rng) ctx.rng = Core.rng(ctx.seed != null ? ctx.seed : 1);
-    const tg = Core.unitAt(S, x, y), tileT = Core.terrainOf(S, x, y, data), sOpts = { phase: S.phase, noStatus: !!(S.rules && S.rules.noStatus) }, wet0 = wetOf(tg);
+    const tg = Core.unitAt(S, x, y), tileT = Core.terrainOf(S, x, y, data), sOpts = { phase: S.phase, noStatus: !!(S.rules && S.rules.noStatus) }, wet0 = wetOf(tg), had0 = tg ? (tg.statuses || []).map(s => s.id) : [];
     let combat = null, hit = true;
     const effects = [];
     for (const e of k.effects) {
@@ -241,6 +241,7 @@ Object.assign(Core, (() => {
         combat = withWeapon(u, skillWeapon(k, e, data, id), () => Core.fight(u, tg, ctxOf(S, u, tg, data, ctx)));
         hit = combat.strikes.some(s => s.hit);
         effects.push({ type: 'damage', target: tg.uid, x, y, applied: true, hit, damage: combat.strikes.reduce((a, s) => a + s.damage, 0) });
+        const px = Core.phepxuaTry && Core.phepxuaTry(S, tg, id, hit, had0, data, sOpts); if (px) effects.push(px);   // Phép xưa (35-phepxua)
         continue;
       }
       if (e.type === 'heal') {

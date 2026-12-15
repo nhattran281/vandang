@@ -118,7 +118,8 @@ Object.assign(HUD, {
     this.loreIndex(c, { W, H, d, sl, sr, pad, top: st + pad, bottom: H - sb - pad, state: Q }, G.title.C, [[T('btn.back'), 'nghi_back']]);
   },
   loreIndex(c, A, C, back) {
-    const rows = Save.loreList(C, DATA).map(o => ({ label: o.seen ? T('lore.' + o.id + '.title') : T('nghi.lore.new', { name: T('lore.' + o.id + '.title') }), act: 'nghi_c:' + o.id }));
+    const solved = id => (C.phepxuaDone || []).includes(id) ? ' · ' + T('phepxua.solved') : '';   // Phép xưa đã giải: dấu trong Sổ tay
+    const rows = Save.loreList(C, DATA).map(o => ({ label: (o.seen ? T('lore.' + o.id + '.title') : T('nghi.lore.new', { name: T('lore.' + o.id + '.title') })) + solved(o.id), act: 'nghi_c:' + o.id }));
     const count = T('nghi.lore.count', { n: rows.length, m: Object.keys(DATA.nghi_chan.cards).length });
     return this.list(c, A, T('nghi.lore.title'), rows.length ? count : count + '\n' + T('nghi.lore.empty'), rows, back, 2);
   },
@@ -141,7 +142,7 @@ Object.assign(HUD, {
     const x = wide ? art.w + pad : sl + pad, w = Math.min(W - sr - pad - x, 560 * d);
     let y = wide ? st + pad : art.h + pad * .8;
     c.textAlign = 'left'; c.textBaseline = 'top';
-    c.font = `700 ${25 * d}px system-ui, sans-serif`; c.fillStyle = '#e8b04a'; this.fitText(c, T('lore.' + id + '.title'), x, y, w); y += 31 * d;
+    c.font = `700 ${25 * d}px system-ui, sans-serif`; c.fillStyle = '#e8b04a'; this.fitText(c, T('lore.' + id + '.title') + (((G.campaign || {}).phepxuaDone || []).includes(id) ? ' · ' + T('phepxua.solved') : ''), x, y, w); y += 31 * d;
     const other = (DATA.i18n[I18N.lang() === 'vi' ? 'en' : 'vi'] || {})['lore.' + id + '.title'];
     c.font = `400 ${13 * d}px system-ui, sans-serif`; c.fillStyle = 'rgba(200,190,170,.85)';
     this.fitText(c, [other, T('nghi.lore.kind.' + card.kind)].filter(Boolean).join(' · '), x, y, w); y += 19 * d;

@@ -1001,7 +1001,11 @@ const HUD = {
       const { why, lines } = k, bh = rowsH[(ki / cols) | 0], bx0 = bx + (ki % cols) * (bw + gap); ki++;
       c.fillStyle = k.ok ? 'rgba(232,176,74,.16)' : 'rgba(255,255,255,.04)'; c.fillRect(bx0, yy, bw, bh);
       c.strokeStyle = k.ok ? 'rgba(232,176,74,.85)' : 'rgba(200,190,170,.25)'; c.lineWidth = Math.max(1, d); c.strokeRect(bx0 + .5, yy + .5, bw - 1, bh - 1);
-      c.font = `700 ${fs}px system-ui, sans-serif`; c.fillStyle = k.ok ? '#ffd27a' : 'rgba(200,190,170,.5)'; this.fitText(c, Txt.skill(k.id), bx0 + pad * .7, yy + 7 * d, bw * .6);
+      const iconX = bx0 + pad * .7, iconSize = 18 * d;
+      Icons.skillBadge(c, k.id, iconX, yy + 5 * d, iconSize, !k.ok);
+      const nameX = iconX + iconSize + 5 * d;
+      c.font = `700 ${fs}px system-ui, sans-serif`; c.fillStyle = k.ok ? '#ffd27a' : 'rgba(200,190,170,.5)';
+      this.fitText(c, Txt.skill(k.id), nameX, yy + 7 * d, bx0 + bw * .62 - nameX);
       c.font = `600 ${fs * .85}px system-ui, sans-serif`; c.fillStyle = k.ok ? '#f2e6cc' : 'rgba(200,190,170,.5)';
       { const cl = [['res.' + k.resource, T('skill.cost', { n: k.cost, res: Txt.res(k.resource) })]], cw2 = Icons.segsWidth(c, cl, fs * .85);
         if (cw2 <= bw * .38) { if (!k.ok) c.globalAlpha = .5; Icons.segs(c, cl, bx0 + bw - pad * .7 - cw2, yy + 8 * d, fs * .85, c.fillStyle); c.globalAlpha = 1; }

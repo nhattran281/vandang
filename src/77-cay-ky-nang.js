@@ -38,6 +38,12 @@ function showSkillTree(P) {
         const card = el('article');
         const learned = u.skills.includes(node.id);
         card.classList.toggle('learned', learned);
+        const icon = el('canvas');
+        const scale = Math.min(window.devicePixelRatio || 1, 3);
+        icon.width = icon.height = Math.round(44 * scale);
+        icon.setAttribute('aria-hidden', 'true');
+        const ctx = icon.getContext('2d');
+        if (ctx) Icons.skillBadge(ctx, node.id, 0, 0, icon.width, !learned);
         const name = el('strong', Txt.skill(node.id));
         const requirements = [];
         if (node.lv) requirements.push(T('tree.level', { lv: node.lv }));
@@ -46,7 +52,7 @@ function showSkillTree(P) {
         const status = el('small', learned ? T('tree.learned') + ' · ' + requirements.join(' · ') : requirements.join(' · '));
         const skill = DATA.skills.skills[node.id];
         const cost = T('skill.cost', { n: skill.cost, res: Txt.res(skill.resource) });
-        card.append(name, status, el('p', Txt.skillDesc(node.id)), el('small', cost));
+        card.append(icon, name, status, el('p', Txt.skillDesc(node.id)), el('small', cost));
         li.append(card);
         const children = el('ul');
         branch(node.id, children);

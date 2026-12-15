@@ -53,6 +53,21 @@ const Icons = {
     c.drawImage(im, x - im._pad / m, y - im._pad / m, im.width / m, im.height / m);
     return true;
   },
+  // Ô chiêu có nền tối và viền theo nhóm, dùng chung trong cây và menu trận.
+  skillBadge(c, id, x, y, size, muted = false) {
+    const k = 'skill.' + id;
+    if (!this.has(k) || !c || typeof c.save !== 'function') return;
+    const tint = this.color(k, '#ffd27a');
+    c.save();
+    if (muted) c.globalAlpha *= .56;
+    c.fillStyle = '#0c1420';
+    c.fillRect(x, y, size, size);
+    c.strokeStyle = tint;
+    c.lineWidth = 1;
+    c.strokeRect(x + .5, y + .5, size - 1, size - 1);
+    this.draw(c, k, x + size * .13, y + size * .13, size * .74, tint);
+    c.restore();
+  },
   // Giữ tên cũ (tuần 8 dùng cho icon trên đầu quân): bản đậm đã có viền tối.
   drawOutlined(c, k, x, y, s, col) { return this.draw(c, k, x, y, s, col); },
   // Hiệu ứng (data/skills.json, onHit của vũ khí) → khóa icon; không có thì null.

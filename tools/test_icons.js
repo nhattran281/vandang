@@ -21,6 +21,11 @@ for (const e of effects) if (e.type === 'status') statusIds.add(e.id);
 for (const u of Object.values(UN.units || UN.templates || {})) for (const tr of (u.traits || [])) if (tr.status) statusIds.add(tr.status);
 JSON.stringify(UN).replace(/"status":\s*"([a-z_]+)"/g, (_, id) => statusIds.add(id));
 
+t('mỗi chiêu có một hình riêng', () => {
+  const keys = Object.keys(SK.skills).map(id => 'skill.' + id);
+  need(keys, 'chiêu');
+  assert.strictEqual(new Set(keys.map(key => JSON.stringify(IC.icons[key].p))).size, keys.length);
+});
 t('mỗi tài nguyên kỹ năng có icon', () => need(Object.keys(SK.resources).map(r => 'res.' + r), 'tài nguyên'));
 t('mỗi trạng thái có icon (GDD 2.7 + dữ liệu)', () => {
   for (const s of ['ngu', 'choang', 'me_hoac', 'bong', 'uot', 'troi']) assert.ok(statusIds.has(s), 'GDD 2.7: ' + s);

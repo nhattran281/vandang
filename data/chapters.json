@@ -530,7 +530,7 @@
       "rounds": [
         {
           "id": "r1",
-          "_doc": "Hiệp 1 (tuần 10 mục 3a): Vô Minh (boss) giữ đê bến cá + 2 Hộ Đăng + lính Viện. Thắng = hạ Vô Minh → sang hiệp 2 (giữ nguyên trạng thái).",
+          "_doc": "Hiệp 1 (tuần 10 mục 3a): Vô Minh (boss) giữ đê bến cá + 2 Hộ Đăng + lính Viện. Rương Khối sắt (0,15) góc sau chỗ quân ta vào (Phép xưa Ngư tinh, 15/12/2026; rương giữ qua hiệp 2). Thắng = hạ Vô Minh → sang hiệp 2 (giữ nguyên trạng thái).",
           "units": [
             "............",
             "............",
@@ -547,10 +547,11 @@
             "............",
             "............",
             "..AAA..AAA..",
-            "...AA..A...."
+            "C..AA..A...."
           ],
           "roster": {
             "A": ["dang", "tran", "hung_no", "lam_thuy", "son_nhan", "cuoi", "meo", "linh", "su_khong"],
+            "C": ["khoi_sat"],
             "E": [
               { "tpl": "vien_cung", "lv": 9, "ai": { "type": "giu_vi_tri", "radius": 1 } },
               { "tpl": "vo_minh", "lv": 18, "ai": { "type": "giu_vi_tri", "radius": 2 } },

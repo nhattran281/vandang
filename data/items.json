@@ -8,6 +8,24 @@
   "_weaponMax": "Túi vũ khí tối đa weaponMax món (mua / nhận từ kho đồ). Vũ khí mua có độ bền đầy.",
   "_items": "Mỗi món: price (quan tiền), target (ally = đồng minh còn sống, gồm chính mình nếu range min = 0 · tile = ô), range [min, max] (ô, Manhattan), effects (cùng khung effects của skills.json): heal { amount } hồi cố định (kẹp HP tối đa) · cure { count, order } giải tối đa count trạng thái (nhóm status của data/status.json) theo thứ tự order · light { radius, turns } cắm nguồn sáng tại ô (S.lights kind 'duoc', xua sương — Core.litAt). fx: id kỹ năng có hiệu ứng hình dùng lại khi phát (57-skillfx, 54-anim). Tile: ô phải đi được với quân bộ, không có rương, chưa có đuốc.",
   "items": {
+    "khoi_sat": {
+      "_doc": "Phép xưa Ngư tinh (35-phepxua): Khối sắt nguội. Ném (target foe) chỉ gây sát thương nhỏ, không mất. heatTo: nung đỏ khi người mang kề ô cháy đầu lượt ta hoặc kề quân vừa dùng Hỏa / Trấn hỏa. Không bán ở chợ.",
+      "price": 20,
+      "target": "foe",
+      "range": [1, 2],
+      "effects": [{ "type": "throw", "damage": 2 }],
+      "heatTo": "khoi_sat_nung",
+      "fx": "hoa"
+    },
+    "khoi_sat_nung": {
+      "_doc": "Khối sắt nung đỏ. Ném vào Ngư tinh ở lượt ta ngay sau lượt nó vừa đánh = Phép xưa (units.json ngu_tinh.phepxua). Ném hụt: sát thương nhỏ, nguội lại thành khoi_sat.",
+      "price": 20,
+      "target": "foe",
+      "range": [1, 2],
+      "effects": [{ "type": "throw", "damage": 5 }],
+      "coolTo": "khoi_sat",
+      "fx": "hoa"
+    },
     "thuoc": {
       "price": 60,
       "target": "ally",

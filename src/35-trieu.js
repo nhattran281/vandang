@@ -137,7 +137,7 @@ Object.assign(Core, (() => {
   // Gắn triều cường cho chủ triều đầu tiên còn sống (thứ tự S.units). from mặc định = S.turn. Không có chủ → bỏ S.tide.surge.
   function tideSurgeInit(S, from) {
     if (!S.tide) return S;
-    const u = S.units.find(o => o.hp > 0 && !o.escaped && traitOf(o, 'trieu_cuong'));
+    const u = S.units.find(o => o.hp > 0 && !o.escaped && !o.phepxua && traitOf(o, 'trieu_cuong'));   // đã bị giải Phép xưa: không dâng triều
     if (!u) { delete S.tide.surge; return S; }
     const t = traitOf(u, 'trieu_cuong');
     S.tide.surge = { uid: u.uid, from: from != null ? from : S.turn | 0, every: t.every || 3, add: t.add || 1, max: t.max != null ? t.max : 9 };

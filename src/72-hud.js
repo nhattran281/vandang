@@ -915,8 +915,8 @@ const HUD = {
       const QK = { pull: 'status.pull', dive: 'status.dive', surface: 'status.surface', ambush: 'status.ambush', spot: 'status.spot',   // cơ chế quái (tuần 8 mục 3): bị kéo, lặn, nổi lên; sương (mục 4): bị chặn, lộ địch
         open: 'status.open', escape: 'status.escape', loot: 'status.loot', reinforce: 'status.reinforce', rblock: 'status.rblock', recruit: 'status.recruit', rescue: 'status.rescue',
         thap: 'status.thap', thapBreak: 'status.thapBreak', thapLit: 'status.thapLit', promote: 'status.promoteStory',
-        tidePush: 'status.tidePush', bridgeDown: 'status.bridgeDown', surge: 'status.surge', cut: 'status.cut', rise: 'status.rise', item: 'status.item', heal: 'status.heal', torch: 'status.torch', drop: 'status.drop', chain: 'status.chain', chainMiss: 'status.chainMiss' };   // Sét Ướt lan (tuần 9 mục 4)   // vật phẩm (tuần 9 mục 3)   // Thắp tháp + thăng theo cốt truyện (tuần 9 mục 2)   // + chiêu mộ (tuần 9)   // đạo tặc, viện binh (mục 5)
-      const QC = { tidePush: '#7fc8ff', bridgeDown: '#7fc8ff', surge: '#7fc8ff', cut: '#b8e08a', rise: '#c8b0ff', chain: '#9fd8ff', chainMiss: 'rgba(220,210,190,.9)', drop: '#9fe08a', item: '#ffd27a', heal: '#9fe08a', torch: '#ffb070', ambush: '#ffcf6a', spot: '#ffcf6a', open: '#ffd86a', escape: '#ff8f74', loot: '#9fe08a', reinforce: '#d79bff', rblock: '#9fe08a', recruit: '#8fc4ff', thap: '#ffd27a', thapBreak: '#ff8f74', thapLit: '#ffe08a', promote: '#ffe08a' };
+        tidePush: 'status.tidePush', bridgeDown: 'status.bridgeDown', surge: 'status.surge', cut: 'status.cut', rise: 'status.rise', item: 'status.item', heat: 'status.heat', hurl: 'status.hurl', heal: 'status.heal', torch: 'status.torch', drop: 'status.drop', chain: 'status.chain', chainMiss: 'status.chainMiss' };   // Sét Ướt lan (tuần 9 mục 4)   // vật phẩm (tuần 9 mục 3)   // Thắp tháp + thăng theo cốt truyện (tuần 9 mục 2)   // + chiêu mộ (tuần 9)   // đạo tặc, viện binh (mục 5)
+      const QC = { tidePush: '#7fc8ff', bridgeDown: '#7fc8ff', surge: '#7fc8ff', cut: '#b8e08a', rise: '#c8b0ff', chain: '#9fd8ff', chainMiss: 'rgba(220,210,190,.9)', drop: '#9fe08a', item: '#ffd27a', heat: '#ff9a4a', hurl: '#ff8f74', heal: '#9fe08a', torch: '#ffb070', ambush: '#ffcf6a', spot: '#ffcf6a', open: '#ffd86a', escape: '#ff8f74', loot: '#9fe08a', reinforce: '#d79bff', rblock: '#9fe08a', recruit: '#8fc4ff', thap: '#ffd27a', thapBreak: '#ff8f74', thapLit: '#ffe08a', promote: '#ffe08a' };
       if (QK[e.kind]) { this.floatLabel(c, u, T(QK[e.kind], { item: e.item ? Txt.item(e.item) : '', n: e.amount, m: e.need, cls: e.cls ? Txt.cls(e.cls) : '' }), QC[e.kind] || '#7fc8ff', e.t / TT, per[e.uid] = (per[e.uid] || 0) + 1, d); continue; }
       const k = per[e.uid] = (per[e.uid] || 0) + 1, D = this.stDef(e.id), name = e.kind === 'bump' || e.kind === 'again' || e.kind === 'phepxua' ? '' : Txt.status(e.id);
       // tuần 8 mục 2: 'bump' = va khi bị đẩy vào vật cản, 'again' = Hát Xẩm cho hành động thêm
@@ -1208,6 +1208,8 @@ const HUD = {
     if (f.heal != null && tg) lines.push([T('fc.heal'), `+${f.heal} HP  (${tg.hp} → ${tg.hp + f.heal}/${tg.stats.hp})`]);
     if (f.cure && f.cure.length) lines.push([T('fc.cure'), f.cure.map(Txt.status).join(', ')]);
     if (f.light) lines.push([T('fc.torch'), T('fc.torchVal', { r: f.light.radius, t: f.light.turns })]);
+    if (f.dmg != null && tg) lines.push([T('fc.hurl'), `−${f.dmg} HP  (${tg.hp} → ${tg.hp - f.dmg})`]);
+    if (f.rite) lines.push(['✦', T('phepxua.label')]);   // [dev] dấu ✦: đang đi đúng hướng Phép xưa (gợi ý tầng 2)
     if (!lines.length) lines.push(['', T('fc.nothing')]);
     c.font = `400 ${fs * .9}px system-ui, sans-serif`;
     const wrapped = lines.map(([a, b]) => [a, this.wrap(c, b, w - pad * 2 - 70 * d)]), lh = fs * 1.35;
@@ -1232,6 +1234,7 @@ const HUD = {
       if (heal && tgt) return T('skill.healed', { who: Txt.unit(tgt), n: heal.amount });
       if (cure && tgt) return T('item.cured', { who: Txt.unit(tgt), list: cure.cured.map(Txt.status).join(', ') });
       if (lit) return T('item.torch', { n: lit.until });
+      const hurl = fx.find(e => e.type === 'hurl'); if (hurl && tgt) return T(fx.some(e => e.type === 'phepxua') ? 'item.riteHit' : 'item.hurl', { who: Txt.unit(tgt), n: hurl.amount });
       return T('item.used', { who: by ? Txt.unit(by) : '', item: Txt.item(n.item) });
     }
     const u = P.S.units.find(o => o.uid === n.uid), who = u ? Txt.unit(u) : '', heal = (n.effects || []).find(e => e.type === 'heal');

@@ -150,6 +150,7 @@ Object.assign(Core, (() => {
     const res = { forecast: fc, strikes: log, outcome: fallen ? knockOut(fallen, ctx.mode || 'casual') : null };
     // Cơ chế quái (tuần 8 mục 3, 35-status): có S + data thì bên đánh nổi lên (Ma da), kéo nước (pull), tính lại tiếp sức. Không gọi RNG.
     if (ctx.S && ctx.data) Object.assign(res, Core.afterFight(ctx.S, att, def, log, ctx.data, ctx));
+    if (ctx.S && Core.phetNote) Core.phetNote(ctx.S, log, res);   // Lời phét của Cuội (35-phet): đếm đòn trúng, ai hạ ai, bị kéo nước. Không gọi RNG.
     return res;
   }
 

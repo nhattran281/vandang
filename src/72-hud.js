@@ -371,6 +371,8 @@ const HUD = {
     if (S.lanternCfg) rows.push([T('intro.lanterns'), (S.lanterns || []).length ? T('intro.lanternsN', { n: S.lanterns.length, list: this.lanternList(S) }) : T('intro.lanterns0')]);   // đèn lồng của dân
     if ((ch.join || []).length) rows.push([T('intro.join'), ch.join.map(id => this.speaker(id)).join(T('join.list'))]);
     if (G.campaign) rows.push([T('intro.money'), T('money.n', { n: G.campaign.money | 0 })]);   // quan tiền (tuần 9 mục 3)
+    if (G.campaign && Core.phetStates) (ch.bets || []).forEach((b, i) => rows.push([i ? '' : T('phet.title'), '“' + T(`phet.${ch.id}.${i}`) + '”', 'phet']));   // Lời phét của Cuội (35-phet)
+    if (G.campaign && (ch.bets || []).length) rows.push(['', T('phet.optional'), 'phetNote']);
     c.font = `400 ${fs}px system-ui, sans-serif`;
     const wrapped = rows.map(([k, v, tag]) => [k, this.wrap(c, v, w - pad * 2 - 84 * d), tag]), lh = fs * 1.4;
     const h = pad * 2 + 34 * d + wrapped.reduce((a, [, L]) => a + L.length * lh + 4 * d, 0);
@@ -380,7 +382,7 @@ const HUD = {
     let yy = y + pad + 34 * d;
     for (const [k, L, tag] of wrapped) {
       c.font = `600 ${fs * .85}px system-ui, sans-serif`; c.fillStyle = 'rgba(200,190,170,.8)'; c.fillText(k, x + pad, yy + 1 * d);
-      c.font = `400 ${fs}px system-ui, sans-serif`; c.fillStyle = tag === 'rules' && S.rules.deadZone ? '#ff8f74' : '#f2e6cc';
+      c.font = `400 ${fs}px system-ui, sans-serif`; c.fillStyle = tag === 'rules' && S.rules.deadZone ? '#ff8f74' : tag === 'phet' ? '#ffd27a' : tag === 'phetNote' ? 'rgba(200,190,170,.7)' : '#f2e6cc';
       L.forEach((l, i) => c.fillText(l, x + pad + 84 * d, yy + i * lh)); yy += L.length * lh + 4 * d;
     }
     const acts = lines.length ? [[T('btn.skip'), 'vaotran'], [T('btn.next'), 'tiep']] : [[T('btn.enter'), 'vaotran']];
@@ -478,8 +480,15 @@ const HUD = {
     if (O.saved && O.saved.money) info.push(T('result.money', { gain: O.saved.money.gain, total: O.saved.money.total }));   // quan tiền (tuần 9 mục 3)
     if (O.saved && O.saved.lantern != null) info.push(T('lantern.got', { oil: O.saved.lantern }));   // hết Ch.1: Cuội đưa Đèn kéo quân
     if (O.lent) info.push(T('lantern.lent', { n: O.lent }));   // thua liền 2 lần một chương
+    // Lời phét của Cuội (35-phet): thành → dấu đỏ "Phét… mà thật!" kèm lời; hỏng → câu chữa thẹn của Cuội.
+    if (O.saved && O.saved.phet) {
+      const F = O.saved.phet;
+      F.res.forEach((v, i) => info.push(v ? [`【${T('phet.stamp')}】 “${T(`phet.${F.ch}.${i}`)}”`, '#ff7a5c'] : [`${Txt.unit('cuoi')}: “${T(`phet.${F.ch}.${i}.miss`)}”`, 'rgba(200,190,170,.85)']));
+      if (F.gain) info.push([T('phet.oil', { n: F.gain }), '#9fe0a0']);
+      info.push(T('phet.count', { n: F.n, all: F.all }));
+    }
     c.font = `400 ${fs}px system-ui, sans-serif`;
-    const lines = info.flatMap(l => this.wrap(c, l, w - pad * 2));
+    const lcol = [], lines = info.flatMap(l => { const [t, col] = Array.isArray(l) ? l : [l, null], L = this.wrap(c, t, w - pad * 2); for (const _ of L) lcol.push(col); return L; });
     const lh = (this.short ? 18 : 22) * d, h = pad * 2 + 40 * d + lines.length * lh;
     const safeTop = (R.safe ? R.safe[1] : 0) + pad;
     const y = Math.max(safeTop, Math.min(Math.max(safeTop + 92 * d, H * .16), H - sb - h - 66 * d));
@@ -487,7 +496,7 @@ const HUD = {
     c.font = `800 ${28 * d}px system-ui, sans-serif`; c.fillStyle = O.win ? '#8fc4ff' : '#ff8f74'; c.textAlign = 'center';
     c.fillText(T(O.win ? 'result.win' : 'result.lose'), W / 2, y + pad);
     c.font = `400 ${fs}px system-ui, sans-serif`; c.fillStyle = '#f2e6cc';
-    lines.forEach((l, i) => this.fitText(c, l, W / 2, y + pad + 40 * d + i * lh, w - pad * 2)); c.textAlign = 'left';
+    lines.forEach((l, i) => { c.fillStyle = lcol[i] || '#f2e6cc'; this.fitText(c, l, W / 2, y + pad + 40 * d + i * lh, w - pad * 2); }); c.textAlign = 'left';
     const bottom = H - sb - pad, Q = G.outro;
     if (Q && Q.i < Q.lines.length) {
       this.row(c, [[T('btn.skip'), 'boqua_ket'], [T('btn.next'), 'tiep_ket']], bottom, sl, sr, W, pad, d);

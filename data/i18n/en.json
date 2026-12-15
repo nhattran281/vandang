@@ -1,5 +1,13 @@
 {
  "_doc": "Player-facing strings (GDD 12.1). Flat keys; {name} = parameter. Every key must exist in every language (tools/test_i18n.js). English names follow the table in GDD 12.1.",
+ "flute.play": "Play flute",
+ "flute.range": "Jade tiles show flute range. Playing costs {n} beat and ends Jack’s action.",
+ "flute.heard": "The flute sounds. End your turn to wait for the guard.",
+ "flute.pick": "Select Jack and tap his tile again to see flute range.",
+ "flute.check": "Guard investigating. Move Ember to the gold tile and wait.",
+ "flute.alarm": "Alarm! The guard spotted someone.",
+ "flute.title": "Flute in the mist",
+ "flute.retry": "Replay",
  "game.title": "Mist & Lantern Chronicle",
  "game.short": "Mist & Lantern",
  "boot.loading": "Lighting the lamps",

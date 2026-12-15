@@ -23,7 +23,7 @@ function applyCamera() {
 // trong khung trừ chỗ HUD (thanh trên, cột nút phải / vòng nút, bảng quân dưới). Trả { x, z, zoom } (zoom 1–2,2) hoặc null khi cả bàn cờ đã vừa (đội rải rộng) → camera mặc định.
 // Chỉ phần vẽ: không đụng logic / RNG.
 function camFrame() {
-  const P = G.play, S = G.map; if (!P || !S || !R.cssH || R.cssH >= HUD.SHORT_H || R.dw < R.dh) return null;
+  const P = G.play, S = G.map; if (!P || !S || !R.cssH || (!S.flute && (R.cssH >= HUD.SHORT_H || R.dw < R.dh))) return null;
   // Hộp bao (ô) của quân ta còn sống + hai bên đang giao tranh + ô đích 'reach' (thuyền Ch.1), không cấp phát mảng mỗi khung.
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, n = 0;
   const add = (x, y) => { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; n++; };
@@ -32,14 +32,14 @@ function camFrame() {
   if (G.sel && Core.inside(S, G.sel.x, G.sel.y)) add(G.sel.x, G.sel.y);
   if (!n) return null;
   for (const g of (S.goal && S.goal.win) || []) if (g.type === 'reach') for (const t of g.tiles || S.exits || []) add(t[0], t[1]);   // ô đích phải nằm trong khung (không thì người chơi không thấy mục tiêu)
-  const M = 2; x0 = Math.max(0, x0 - M); y0 = Math.max(0, y0 - M); x1 = Math.min(S.w - 1, x1 + M); y1 = Math.min(S.h - 1, y1 + M);
+  const M = S.flute ? 1 : 2; x0 = Math.max(0, x0 - M); y0 = Math.max(0, y0 - M); x1 = Math.min(S.w - 1, x1 + M); y1 = Math.min(S.h - 1, y1 + M);
   const c = CAM._ff;   // bộ nhớ: cùng hộp / cỡ / góc → trả lại kết quả cũ (không tính + cấp phát lại mỗi khung)
   if (c && c.s === S && c.x0 === x0 && c.x1 === x1 && c.y0 === y0 && c.y1 === y1 && c.W === R.cssW && c.H === R.cssH && c.yaw === CAM.yaw && c.elev === CAM.elev && c.sf === R.safe) return c.r;
   const sy = Math.sin(CAM.yaw), cy = Math.cos(CAM.yaw), se = Math.sin(CAM.elev), ce = Math.cos(CAM.elev);
   let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
   for (let i = 0; i < 4; i++) { const w = tileWorld(S, i & 1 ? x1 : x0, i & 2 ? y1 : y0), u = w.x * cy - w.z * sy, v = -se * (w.x * sy + w.z * cy); u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
   v1 += 2 * ce; u0 -= .7; u1 += .7; v0 -= .7;   // thân quân cao ~2 đơn vị; nửa ô lề
-  const k = 1 / R.dpr, sf = R.safe || [0, 0, 0, 0], ml = sf[0] * k + 10, mr = sf[2] * k + 100, mt = sf[1] * k + 76, mb = sf[3] * k + 50, W = R.cssW, H = R.cssH;
+  const k = 1 / R.dpr, sf = R.safe || [0, 0, 0, 0], ml = sf[0] * k + 10, mr = sf[2] * k + (S.flute && R.cssH > R.cssW ? 10 : 100), mt = sf[1] * k + 76, mb = sf[3] * k + 50, W = R.cssW, H = R.cssH;
   const zw = CAM.base * (W - ml - mr) / (H * (u1 - u0)), zh = CAM.base * (H - mt - mb) / (H * (v1 - v0)), zoom = clamp(Math.min(zw, zh), .85, 2.2);
   let r = null;
   if (zoom >= .85) { const upp = CAM.base / zoom / H, cu = (u0 + u1) / 2 - (ml - mr) / 2 * upp, cv = (v0 + v1) / 2 + (mt - mb) / 2 * upp, w = (ce * CAM.y - cv) / se; r = { x: cy * cu + sy * w, z: -sy * cu + cy * w, zoom }; }
@@ -313,6 +313,8 @@ function hudAction(act) {
   else if (act === 'boqua_ket' && G.outro) { G.outro.i = G.outro.lines.length; ok = true; }
   else if (act === 'chuongsau' || act === 'choilai') { if (act === 'choilai') G.store.clear('suspend'); relaunch(true); ok = true; }
   else if (act === 'manchinh') { relaunch(false); ok = true; }
+  else if (act === 'sao') { ok = Play.playFlute(P); if (ok) { G.fluteAt = G.t; AU.flute(0); G.sel = null; } }
+  else if (act === 'sao_retry' && P.S.flute) { location.reload(); return true; }
   else if (act === 'cho') { ok = Play.wait(P); if (ok) G.sel = null; }
   else if (act === 'danh_dich') {   // nút Đánh ở bảng địch (B1d): không bao giờ đánh ngay
     const d = G.sel && Core.unitAt(G.map, G.sel.x, G.sel.y), ev = Play.engage(P, d); ok = !!ev; if (ok) { G.brief = null; selectTile(d); } }
@@ -553,6 +555,7 @@ function boot() {
   if (HASH.map) {
     const raw = DATA.maps[HASH.map]; if (!raw) throw new Error('không có map ' + HASH.map);
     S = Core.loadMap(raw, DATA);
+    if (HASH.sao === '1' && raw.id === 'cho_ma') Core.fluteTrial(S, DATA);
   } else if (HASH.nghi) {
     // Chạy thẳng lần Nghỉ chân sau chương chN (công cụ chụp / thử): chiến dịch mới "thắng ngay" tới đó, lưu trong sessionStorage.
     G.store = Save.store(chBackend(), DATA);
@@ -601,6 +604,11 @@ function boot() {
   if (S.goal) { G.play.banner.sub = 'goal'; G.play.banner.dur = 2.6; }
   if (S.mode === 'deadzone') { G.play.banner.sub = 'deadZone'; G.play.banner.dur = 2.6; }
   if (G.title || G.intro || resting) G.play.banner.t = 0;
+  if (S.flute) {
+    G.portraitOk = true; G.play.banner = null;
+    const [x, y] = S.flute.cuoi;
+    Play.tap(G.play, x, y); Play.tap(G.play, x, y); G.sel = { x, y };
+  }
   initUnitViews(S); initOverlay(); initFogView(S); G.cursor = makeTileCursor(); initInput();
   if (resting && !G.title) restEnter();
   window.addEventListener('resize', resizeRenderer);

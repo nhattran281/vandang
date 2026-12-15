@@ -311,6 +311,18 @@ const Play = (() => {
 
   // ----- Menu sau khi đi -----
   // Chờ: kết thúc hành động của quân này. Hết quân ta chưa đi thì tự kết thúc lượt.
+  function canFlute(P) {
+    const u = P.unit, f = P.S.flute;
+    return !!(f && P.mode === 'menu' && !busy(P) && ready(P, u) && u.tpl === 'cuoi' &&
+      Core.canAct(u) && !Core.charmed(u) && u.res.nhip_dan >= f.cost);
+  }
+  function playFlute(P) {
+    if (!canFlute(P)) return false;
+    const { S, unit: u } = P;
+    u.res.nhip_dan -= S.flute.cost;
+    S.noise = { x: u.x, y: u.y, turn: S.turn };
+    return wait(P);
+  }
   function wait(P) {
     if (P.mode !== 'menu') return false;
     P.unit.done = true; delete P.moves[P.unit.uid]; clearSel(P);
@@ -745,6 +757,7 @@ const Play = (() => {
       const id = P.queue.shift(), u = S.units.find(o => o.uid === id); if (!u || u.hp <= 0) continue;
       if (!Core.canAct(u)) { u.done = true; continue; }   // Ngủ: mất lượt (statusPhaseStart đã đánh dấu)
       u.done = true; const plan = Core.planTurn(S, u, P.data); P.lastPlan = plan; if (plan.wake) u.awake = true;
+      if (S.flute && u.side === 'dich') u.checking = !!plan.checking;
       if (plan.path.length > 1) {
         let path = plan.path, quiet = false;
         if (fogOn(S)) {   // sương: bị chặn thì bỏ hành động; đi hoàn toàn trong sương (phe ta không thấy ô nào trên đường) thì không phát hoạt cảnh
@@ -785,9 +798,9 @@ const Play = (() => {
   const freshLeft = P => P.S.units.filter(u => fresh(P, u)).length;
   const allMoved = P => left(P) > 0 && !freshLeft(P);
   // Nút Hết lượt: cả đội đã đi (kể cả hết việc, để còn Hoàn tác) hoặc "Tự hết lượt" tắt mà hết quân.
-  const endPrompt = P => canSuspend(P) && (allMoved(P) || (!!P.holdTurn && !left(P)));
+  const endPrompt = P => canSuspend(P) && (!!(P.S.flute && P.mode === 'cho' && P.S.noise && P.S.noise.turn === P.S.turn) || allMoved(P) || (!!P.holdTurn && !left(P)));
   // Quân đang mang trạng thái (cho phần vẽ / bảng thông tin): [{ id, turns, amount? }].
   const statusesOf = u => (u && u.statuses || []).map(s => ({ id: s.id, turns: s.turns, amount: s.amount }));
 
-  return { markFoes, skillOnFoe, itemFromFoe, foeSkills, bagOk, dots, allMoved, endPrompt, freshLeft, fresh, threatTiles, toggleDanger, dangerTiles, attackersOf, engage, rootsOf, cutRoots, canItem, itemList, itemMenu, pickItem, aimItem, confirmItem, towerOf, light, skipCut, CUT_TIME, create, chestsOf, openChest, talksOf, talk, nextTalk, TALK_LINE, statusesOf, PULL_TIME, SFX_TIME, machine, canSkill, skillList, skillMenu, pickSkill, aimSkill, confirmSkill, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, beats, castBeats, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
+  return { canFlute, playFlute, markFoes, skillOnFoe, itemFromFoe, foeSkills, bagOk, dots, allMoved, endPrompt, freshLeft, fresh, threatTiles, toggleDanger, dangerTiles, attackersOf, engage, rootsOf, cutRoots, canItem, itemList, itemMenu, pickItem, aimItem, confirmItem, towerOf, light, skipCut, CUT_TIME, create, chestsOf, openChest, talksOf, talk, nextTalk, TALK_LINE, statusesOf, PULL_TIME, SFX_TIME, machine, canSkill, skillList, skillMenu, pickSkill, aimSkill, confirmSkill, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, beats, castBeats, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
 })();

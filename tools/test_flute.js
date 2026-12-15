@@ -1,0 +1,85 @@
+// Cảnh thử riêng Chợ Ma. Chạy bằng node, không cần trình duyệt.
+const assert = require('node:assert/strict');
+const { Core, data } = require('./sim_lib').loadGame();
+const S = Core.loadMap(data.maps.cho_ma, data);
+assert.equal(S.flute, undefined);
+Core.fluteTrial(S, data);
+const [cuoi, linh, guard] = S.units;
+const plan = () => Core.planTurn(S, guard, data);
+const field = Core.soundField(S, cuoi.x, cuoi.y);
+assert.equal(field.get(13 * S.w + 5), 4);
+assert.equal(field.has(13 * S.w + 6), false);
+assert.equal(field.has(11 * S.w + 4), false);
+assert.equal(Core.soundField(S, 1, 12).get(13 * S.w + 1), 2);
+assert.equal(plan().x, 5);
+S.noise = { turn: 1, x: cuoi.x, y: cuoi.y };
+guard.statuses = [{ noAct: true }];
+assert.equal(plan().asleep, true);
+guard.statuses = [{ charm: true }];
+assert.equal(plan().checking, undefined);
+guard.statuses = [];
+const p = plan();
+assert.deepEqual(p, plan());
+assert.equal(p.checking, true);
+assert.equal(p.action, null);
+assert.equal(p.x, 3);
+assert.equal(p.y, 13);
+cuoi.x = 0;
+assert.deepEqual(plan(), p);
+cuoi.x = 1;
+guard.x = p.x;
+S.turn++;
+assert.equal(plan().x, 5);
+assert.equal(plan().checking, false);
+guard.x = 5;
+linh.y++;
+assert.equal(plan().wake, true);
+guard.awake = true;
+assert.equal(plan().checking, undefined);
+console.log('Chợ Ma · tầm sáo, tường, rừng, nghe theo ô, hết hiệu lực, báo động đạt');
+
+// Chạy qua đúng vòng lượt để kiểm chi phí, bỏ qua hoạt ảnh và ô đích.
+const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+const root = path.join(__dirname, '../src');
+const src = fs.readdirSync(root).filter(f => /^(05-i18n|3[4-9]-.+)\.js$/.test(f)).sort();
+const Play = vm.runInNewContext(src.map(f => fs.readFileSync(path.join(root, f), 'utf8')).join('\n') + '\nPlay');
+function run(speed, whistle, expose) {
+  const s = Core.loadMap(data.maps.cho_ma, data);
+  Core.fluteTrial(s, data);
+  const [c, l, g] = s.units;
+  const P = Play.create(s, data, 42);
+  P.banner = null;
+  Play.setSpeed(P, speed);
+  Play.tap(P, c.x, c.y);
+  Play.tap(P, c.x, c.y);
+  const advance = until => {
+    for (let i = 0; i < 500 && !until(); i++) Play.advance(P, .05);
+    assert.ok(until());
+  };
+  advance(() => P.mode === 'menu');
+  assert.equal(Play.canFlute(P), true);
+  assert.equal(s.noise, undefined);
+  const before = c.res.nhip_dan;
+  if (whistle) {
+    assert.ok(Play.playFlute(P));
+    assert.equal(Play.playFlute(P), false);
+    assert.equal(c.res.nhip_dan, before - 1);
+    assert.equal(Play.endPrompt(P), true);
+  } else Play.wait(P);
+  if (expose) l.y++;
+  Play.endTurn(P);
+  advance(() => s.turn === 2 && !Play.busy(P));
+  if (expose) return assert.ok(g.awake);
+  if (!whistle) return assert.equal(g.x, s.flute.post[0]);
+  assert.equal(g.x, 3);
+  Play.tap(P, l.x, l.y);
+  Play.tap(P, ...s.flute.post);
+  advance(() => P.mode === 'menu');
+  Play.wait(P);
+  advance(() => P.over);
+  assert.ok(P.over.win);
+}
+run(1, false, false);
+run(1, true, true);
+for (const speed of [1, 2, 4, 0]) run(speed, true, false);
+console.log('Chợ Ma · không thổi, bị phát hiện và thắng sau 2 lượt ở mọi tốc độ đạt');

@@ -608,7 +608,7 @@ const Save = (() => {
 
   function checkCampaign(C, data) {
     if (!C || C.kind !== 'campaign' || !MODES.includes(C.mode) || !Number.isInteger(C.chapter) || C.chapter < 0 || !Array.isArray(C.party) || !Array.isArray(C.convoy) || !Array.isArray(C.record)) return 'trạng thái chiến dịch không hợp lệ';   // [dev] lỗi dữ liệu cho người làm game, không hiện cho người chơi
-    if (C.skillProgress !== undefined && typeof C.skillProgress !== 'boolean') return 'skillProgress phải là boolean';
+    if (C.skillProgress !== undefined && typeof C.skillProgress !== 'boolean') return 'skillProgress phải là boolean';   // [dev]
     if (C.story !== undefined && !(Array.isArray(C.story) && C.story.every(k => typeof k === 'string'))) return 'story phải là mảng chuỗi';   // [dev] tuần 9 mục 2
     if (C.more !== undefined && typeof C.more !== 'string') return 'more phải là id chương';   // [dev] tuần 10 mục 1: "còn tiếp"
     if (C.money !== undefined && !(Number.isInteger(C.money) && C.money >= 0)) return 'money phải là số nguyên ≥ 0';   // [dev] tuần 9 mục 3

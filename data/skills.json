@@ -68,7 +68,7 @@
     "yem_ho": {
       "owner": "hung_no", "resource": "the_luc", "cost": 1,
       "target": "ally", "range": [1, 2],
-      "effects": [ {"type": "buff", "stat": "hit", "amount": 15, "turns": 1} ]
+      "effects": [ { "type": "buff", "stat": "str", "amount": 2, "turns": 1 } ]
     },
     "nghi_binh": {
       "owner": "meo", "resource": "the_luc", "cost": 1,

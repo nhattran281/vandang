@@ -60,4 +60,5 @@ for (const lang of ['vi', 'en']) {
   }
 }
 assert.deepEqual(local(Core.validateSkills(DATA)), []);
+assert.deepEqual(local(Core.validateStatus(DATA)), []);
 console.log('Cây kỹ năng: cấp, chiêu, thăng class, bản lưu cũ/lưu trận/lưu chương và Việt/Anh đều đạt.');

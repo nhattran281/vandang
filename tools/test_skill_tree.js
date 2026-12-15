@@ -62,3 +62,40 @@ for (const lang of ['vi', 'en']) {
 assert.deepEqual(local(Core.validateSkills(DATA)), []);
 assert.deepEqual(local(Core.validateStatus(DATA)), []);
 console.log('Cây kỹ năng: cấp, chiêu, thăng class, bản lưu cũ/lưu trận/lưu chương và Việt/Anh đều đạt.');
+
+// Chuẩn bị lấy bản ghi thật để giữ trạng thái khi nạp lại.
+const prep = Save.startChapter(campaign, DATA).S;
+const lead = unit(prep, 'dang');
+const weapon = Save.prepareWeapon(campaign, lead, 1);
+assert.equal(lead.weapon.id, 'kiem_sat');
+assert.equal(campaign.party.length, 0);
+assert.equal(unit(Save.startChapter(weapon.C, DATA).S, 'dang').weapon.id, 'lua_den');
+assert.equal(Save.prepareWeapon(campaign, lead, -1), null);
+const stocked = { ...Save.prepareMember(campaign, lead), convoy: ['thuoc'] };
+const taken = Save.give(stocked, 'dang', 'thuoc', DATA);
+assert.ok(taken.ok && taken.C.party[0].items.includes('thuoc'));
+const stashed = Save.stash(taken.C, 'dang', 'thuoc', DATA);
+assert.ok(stashed.ok && stashed.C.convoy.includes('thuoc'));
+assert.equal(Save.chooseDangPath(campaign, lead, 'ho_ve', DATA), null);
+Core.gainExp(lead, DATA.classes.expPerLevel * 3, DATA, Core.rng(17));
+const guard = Save.chooseDangPath(campaign, lead, 'ho_ve', DATA);
+const striker = Save.chooseDangPath(campaign, lead, 'tran_ap', DATA);
+assert.equal(Save.chooseDangPath(guard, lead, 'tran_ap', DATA), null);
+assert.equal(Save.chooseDangPath(old, lead, 'ho_ve', DATA), null);
+assert.equal(Save.chooseDangPath(campaign, lead, 'invalid', DATA), null);
+for (const [C, own, other] of [[guard, 'den_dan', 'tran_hoa'], [striker, 'tran_hoa', 'den_dan']]) {
+  const restored = Save.begin(Save.envChapter(C), DATA);
+  const u = unit(restored.S, 'dang');
+  assert.ok(restored.ok && u.skills.includes(own) && !u.skills.includes(other));
+  assert.ok(u.skills.includes('hoa') && u.skills.includes('ho'));
+}
+const [x, y] = Core.goalTiles(prep, prep.goal.win[0])[0];
+Object.assign(unit(prep, 'linh'), { x, y });
+assert.deepEqual(local(Core.lossProgress(prep)), [{ type:'reach', arrived:['linh'], missing:['dang'] }]);
+const sample = { ...prep, goal: Core.normalizeGoal({ type:'light', count:2 }, []), towers:[
+  { lit:true, need:2, prog:2 }, { lit:false, need:3, prog:2 }, { lit:false, need:3, prog:0 },
+]};
+assert.deepEqual(local(Core.lossProgress(sample)), [{ type:'light', lit:1, target:2, next:1 }]);
+sample.towers[1].prog = sample.towers[1].need;
+assert.equal(Core.lossProgress(sample)[0].next, 0);
+console.log('Chuẩn bị, đổi trang bị, lưu hướng phát triển và tiến độ trận thất bại đều đạt.');

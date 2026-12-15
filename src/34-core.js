@@ -495,6 +495,40 @@ const Core = (() => {
     for (const c of G.win) if (goalMet(S, c)) return { win: true, type: c.type };
     return null;
   }
+  // Tiến độ thực tế khi thua, đọc từ trạng thái cuối trận.
+  function lossProgress(S) {
+    const G = goalOf(S);
+    if (!G) return [];
+    return G.win.flatMap(c => {
+      if (c.type === 'reach') {
+        const units = c.units || ['dang'], tiles = goalTiles(S, c);
+        const arrived = units.filter(id => S.units.some(u => u.tpl === id && u.side === 'ta' && u.hp > 0
+          && tiles.some(([x, y]) => u.x === x && u.y === y)));
+        return [{ type: 'reach', arrived, missing: units.filter(id => !arrived.includes(id)) }];
+      }
+      if (c.type === 'light' && S.towers?.length) {
+        const lit = S.towers.filter(t => t.lit).length, target = c.count || S.towers.length;
+        const pending = S.towers.filter(t => !t.lit && t.prog > 0).map(t => Math.max(0, t.need - t.prog));
+        return [{ type: 'light', lit, target, next: pending.length ? Math.min(...pending) : null }];
+      }
+      if (c.type === 'area') {
+        const allies = S.units.filter(u => u.side === 'ta' && u.hp > 0 && !u.escaped);
+        const arrived = allies.filter(u => inZone(S, c, u.x, u.y)).length;
+        return [{ type: 'area', arrived, total: allies.length }];
+      }
+      if (c.type === 'boss') {
+        return c.tpl && S.units.some(u => u.side === 'dich' && u.tpl === c.tpl && u.hp > 0)
+          ? [{ type: 'boss', tpl: c.tpl }] : [];
+      }
+      if (c.type === 'rescue') {
+        const tpl = c.tpl || 'linh';
+        return S.units.some(u => u.tpl === tpl && u.side === 'ta' && u.recruited != null)
+          ? [] : [{ type: 'rescue', tpl }];
+      }
+      return [];
+    });
+  }
+
   // Câu mục tiêu / lý do thắng thua cho người chơi: Txt.goal / Txt.outcome (05-i18n), logic không ghép chữ.
   // Kiểm tra điều kiện thắng/thua của một chương trên map m (đã gộp roster). Trả về mảng lỗi.
   function validateGoal(win, lose, m, data, where) {
@@ -537,6 +571,6 @@ const Core = (() => {
     return errs;
   }
 
-  return { WIN_TYPES, LOSE_TYPES, normalizeGoal, goalTiles, inZone, outcome, validateGoal, rosterTpl,
+  return { lossProgress, WIN_TYPES, LOSE_TYPES, normalizeGoal, goalTiles, inZone, outcome, validateGoal, rosterTpl,
     rangeBonus, heightAt, validateUnits, TAGS, STATUS_IDS, FOG_RULES, LOOK_RIGS, rng, validateMap, loadMap, makeUnit, validateClasses, statsOf, growthOf, classOf, maxLv, rankExp, makeWeapon, canWield, usable, equipFirst, validateWeapons, RANKS, inside, tile, terrainOf, moveCost, fireAt, litAt, unitAt, chestAt, openChest, reachChest, isExit, escape, toAscii, STAT_KEYS, heightRule, canStep, stepCost, reachable, pathTo, canStopAt };
 })();

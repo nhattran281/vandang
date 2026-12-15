@@ -48,6 +48,7 @@ function showSkillTree(P) {
         const requirements = [];
         if (node.lv) requirements.push(T('tree.level', { lv: node.lv }));
         if (node.class) requirements.push(T('tree.class', { name: Txt.cls(node.class) }));
+        if (node.path) requirements.push(T('tree.path', { name: T('path.' + node.path) }));
         if (node.after) requirements.push(T('tree.after', { skill: Txt.skill(node.after) }));
         const status = el('small', learned ? T('tree.learned') + ' · ' + requirements.join(' · ') : requirements.join(' · '));
         const skill = DATA.skills.skills[node.id];

@@ -22,6 +22,7 @@ Object.assign(Core, (() => {
     if (!tree.length) return [];
     const available = new Set();
     for (const node of tree) {
+      if (node.path && node.path !== u.skillPath) continue;
       if (node.lv && node.lv > elv(u)) continue;
       if (node.class && node.class !== u.cls) continue;
       if (node.after && !available.has(node.after)) continue;

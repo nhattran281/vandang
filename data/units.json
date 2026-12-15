@@ -29,8 +29,11 @@
         {"id": "soi","lv": 1},
         {"id": "tran","lv": 1},
         {"id": "ho","lv": 3,"after": "soi"},
-        {"id": "hoa","lv": 4,"after": "tran"}
+        {"id": "hoa","lv": 4,"after": "tran"},
+        {"id": "den_dan","lv": 3,"after": "soi","path": "ho_ve"},
+        {"id": "tran_hoa","lv": 4,"after": "hoa","path": "tran_ap"}
       ],
+      "skillPaths": ["ho_ve", "tran_ap"],
       "resources": { "dau_den": 6 },
       "class": "dang_su",
       "base": { "hp": 2, "str": 1, "mag": 1, "skl": 2, "spd": 2, "lck": 5, "def": 1, "res": 1, "con": 1 },

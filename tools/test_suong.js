@@ -217,4 +217,48 @@ t('AI vs AI map thu_suong (6 seed): không lỗi, không nhắm quân không th�
   assert.ok(acts > 10, 'có đánh: ' + acts); console.log('   bị chặn', amb, 'lần · hành động', acts);
 });
 
+t('Vùng nguy hiểm gộp địch đã thấy, bỏ địch khuất kể cả khi tính đường, và tắt được', () => {
+  const S = mk(plain(12, 10), 'toi');
+  const ally = put(S, 'linh', 'ta', 1, 1);
+  const a = put(S, 'vien_kiem', 'dich', 2, 1);
+  const b = put(S, 'vien_cung', 'dich', 1, 2);
+  const hidden = put(S, 'vien_giao', 'dich', 5, 1);
+  const fallen = put(S, 'vien_kiem', 'dich', 2, 2);
+  fallen.hp = 0;
+  const P = Play.create(S, DATA, 42), sorted = xs => [...xs].sort((x, y) => x - y);
+  assert.ok(Core.seenBy(S, 'ta', a, DATA) && Core.seenBy(S, 'ta', b, DATA));
+  assert.ok(!Core.seenBy(S, 'ta', hidden, DATA));
+  eq(sorted(Play.dangerTiles(P)), []);
+  const original = JSON.stringify(S), version = P.ver, rng = P.rng.state();
+  assert.ok(Play.toggleDanger(P));
+  assert.strictEqual(P.ver, version + 1);
+  const board = { ...S, units: [ally, a, b] };
+  const first = sorted(new Set([...Core.threatTiles(board, a, DATA), ...Core.threatTiles(board, b, DATA)]));
+  assert.ok(first.length > 0);
+  eq(sorted(Play.dangerTiles(P)), first);
+  eq(JSON.stringify(S), original);
+  eq(P.rng.state(), rng);
+
+  // Đổi chỗ quân chưa thấy trong cùng bàn cờ không ảnh hưởng kết quả.
+  hidden.x = 6;
+  eq(sorted(Play.dangerTiles(P)), first);
+  const extra = put(S, 'ma_da', 'dich', 1, 0);
+  extra.sub = true;
+  assert.ok(Core.knownBy(S, 'ta', extra, DATA) && !Core.seenBy(S, 'ta', extra, DATA));
+  eq(sorted(Play.dangerTiles(P)), first);
+
+  // Đến gần địch thì tầm đánh xuất hiện, khi lùi lại khuất sương thì biến mất.
+  ally.x = 7;
+  assert.ok(Core.seenBy(S, 'ta', hidden, DATA));
+  const exposed = S.units.filter(o => o.side === 'ta' || Core.seenBy(S, 'ta', o, DATA));
+  const expected = sorted(new Set(exposed.filter(o => o.side === 'dich')
+    .flatMap(o => Core.threatTiles({ ...S, units: exposed }, o, DATA))));
+  assert.notDeepStrictEqual(first, expected);
+  eq(sorted(Play.dangerTiles(P)), expected);
+  ally.x = 1;
+  eq(sorted(Play.dangerTiles(P)), first);
+  assert.ok(Play.toggleDanger(P));
+  eq(sorted(Play.dangerTiles(P)), []);
+});
+
 console.log(n + ' bài kiểm thử đạt');

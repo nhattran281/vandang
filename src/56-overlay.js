@@ -26,6 +26,22 @@ function buildOverlay(P) {
   const S = P.S, pos = [], col = [];
   const quad = (a, b, c, d, rgba) => { for (const p of [a, b, c, a, c, d]) { pos.push(p[0], p[1], p[2]); col.push(rgba[0], rgba[1], rgba[2], rgba[3]); } };
   const sq = (x, y, c, k) => { const w = tileWorld(S, x, y), yy = ovlY(S, x, y), h = TS / 2 * (k || .9); quad([w.x - h, yy, w.z - h], [w.x - h, yy, w.z + h], [w.x + h, yy, w.z + h], [w.x + h, yy, w.z - h], c); };
+  // Vùng nguy hiểm chung nằm dưới lớp chọn quân; viền chỉ chạy quanh mép ngoài.
+  if (P.danger) {
+    const danger = Play.dangerTiles(P);
+    const fill = [1, .13, .34, .28], edge = [1, .29, .49, .80], h = TS / 2, inset = TS * .055;
+    for (const i of danger) {
+      const x = i % S.w, y = (i / S.w) | 0, w = tileWorld(S, x, y), yy = ovlY(S, x, y) - .01;
+      const rect = (a, b, c, d, rgba) => quad(
+        [w.x + a, yy, w.z + b], [w.x + a, yy, w.z + d],
+        [w.x + c, yy, w.z + d], [w.x + c, yy, w.z + b], rgba);
+      rect(-h, -h, h, h, fill);
+      if (!x || !danger.has(i - 1)) rect(-h, -h, -h + inset, h, edge);
+      if (x === S.w - 1 || !danger.has(i + 1)) rect(h - inset, -h, h, h, edge);
+      if (!y || !danger.has(i - S.w)) rect(-h, -h, h, -h + inset, edge);
+      if (y === S.h - 1 || !danger.has(i + S.w)) rect(-h, h - inset, h, h, edge);
+    }
+  }
   if (P.mode === 'muctieu' && P.unit) {
     // Tầm đánh: của món đang xem khi đã chọn mục tiêu; chưa chọn thì gộp tầm mọi vũ khí dùng được trong túi.
     const u = P.unit, ws = P.foe && P.wpn ? [P.wpn] : Play.usableWeapons(u);

@@ -159,6 +159,28 @@ const Play = (() => {
     return o && o.hp > 0 && Core.threatTiles && visible(P, o) ? Core.threatTiles(P.S, o, P.data) : [];
   }
 
+  function toggleDanger(P) {
+    if (P.over) return false;
+    P.danger = !P.danger;
+    P.ver++;
+    return true;
+  }
+
+  // Dùng cùng công thức xem tầm một địch, nhưng bỏ mọi quân khuất khỏi bàn tính
+  // để đoạn viền bị khuyết cũng không tiết lộ vị trí của chúng.
+  function dangerTiles(P) {
+    const { S, data } = P;
+    if (!P.danger || S.phase !== 'ta' || P.over || P.anim || P.battle || P.cast || !Core.threatTiles) return new Set();
+    const grid = fogOn(S) ? Core.visionGrid(S, 'ta', data) : null;
+    const units = S.units.filter(u => u.side !== 'dich' || (u.hp > 0 && (Core.seenBy ? Core.seenBy(S, 'ta', u, data, grid) : !grid)));
+    const knownBoard = { ...S, units };
+    const range = new Set();
+    for (const u of units) if (u.side === 'dich') {
+      for (const i of Core.threatTiles(knownBoard, u, data)) range.add(i);
+    }
+    return range;
+  }
+
   // Bắt đầu hoạt cảnh đi; vị trí trong logic chốt ngay.
   function walk(P, u, path, quiet) {
     const [x, y] = path[path.length - 1]; u.x = x; u.y = y;
@@ -767,5 +789,5 @@ const Play = (() => {
   // Quân đang mang trạng thái (cho phần vẽ / bảng thông tin): [{ id, turns, amount? }].
   const statusesOf = u => (u && u.statuses || []).map(s => ({ id: s.id, turns: s.turns, amount: s.amount }));
 
-  return { markFoes, skillOnFoe, itemFromFoe, foeSkills, bagOk, dots, allMoved, endPrompt, freshLeft, fresh, threatTiles, attackersOf, engage, rootsOf, cutRoots, canItem, itemList, itemMenu, pickItem, aimItem, confirmItem, towerOf, light, skipCut, CUT_TIME, create, chestsOf, openChest, talksOf, talk, nextTalk, TALK_LINE, statusesOf, PULL_TIME, SFX_TIME, machine, canSkill, skillList, skillMenu, pickSkill, aimSkill, confirmSkill, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, beats, castBeats, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
+  return { markFoes, skillOnFoe, itemFromFoe, foeSkills, bagOk, dots, allMoved, endPrompt, freshLeft, fresh, threatTiles, toggleDanger, dangerTiles, attackersOf, engage, rootsOf, cutRoots, canItem, itemList, itemMenu, pickItem, aimItem, confirmItem, towerOf, light, skipCut, CUT_TIME, create, chestsOf, openChest, talksOf, talk, nextTalk, TALK_LINE, statusesOf, PULL_TIME, SFX_TIME, machine, canSkill, skillList, skillMenu, pickSkill, aimSkill, confirmSkill, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, beats, castBeats, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
 })();

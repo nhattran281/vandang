@@ -3,10 +3,19 @@ Object.assign(HUD, {
   // Trái: tên màn · Lượt N, dưới là mục tiêu 1 dòng (chạm mở đủ). Phải: nút ☰ 48 px. Trả về mép dưới thanh.
   topBar(c, P, W, d, sl, st, sr, pad, fs) {
     const S = G.map, sh = this.short, mb = (sh ? 44 : 48) * d, mx = W - sr - pad - mb, y = st + pad, x = sl + pad, wide = W > R.dh, sw = 60 * d;
-    const w = wide ? Math.min(mx - sw - 20 * d - x, Math.max(360 * d, W * .46)) : mx - 10 * d - x;
+    const dx = mx - mb - 8 * d - (wide ? sw + 8 * d : 0);
+    const right = P.over ? mx : dx;
+    const w = wide ? Math.min(right - 10 * d - x, Math.max(360 * d, W * .46)) : right - 10 * d - x;
     this.barW = w;
     if (!P.over && wide) this.speedBtn(c, P, mx - 8 * d - sw, y, sw, mb);
     if (!P.over) {
+      this.button(c, '', 'vungnguyhiem', dx, y, mb, mb, !!P.danger);
+      const cx = dx + mb / 2, cy = y + mb / 2;
+      c.strokeStyle = c.fillStyle = P.danger ? '#39161d' : '#ff8ba4'; c.lineWidth = 2 * d;
+      c.beginPath(); c.moveTo(cx, cy - 10 * d); c.lineTo(cx + 11 * d, cy + 8 * d);
+      c.lineTo(cx - 11 * d, cy + 8 * d); c.closePath(); c.stroke();
+      c.fillRect(cx - d, cy - 4 * d, 2 * d, 6 * d);
+      c.fillRect(cx - d, cy + 4 * d, 2 * d, 2 * d);
       this.button(c, '', 'menu', mx, y, mb, mb, false);
       c.fillStyle = '#ffd27a'; for (let i = 0; i < 3; i++) c.fillRect(mx + 13 * d, y + ((sh ? 14 : 16) + i * 7) * d, 22 * d, 2.5 * d);
     }
@@ -72,6 +81,7 @@ Object.assign(HUD, {
     out.push({ label: armed ? T('menu.endTurnConfirm', { n }) : T('btn.endTurn'), act: 'hetluot_menu', off: !idle, main: armed });
     out.push({ rotate: true });
     if (!wide) out.push({ label: this.speedLabel(P), act: 'tua' });
+    out.push({ label: T(P.danger ? 'danger.off' : 'danger.on'), act: 'vungnguyhiem', main: !!P.danger });
     out.push({ label: T('menu.help'), act: 'cachchoi' });
     if (P.S.units.some(u => u.side === 'ta' && u.hp > 0 && Core.skillTree(u, DATA).length)) out.push({ label: T('tree.title'), act: 'caykynang' });
     if (G.campaign) out.push({ label: T('menu.saveExit'), act: 'luuve', off: !idle });

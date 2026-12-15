@@ -10,14 +10,19 @@
 //   Ngư tinh (Ch.8, đợt 1 phần 2): Khối sắt nung (Lạc Long Quân ném khối sắt nung đỏ vào miệng cá tinh). Sắt nung khi người mang đứng kề ô
 //   đang cháy đầu lượt ta, hoặc kề quân vừa dùng kỹ năng có ignite (Hỏa / Trấn hỏa của Đăng). Ném hụt (sắt nguội, sai lúc, sai đích):
 //   sát thương nhỏ, sắt không mất mà nguội lại (items.json coolTo). Rương sắt ở bến Ch.8 hiệp 1 (giữ qua hiệp 2).
-// Yêu khí (trait yeu_khi { def }): boss chưa bị giải Phép xưa được cộng def Thủ (Core.effStats). Ngư tinh không có (Ch.8 đã khó nhất).
+// Yêu khí (trait yeu_khi { def, classic? }): boss chưa bị giải Phép xưa được cộng def Thủ (Core.effStats); chơi Classic thì cộng classic (u.yk, yeuKhiInit). Ngư tinh không có (Ch.8 đã khó nhất).
 // Thưởng: giải lần đầu trong chiến dịch = +1 giọt Dầu Đa Thần (39-save finishChapter). Lời phét phepxua (35-phet) đọc S.phepxua.
 // Gợi ý (tầng 3): Core.phepxuaHint — lượt 3 (nửa chừng) và lượt 6 (nói thẳng), Cuội nói nếu còn sống trong đội; màn thua hiện công thức.
 // Chữ: data/i18n phepxua.<tpl>.lore · .hint1 · .hint2 · .recipe; phepxua.label, info.yeuKhi, info.phepxua*.
 Object.assign(Core, (() => {
   const spec = (tpl, data) => (data && data.units && data.units.templates[tpl] || {}).phepxua || null;
   // Thủ cộng thêm do Yêu khí (0 nếu không có hoặc đã bị giải Phép xưa).
-  function yeuKhi(u) { if (u.phepxua) return 0; const t = (u.traits || []).find(x => x.type === 'yeu_khi'); return t ? t.def | 0 : 0; }
+  function yeuKhi(u) { if (u.phepxua) return 0; const t = (u.traits || []).find(x => x.type === 'yeu_khi'); return t ? (u.yk != null ? u.yk : t.def) | 0 : 0; }
+  // Mức Yêu khí theo chế độ chơi (anh Nhật chốt 15/12/2026): Casual = def, Classic = classic (nếu có). Gọi khi dựng trận / sang hiệp (39-save).
+  function yeuKhiInit(S) {
+    for (const u of S.units) { const t = (u.traits || []).find(x => x.type === 'yeu_khi'); if (t) u.yk = S.mode === 'classic' && t.classic ? t.classic : t.def; }
+    return S;
+  }
   // Đang có trạng thái tắt cơ chế gây trạng thái (giam) → trait gay_trang_thai không chạy (36-combat).
   const traitsOff = u => (u.statuses || []).some(s => s.noTrait);
 
@@ -98,9 +103,9 @@ Object.assign(Core, (() => {
       if (p.status && !(data.status && data.status.statuses[p.status])) errs.push(`${q}: status lạ '${p.status}'`);
       if (p.status && !(Number.isInteger(p.turns) && p.turns > 0)) errs.push(`${q}: turns phải là số nguyên > 0`);
     }
-    for (const id in U) for (const t of U[id].traits || []) if (t.type === 'yeu_khi' && !(Number.isInteger(t.def) && t.def > 0)) errs.push(`mẫu ${id}: yeu_khi cần def > 0`);   // [dev]
+    for (const id in U) for (const t of U[id].traits || []) if (t.type === 'yeu_khi' && !(Number.isInteger(t.def) && t.def > 0 && (t.classic === undefined || (Number.isInteger(t.classic) && t.classic >= t.def)))) errs.push(`mẫu ${id}: yeu_khi cần def > 0, classic ≥ def`);   // [dev]
     return errs;
   }
 
-  return { yeuKhi, traitsOff, phepxuaTry, phepxuaMark, riteOpen, throwPreview, throwItem, heatIron, phepxuaHint, phepxuaOpen, validatePhepxua };
+  return { yeuKhi, yeuKhiInit, traitsOff, phepxuaTry, phepxuaMark, riteOpen, throwPreview, throwItem, heatIron, phepxuaHint, phepxuaOpen, validatePhepxua };
 })());

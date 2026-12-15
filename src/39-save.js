@@ -205,6 +205,7 @@ const Save = (() => {
     if (rules.noLantern) for (const u of S.units) if (u.side === 'ta') delete u.light;   // đèn lồng của Đăng tắt theo chương
     for (const u of S.units) { u.hp = u.stats.hp; u.res = Object.assign({}, u.resMax); u.done = false; }
     if (Core.monsterInit) Core.monsterInit(S, data);   // tiếp sức + Ma da lặn (tuần 8 mục 3)
+    if (Core.yeuKhiInit) Core.yeuKhiInit(S);   // Yêu khí theo chế độ: Classic mạnh hơn (35-phepxua)
     if (S.lanternCfg && Core.lanternInit) Core.lanternInit(S, lanterns(C), data);   // đèn lồng của dân = rương + làng giữ được (GDD 9, tuần 10 mục 3a)
     if (ch.towers && ch.towers.lanternStep && Core.initTowers) Core.initTowers(S, chapterMap(ch, data));   // tháp rút ngắn theo đèn (tuần 10 mục 3b)
     if (Core.tideSurgeInit) Core.tideSurgeInit(S);   // triều cường của Ngư tinh (tuần 10 mục 3b)
@@ -236,6 +237,7 @@ const Save = (() => {
     Core.statusPhaseEnd(N, 'ta');
     N.turn = (N.turn | 0) + 1; N.phase = 'ta'; for (const u of N.units) { u.done = false; delete u.moved; }   // moved: cờ đã đi của thao tác đợt 2 (36-play)
     if (Core.monsterInit) Core.monsterInit(N, data);
+    if (Core.yeuKhiInit) Core.yeuKhiInit(N);
     if (Core.tideSurgeInit) Core.tideSurgeInit(N, N.turn);
     Core.envPhaseStart(N, 'ta', data); Core.statusPhaseStart(N, 'ta');
     N.roundStart = N.turn;

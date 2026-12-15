@@ -3,10 +3,12 @@ Object.assign(HUD, {
   // Trái: tên màn · Lượt N, dưới là mục tiêu 1 dòng (chạm mở đủ). Phải: nút ☰ 48 px. Trả về mép dưới thanh.
   topBar(c, P, W, d, sl, st, sr, pad, fs) {
     const S = G.map, sh = this.short, mb = (sh ? 44 : 48) * d, mx = W - sr - pad - mb, y = st + pad, x = sl + pad, wide = W > R.dh, sw = 60 * d;
-    const right = !P.over && wide ? mx - 8 * d - sw : mx;   // Vùng nguy hiểm đã xuống góc dưới trái (dangerBtn)
+    const lamp = !P.over && this.hasLantern(P), lw = (sh ? 58 : 64) * d, lx = (!P.over && wide ? mx - 8 * d - sw : mx) - 8 * d - lw;
+    const right = lamp ? lx : !P.over && wide ? mx - 8 * d - sw : mx;   // Vùng nguy hiểm đã xuống góc dưới trái (dangerBtn); Đèn kéo quân cạnh ☰ / Tốc độ
     const w = wide ? Math.min(right - 10 * d - x, Math.max(360 * d, W * .46)) : right - 10 * d - x;
     this.barW = w;
     if (!P.over && wide) this.speedBtn(c, P, mx - 8 * d - sw, y, sw, mb);
+    if (lamp) this.lanternBtn(c, lx, y, lw, mb, d);
     if (!P.over) {
       this.button(c, '', 'menu', mx, y, mb, mb, false);
       c.fillStyle = '#ffd27a'; for (let i = 0; i < 3; i++) c.fillRect(mx + 13 * d, y + ((sh ? 14 : 16) + i * 7) * d, 22 * d, 2.5 * d);
@@ -30,6 +32,23 @@ Object.assign(HUD, {
       if (P.mode !== 'kynang' && P.mode !== 'vatpham') this.btns.push({ x, y, w, h, act: 'muctieu_xem' });
     }
     return y + h;
+  },
+  // Đèn kéo quân (chốt 15/12/2026): có từ hết Ch.1, không có ở màn thử / sáo.
+  hasLantern(P) { return !!(G.campaign && G.campaign.lantern && !P.S.trial && !P.S.flute); },
+  // Nút đèn: đèn lồng giấy + giọt Dầu Đa Thần + ×số giọt. Hết dầu thì mờ (vẫn chạm được để biết lý do). Đang chờ chạm lần 2: nền vàng.
+  lanternBtn(c, x, y, w, h, d) {
+    const oil = Save.oilOf(G.campaign), armed = G.lanternArm != null && G.t - G.lanternArm <= 4;
+    this.button(c, '', 'denkeoquan', x, y, w, h, armed);
+    c.save(); c.globalAlpha = oil ? 1 : .45;
+    const lx = x + w * .3, ly = y + h / 2;
+    c.fillStyle = '#c9772a'; c.fillRect(lx - 4 * d, ly - 13 * d, 8 * d, 3 * d); c.fillRect(lx - 4 * d, ly + 10 * d, 8 * d, 3 * d);
+    c.beginPath(); c.arc(lx, ly, 10 * d, 0, Math.PI * 2); c.fillStyle = armed ? '#8a2a1a' : '#e2553a'; c.fill();
+    c.strokeStyle = '#ffd27a'; c.lineWidth = 1.2 * d; c.stroke();
+    c.beginPath(); c.moveTo(lx, ly - 9 * d); c.lineTo(lx, ly + 9 * d); c.stroke();
+    const dx = x + w * .72, dy = y + h * .36;
+    c.beginPath(); c.moveTo(dx, dy - 7 * d); c.lineTo(dx + 4.5 * d, dy + 1 * d); c.arc(dx, dy + 2 * d, 4.6 * d, 0, Math.PI); c.closePath(); c.fillStyle = armed ? '#1d4a1f' : '#7fd07a'; c.fill();
+    c.font = `700 ${11 * d}px system-ui, sans-serif`; c.fillStyle = armed ? '#1a1208' : '#ffd27a'; c.textAlign = 'center'; c.textBaseline = 'top';
+    c.fillText('×' + oil, dx, y + h * .58); c.textAlign = 'left'; c.restore();
   },
   // Menu ☰: Mục tiêu · Hết lượt · Xoay / Góc gốc · Tốc độ địch · Lưu & về màn chính · Cài đặt · Đóng. Màn ngang thấp: 2 cột.
   menuPanel(c, W, H, d) {

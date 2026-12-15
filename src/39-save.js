@@ -21,7 +21,7 @@
 // Mọi lỗi đọc (thiếu, hỏng, khác phiên bản, dữ liệu lạ) trả { ok:false, code, error } — không ném lỗi ra ngoài.
 const Save = (() => {
   const VERSION = 1;
-  const KEYS = { chapter: 'vandang.chapter', suspend: 'vandang.suspend' };
+  const KEYS = { chapter: 'vandang.chapter', suspend: 'vandang.suspend', turn: 'vandang.turn' };   // turn: bản chụp đầu lượt ta (Đèn kéo quân, P6)
   const MODES = ['casual', 'classic'];
   const clone = o => JSON.parse(JSON.stringify(o));
   const chapters = data => (data.chapters && data.chapters.chapters) || [];   // data/chapters.json (tuần 5 mục 4)
@@ -288,6 +288,9 @@ const Save = (() => {
     if (S.story && S.story.length) N.story = (C.story || []).concat(S.story.map(k => (ch ? ch.id : S.chapter) + ':' + k));
     // Mốc cốt truyện của chương (tuần 10 mục 1, chapters.json → story; vd Ch.6 'linh_bi_bat' cho Ch.7 dùng): ghi khi thắng chương.
     if (ch && ch.story && ch.story.length) N.story = (N.story || C.story || []).concat(ch.story.map(k => ch.id + ':' + k));
+    // Đèn kéo quân: hết Ch.1 Cuội đưa đèn kèm 1 giọt Dầu Đa Thần (chỉ một lần). Thắng chương thì xoá đếm thua.
+    delete N.losses;
+    if (ch && ch.id === LANTERN_CH && !N.lantern) { N.lantern = true; N.oil = Math.min(OIL_MAX, (N.oil | 0) + 1); }
     N.chapter = C.chapter + 1; N.done = N.chapter >= chapters(data).length;
     // Nghỉ chân sau chương (tuần 10 mục 4, GDD 9.3): còn chương kế thì hẹn lần nghỉ ghi trong data/nghi_chan.json → màn Nghỉ chân trước Màn chương.
     { const r = !N.done && ch && restAfter(ch.id, data); if (r) N.rest = r.id; else delete N.rest; }
@@ -628,6 +631,38 @@ const Save = (() => {
   // P: trạng thái Play (36-play). Chỉ lưu tạm khi Play.canSuspend(P).
   const envSuspend = (C, P, at) => ({ v: VERSION, kind: 'suspend', at: at || 0, campaign: clone(C), battle: packBattle(P.S), rng: P.rng.state() });
 
+  // ----- Đèn kéo quân + Dầu Đa Thần (chốt 15/12/2026) -----
+  // Bản chụp đầu lượt ta: như lưu tạm, thêm khoá chương / hiệp / lượt để biết còn đúng lượt đang chơi không.
+  // Đèn kéo quân: tốn 1 giọt Dầu Đa Thần, về bản chụp này (giữ RNG). P6: thua thì chơi lại từ bản chụp này, không tốn dầu.
+  // C.lantern: đã có đèn (Cuội đưa cuối Ch.1). C.oil: số giọt 0–OIL_MAX, mang qua các chương. C.losses: { ch, n } thua liền ở một chương.
+  const OIL_MAX = 3, LANTERN_CH = 'ch1', LEND_AFTER = 2;
+  const turnKey = (chId, S) => (chId || S.chapter || '') + ':' + (S.round | 0) + ':' + S.turn;
+  const envTurn = (C, P, chId, at) => Object.assign(envSuspend(C, P, at), { kind: 'turn', key: turnKey(chId, P.S) });
+  const oilOf = C => (C && C.lantern ? Math.max(0, Math.min(OIL_MAX, C.oil | 0)) : 0);
+  // Thêm giọt (không quá OIL_MAX); trả { C, gain }.
+  function addOil(C, n) { const N = clone(C), before = oilOf(C); N.oil = Math.min(OIL_MAX, before + (n | 0)); return { C: N, gain: N.oil - before }; }
+  // Vì sao chưa lùi được (null = được). env: bản chụp đầu lượt (kind 'turn'). Thứ tự: thứ người chơi sửa được nằm sau.
+  function rewindWhy(C, P, env, chId) {
+    const S = P.S;
+    if (!C || !C.lantern || S.trial || S.flute) return 'lantern';
+    if (P.over || S.phase !== 'ta' || P.anim || P.battle || P.cut || P.talk || P.levelUp) return 'busy';
+    if (!env || env.kind !== 'turn' || env.key !== turnKey(chId, S)) return 'none';
+    if (env.scene) return 'scene';
+    if (!S.units.some(u => u.side === 'ta' && (u.done || u.moved))) return 'fresh';
+    if (!oilOf(C)) return 'oil';
+    return null;
+  }
+  // Bản chụp → lưu tạm để nạp lại, với chiến dịch C (số dầu mới, số lần thua mới).
+  const rewindEnv = (env, C, at) => Object.assign(clone(env), { kind: 'suspend', at: at || env.at || 0, campaign: clone(C) });
+  function spendOil(C) { if (!oilOf(C)) return null; const N = clone(C); N.oil = oilOf(C) - 1; return N; }
+  // Thua một trận ở chương chId. Thua LEND_AFTER lần liền cùng chương và đã có đèn → Cuội cho mượn 1 giọt (vẫn tính trần). Trả { C, lent }.
+  function noteLoss(C, chId) {
+    const N = clone(C), L = N.losses && N.losses.ch === chId ? N.losses : { ch: chId, n: 0 };
+    L.n++; N.losses = L;
+    if (L.n < LEND_AFTER || !N.lantern) return { C: N, lent: 0 };
+    L.n = 0; const r = addOil(N, 1); return { C: r.C, lent: r.gain };
+  }
+
   function checkCampaign(C, data) {
     if (!C || C.kind !== 'campaign' || !MODES.includes(C.mode) || !Number.isInteger(C.chapter) || C.chapter < 0 || !Array.isArray(C.party) || !Array.isArray(C.convoy) || !Array.isArray(C.record)) return 'trạng thái chiến dịch không hợp lệ';   // [dev] lỗi dữ liệu cho người làm game, không hiện cho người chơi
     if (C.dangPath !== undefined && !data.units.templates.dang.skillPaths?.includes(C.dangPath)) return 'dangPath';   // [dev]
@@ -637,6 +672,9 @@ const Save = (() => {
     if (C.money !== undefined && !(Number.isInteger(C.money) && C.money >= 0)) return 'money phải là số nguyên ≥ 0';   // [dev] tuần 9 mục 3
     for (const k of ['talks', 'lore', 'unreadRelics']) if (C[k] !== undefined && !(Array.isArray(C[k]) && C[k].every(x => typeof x === 'string'))) return k + ' phải là mảng chuỗi';   // [dev] tuần 10 mục 4
     if (C.rest !== undefined && typeof C.rest !== 'string') return 'rest phải là id lần nghỉ chân';   // [dev]
+    if (C.lantern !== undefined && typeof C.lantern !== 'boolean') return 'lantern phải là boolean';   // [dev] Đèn kéo quân
+    if (C.oil !== undefined && !(Number.isInteger(C.oil) && C.oil >= 0 && C.oil <= OIL_MAX)) return 'oil phải là số nguyên 0–' + OIL_MAX;   // [dev] Dầu Đa Thần
+    if (C.losses !== undefined && !(C.losses && typeof C.losses.ch === 'string' && Number.isInteger(C.losses.n) && C.losses.n >= 0)) return 'losses không hợp lệ';   // [dev]
     if (C.chapter > chapters(data).length) return 'chương không tồn tại';   // [dev] lỗi dữ liệu cho người làm game, không hiện cho người chơi
     for (const m of C.party) {
       if (!m || !data.units.templates[m.tpl] || !m.stats || !Array.isArray(m.inventory)) return 'bản ghi đội hình không hợp lệ';   // [dev] lỗi dữ liệu cho người làm game, không hiện cho người chơi
@@ -655,7 +693,8 @@ const Save = (() => {
     if (e.kind !== kind) return { ok: false, code: 'corrupt', error: `bản lưu sai loại (${e.kind})` };
     const bad = checkCampaign(e.campaign, data);
     if (bad) return { ok: false, code: 'corrupt', error: 'bản lưu hỏng: ' + bad };
-    if (kind === 'suspend' && !(e.battle && Number.isInteger(e.rng))) return { ok: false, code: 'corrupt', error: 'bản lưu tạm thiếu trạng thái trận' };
+    if (kind === 'turn' && typeof e.key !== 'string') return { ok: false, code: 'corrupt', error: 'bản chụp đầu lượt thiếu khoá' };
+    if ((kind === 'suspend' || kind === 'turn') && !(e.battle && Number.isInteger(e.rng))) return { ok: false, code: 'corrupt', error: 'bản lưu tạm thiếu trạng thái trận' };
     return { ok: true, data: e };
   }
 
@@ -696,6 +735,8 @@ const Save = (() => {
       backend: B,
       saveChapter: C => write('chapter', envChapter(C, clock())),
       saveSuspend: (C, P) => write('suspend', envSuspend(C, P, clock())),
+      saveTurn: (C, P, chId, extra) => write('turn', Object.assign(envTurn(C, P, chId, clock()), extra || {})),
+      saveRaw: (kind, env) => write(kind, env),
       load: read, clear,
       // Bản để Tiếp tục: lưu tạm nếu có và dùng được, không thì lưu chương. errors: các bản lưu có nhưng không dùng được.
       // codes: mã lỗi tương ứng ('corrupt' | 'version') để phần vẽ báo bằng chữ của ngôn ngữ đang chọn (errors chỉ để soi lỗi).
@@ -713,5 +754,5 @@ const Save = (() => {
     };
   }
 
-  return { prepareWeapon, prepareMember, chooseDangPath, REST_KINDS, validateRests, restById, restAfter, restOf, restParty, leaveRest, talkList, talkMax, hearTalk, loreList, readLore, collectRelics, restScene, skipTo, campaignStats, validateCutscenes, roundOf, roundCount, outroOf, nextRound, shopList, buy, sell, give, stash, sellPrice, promotable, promote, VERSION, KEYS, MODES, RULES, HINT_KEYS, validateCampaign, validateChapters: validateCampaign, chapterMap, chapters, newCampaign, chapterOf, chapterSeed, lanterns, memberOf, applyMember, startChapter, finishChapter, packBattle, unpackBattle, parse, begin, envChapter, envSuspend, memory, local, store };
+  return { OIL_MAX, LANTERN_CH, LEND_AFTER, turnKey, envTurn, oilOf, addOil, rewindWhy, rewindEnv, spendOil, noteLoss, prepareWeapon, prepareMember, chooseDangPath, REST_KINDS, validateRests, restById, restAfter, restOf, restParty, leaveRest, talkList, talkMax, hearTalk, loreList, readLore, collectRelics, restScene, skipTo, campaignStats, validateCutscenes, roundOf, roundCount, outroOf, nextRound, shopList, buy, sell, give, stash, sellPrice, promotable, promote, VERSION, KEYS, MODES, RULES, HINT_KEYS, validateCampaign, validateChapters: validateCampaign, chapterMap, chapters, newCampaign, chapterOf, chapterSeed, lanterns, memberOf, applyMember, startChapter, finishChapter, packBattle, unpackBattle, parse, begin, envChapter, envSuspend, memory, local, store };
 })();

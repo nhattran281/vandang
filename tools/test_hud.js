@@ -146,6 +146,19 @@ t('màn dọc sau khi đi: tối đa 4 nút một hàng, nút ≥ 48 px, Đánh 
   assert.strictEqual(JSON.stringify(rows.map(r => r.map(a => a[1] + ':' + a[2]))), JSON.stringify([['cho:false', 'thap:goal']]), 'không có Đánh: việc của màn nổi bật');
   assert.strictEqual(JSON.stringify(V.HUD.actRows([['Hoàn tác', 'hoantac'], ['Chờ', 'cho']]).map(r => r.map(a => a[2]))), JSON.stringify([[false, true]]), 'chỉ Chờ: Chờ là nút chính như cũ');
 });
+t('Đèn kéo quân: nút trên thanh trên khi đã có đèn (≥ 44 px, không đè mục tiêu / ☰ / tốc độ); thua thì có Lại lượt N', () => {
+  for (const [W, H] of [[360, 844], [430, 844], [844, 390], [667, 280]]) {
+    const P = battle(W, H); draw(); assert.ok(!acts().includes('denkeoquan'), 'chưa có đèn');
+    G2.campaign.lantern = true; G2.campaign.oil = 2; draw();
+    const at = a => V.HUD.btns.find(b => b.act === a), lamp = at('denkeoquan'), goal = at('muctieu_xem'), menu = at('menu'), sp = at('tua');
+    assert.ok(lamp && lamp.w >= 44 && lamp.h >= 44, 'nút ở ' + W);
+    assert.ok(goal.x + goal.w <= lamp.x && lamp.x + lamp.w <= (sp && W > H ? sp.x : menu.x), 'thứ tự mục tiêu · đèn · (tốc độ) · ☰ ở ' + W);
+    assert.ok(texts.some(o => o.t === '×2'), 'số giọt');
+    P.over = { win: false }; G2.chapter = { id: 'ch1' }; G2.turnEnv = V.Save.envTurn(G2.campaign, P, 'ch1', 0); draw();
+    assert.ok(acts().includes('choilai_luot') && !acts().includes('denkeoquan'), 'thua: Lại lượt, không có đèn');
+    G2.turnEnv.key = 'ch1:0:99'; draw(); assert.ok(!acts().includes('choilai_luot'), 'bản chụp sai lượt');
+  }
+});
 t('không có nút Hết lượt khi còn quân chưa đi; tắt Tự hết lượt + mọi quân đã đi thì có nút lớn', () => {
   const P = battle(390, 844); assert.ok(V.Play.left(P) > 0); draw(); assert.ok(!acts().includes('hetluot'));
   P.holdTurn = true; draw(); assert.ok(!acts().includes('hetluot'), 'còn quân chưa đi');

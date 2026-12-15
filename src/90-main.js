@@ -156,20 +156,50 @@ G.rest = null;   // màn Nghỉ chân (tuần 10 mục 4, 89-nghi): { id, view, 
 // #ch=… (công cụ / bot): giữ chế độ chương + lưu tạm trong sessionStorage qua lần tải lại (Sang hiệp N, Chơi lại) — tuần 10 mục 3b-2.
 function relaunch(go) { G.leaving = true; const ch = HASH.ch || HASH.nghi; try { location.hash = go && ch ? 'ch=' + ch + '&seed=' + (HASH.seed || 1) + (HASH.den ? '&den=' + HASH.den : '') + '&cont=1' : go ? 'go=1' : ''; location.reload(); } catch (e) {} }
 function chBackend() { try { const ss = sessionStorage; ss.setItem('vandang.test', '1'); ss.removeItem('vandang.test'); return ss; } catch (e) { return Save.memory(); } }
-function toast(text) { G.toast = { text, t: 0, dur: 1.8 }; }
+function toast(text, dur) { G.toast = { text, t: 0, dur: dur || 1.8 }; }
+// ----- Đèn kéo quân (Dầu Đa Thần) + P6 -----
+// Nạp lại bản chụp đầu lượt với chiến dịch C qua đường Tiếp tục (lưu tạm + tải lại trang), kèm câu báo sau khi tải.
+function loadTurn(C, note) {
+  const w = G.store.saveRaw('suspend', Save.rewindEnv(G.turnEnv, C, Date.now()));
+  if (!w.ok) { toast(T('save.err.write')); return false; }
+  try { sessionStorage.setItem('vandang.note', note); } catch (e) {}
+  relaunch(true); return true;
+}
+function retryTurn() {
+  const P = G.play; if (!P.over || P.over.win || !G.campaign || !G.turnEnv || G.turnEnv.key !== Save.turnKey(G.chapter && G.chapter.id, P.S)) return false;
+  return loadTurn(G.campaign, T('lantern.retried', { n: P.S.turn }));
+}
+// Chạm 1: báo giá (tốn 1 giọt, về đầu lượt N). Chạm 2 trong 4 giây: lùi. Chưa lùi được: báo lý do.
+function lanternTap() {
+  const P = G.play, why = Save.rewindWhy(G.campaign, P, G.turnEnv, G.chapter && G.chapter.id);
+  if (why) { G.lanternArm = null; toast(T('lantern.why.' + why), 2.4); return true; }
+  if (!G.lanternArm || G.t - G.lanternArm > 4) { G.lanternArm = G.t; toast(T('lantern.confirm', { n: P.S.turn, oil: Save.oilOf(G.campaign) }), 4); return true; }
+  G.lanternArm = null;
+  const C = Save.spendOil(G.campaign); if (!C) return false;
+  const w = G.store.saveChapter(C); if (!w.ok) { toast(T('save.err.write')); return false; }   // dầu đã tiêu giữ cả khi Chơi lại chương
+  G.campaign = C;
+  return loadTurn(C, T('lantern.done', { n: P.S.turn, oil: Save.oilOf(C) }));
+}
 // Chơi mới: chiến dịch mới ở chương 1, xoá lưu tạm, lưu ngay (để Tiếp tục được). Có bản lưu cũ thì phải chạm 2 lần.
 function newGame(mode) {
   const T = G.title;
   if (T && T.hasSave && T.confirm !== mode) { T.confirm = mode; return true; }
   const C = Save.newCampaign(DATA, { mode, skillProgress: true, seed: (Date.now() ^ (Math.random() * 4294967296)) >>> 0 });
-  G.store.clear('suspend'); const w = G.store.saveChapter(C);
+  G.store.clear('suspend'); G.store.clear('turn'); const w = G.store.saveChapter(C);
   if (!w.ok) { if (T) T.codes = ['write']; return false; }
   relaunch(true); return true;
 }
 // Kết thúc trận (gọi một lần): thắng → ghi chiến dịch sang chương sau + xoá lưu tạm.
 function onBattleEnd(over) {
   if (!G.campaign) return;
-  if (!over.win) { G.store.clear('suspend'); return; }   // thua: bỏ bản tự lưu để Tiếp tục không quay ngược lượt (GDD 5.4: về đầu chương)
+  if (!over.win) {   // thua: bỏ bản tự lưu để Tiếp tục không quay ngược lượt (GDD 5.4: về đầu chương); bản chụp đầu lượt giữ cho P6
+    G.store.clear('suspend');
+    if (!G.map.trial && !G.map.flute && G.chapter) {   // thua liền 2 lần một chương: Cuội cho mượn 1 giọt Dầu Đa Thần
+      const r = Save.noteLoss(G.campaign, G.chapter.id); G.campaign = r.C; G.store.saveChapter(r.C); if (r.lent) over.lent = r.lent;
+    }
+    return;
+  }
+  G.store.clear('turn');
   // Chương nhiều hiệp (tuần 10 mục 3b): thắng hiệp chưa cuối → dựng trận hiệp sau (giữ nguyên trạng thái), lưu tạm, hội thoại kết hiệp;
   //   nút "Sang hiệp N" tải lại trang → Tiếp tục từ lưu tạm (như nạp lưu tạm thường). Không đổi chiến dịch, không cửa hàng.
   const nr = Save.nextRound(G.campaign, G.map, DATA);
@@ -180,9 +210,10 @@ function onBattleEnd(over) {
     if (o.lines.length) G.outro = { lines: o.lines, i: 0, ch: G.chapter.id, kind: o.kind };
     return;
   }
-  const C = G.campaign = Save.finishChapter(G.campaign, G.map, DATA);
+  const had = !!G.campaign.lantern, C = G.campaign = Save.finishChapter(G.campaign, G.map, DATA);
   G.store.clear('suspend'); const w = G.store.saveChapter(C), next = Save.chapterOf(C, DATA);
   over.saved = { ok: w.ok, done: !!C.done, more: C.done ? C.more || null : null, lanterns: C.done ? Save.lanterns(C) : 0, next: next ? next.id : null };   // more: còn tiếp (tuần 10 mục 1)   // chữ: HUD.savedText
+  if (!had && C.lantern) over.saved.lantern = Save.oilOf(C);   // hết Ch.1: Cuội đưa Đèn kéo quân + 1 giọt
   const rec = C.record[C.record.length - 1]; over.saved.money = { gain: (rec && rec.money) | 0, total: C.money | 0 };   // quan tiền nhận ở chương (tuần 9 mục 3)
   const o = Save.outroOf(G.chapter, G.map.round);
   if (o.lines.length) G.outro = { lines: o.lines, i: 0, ch: G.chapter.id, kind: o.kind };
@@ -253,6 +284,7 @@ function hudAction(act) {
   if (act === 'vandoc') { setPortraitOk(true); G.last = act; return true; }
   if (act === 'xoayngang') { lockLandscape(); G.last = act; return true; }
   if (Huong.paused(G, R) && !['rung', 'tieng', 'nhac', 'ngonngu'].includes(act)) return false;
+  if (act !== 'denkeoquan') G.lanternArm = null;
   if (G.help) {
     if (act === 'help_dong') { G.help = null; ok = true; }
     else if (act === 'help_truoc' || act === 'help_sau') { G.help.page = clamp(G.help.page + (act === 'help_sau' ? 1 : -1), 0, HUD.HELP_PAGES - 1); ok = true; }
@@ -312,7 +344,9 @@ function hudAction(act) {
   }
   if (act === 'tiep_ket' && G.outro) { G.outro.i++; ok = true; }
   else if (act === 'boqua_ket' && G.outro) { G.outro.i = G.outro.lines.length; ok = true; }
-  else if (act === 'chuongsau' || act === 'choilai') { if (act === 'choilai') G.store.clear('suspend'); relaunch(true); ok = true; }
+  else if (act === 'chuongsau' || act === 'choilai') { if (act === 'choilai') { G.store.clear('suspend'); G.store.clear('turn'); } relaunch(true); ok = true; }
+  else if (act === 'choilai_luot') ok = retryTurn();   // P6: thua → chơi lại từ đầu lượt, không tốn dầu
+  else if (act === 'denkeoquan') ok = lanternTap();
   else if (act === 'manchinh') { relaunch(false); ok = true; }
   else if (act === 'book_trial' && P.over && P.S.trial) { trialBook(P.S); return true; }
   else if (act.startsWith('trial.')) {
@@ -476,6 +510,7 @@ function initInput() {
     if (P.talk) { hudAction('tiep_thoai'); return; }
     if (P.cut && (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape')) { hudAction('bo_cut'); return; }   // tháp sáng: bỏ qua
     if ((e.key === 'v' || e.key === 'V') && (P.mode === 'cho' || P.mode === 'chon' || P.mode === 'menu')) { hudAction('vungnguyhiem'); return; }   // Vùng nguy hiểm
+    if ((e.key === 'z' || e.key === 'Z') && (P.mode === 'cho' || P.mode === 'chon' || P.mode === 'menu') && G.campaign && G.campaign.lantern) { hudAction('denkeoquan'); return; }   // Đèn kéo quân (chạm 2 lần)
     if (P.mode === 'menu') { if (e.key === 'Enter' || e.key === ' ') hudAction('cho'); else if (e.key === 'Escape' || e.key === 'Backspace') hudAction('hoantac'); else if ((e.key === 'l' || e.key === 'L') && Play.towerOf(P)) hudAction('thap'); else if (e.key === 'x' || e.key === 'X') hudAction('danh'); else if (e.key === 'k' || e.key === 'K') hudAction('kynang'); else if (e.key === 'i' || e.key === 'I') hudAction('vatpham'); return; }
     if (P.mode === 'kynang') { if (e.key === 'Escape' || e.key === 'Backspace') hudAction('quaylai'); else if (/^[1-9]$/.test(e.key) && P.skills[+e.key - 1]) hudAction('kn:' + P.skills[+e.key - 1].id); return; }
     if (P.mode === 'vatpham') { if (e.key === 'Escape' || e.key === 'Backspace') hudAction('quaylai'); else if (/^[1-9]$/.test(e.key) && P.bag[+e.key - 1]) hudAction('vp:' + P.bag[+e.key - 1].id); return; }
@@ -502,6 +537,7 @@ function step(dt) {
   Huong.advance(G, Play, R, dt);   // đứng khi mở bảng / chờ xoay
   if (!HASH.manual) { const w = TuLuu.turnStart(G, Play); if (w && !w.ok) toast(T('save.err.write')); }   // tự lưu đầu lượt ta (B1b)
   cutSync(G.play);                // khoảnh khắc tháp sáng → cutscene theo P.cut (58-cut)
+  if (!HASH.manual) TuLuu.markScene(G);   // cảnh phim sau bản chụp đầu lượt: Đèn kéo quân không lùi qua
   Anim.sync(G.play, placeOf);   // tua Timeline GSAP tới đồng hồ của Play (54-anim)
   if (G.play.over && !G.ended) { G.ended = true; onBattleEnd(G.play.over); if (G.map.trial && G.play.over.win && G.map.trial.found) trialRecord(G.map); }
   // Hết chiến dịch (tuần 10 mục 3b-2): xong hội thoại kết → cutscene kết game (chapters.json → ending) → màn Hết chiến dịch.
@@ -620,6 +656,7 @@ function boot() {
     Play.tap(G.play, x, y); Play.tap(G.play, x, y); G.sel = { x, y };
   }
   initUnitViews(S); initOverlay(); initFogView(S); G.cursor = makeTileCursor(); initInput();
+  try { const n = sessionStorage.getItem('vandang.note'); if (n) { sessionStorage.removeItem('vandang.note'); if (G.play.banner) G.play.banner.t = G.play.banner.dur; toast(n, 3); } } catch (e) {}   // sau Đèn kéo quân / P6
   if (resting && !G.title) restEnter();
   window.addEventListener('resize', resizeRenderer);
   window.addEventListener('orientationchange', () => setTimeout(resizeRenderer, 120));

@@ -14,10 +14,12 @@ Object.assign(HUD, {
       c.fillStyle = '#ffd27a'; for (let i = 0; i < 3; i++) c.fillRect(mx + 13 * d, y + ((sh ? 14 : 16) + i * 7) * d, 22 * d, 2.5 * d);
     }
     const g = S.goal && Txt.goal(S.goal);
-    let lines = [], h = mb;
+    let lines = [], cols = [], h = mb;
     if (g && G.goalOpen) {
       c.font = `400 ${sh ? 12 * d : fs * .85}px system-ui, sans-serif`;
       lines = this.wrap(c, T('hud.goal', { goal: g.win }), w - 8 * d).concat(this.wrap(c, T('hud.lose', { lose: g.lose }), w - 8 * d));
+      cols = lines.map(() => null);
+      for (const r of this.phetRows(S)) { const L = this.wrap(c, r.text, w - 8 * d); lines = lines.concat(L); cols = cols.concat(L.map(() => r.color)); }   // Lời phét của Cuội
       h = Math.max(mb, (sh ? 21 : 28) * d + lines.length * fs * 1.15 + 6 * d);
       this.panel(c, x - 6 * d, y - 4 * d, w + 8 * d, h + 8 * d);
     }
@@ -26,12 +28,19 @@ Object.assign(HUD, {
     if (g) {
       c.fillStyle = 'rgba(255,210,122,.9)';
       const gf = sh ? 12 * d : fs * .85, gy = (sh ? 21 : 28) * d;
-      if (G.goalOpen) { c.font = `400 ${gf}px system-ui, sans-serif`; lines.forEach((l, i) => c.fillText(l, x, y + gy + i * fs * 1.15)); }
+      if (G.goalOpen) { c.font = `400 ${gf}px system-ui, sans-serif`; lines.forEach((l, i) => { c.fillStyle = cols[i] || 'rgba(255,210,122,.9)'; c.fillText(l, x, y + gy + i * fs * 1.15); }); }
       else { c.font = `400 ${gf}px system-ui, sans-serif`; this.fitText(c, T('hud.goal', { goal: g.win }), x, y + gy, w); }
       // Đang mở danh sách kỹ năng / vật phẩm: danh sách có thể cao tới thanh trên (màn ngang) → mục tiêu không nhận chạm.
       if (P.mode !== 'kynang' && P.mode !== 'vatpham') this.btns.push({ x, y, w, h, act: 'muctieu_xem' });
     }
     return y + h;
+  },
+  // Lời phét của Cuội (35-phet): dòng mỗi lời cược trong ☰ > Mục tiêu — dấu + lời + trạng thái (đang giữ / chưa / thành / hỏng).
+  phetRows(S) {
+    const ch = G.chapter, bets = G.campaign && ch && !S.trial && !S.flute ? ch.bets || [] : [];
+    if (!bets.length || !Core.phetStates) return [];
+    const COL = { ok: '#9fe0a0', fail: 'rgba(255,143,116,.85)', keep: '#f2e6cc', open: 'rgba(242,230,204,.75)' }, MARK = { ok: '✓', fail: '✗', keep: '•', open: '○' };
+    return Core.phetStates(S, bets, false).map((st, i) => ({ st, color: COL[st], text: `${MARK[st]} ${T('phet.title')}: ${T(`phet.${ch.id}.${i}`)} (${T('phet.st.' + st)})` }));
   },
   // Đèn kéo quân (chốt 15/12/2026): có từ hết Ch.1, không có ở màn thử / sáo.
   hasLantern(P) { return !!(G.campaign && G.campaign.lantern && !P.S.trial && !P.S.flute); },

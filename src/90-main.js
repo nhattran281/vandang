@@ -210,10 +210,12 @@ function onBattleEnd(over) {
     if (o.lines.length) G.outro = { lines: o.lines, i: 0, ch: G.chapter.id, kind: o.kind };
     return;
   }
-  const had = !!G.campaign.lantern, C = G.campaign = Save.finishChapter(G.campaign, G.map, DATA);
+  const had = !!G.campaign.lantern, oilWas = Save.oilOf(G.campaign), C = G.campaign = Save.finishChapter(G.campaign, G.map, DATA);
   G.store.clear('suspend'); const w = G.store.saveChapter(C), next = Save.chapterOf(C, DATA);
   over.saved = { ok: w.ok, done: !!C.done, more: C.done ? C.more || null : null, lanterns: C.done ? Save.lanterns(C) : 0, next: next ? next.id : null };   // more: còn tiếp (tuần 10 mục 1)   // chữ: HUD.savedText
   if (!had && C.lantern) over.saved.lantern = Save.oilOf(C);   // hết Ch.1: Cuội đưa Đèn kéo quân + 1 giọt
+  { const rec = C.record[C.record.length - 1], before = G.chapter && (G.chapter.bets || []).length ? rec && rec.phet : null;   // Lời phét của Cuội (35-phet)
+    if (before) { const k = Save.phetCount(C, DATA); over.saved.phet = { ch: G.chapter.id, res: before, gain: had ? Math.max(0, Save.oilOf(C) - oilWas) : 0, n: k.n, all: k.all }; } }
   const rec = C.record[C.record.length - 1]; over.saved.money = { gain: (rec && rec.money) | 0, total: C.money | 0 };   // quan tiền nhận ở chương (tuần 9 mục 3)
   const o = Save.outroOf(G.chapter, G.map.round);
   if (o.lines.length) G.outro = { lines: o.lines, i: 0, ch: G.chapter.id, kind: o.kind };

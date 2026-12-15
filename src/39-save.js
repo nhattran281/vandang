@@ -79,6 +79,8 @@ const Save = (() => {
       const text = key => { for (const l in data.i18n || {}) { const v = data.i18n[l][key]; if (typeof v !== 'string' || !v) errs.push(`${p}: i18n ${l} thiếu '${key}'`); else if (v.length > LINE_MAX) errs.push(`${p}: i18n ${l} '${key}' dài quá ${LINE_MAX} ký tự`); } };
       if (ch.name !== undefined) errs.push(`${p}: tên chương chuyển sang data/i18n (ch.${ch.id}.title)`);
       text(`ch.${ch.id}.title`);
+      // Lời phét của Cuội (35-phet): kiểu lời cược + chữ lời cược / câu chữa thẹn ở mọi ngôn ngữ.
+      if (ch.bets !== undefined) { if (Core.validateBets) Core.validateBets(ch, errs); (Array.isArray(ch.bets) ? ch.bets : []).forEach((b, j) => { text(`phet.${ch.id}.${j}`); text(`phet.${ch.id}.${j}.miss`); }); }
       if (!ch.id || ids.has(ch.id)) errs.push(`chương ${i}: thiếu id hoặc trùng id`); ids.add(ch.id);
       // Chương nhiều hiệp (tuần 10 mục 3b): mỗi hiệp kiểm như một chương (map + quân của hiệp); quân ta chỉ khai báo ở hiệp đầu.
       if (ch.rounds !== undefined) {
@@ -290,6 +292,14 @@ const Save = (() => {
     if (ch && ch.story && ch.story.length) N.story = (N.story || C.story || []).concat(ch.story.map(k => ch.id + ':' + k));
     // Đèn kéo quân: hết Ch.1 Cuội đưa đèn kèm 1 giọt Dầu Đa Thần (chỉ một lần). Thắng chương thì xoá đếm thua.
     delete N.losses;
+    // Lời phét của Cuội (35-phet): kết quả 0/1 từng lời; lời thành LẦN ĐẦU ở chương này → +1 giọt Dầu Đa Thần (trần OIL_MAX, cần đã có đèn).
+    if (ch && ch.bets && ch.bets.length && Core.phetEnd && Core.outcome?.(S)?.win !== false) {
+      const got = Core.phetEnd(S, ch.bets), old = (C.phet && C.phet[ch.id]) || [], merged = got.map((v, i) => (v || old[i] ? 1 : 0));
+      const fresh = got.filter((v, i) => v && !old[i]).length;
+      N.phet = Object.assign({}, C.phet, { [ch.id]: merged });
+      N.record[N.record.length - 1].phet = got;
+      if (fresh && N.lantern) N.oil = Math.min(OIL_MAX, (N.oil | 0) + fresh);
+    }
     if (ch && ch.id === LANTERN_CH && !N.lantern) { N.lantern = true; N.oil = Math.min(OIL_MAX, (N.oil | 0) + 1); }
     N.chapter = C.chapter + 1; N.done = N.chapter >= chapters(data).length;
     // Nghỉ chân sau chương (tuần 10 mục 4, GDD 9.3): còn chương kế thì hẹn lần nghỉ ghi trong data/nghi_chan.json → màn Nghỉ chân trước Màn chương.
@@ -656,6 +666,8 @@ const Save = (() => {
   const rewindEnv = (env, C, at) => Object.assign(clone(env), { kind: 'suspend', at: at || env.at || 0, campaign: clone(C) });
   function spendOil(C) { if (!oilOf(C)) return null; const N = clone(C); N.oil = oilOf(C) - 1; return N; }
   // Thua một trận ở chương chId. Thua LEND_AFTER lần liền cùng chương và đã có đèn → Cuội cho mượn 1 giọt (vẫn tính trần). Trả { C, lent }.
+  // Lời phét của Cuội: số lời đã thành / tổng số lời cược của chiến dịch (màn kết quả, vd 9/14).
+  function phetCount(C, data) { const L = chapters(data); let n = 0, all = 0; for (const ch of L) { const k = (ch.bets || []).length; all += k; const a = (C && C.phet && C.phet[ch.id]) || []; for (let i = 0; i < k; i++) n += a[i] ? 1 : 0; } return { n, all }; }
   function noteLoss(C, chId) {
     const N = clone(C), L = N.losses && N.losses.ch === chId ? N.losses : { ch: chId, n: 0 };
     L.n++; N.losses = L;
@@ -674,6 +686,7 @@ const Save = (() => {
     if (C.rest !== undefined && typeof C.rest !== 'string') return 'rest phải là id lần nghỉ chân';   // [dev]
     if (C.lantern !== undefined && typeof C.lantern !== 'boolean') return 'lantern phải là boolean';   // [dev] Đèn kéo quân
     if (C.oil !== undefined && !(Number.isInteger(C.oil) && C.oil >= 0 && C.oil <= OIL_MAX)) return 'oil phải là số nguyên 0–' + OIL_MAX;   // [dev] Dầu Đa Thần
+    if (C.phet !== undefined && !(C.phet && typeof C.phet === 'object' && !Array.isArray(C.phet) && Object.values(C.phet).every(a => Array.isArray(a) && a.every(v => v === 0 || v === 1)))) return 'phet không hợp lệ';   // [dev] Lời phét của Cuội
     if (C.losses !== undefined && !(C.losses && typeof C.losses.ch === 'string' && Number.isInteger(C.losses.n) && C.losses.n >= 0)) return 'losses không hợp lệ';   // [dev]
     if (C.chapter > chapters(data).length) return 'chương không tồn tại';   // [dev] lỗi dữ liệu cho người làm game, không hiện cho người chơi
     for (const m of C.party) {
@@ -754,5 +767,5 @@ const Save = (() => {
     };
   }
 
-  return { OIL_MAX, LANTERN_CH, LEND_AFTER, turnKey, envTurn, oilOf, addOil, rewindWhy, rewindEnv, spendOil, noteLoss, prepareWeapon, prepareMember, chooseDangPath, REST_KINDS, validateRests, restById, restAfter, restOf, restParty, leaveRest, talkList, talkMax, hearTalk, loreList, readLore, collectRelics, restScene, skipTo, campaignStats, validateCutscenes, roundOf, roundCount, outroOf, nextRound, shopList, buy, sell, give, stash, sellPrice, promotable, promote, VERSION, KEYS, MODES, RULES, HINT_KEYS, validateCampaign, validateChapters: validateCampaign, chapterMap, chapters, newCampaign, chapterOf, chapterSeed, lanterns, memberOf, applyMember, startChapter, finishChapter, packBattle, unpackBattle, parse, begin, envChapter, envSuspend, memory, local, store };
+  return { phetCount, OIL_MAX, LANTERN_CH, LEND_AFTER, turnKey, envTurn, oilOf, addOil, rewindWhy, rewindEnv, spendOil, noteLoss, prepareWeapon, prepareMember, chooseDangPath, REST_KINDS, validateRests, restById, restAfter, restOf, restParty, leaveRest, talkList, talkMax, hearTalk, loreList, readLore, collectRelics, restScene, skipTo, campaignStats, validateCutscenes, roundOf, roundCount, outroOf, nextRound, shopList, buy, sell, give, stash, sellPrice, promotable, promote, VERSION, KEYS, MODES, RULES, HINT_KEYS, validateCampaign, validateChapters: validateCampaign, chapterMap, chapters, newCampaign, chapterOf, chapterSeed, lanterns, memberOf, applyMember, startChapter, finishChapter, packBattle, unpackBattle, parse, begin, envChapter, envSuspend, memory, local, store };
 })();

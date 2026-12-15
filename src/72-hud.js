@@ -476,6 +476,8 @@ const HUD = {
     }
     if (O.saved) info.push(this.savedText(O.saved));
     if (O.saved && O.saved.money) info.push(T('result.money', { gain: O.saved.money.gain, total: O.saved.money.total }));   // quan tiền (tuần 9 mục 3)
+    if (O.saved && O.saved.lantern != null) info.push(T('lantern.got', { oil: O.saved.lantern }));   // hết Ch.1: Cuội đưa Đèn kéo quân
+    if (O.lent) info.push(T('lantern.lent', { n: O.lent }));   // thua liền 2 lần một chương
     c.font = `400 ${fs}px system-ui, sans-serif`;
     const lines = info.flatMap(l => this.wrap(c, l, w - pad * 2));
     const lh = (this.short ? 18 : 22) * d, h = pad * 2 + 40 * d + lines.length * lh;
@@ -498,7 +500,7 @@ const HUD = {
       this.row(c, acts, bottom, sl, sr, W, pad, d);
     }
     if (S.flute) this.row(c, [[T('flute.retry'), 'sao_retry']], bottom, sl, sr, W, pad, d);
-    if (G.campaign) this.row(c, O.win ? (O.saved && O.saved.round ? [[T('btn.mainMenu'), 'manchinh'], [T('btn.nextRound', { n: O.saved.round }), 'chuongsau']] : G.campaign.done ? [[T('btn.mainMenu'), 'manchinh']] : [[T('btn.mainMenu'), 'manchinh'], [T('btn.nextChapter'), 'chuongsau']]) : [[T('btn.mainMenu'), 'manchinh'], [T('btn.retry'), 'choilai']], bottom, sl, sr, W, pad, d);   // + Sang hiệp N (tuần 10 mục 3b)
+    if (G.campaign) this.row(c, O.win ? (O.saved && O.saved.round ? [[T('btn.mainMenu'), 'manchinh'], [T('btn.nextRound', { n: O.saved.round }), 'chuongsau']] : G.campaign.done ? [[T('btn.mainMenu'), 'manchinh']] : [[T('btn.mainMenu'), 'manchinh'], [T('btn.nextChapter'), 'chuongsau']]) : [[T('btn.mainMenu'), 'manchinh'], [T('btn.retry'), 'choilai']].concat(this.canRetryTurn(G.play) ? [[T('btn.retryTurn', { n: S.turn }), 'choilai_luot']] : []), bottom, sl, sr, W, pad, d);   // + Sang hiệp N (tuần 10 mục 3b)
   },
   // Gợi ý hướng dẫn của chương (tutorial.hints) theo trạng thái Play, chỉ trong tutorial.turns lượt đầu và khi đang tới lượt ta.
   tutorial() {
@@ -640,6 +642,8 @@ const HUD = {
     this.btns.push({ x: cx - r, y: cy - r, w: r * 2, h: r * 2, act: 'vungnguyhiem', span: Math.max(r * 2, lw) });   // span: bề rộng cả nhãn, để bảng quân màn ngang né
     return cy - r;
   },
+  // P6: thua thì chơi lại từ đầu lượt đang chơi (bản chụp đầu lượt còn đúng lượt này), không tốn dầu.
+  canRetryTurn(P) { return !!(P.over && !P.over.win && G.campaign && G.turnEnv && !P.S.trial && !P.S.flute && G.turnEnv.key === Save.turnKey(G.chapter && G.chapter.id, P.S)); },
   row(c, acts, bottom, sl, sr, W, pad, d) {
     const n = acts.length, bh = 50 * d, bw = Math.min(140 * d, (W - sl - sr - pad * (n + 1)) / n), y = bottom - pad - bh;
     acts.forEach(([label, act], i) => this.button(c, label, act, W - sr - pad - (n - i) * bw - (n - 1 - i) * pad, y, bw, bh, i === n - 1));

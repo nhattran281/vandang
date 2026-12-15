@@ -67,6 +67,14 @@ function buildOverlay(P) {
   // Nước triều lên ở đầu lượt ta kế (tuần 10 mục 3a): ô sắp ngập nông tô lam nhạt, ngập sâu (bị đẩy) tô lam đậm — suốt lượt ta.
   if (S.tide && Core.tidePlan && S.phase === 'ta' && !P.over) for (const c of Core.tidePlan(S)) sq(c.x, c.y, c.to === 'sau' ? OVL.COL.tideDeep : OVL.COL.tide, .8);
   // Ô đích của chương: reach (tiles hoặc exits) / area (rect hoặc tiles). Vẽ nhỏ hơn để vùng đi được vẫn đọc rõ khi chồng lên.
+  if (S.flute && !P.over) {
+    const source = Play.canFlute(P) ? P.unit : S.noise && S.noise.turn === S.turn ? S.noise : null;
+    if (source) {
+      const seen = Core.visionGrid(S, 'ta', P.data);
+      for (const [i, d] of Core.soundField(S, source.x, source.y))
+        if (!seen || seen[i]) sq(i % S.w, Math.floor(i / S.w), [.12, 1, .72, .64 - .24 * d / S.flute.range], .88);
+    }
+  }
   if (S.goal && !P.over) for (const c of S.goal.win) {
     if (c.type === 'reach' || (c.type === 'area' && !c.rect)) for (const [x, y] of Core.goalTiles(S, c)) sq(x, y, OVL.COL.goal, .62);
     if (c.type === 'area' && c.rect) for (let y = c.rect[1]; y <= c.rect[3]; y++) for (let x = c.rect[0]; x <= c.rect[2]; x++) sq(x, y, OVL.COL.goal, .62);

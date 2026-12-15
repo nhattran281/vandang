@@ -144,6 +144,9 @@ Object.assign(Core, (() => {
     }
     if (!Core.canAct(u)) return plan(u.x, u.y, null, { score: 0, asleep: true });   // Ngủ: mất lượt (36-play không gọi tới đây; phòng khi bên khác gọi)
 
+    if (S.flute && B.type === 'canh_gac' && !charm && !u.awake && u.hp >= u.stats.hp && !alerted(S, u, B, data))
+      return investigate(S, u, R, plan);
+
     // Nói chuyện (tuần 9, chiêu mộ bằng hội thoại): quân ta tới được ô kề quân NPC chiêu mộ được thì đứng ô an toàn nhất trong đó và nói chuyện.
     if (u.side === 'ta' && !charm && S.recruit) {
       const p = talker(S, u, data, R, stops, plan);
@@ -567,6 +570,48 @@ Object.assign(Core, (() => {
     return plan(fb[0], fb[1], null, Object.assign({ score: fbScore }, w8));
   }
 
+  // Cảnh thử riêng trên bản đồ Chợ Ma, không nối vào chiến dịch.
+  function fluteTrial(S, data) {
+    const f = S.flute = data.maps.cho_ma.fluteTrial;
+    const guard = Core.makeUnit(f.guard, data, 'dich', ...f.post, 3);
+    guard.ai = { type: 'canh_gac' };
+    S.units = [Core.makeUnit('cuoi', data, 'ta', ...f.cuoi, 1), Core.makeUnit('linh', data, 'ta', ...f.linh, 2), guard];
+    S.chests = []; delete S.recruit; delete S.reinforce;
+    S.lights.push({ ...f.torch });
+    S.goal = Core.normalizeGoal({ type: 'reach', units: ['linh'], tiles: [f.post] });
+  }
+
+  // Lan theo bốn hướng, lấy đường ít hao nhất. Nhà chặn âm, quân không cản âm.
+  function soundField(S, x, y) {
+    const f = S.flute, cost = new Map([[y * S.w + x, 0]]);
+    const queue = [[x, y]];
+    for (const [a, b] of queue) {
+      for (const [i, j] of [[a-1,b], [a+1,b], [a,b-1], [a,b+1]]) {
+        const t = Core.tile(S, i, j), step = t && f.terrain[t.c];
+        if (!step) continue;
+        const k = j * S.w + i, d = cost.get(b * S.w + a) + step;
+        if (d <= f.range && (!cost.has(k) || cost.get(k) > d)) {
+          cost.set(k, d); queue.push([i, j]);
+        }
+      }
+    }
+    return cost;
+  }
+
+  // Chỉ nhớ ô phát âm trong lượt đó. Dùng lưới đi có sương, không truy tìm người thổi.
+  function investigate(S, u, R, plan) {
+    const n = S.noise, f = S.flute;
+    const heard = n && n.turn === S.turn && soundField(S, n.x, n.y).has(u.y * S.w + u.x);
+    const [x, y] = heard ? [n.x, n.y] : f.post;
+    let best = R.start, d = dist(u.x, u.y, x, y);
+    for (const i of R.stops) {
+      if (R.cost.get(i) > f.steps) continue;
+      const delta = dist(i % S.w, Math.floor(i / S.w), x, y);
+      if (delta < d || (delta === d && R.cost.get(i) < R.cost.get(best))) { best = i; d = delta; }
+    }
+    return plan(best % S.w, Math.floor(best / S.w), null, { score: 0, checking: !!heard });
+  }
+
   // Lính canh g tự thấy quân o: trong tầm nhìn gốc của mức sương; ô che (rừng) phải kề, trừ khi được đèn soi.
   function selfSees(S, g, o, data) {
     const F = Core.fogCfg(S, data); if (!F) return true;
@@ -721,5 +766,5 @@ Object.assign(Core, (() => {
   // Ô mà địch o đánh tới được (đi + tầm vũ khí), cho người chơi xem (B1d): chỉ số ô y*w+x. Không đổi trạng thái, không RNG.
   const threatTiles = (S, o, data) => [...threatOf(S, o, data).cover.keys()];
 
-  return { threatTiles, planTurn, aiAct, validateAi, aiExpect: expect, AI_BEHAVIORS: Object.keys(BEHAVIORS) };
+  return { fluteTrial, soundField, threatTiles, planTurn, aiAct, validateAi, aiExpect: expect, AI_BEHAVIORS: Object.keys(BEHAVIORS) };
 })());

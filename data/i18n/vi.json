@@ -1,5 +1,13 @@
 {
  "_doc": "Chuỗi chữ cho người chơi (GDD 12.1). Khóa phẳng; {ten} = tham số. Mọi khóa phải có ở mọi ngôn ngữ (tools/test_i18n.js). Tên tiếng Anh theo bảng 12.1.",
+ "flute.play": "Thổi sáo",
+ "flute.range": "Vùng ngọc là tầm sáo. Thổi sáo tốn {n} Nhịp đàn và kết thúc hành động của Cuội.",
+ "flute.heard": "Sáo đã vang. Bấm Hết lượt để chờ lính gác.",
+ "flute.pick": "Chọn Cuội rồi chạm lại ô của cậu để xem tầm sáo.",
+ "flute.check": "Lính gác đi kiểm tra. Đưa Linh tới ô vàng rồi chọn Chờ.",
+ "flute.alarm": "Báo động! Lính gác đã phát hiện người.",
+ "flute.title": "Tiếng sáo trong sương",
+ "flute.retry": "Chơi lại",
  "game.title": "Vân Đăng",
  "game.short": "Vân Đăng",
  "boot.loading": "Đang thắp đèn",

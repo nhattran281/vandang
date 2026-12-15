@@ -28,7 +28,7 @@ Object.assign(HUD, {
       this.panel(c, x - 6 * d, y - 4 * d, w + 8 * d, h + 8 * d);
     }
     c.font = `600 ${sh ? 14 * d : fs * 1.15}px system-ui, sans-serif`; c.fillStyle = '#e8b04a';
-    this.fitText(c, Txt.map(S.id) + ' · ' + T('hud.turn', { n: S.turn }), x, y + (sh ? 2 : 3) * d, w);
+    this.fitText(c, (S.flute ? T('flute.title') : Txt.map(S.id)) + ' · ' + T('hud.turn', { n: S.turn }), x, y + (sh ? 2 : 3) * d, w);
     if (g) {
       c.fillStyle = 'rgba(255,210,122,.9)';
       const gf = sh ? 12 * d : fs * .85, gy = (sh ? 21 : 28) * d;

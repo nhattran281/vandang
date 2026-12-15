@@ -476,6 +476,7 @@ const HUD = {
       else if (q.type === 'boss') info.push(T('result.bossAlive', { who: Txt.unit(q.tpl) }));
       else if (q.type === 'rescue') info.push(T('result.notRescued', { who: Txt.unit(q.tpl) }));
     }
+    if (!O.win && Core.phepxuaOpen && !S.trial) for (const tpl of Core.phepxuaOpen(S, DATA)) info.push([T('phepxua.' + tpl + '.recipe'), '#ffd27a']);   // Phép xưa: màn thua nói thẳng cách làm (gợi ý tầng 3)
     if (O.saved) info.push(this.savedText(O.saved));
     if (O.saved && O.saved.money) info.push(T('result.money', { gain: O.saved.money.gain, total: O.saved.money.total }));   // quan tiền (tuần 9 mục 3)
     if (O.saved && O.saved.lantern != null) info.push(T('lantern.got', { oil: O.saved.lantern }));   // hết Ch.1: Cuội đưa Đèn kéo quân
@@ -917,10 +918,10 @@ const HUD = {
         tidePush: 'status.tidePush', bridgeDown: 'status.bridgeDown', surge: 'status.surge', cut: 'status.cut', rise: 'status.rise', item: 'status.item', heal: 'status.heal', torch: 'status.torch', drop: 'status.drop', chain: 'status.chain', chainMiss: 'status.chainMiss' };   // Sét Ướt lan (tuần 9 mục 4)   // vật phẩm (tuần 9 mục 3)   // Thắp tháp + thăng theo cốt truyện (tuần 9 mục 2)   // + chiêu mộ (tuần 9)   // đạo tặc, viện binh (mục 5)
       const QC = { tidePush: '#7fc8ff', bridgeDown: '#7fc8ff', surge: '#7fc8ff', cut: '#b8e08a', rise: '#c8b0ff', chain: '#9fd8ff', chainMiss: 'rgba(220,210,190,.9)', drop: '#9fe08a', item: '#ffd27a', heal: '#9fe08a', torch: '#ffb070', ambush: '#ffcf6a', spot: '#ffcf6a', open: '#ffd86a', escape: '#ff8f74', loot: '#9fe08a', reinforce: '#d79bff', rblock: '#9fe08a', recruit: '#8fc4ff', thap: '#ffd27a', thapBreak: '#ff8f74', thapLit: '#ffe08a', promote: '#ffe08a' };
       if (QK[e.kind]) { this.floatLabel(c, u, T(QK[e.kind], { item: e.item ? Txt.item(e.item) : '', n: e.amount, m: e.need, cls: e.cls ? Txt.cls(e.cls) : '' }), QC[e.kind] || '#7fc8ff', e.t / TT, per[e.uid] = (per[e.uid] || 0) + 1, d); continue; }
-      const k = per[e.uid] = (per[e.uid] || 0) + 1, D = this.stDef(e.id), name = e.kind === 'bump' || e.kind === 'again' ? '' : Txt.status(e.id);
+      const k = per[e.uid] = (per[e.uid] || 0) + 1, D = this.stDef(e.id), name = e.kind === 'bump' || e.kind === 'again' || e.kind === 'phepxua' ? '' : Txt.status(e.id);
       // tuần 8 mục 2: 'bump' = va khi bị đẩy vào vật cản, 'again' = Hát Xẩm cho hành động thêm
-      const text = e.kind === 'bump' ? T('status.bump', { n: e.amount }) : e.kind === 'again' ? T('status.again') : e.kind === 'off' ? T('status.off', { name }) : e.kind === 'dot' ? T('status.dot', { name, n: e.amount }) : e.kind === 'skip' ? T('status.skip') : e.kind === 'blocked' ? T('status.blocked') : name;
-      const col = e.kind === 'bump' ? '#ff9a7a' : e.kind === 'again' ? '#ffd86a' : e.kind === 'off' || e.kind === 'blocked' ? 'rgba(220,210,190,.9)' : e.kind === 'dot' ? '#ff7a3a' : D.color || '#f2e6cc';
+      const text = e.kind === 'phepxua' ? T('phepxua.label') : e.kind === 'bump' ? T('status.bump', { n: e.amount }) : e.kind === 'again' ? T('status.again') : e.kind === 'off' ? T('status.off', { name }) : e.kind === 'dot' ? T('status.dot', { name, n: e.amount }) : e.kind === 'skip' ? T('status.skip') : e.kind === 'blocked' ? T('status.blocked') : name;
+      const col = e.kind === 'phepxua' ? '#ffd27a' : e.kind === 'bump' ? '#ff9a7a' : e.kind === 'again' ? '#ffd86a' : e.kind === 'off' || e.kind === 'blocked' ? 'rgba(220,210,190,.9)' : e.kind === 'dot' ? '#ff7a3a' : D.color || '#f2e6cc';
       const p = e.t / TT, a = p < .15 ? p / .15 : 1 - Math.max(0, (p - .6) / .4), [sx, hy] = this.headOf(u); let y = hy - (30 + 18 * (k - 1)) * d - p * 22 * d;
       c.globalAlpha = Math.max(0, Math.min(1, a)); c.font = `800 ${13 * d}px system-ui, sans-serif`; c.lineWidth = 4 * d; c.strokeStyle = 'rgba(0,0,0,.85)';
       const is = 16 * d, has = D.icon && Icons.has(D.icon) && e.kind !== 'skip', tw = c.measureText(text).width, x0 = sx - (tw + (has ? is + 4 * d : 0)) / 2;

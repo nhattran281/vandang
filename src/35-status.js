@@ -8,7 +8,7 @@
 // Không gọi RNG ở đây: xác suất (chance) do bên gây hiệu ứng quay (36-combat, 37-skills) theo thứ tự cố định.
 Object.assign(Core, (() => {
   const GROUPS = ['status', 'mod'], STACKS = ['refresh', 'strongest', 'add'];
-  const FX_KEYS = ['noAct', 'noMove', 'noPush', 'noCounter', 'wakeOnHit', 'charm', 'avo', 'dot', 'lethal', 'stat', 'shield'];
+  const FX_KEYS = ['noAct', 'noMove', 'noPush', 'noCounter', 'wakeOnHit', 'charm', 'avo', 'dot', 'lethal', 'stat', 'shield', 'noTrait'];
   const list = u => (u && u.statuses) || [];
   const getStatus = (u, id) => list(u).find(s => s.id === id) || null;
   const hasStatus = (u, id) => !!getStatus(u, id);
@@ -33,10 +33,11 @@ Object.assign(Core, (() => {
   // Chỉ số dùng trong trận (GDD 2.2 + chỉ số tạm), kẹp ≥ 0. Không có chỉ số tạm thì trả lại chính u.stats.
   // Tuần 8 mục 3: cộng thêm tiếp sức của quái (u.aura.stats, Core.refreshAuras — vd Hùm tinh +2 Sức/Tốc mỗi trành còn sống).
   function effStats(u) {
-    const au = u.aura && u.aura.stats;
-    if (!list(u).length && !au) return u.stats;
+    const au = u.aura && u.aura.stats, yk = Core.yeuKhi ? Core.yeuKhi(u) : 0;   // Yêu khí (35-phepxua): +Thủ khi boss chưa bị giải Phép xưa
+    if (!list(u).length && !au && !yk) return u.stats;
     const m = Object.assign({}, list(u).length ? statusFx(u).stats : null);
     if (au) for (const k in au) m[k] = (m[k] | 0) + au[k];
+    if (yk) m.def = (m.def | 0) + yk;
     const ks = Object.keys(m); if (!ks.length) return u.stats;
     const o = Object.assign({}, u.stats); for (const k of ks) o[k] = Math.max(0, (o[k] | 0) + m[k]);
     return o;

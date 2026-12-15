@@ -6,6 +6,7 @@
     "keo_nuoc":       { "live": true, "tuan": 8, "_doc": "Kéo (Ma da): cuối một trận mà Ma da còn sống và đánh TRÚNG (đánh hoặc phản đòn) một quân còn sống đứng ô cạn kề ô nước → kéo quân đó xuống ô nước kề mà nó đứng được (quân bộ: nước nông), trống, không rương/cháy, không cao hơn; nhiều ô thì ô gần Ma da nhất. Quân bay / bị Trói không bị kéo. Xuống nước → water (Ướt) waterTurns lượt (trừ nhãn Thủy; noStatus chặn). dist: hiện chỉ 1. Core.pullPreview / Core.afterFight." },
     "an_nuoc":        { "live": true, "tuan": 8, "_doc": "Ẩn dưới nước (Ma da): lặn (u.sub) lúc dựng map và đầu lượt phe nó nếu đứng ô nước; nổi lên khi tấn công (đánh / kỹ năng). Đang lặn và ô không được soi (Soi) = ẩn: không bị chọn làm mục tiêu đánh / kỹ năng; vẫn chiếm ô và đe dọa. Core.isHidden / Core.dive." },
     "tiep_suc":       { "live": true, "tuan": 8, "_doc": "Tiếp sức (Ma trành): mỗi quân mang trait còn sống cộng stats cho mọi quân cùng phe dựng từ mẫu to (u.aura, Core.refreshAuras; Core.effStats cộng vào chỉ số trong trận). Hạ trành thì chủ yếu đi (GDD 8, Ch.3)." },
+    "yeu_khi": {"live": true, "tuan": 13, "_doc": "Yêu khí (Phép xưa, chốt 15/12/2026): boss chưa bị giải Phép xưa được cộng def Thủ (Core.effStats, 35-phepxua). Giải xong thì tan tới hết trận. Hồ tinh +2 khi chơi Casual, +3 khi chơi Classic (classic; anh Nhật chốt 15/12; mô phỏng: +3 làm đội mẫu Ch.5 tụt từ 69% xuống 54%, đội chuẩn giữ 88%); Hùm tinh và Mộc tinh làm cùng đợt 2, mô phỏng lại trước khi chốt; Ngư tinh không có."},
     "den_gia":        { "live": true, "tuan": 8, "_doc": "Đèn giả (Ma trơi, tuần 8 mục 4): khi chương có sương, quân mang trait toả ánh sáng giả bán kính radius quanh ô nó đứng — nhìn như đèn (xanh lục lạnh, chập chờn) nhưng KHÔNG xua sương, không cho ai thấy gì; ô của nó bị đèn thật soi thì tắt. Đèn giả hút AI phe kia khi chúng không thấy địch nào (Core.attractors); hành vi nhu_den đặt đèn giả ở chỗ đồng đội phục sẵn. Core.fakeLights." },
     "gay_trang_thai": { "live": true,  "tuan": 8, "_doc": "Đánh trúng (bằng vũ khí, cả khi phản đòn) mà mục tiêu còn sống thì gây trạng thái status (GDD 2.7, data/status.json) trong turns lượt; chance 0–100 (thiếu = luôn gây). Chạy thật từ tuần 8 mục 1 (36-combat)." },
     "re_lan":         { "live": true, "tuan": 10, "_doc": "Rễ lan (Mộc tinh, tuần 10 mục 1, 35-moc): cuối lượt phe nó lan per ô (kề chủ rễ / ô rễ, về phía quân thù địch gần nhất; hòa: gần chủ rễ, rồi thứ tự đọc), tổng ≤ max; không mọc lên vách / nước / tháp / miếu / rương / ô cháy. Rồi quân thù địch (không bay) đứng trên ô rễ bị status (Trói) turns lượt — trừ quân vừa bị quấn ở lần lan trước (u.rootT). Chủ rễ ngã → rễ héo. Phá rễ: Chặt rễ, Hỏa, Dựng Vách / Đá Lở." },
@@ -308,7 +309,8 @@
       "ranks": { "am_khi": "E" },
       "class": "yeu_ho",
       "base": { "hp": 6, "mag": 0, "skl": 1, "spd": 1, "res": 2 },
-      "traits": [{ "type": "gay_trang_thai", "status": "me_hoac", "turns": 1, "chance": 50 }],
+      "traits": [{ "type": "gay_trang_thai", "status": "me_hoac", "turns": 1, "chance": 50 }, { "type": "yeu_khi", "def": 2, "classic": 3 }],
+      "phepxua": { "skill": "set_uot", "need": "uot", "status": "giam", "turns": 2 },
       "look": { "rig": "wolf", "form": "ho", "scale": 1.4 }
     },
     "son_nhan": {

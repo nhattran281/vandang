@@ -538,6 +538,8 @@ function step(dt) {
   updateFX(dt, G.t);
   Huong.advance(G, Play, R, dt);   // đứng khi mở bảng / chờ xoay
   if (!HASH.manual) { const w = TuLuu.turnStart(G, Play); if (w && !w.ok) toast(T('save.err.write')); }   // tự lưu đầu lượt ta (B1b)
+  { const S = G.play.S, k = (S.round | 0) + ':' + S.turn, h = G.campaign && G.hintKey !== k && !G.play.over && Core.phepxuaHint && Core.phepxuaHint(S, DATA);   // Phép xưa: Cuội gợi ý lượt 3 / 6
+    if (S.phase === 'ta') G.hintKey = k; if (h) toast(`${Txt.unit('cuoi')}: “${T('phepxua.' + h.tpl + '.hint' + h.level)}”`, 5); }
   cutSync(G.play);                // khoảnh khắc tháp sáng → cutscene theo P.cut (58-cut)
   if (!HASH.manual) TuLuu.markScene(G);   // cảnh phim sau bản chụp đầu lượt: Đèn kéo quân không lùi qua
   Anim.sync(G.play, placeOf);   // tua Timeline GSAP tới đồng hồ của Play (54-anim)

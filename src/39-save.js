@@ -205,6 +205,7 @@ const Save = (() => {
     if (rules.noLantern) for (const u of S.units) if (u.side === 'ta') delete u.light;   // đèn lồng của Đăng tắt theo chương
     for (const u of S.units) { u.hp = u.stats.hp; u.res = Object.assign({}, u.resMax); u.done = false; }
     if (Core.monsterInit) Core.monsterInit(S, data);   // tiếp sức + Ma da lặn (tuần 8 mục 3)
+    if (Core.yeuKhiInit) Core.yeuKhiInit(S);   // Yêu khí theo chế độ: Classic mạnh hơn (35-phepxua)
     if (S.lanternCfg && Core.lanternInit) Core.lanternInit(S, lanterns(C), data);   // đèn lồng của dân = rương + làng giữ được (GDD 9, tuần 10 mục 3a)
     if (ch.towers && ch.towers.lanternStep && Core.initTowers) Core.initTowers(S, chapterMap(ch, data));   // tháp rút ngắn theo đèn (tuần 10 mục 3b)
     if (Core.tideSurgeInit) Core.tideSurgeInit(S);   // triều cường của Ngư tinh (tuần 10 mục 3b)
@@ -236,6 +237,7 @@ const Save = (() => {
     Core.statusPhaseEnd(N, 'ta');
     N.turn = (N.turn | 0) + 1; N.phase = 'ta'; for (const u of N.units) { u.done = false; delete u.moved; }   // moved: cờ đã đi của thao tác đợt 2 (36-play)
     if (Core.monsterInit) Core.monsterInit(N, data);
+    if (Core.yeuKhiInit) Core.yeuKhiInit(N);
     if (Core.tideSurgeInit) Core.tideSurgeInit(N, N.turn);
     Core.envPhaseStart(N, 'ta', data); Core.statusPhaseStart(N, 'ta');
     N.roundStart = N.turn;
@@ -292,6 +294,9 @@ const Save = (() => {
     if (ch && ch.story && ch.story.length) N.story = (N.story || C.story || []).concat(ch.story.map(k => ch.id + ':' + k));
     // Đèn kéo quân: hết Ch.1 Cuội đưa đèn kèm 1 giọt Dầu Đa Thần (chỉ một lần). Thắng chương thì xoá đếm thua.
     delete N.losses;
+    // Phép xưa (35-phepxua): boss giải lần đầu trong chiến dịch → ghi C.phepxuaDone (dấu Sổ tay) + 1 giọt Dầu Đa Thần (cần đã có đèn).
+    { const px = Object.keys(S.phepxua || {}).filter(k => S.phepxua[k] && !(C.phepxuaDone || []).includes(k));
+      if (px.length) { N.phepxuaDone = (C.phepxuaDone || []).concat(px); if (N.lantern) N.oil = Math.min(OIL_MAX, (N.oil | 0) + px.length); } }
     // Lời phét của Cuội (35-phet): kết quả 0/1 từng lời; lời thành LẦN ĐẦU ở chương này → +1 giọt Dầu Đa Thần (trần OIL_MAX, cần đã có đèn).
     if (ch && ch.bets && ch.bets.length && Core.phetEnd && Core.outcome?.(S)?.win !== false) {
       const got = Core.phetEnd(S, ch.bets), old = (C.phet && C.phet[ch.id]) || [], merged = got.map((v, i) => (v || old[i] ? 1 : 0));
@@ -686,6 +691,7 @@ const Save = (() => {
     if (C.rest !== undefined && typeof C.rest !== 'string') return 'rest phải là id lần nghỉ chân';   // [dev]
     if (C.lantern !== undefined && typeof C.lantern !== 'boolean') return 'lantern phải là boolean';   // [dev] Đèn kéo quân
     if (C.oil !== undefined && !(Number.isInteger(C.oil) && C.oil >= 0 && C.oil <= OIL_MAX)) return 'oil phải là số nguyên 0–' + OIL_MAX;   // [dev] Dầu Đa Thần
+    if (C.phepxuaDone !== undefined && !(Array.isArray(C.phepxuaDone) && C.phepxuaDone.every(k => typeof k === 'string'))) return 'phepxuaDone phải là mảng chuỗi';   // [dev] Phép xưa
     if (C.phet !== undefined && !(C.phet && typeof C.phet === 'object' && !Array.isArray(C.phet) && Object.values(C.phet).every(a => Array.isArray(a) && a.every(v => v === 0 || v === 1)))) return 'phet không hợp lệ';   // [dev] Lời phét của Cuội
     if (C.losses !== undefined && !(C.losses && typeof C.losses.ch === 'string' && Number.isInteger(C.losses.n) && C.losses.n >= 0)) return 'losses không hợp lệ';   // [dev]
     if (C.chapter > chapters(data).length) return 'chương không tồn tại';   // [dev] lỗi dữ liệu cho người làm game, không hiện cho người chơi

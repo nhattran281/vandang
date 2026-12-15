@@ -187,6 +187,9 @@ Object.assign(HUD, {
     if (rl) out.push({ segs: [['status.troi', T('info.rootsLeft', { n: (S.roots || []).length, m: rl.max || 99, p: rl.per })]] });
     if (gx) out.push(T('info.calls', { n: u.called | 0, m: gx.max || 99 }));
     if (u.rootT === S.turn - (S.phase === 'ta' ? 1 : 0) && !Core.hasStatus(u, 'troi') && S.roots) out.push(T('info.rootFree'));
+    // Yêu khí + Phép xưa (35-phepxua): boss chưa giải có +Thủ; bảng thông tin có ô "Phép xưa: ?" và câu người xưa kể (gợi ý tầng 1).
+    const yk = Core.traitOf(u, 'yeu_khi'); if (yk) out.push({ segs: [['buff', T(u.phepxua ? 'info.yeuKhiGone' : 'info.yeuKhi', { n: yk.def })]] });
+    if ((DATA.units.templates[u.tpl] || {}).phepxua) { out.push(T(u.phepxua || (S.phepxua || {})[u.tpl] ? 'info.phepxuaDone' : 'info.phepxua')); if (!u.phepxua) out.push(T('phepxua.' + u.tpl + '.lore')); }
     const st = this.statusLine(u); if (st) out.push(st);
     return out;
   },

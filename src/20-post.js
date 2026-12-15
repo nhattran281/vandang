@@ -205,7 +205,10 @@ function resizeRenderer() {
   R.dw = dw; R.dh = dh; R.dpr = dpr; R.cssW = dw / dpr; R.cssH = dh / dpr;
   { const el = document.getElementById('safe'), cs = el ? getComputedStyle(el) : null, v = k => cs ? Math.round((parseFloat(cs[k]) || 0) * dpr) : 0; R.safe = [v('paddingLeft'), v('paddingTop'), v('paddingRight'), v('paddingBottom')]; }
   // Gán lại width / height là xoá trắng canvas (nháy màn): chỉ đổi khi cỡ thật sự khác.
-  const cv = R.renderer.domElement; if (cv.width !== dw || cv.height !== dh) R.renderer.setSize(dw, dh, false);
+  // Máy chậm: giảm cả lượt phóng ảnh cuối. HUD và tọa độ chạm vẫn theo DPR gốc.
+  const scale = R.quality < .8 ? Math.min(1, (R.quality <= .55 ? 1.5 : 2) / dpr) : 1;
+  const ow = Math.round(dw * scale), oh = Math.round(dh * scale);
+  const cv = R.renderer.domElement; if (cv.width !== ow || cv.height !== oh) R.renderer.setSize(ow, oh, false);
   const texel = Math.max(2, Math.sqrt(dw * dh / R.maxPix), Math.min(dw, dh) / R.maxIH);
   let ih = Math.round(dh / texel * R.quality);
   ih = Math.max(ih, Math.min(dh, 240));
@@ -266,6 +269,6 @@ function renderFrame() {
   u = M.comp.uniforms; u.tColor.value = T.dof.texture; u.tBloomA.value = T.bA.texture; u.tBloomB.value = T.bB.texture;
   u.uGrade.value.x = R.exposure; u.uGrade.value.w = R.fade; u.uRes.value.set(R.iw, R.ih);
   fsPass(M.comp, T.final);
-  u = M.up.uniforms; u.tColor.value = T.final.texture; u.uTex.value.set(R.iw, R.ih); u.uOut.value.set(R.dw, R.dh); u.uSeed.value = (SH.uTime.value * 60 % 1000) * 7.13;
+  u = M.up.uniforms; u.tColor.value = T.final.texture; u.uTex.value.set(R.iw, R.ih); u.uOut.value.set(R.canvas.width, R.canvas.height); u.uSeed.value = (SH.uTime.value * 60 % 1000) * 7.13;
   fsPass(M.up, null);
 }

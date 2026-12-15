@@ -28,14 +28,20 @@ function buildOverlay(P) {
   const sq = (x, y, c, k) => { const w = tileWorld(S, x, y), yy = ovlY(S, x, y), h = TS / 2 * (k || .9); quad([w.x - h, yy, w.z - h], [w.x - h, yy, w.z + h], [w.x + h, yy, w.z + h], [w.x + h, yy, w.z - h], c); };
   // Vùng nguy hiểm chung nằm dưới lớp chọn quân; viền chỉ chạy quanh mép ngoài.
   if (P.danger) {
-    const danger = Play.dangerTiles(P);
+    const danger = Play.dangerCounts(P);
     const fill = [1, .13, .34, .28], edge = [1, .29, .49, .80], h = TS / 2, inset = TS * .055;
-    for (const i of danger) {
+    for (const [i, count] of danger) {
       const x = i % S.w, y = (i / S.w) | 0, w = tileWorld(S, x, y), yy = ovlY(S, x, y) - .01;
       const rect = (a, b, c, d, rgba) => quad(
         [w.x + a, yy, w.z + b], [w.x + a, yy, w.z + d],
         [w.x + c, yy, w.z + d], [w.x + c, yy, w.z + b], rgba);
-      rect(-h, -h, h, h, fill);
+      rect(-h, -h, h, h, count === 1 ? fill : [1, .055, .12, count === 2 ? .45 : .60]);
+      // Hai vạch ở mép ô: nhiều địch cùng đánh tới, vẫn nhận ra dưới lớp xanh.
+      if (count > 1) {
+        const mark = [1, .8, .55, .95];
+        rect(-.27 * h, .55 * h, -.065 * h, .85 * h, mark);
+        rect(.065 * h, .55 * h, .27 * h, .85 * h, mark);
+      }
       if (!x || !danger.has(i - 1)) rect(-h, -h, -h + inset, h, edge);
       if (x === S.w - 1 || !danger.has(i + 1)) rect(h - inset, -h, h, h, edge);
       if (!y || !danger.has(i - S.w)) rect(-h, -h, h, -h + inset, edge);

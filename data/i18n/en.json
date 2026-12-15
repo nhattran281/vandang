@@ -1130,6 +1130,7 @@
  "skill.yem_ho.desc": "Give an ally 1–2 tiles away +2 Strength for 1 turn.",
  "skill.nghi_binh.name": "Feint",
  "skill.nghi_binh.desc": "Give an enemy 1–2 tiles away −15 Hit for 1 turn.",
+ "danger.hint": "Two bars · 2+ enemies in range",
  "danger.on": "Show danger area",
  "danger.off": "Hide danger area",
  "training.menu": "Practice",

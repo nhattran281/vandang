@@ -1130,6 +1130,7 @@
  "skill.yem_ho.desc": "Tăng 2 Sức cho đồng đội trong tầm 1–2 ô trong 1 lượt.",
  "skill.nghi_binh.name": "Nghi Binh",
  "skill.nghi_binh.desc": "Giảm 15 Trúng của một địch trong tầm 1–2 ô trong 1 lượt.",
+ "danger.hint": "Hai vạch · Tầm của 2+ địch",
  "danger.on": "Vùng nguy hiểm · Bật",
  "danger.off": "Vùng nguy hiểm · Tắt",
  "training.menu": "Tập chơi",

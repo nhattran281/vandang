@@ -91,22 +91,27 @@ def _inside(poly, x, y):
 
 def icon_png(n, ss=3):
     """PNG RGB n×n (làm mượt bằng lấy mẫu ss×ss mỗi điểm ảnh). Tất định: cùng đầu vào → cùng byte."""
+    # Cạnh lửa trùng lưới 16×16, nên mọi điểm trong cùng ô có cùng màu.
+    def color(x, y):
+        col = _BG
+        for poly, cc in zip(_FLAME, _COLORS):
+            if _inside(poly, x, y):
+                col = cc
+        return col
+
+    grid = [[color(x, y) for x in range(16)] for y in range(16)]
+    samples = [tuple(int((p + (s + .5) / ss) / n * 16) for s in range(ss)) for p in range(n)]
+    # Các hàng có cùng mẫu theo trục y dùng lại nguyên hàng đã khử răng cưa.
+    cache = {}
     rows = []
-    for py in range(n):
-        row = bytearray([0])
-        for px in range(n):
-            acc = [0, 0, 0]
-            for sy in range(ss):
-                for sx in range(ss):
-                    gx, gy = (px + (sx + .5) / ss) / n * 16, (py + (sy + .5) / ss) / n * 16
-                    col = _BG
-                    for poly, cc in zip(_FLAME, _COLORS):
-                        if _inside(poly, gx, gy):
-                            col = cc
-                    for k in range(3):
-                        acc[k] += col[k]
-            row += bytes(v // (ss * ss) for v in acc)
-        rows.append(bytes(row))
+    for ys in samples:
+        if ys not in cache:
+            pixels = {}
+            for xs in set(samples):
+                colors = [grid[y][x] for y in ys for x in xs]
+                pixels[xs] = bytes(sum(channel) // (ss * ss) for channel in zip(*colors))
+            cache[ys] = bytes([0]) + b''.join(pixels[xs] for xs in samples)
+        rows.append(cache[ys])
     def chunk(t, d):
         b = t + d
         return struct.pack('>I', len(d)) + b + struct.pack('>I', zlib.crc32(b) & 0xffffffff)

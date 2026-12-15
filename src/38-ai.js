@@ -89,7 +89,7 @@ Object.assign(Core, (() => {
   }
 
   // Vùng đe dọa của o trong lượt sau: ô idx → [vũ khí, khoảng cách, độ cao ô đứng] đầu tiên tìm được (o đi tới một ô dừng rồi đánh).
-  function threatOf(S, o, data) {
+  function threatOf(S, o, data, tilesOnly = false) {
     const R = Core.reachable(S, o, data), cover = new Map(), ws = usableWeapons(o);
     for (const i of R.stops) {
       const sx = i % S.w, sy = (i / S.w) | 0, sh = Core.heightAt(S, sx, sy);
@@ -97,9 +97,13 @@ Object.assign(Core, (() => {
         const base = w.maxRange != null ? w.maxRange : w.minRange, hi = base + (w.highGround | 0);   // cung/nỏ đứng cao +1 tầm
         for (let y = Math.max(0, sy - hi); y <= Math.min(S.h - 1, sy + hi); y++)
           for (let x = Math.max(0, sx - hi); x <= Math.min(S.w - 1, sx + hi); x++) {
-            const d = dist(sx, sy, x, y), k = y * S.w + x;
+            const k = y * S.w + x;
+            // Giữ phương án đầu tiên, bỏ qua ô đã phủ trước khi đọc cao độ.
+            if (cover.has(k)) continue;
+            const d = dist(sx, sy, x, y);
+            if (d < w.minRange || d > hi) continue;
             const top = base + (w.highGround && sh > Core.heightAt(S, x, y) ? w.highGround : 0);
-            if (d >= w.minRange && d <= top && !cover.has(k)) cover.set(k, [w, d, sh]);
+            if (d <= top) cover.set(k, tilesOnly ? true : [w, d, sh]);
           }
       }
     }
@@ -764,7 +768,7 @@ Object.assign(Core, (() => {
   }
 
   // Ô mà địch o đánh tới được (đi + tầm vũ khí), cho người chơi xem (B1d): chỉ số ô y*w+x. Không đổi trạng thái, không RNG.
-  const threatTiles = (S, o, data) => [...threatOf(S, o, data).cover.keys()];
+  const threatTiles = (S, o, data) => [...threatOf(S, o, data, true).cover.keys()];
 
   return { fluteTrial, soundField, threatTiles, planTurn, aiAct, validateAi, aiExpect: expect, AI_BEHAVIORS: Object.keys(BEHAVIORS) };
 })());

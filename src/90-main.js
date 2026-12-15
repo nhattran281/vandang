@@ -294,6 +294,9 @@ function hudAction(act) {
   if (act === 'menu') { if (!P.over) { G.menu = { armed: false }; G.goalOpen = false; ok = true; } G.last = act; return ok; }
   if (act === 'vungnguyhiem' && !G.detail) {
     if (!Play.toggleDanger(P)) return false;
+    if (P.danger && !G.dangerHint && !G.toast && !Play.busy(P)) {
+      toast(T('danger.hint')); G.dangerHint = true;
+    }
     G.menu = null; G.last = act; return true;
   }
   if (act === 'cachchoi') { G.menu = null; G.help = { page: 0, shot: helpShot() }; G.last = act; return true; }
@@ -433,10 +436,10 @@ const placeOf = (x, y) => { const w = tileWorld(G.map, x, y); return { x: w.x, y
 
 function initInput() {
   const el = R.canvas, pts = new Map(); let drag = 0, pinch = 0;
-  el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }); CAM.touching = pts.size; drag = 0; if (pts.size === 2) pinch = 0; });
+  el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }); CAM.touching = pts.size; if (pts.size === 1) drag = pinch = 0; else pinch = 1; });
   el.addEventListener('pointermove', e => {
     const p = pts.get(e.pointerId); if (!p) return;
-    if (G.help) return;
+    if (G.help || G.settings || Huong.paused(G, R)) { if (Math.hypot(e.clientX - p.x0, e.clientY - p.y0) > 8) drag = 1; return; }
     if (pts.size === 1) { const dx = e.clientX - p.x, dy = e.clientY - p.y; if (drag || Math.hypot(e.clientX - p.x0, e.clientY - p.y0) > 8) { drag = 1; if (!bookScroll(dy)) camPan(dx * R.dpr, dy * R.dpr); } }
     else if (pts.size === 2) {
       const [a, b] = [...pts.values()], d0 = Math.hypot(a.x - b.x, a.y - b.y), an0 = Math.atan2(b.y - a.y, b.x - a.x); p.x = e.clientX; p.y = e.clientY;
@@ -450,9 +453,18 @@ function initInput() {
   // Âm thanh (80-audio): trình duyệt chỉ cho bật sau một thao tác của người chơi. Nhạc + tiếng nền chạy ở AU.update trong frame (tuần 11).
   const sound = () => { try { AU.unlock(); } catch (e) {} };
   el.addEventListener('pointerdown', sound); window.addEventListener('keydown', sound);
-  const up = e => { const p = pts.get(e.pointerId); if (!p) return; pts.delete(e.pointerId); CAM.touching = pts.size; if (pts.size < 2) CAM.twist = false; if (!drag && !pinch && pts.size === 0) { const act = HUD.hit(e.clientX, e.clientY); if (act) hudAction(act); else if (Huong.paused(G, R) || G.help) {} else if (G.menu) hudAction('dong_menu'); else if (G.detail) hudAction('dong_chitiet'); else if (G.cs && G.cs.moment) hudAction('bo_cut'); else if (G.rest) { if (!G.cs && G.rest.view === 'dialog') hudAction('nghi_tiep'); } else if (G.intro) hudAction('tiep'); else if (G.cs || G.ending) { /* cutscene / Hết chiến dịch: chỉ nút */ } else if (G.outro && G.play.over) hudAction('tiep_ket'); else if (!G.title && !G.settings) tapTile(pickAt(e.clientX, e.clientY)); } if (pts.size === 0) pinch = 0; };
-  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', e => { pts.delete(e.pointerId); CAM.touching = pts.size; drag = 1; if (pts.size < 2) CAM.twist = false; });
-  el.addEventListener('wheel', e => { e.preventDefault(); if (!bookScroll(-e.deltaY)) camZoomAt(Math.exp(-e.deltaY * .0015), e.clientX * R.dpr, e.clientY * R.dpr); }, { passive: false });
+  const up = e => { const p = pts.get(e.pointerId); if (!p) return; pts.delete(e.pointerId); CAM.touching = pts.size; if (pts.size < 2) CAM.twist = false; if (!drag && !pinch && pts.size === 0 && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) <= 8) { const act = HUD.hit(e.clientX, e.clientY); if (act) hudAction(act); else if (Huong.paused(G, R) || G.help || G.settings) {} else if (G.menu) hudAction('dong_menu'); else if (G.detail) hudAction('dong_chitiet'); else if (G.cs && G.cs.moment) hudAction('bo_cut'); else if (G.rest) { if (!G.cs && G.rest.view === 'dialog') hudAction('nghi_tiep'); } else if (G.intro) hudAction('tiep'); else if (G.cs || G.ending) { /* cutscene / Hết chiến dịch: chỉ nút */ } else if (G.outro && G.play.over) hudAction('tiep_ket'); else if (!G.title && !G.settings) tapTile(pickAt(e.clientX, e.clientY)); } if (pts.size === 0) pinch = 0; };
+  el.addEventListener('pointerup', up);
+  const cancel = e => {
+    if (!pts.delete(e.pointerId)) return;
+    CAM.touching = pts.size; drag = 1;
+    if (pts.size < 2) CAM.twist = false;
+  };
+  el.addEventListener('pointercancel', cancel);
+  el.addEventListener('lostpointercapture', cancel);
+  window.addEventListener('blur', () => { pts.clear(); CAM.touching = 0; CAM.twist = false; });
+  const wheelBlocked = () => G.help || G.settings || Huong.paused(G, R);
+  el.addEventListener('wheel', e => { e.preventDefault(); if (!wheelBlocked() && !bookScroll(-e.deltaY)) camZoomAt(Math.exp(-e.deltaY * .0015), e.clientX * R.dpr, e.clientY * R.dpr); }, { passive: false });
   window.addEventListener('keydown', e => {
     if (document.querySelector('#skill-tree[open], .campaign-dialog[open]')) return;
     const s = G.sel; let m = null;
@@ -528,15 +540,24 @@ function step(dt) {
 }
 
 let _last = 0, _acc = 0, _frames = 0, _slow = 0, _fast = 0, _hold = 0, _back = 12;
+let rotateInsets = null;
 function frame(now) {
   requestAnimationFrame(frame);
+  if (document.hidden) { _last = now; return; }
   if (now - _last < 10.5) return;
   const raw = (now - _last) / 1000, rdt = Math.min(.05, Math.max(.001, raw)); _last = now; R.frameDt = rdt;
+  // Khi chờ xoay, giữ khung nền. resizeRenderer luôn tạo R.safe mới.
+  const waiting = Huong.paused(G, R);
+  if (waiting && rotateInsets === R.safe) {
+    AU.update(rdt);
+    return;
+  }
+  rotateInsets = waiting ? R.safe : null;
   if (G.paused) updateCamera(rdt); else for (let i = 0; i < G.speed; i++) step(rdt);
   R.fade = Math.min(1, R.fade + rdt * 1.6);
   applyCamera(); updateSee(); renderFrame(); HUD.draw();
   if (!G.paused) { audioScene(); AU.update(rdt); }   // nhạc + tiếng nền theo vòng lặp game (tuần 11); không đụng logic / RNG
-  if (document.hidden || raw > .25) { _acc = 0; _frames = 0; return; }
+  if (waiting || raw > 1) { _acc = 0; _frames = 0; return; }
   _acc += raw; _frames++;
   if (_acc >= 2) { // tự hạ độ phân giải khi máy chậm (giữ từ Cinderwatch)
     const ms = _acc / _frames * 1000;

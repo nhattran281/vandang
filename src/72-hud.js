@@ -142,6 +142,7 @@ const HUD = {
     }
     }
     c.save(); this.clipHud(c, W, H);
+    if (S.trial && !P.over && !P.battle) this.trialMarks(c, P, d);
     if (S.flute && !P.over && !P.battle) this.fluteMarks(c, P, d);
     this.workDots(c, P, d); this.foeMarks(c, P, d); this.statusMarks(c, P, d); this.auraMarks(c, P, d); this.lootMarks(c, P, d); this.statusFx(c, P, d); c.restore();   // + số tiếp sức (tuần 8 mục 3)   // icon trạng thái trên đầu quân + nhãn gắn/hết (tuần 8 mục 1)
     this.skillText(c, P, d);   // chữ / nốt nhạc của hiệu ứng kỹ năng (tuần 7 mục 2; hình 3D ở 57-skillfx)
@@ -172,8 +173,12 @@ const HUD = {
       c.globalAlpha = 1;
     }
     c.font = '600 ' + 12*d + 'px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    this.trialNames(c, S, d);
+    c.restore();
+  },
+  trialNames(c, S, d) {
     for (const u of S.units) {
-      if (u.hp <= 0 || !fogShow(u)) continue;
+      if (u.hp <= 0 || !fogShow(u) || Core.isHidden(S, u)) continue;
       const sc = DATA.units.templates[u.tpl].look?.scale || 1;
       const [x, top] = this.headOf(u, 3.1 * sc);
       const label = (u.awake ? '! ' : u.checking ? '? ' : '') + Txt.unit(u.tpl);
@@ -181,7 +186,6 @@ const HUD = {
       c.fillStyle = 'rgba(12,10,18,.88)'; c.fillRect(x-w/2, y-10*d, w, 20*d);
       c.fillStyle = u.side === 'ta' ? '#afffe5' : '#ffae92'; c.fillText(label, x, y);
     }
-    c.restore();
   },
   // Cắt lần lượt từng vùng HUD (khung, nút) khỏi vùng vẽ.
   clipHud(c, W, H) {
@@ -193,6 +197,10 @@ const HUD = {
   foeActs(P) { const a = []; if (Play.foeSkills(P)) a.push([T('btn.skills'), 'kn_foe']); if (Play.bagOk(P)) a.push([T('btn.items'), 'vp_foe']); return a; },
   menuActs(P) {
       const acts = (P.undo ? [[this.undoLabel(P), 'hoantac']] : []).concat([[T('btn.wait'), 'cho']]);   // sương: bị chặn / lộ địch mới thì mất Hoàn tác (tuần 8 mục 4)
+      if (P.S.trial) {
+        const key = Core.trialAction(P);
+        if (key) acts.push([T('trial.' + key), 'trial.' + key]);
+      }
       if (P.S.flute && Play.canFlute(P)) acts.push([T('flute.play'), 'sao']);
       if (Play.canSkill(P)) acts.push([T('btn.skills'), 'kynang']);
       if (Play.canItem && Play.canItem(P)) acts.push([T('btn.items'), 'vatpham']);   // Vật phẩm (tuần 9 mục 3, thay Đánh)
@@ -483,11 +491,17 @@ const HUD = {
       this.talk(c, { who: Q.lines[Q.i].who, text: Txt.line(Q.ch, Q.kind || 'outro', Q.i) }, bottom - 50 * d - pad * 2, W, d, sl, sr, pad);
       return;
     }
+    if (S.trial) {
+      const acts = [[T('flute.retry'), 'sao_retry']];
+      if (S.trial.found && O.win) acts.push([T('trial.book'), 'book_trial']);
+      this.row(c, acts, bottom, sl, sr, W, pad, d);
+    }
     if (S.flute) this.row(c, [[T('flute.retry'), 'sao_retry']], bottom, sl, sr, W, pad, d);
     if (G.campaign) this.row(c, O.win ? (O.saved && O.saved.round ? [[T('btn.mainMenu'), 'manchinh'], [T('btn.nextRound', { n: O.saved.round }), 'chuongsau']] : G.campaign.done ? [[T('btn.mainMenu'), 'manchinh']] : [[T('btn.mainMenu'), 'manchinh'], [T('btn.nextChapter'), 'chuongsau']]) : [[T('btn.mainMenu'), 'manchinh'], [T('btn.retry'), 'choilai']], bottom, sl, sr, W, pad, d);   // + Sang hiệp N (tuần 10 mục 3b)
   },
   // Gợi ý hướng dẫn của chương (tutorial.hints) theo trạng thái Play, chỉ trong tutorial.turns lượt đầu và khi đang tới lượt ta.
   tutorial() {
+    if (G.map.trial) return this.trialHint(G.play);
     if (G.map.flute) {
       const P = G.play, S = P.S;
       if (P.over || P.banner || P.battle || P.anim || S.phase !== 'ta') return null;

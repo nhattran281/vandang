@@ -67,6 +67,10 @@ function buildOverlay(P) {
   // Nước triều lên ở đầu lượt ta kế (tuần 10 mục 3a): ô sắp ngập nông tô lam nhạt, ngập sâu (bị đẩy) tô lam đậm — suốt lượt ta.
   if (S.tide && Core.tidePlan && S.phase === 'ta' && !P.over) for (const c of Core.tidePlan(S)) sq(c.x, c.y, c.to === 'sau' ? OVL.COL.tideDeep : OVL.COL.tide, .8);
   // Ô đích của chương: reach (tiles hoặc exits) / area (rect hoặc tiles). Vẽ nhỏ hơn để vùng đi được vẫn đọc rõ khi chồng lên.
+  if (S.trial && Core.trialAction(P) === 'phai' && !P.over) {
+    for (const [x,y] of S.trial.cfg.drain) sq(x,y,[1,.67,.1,.8],.86);
+    for (const [x,y] of S.trial.cfg.flood) sq(x,y,[.05,.45,1,.78],.86);
+  }
   if (S.flute && !P.over) {
     const source = Play.canFlute(P) ? P.unit : S.noise && S.noise.turn === S.turn ? S.noise : null;
     if (source) {

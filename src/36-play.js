@@ -311,6 +311,15 @@ const Play = (() => {
 
   // ----- Menu sau khi đi -----
   // Chờ: kết thúc hành động của quân này. Hết quân ta chưa đi thì tự kết thúc lượt.
+  function useTrial(P, act) {
+    if (busy(P) || !act || !P.S.trial || Core.trialAction(P) !== act) return false;
+    if (act === 'soitich') {
+      return skillMenu(P) && pickSkill(P, 'soi') && aimSkill(P, ...P.S.trial.cfg.post) && confirmSkill(P);
+    }
+    pushSfx(P, Core.changeTrial(P.S, P.data).filter(e => e.uid != null));
+    lockMoves(P); fogTick(P);
+    return wait(P);
+  }
   function canFlute(P) {
     const u = P.unit, f = P.S.flute;
     return !!(f && P.mode === 'menu' && !busy(P) && ready(P, u) && u.tpl === 'cuoi' &&
@@ -552,6 +561,9 @@ const Play = (() => {
     const u = P.unit, S = P.S, { x, y } = P.sAim, tg = Core.unitAt(S, x, y), hp0 = tg ? { [u.uid]: u.hp, [tg.uid]: tg.hp } : null;
     const r = Core.useSkill(S, u, P.skill, x, y, P.data, { rng: P.rng, mode: S.mode || 'casual' });
     if (!r.ok) return false;
+    if (S.trial && P.skill === 'soi') {
+      for (const e of r.effects) if (e.type === 'light' && e.applied) Core.traceLight(S, x, y, e.radius);
+    }
     const growth = Core.awardSkill(S, u, r, P.data, P.rng);
     u.done = true; P.undo = null; lockMoves(P); P.lastSkill = r;
     for (const e of r.effects || []) if (e.type === 'refresh' && e.applied) { const t = S.units.find(o => o.uid === e.target); if (t) delete t.moved; }   // Hát Xẩm: hành động thêm = được đi lại
@@ -654,6 +666,7 @@ const Play = (() => {
     if (side === 'ta') { S.turn++; for (const u of S.units) { u.done = false; delete u.moved; } }
     else for (const u of S.units) if (u.side === side) u.done = false;
     S.phase = side; P.ver++; P.auto = false;
+    if (side === 'ta' && S.trial) Core.trialReturn(S, P.data);
     const env = Core.envPhaseStart ? Core.envPhaseStart(S, side, P.data) : [];
     pushSfx(P, env.filter(e => e.uid != null));
     for (const e of env) if (e.kind === 'thapLit') { startCut(P, e); if (e.promote) pushSfx(P, [{ uid: e.uid, id: 'promote', kind: 'promote', cls: e.promote.to }]); }   // tháp sáng (+ thăng theo cốt truyện)   // tuần 8 mục 2: tắt ô cháy / nguồn sáng hết hạn, đứng trên ô cháy → Bỏng
@@ -756,6 +769,7 @@ const Play = (() => {
     while (P.queue.length) {
       const id = P.queue.shift(), u = S.units.find(o => o.uid === id); if (!u || u.hp <= 0) continue;
       if (!Core.canAct(u)) { u.done = true; continue; }   // Ngủ: mất lượt (statusPhaseStart đã đánh dấu)
+      if (S.trial && S.turn < S.trial.until && u.tpl === 'ma_da') { u.done = true; continue; }
       u.done = true; const plan = Core.planTurn(S, u, P.data); P.lastPlan = plan; if (plan.wake) u.awake = true;
       if (S.flute && u.side === 'dich') u.checking = !!plan.checking;
       if (plan.path.length > 1) {
@@ -798,9 +812,9 @@ const Play = (() => {
   const freshLeft = P => P.S.units.filter(u => fresh(P, u)).length;
   const allMoved = P => left(P) > 0 && !freshLeft(P);
   // Nút Hết lượt: cả đội đã đi (kể cả hết việc, để còn Hoàn tác) hoặc "Tự hết lượt" tắt mà hết quân.
-  const endPrompt = P => canSuspend(P) && (!!(P.S.flute && P.mode === 'cho' && P.S.noise && P.S.noise.turn === P.S.turn) || allMoved(P) || (!!P.holdTurn && !left(P)));
+  const endPrompt = P => canSuspend(P) && (!!(P.S.trial && P.mode === 'cho') || !!(P.S.flute && P.mode === 'cho' && P.S.noise && P.S.noise.turn === P.S.turn) || allMoved(P) || (!!P.holdTurn && !left(P)));
   // Quân đang mang trạng thái (cho phần vẽ / bảng thông tin): [{ id, turns, amount? }].
   const statusesOf = u => (u && u.statuses || []).map(s => ({ id: s.id, turns: s.turns, amount: s.amount }));
 
-  return { canFlute, playFlute, markFoes, skillOnFoe, itemFromFoe, foeSkills, bagOk, dots, allMoved, endPrompt, freshLeft, fresh, threatTiles, toggleDanger, dangerTiles, attackersOf, engage, rootsOf, cutRoots, canItem, itemList, itemMenu, pickItem, aimItem, confirmItem, towerOf, light, skipCut, CUT_TIME, create, chestsOf, openChest, talksOf, talk, nextTalk, TALK_LINE, statusesOf, PULL_TIME, SFX_TIME, machine, canSkill, skillList, skillMenu, pickSkill, aimSkill, confirmSkill, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, beats, castBeats, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
+  return { useTrial, canFlute, playFlute, markFoes, skillOnFoe, itemFromFoe, foeSkills, bagOk, dots, allMoved, endPrompt, freshLeft, fresh, threatTiles, toggleDanger, dangerTiles, attackersOf, engage, rootsOf, cutRoots, canItem, itemList, itemMenu, pickItem, aimItem, confirmItem, towerOf, light, skipCut, CUT_TIME, create, chestsOf, openChest, talksOf, talk, nextTalk, TALK_LINE, statusesOf, PULL_TIME, SFX_TIME, machine, canSkill, skillList, skillMenu, pickSkill, aimSkill, confirmSkill, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, beats, castBeats, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
 })();

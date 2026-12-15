@@ -5,6 +5,13 @@
  "rules": {
   "fog": "nhe"
  },
+ "trial": {
+  "id": "phai", "fog": "nhe", "post": [5,10], "level": 2,
+  "units": [["tran","ta",5,10],["linh","ta",6,11],["vien_giao","dich",8,9,"dung_yen"]],
+  "bank": [[5,10],[6,11],[6,10],[6,9]], "drain": [[6,10],[6,9]],
+  "flood": [[7,9],[8,9],[8,10]], "towers": { "turns": 1, "radius": "map", "at": [[6,7]] },
+  "goal": { "type": "light", "count": 1 }
+ },
  "terrain": [
   "MMSS~~~~SSMM",
   "MSS~..F.~SSM",

@@ -37,7 +37,10 @@ function camElevNeed(S, yaw, e0, eMax = 56 * PI / 180) {
   const lv = [...new Set(S.tiles.map(t => standY(S, t.x, t.y)))].sort((a, b) => b - a), sy = Math.sin(yaw), cy = Math.cos(yaw);
   const ok = e => {
     const dx = Math.cos(e) * sy, dz = Math.cos(e) * cy, dy = Math.sin(e);
-    for (const t of S.tiles) {
+    // Lòng phai nằm dưới lớp nước động để khi rút còn thấy nền đất.
+  for (const tile of S.tiles) {
+    const base = S.trial && S.tide && S.tide.base[tile.y * S.w + tile.x];
+    const t = base ? { ...tile, c: base } : tile;
       const w = tileWorld(S, t.x, t.y), y0 = standY(S, t.x, t.y);
       for (const y of lv) {
         if (y < y0 - 1e-4) break;
@@ -185,6 +188,21 @@ function buildGridBoard(S, seed) {
   land.box(S.w * TS + .4, 1.2, S.h * TS + .4, 0, -3.2, 0, mulC(COL.basalt, .8), { l: L_ROCK });
 
   const group = new THREE.Group();
+  // Cửa phai bên cạnh Trấn, hai trụ cố định và cửa trượt nâng lên.
+  let sluice = null;
+  if (S.trial && S.trial.cfg.towers) {
+    const p = tileWorld(S, ...S.trial.cfg.post), x = p.x + TS/2;
+    const gate = new Soup(), timber = C(0x824127), brass = C(0xe9af54);
+    for (const z of [p.z-.84,p.z+.84]) {
+      land.box(.24,2.18,.22,x,1.09,z,timber,{l:L_WOOD});
+      land.box(.28,.16,.26,x,1.82,z,brass,{l:L_WOOD});
+    }
+    land.box(.25,.19,2.2,x,2.08,p.z,timber,{l:L_WOOD});
+    for (let i=0;i<3;i++) gate.box(.14,.27,1.57,x,.16+i*.29,p.z,C(0xad5028),{l:L_WOOD});
+    gate.box(.18,.09,1.6,x,.76,p.z,brass,{l:L_WOOD});
+    sluice = new THREE.Mesh(gate.build(), MAT.world);
+    sluice.castShadow = true; group.add(sluice);
+  }
   const mesh = new THREE.Mesh(land.build(), MAT.world); mesh.castShadow = true; mesh.receiveShadow = true; group.add(mesh);
   if (water.verts) { const wm = new THREE.Mesh(water.build(), MAT.water); wm.receiveShadow = true; group.add(wm); }
   group.add(buildGridLines(S));
@@ -193,7 +211,7 @@ function buildGridBoard(S, seed) {
   group.add(deco.group);
 
   const B = {
-    S, bio, group, fires, env, deco, wdepth: buildWaterDepth(S), beacon: beacon || { x: 0, y: 6, z: 0 }, mirrored: false,
+    S, bio, group, fires, env, deco, sluice, wdepth: buildWaterDepth(S), beacon: beacon || { x: 0, y: 6, z: 0 }, mirrored: false,
     heightAt(wx, wz) { const p = worldTile(S, wx, wz), t = Core.tile(S, p.x, p.y); if (!t) return -2.6; return '~WB'.includes(t.c) ? WATER_Y : standY(S, p.x, p.y); },
   };
   return B;

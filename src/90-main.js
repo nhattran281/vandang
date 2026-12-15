@@ -289,6 +289,10 @@ function hudAction(act) {
   }
   // Menu ☰ (B1b): bảng mở thì chỉ các nút của bảng có tác dụng, trận tạm dừng.
   if (act === 'menu') { if (!P.over) { G.menu = { armed: false }; G.goalOpen = false; ok = true; } G.last = act; return ok; }
+  if (act === 'vungnguyhiem' && !G.detail) {
+    if (!Play.toggleDanger(P)) return false;
+    G.menu = null; G.last = act; return true;
+  }
   if (act === 'cachchoi') { G.menu = null; G.help = { page: 0, shot: helpShot() }; G.last = act; return true; }
   if (act === 'avatar') { const k = G.sel ? G.sel.x + ',' + G.sel.y : null; G.brief = G.brief === k ? null : k; G.last = act; return true; }
   if (act === 'muctieu_xem') { G.goalOpen = !G.goalOpen; G.last = act; return true; }

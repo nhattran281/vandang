@@ -109,6 +109,20 @@ t('thanh trên không đè gợi ý ở 360 / 390 / 430 px (vi + en), chỉ còn
     assert.ok(open || texts.filter(o => o.t && o.y > goal.y + 20 && o.y < barBottom).length === 1, 'mục tiêu 1 dòng khi đóng');
   }
 });
+t('Vùng nguy hiểm có nút 44 px, tách khỏi mục tiêu và có nhãn Bật/Tắt trong Menu', () => {
+  for (const [W, H] of [[360, 844], [667, 280], [844, 390]]) {
+    const P = battle(W, H);
+    draw();
+    const button = V.HUD.btns.find(b => b.act === 'vungnguyhiem');
+    const goal = V.HUD.btns.find(b => b.act === 'muctieu_xem');
+    const neighbor = V.HUD.btns.find(b => b.act === (W > H ? 'tua' : 'menu'));
+    assert.ok(button.w >= 44 && button.h >= 44);
+    assert.ok(goal.x + goal.w <= button.x && button.x + button.w <= neighbor.x);
+    assert.ok(V.HUD.menuItems(P, true).some(item => item.act === 'vungnguyhiem' && !item.main));
+    V.Play.toggleDanger(P);
+    assert.ok(V.HUD.menuItems(P, true).some(item => item.act === 'vungnguyhiem' && item.main));
+  }
+});
 t('không có nút Hết lượt khi còn quân chưa đi; tắt Tự hết lượt + mọi quân đã đi thì có nút lớn', () => {
   const P = battle(390, 844); assert.ok(V.Play.left(P) > 0); draw(); assert.ok(!acts().includes('hetluot'));
   P.holdTurn = true; draw(); assert.ok(!acts().includes('hetluot'), 'còn quân chưa đi');

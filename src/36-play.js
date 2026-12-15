@@ -250,7 +250,7 @@ const Play = (() => {
   }
 
   // Xử lý một lần chạm vào ô (x,y); (x,y) = null nghĩa là chạm ra ngoài bàn cờ.
-  // Trả về: 'chon' · 'di' (ra lệnh đi) · 'dich' (sương: đặt ô đích, chạm lại mới đi) · 'quaduoc' (ô chỉ đi qua) · 'huy' · 'xem' · 'ban' (đang bận)
+  // Trả về: 'chon' · 'di' (ra lệnh đi) · 'dich' (xem đường đi, chạm lại ô đích mới đi) · 'quaduoc' (ô chỉ đi qua) · 'huy' · 'xem' · 'ban' (đang bận)
   //   'didanh' (đi tới ô đánh được + dự báo) · 'ngoaitam' (địch ngoài tầm, giữ quân đang chọn)
   //   Khi chọn mục tiêu: 'dubao' (hiện bảng dự báo) · 'danh' (chạm lại mục tiêu đang xem = xác nhận) · 'bodubao' · 'menu' (quay lại menu)
   function tap(P, x, y) {
@@ -293,10 +293,24 @@ const Play = (() => {
       if (u && u !== P.unit && ready(P, u)) { select(P, u); return P.mode === 'menu' ? 'menu' : 'chon'; }
       // Chạm địch khi đang chọn quân: tự đi tới ô đánh được gần nhất (ưu tiên đứng yên) rồi mở dự báo; chạm lại địch / Đánh để xác nhận.
       // Địch ngoài tầm: giữ quân đang chọn, xem tầm của nó. Địch khuất trong sương thì coi như ô trống.
-      if (u && hostile(P.unit, u) && visible(P, u)) { if (goStrike(P, u)) return 'didanh'; viewThreat(P, u); return 'ngoaitam'; }
+      if (u && hostile(P.unit, u) && visible(P, u)) {
+        if (goStrike(P, u)) return 'didanh';
+        P.target = null; P.path = null;
+        viewThreat(P, u);
+        return 'ngoaitam';
+      }
       // Chạm lại chính quân đang chọn = đứng tại chỗ → vào menu ngay (đánh / kỹ năng không cần đi)
       if (x === P.unit.x && y === P.unit.y && Core.canStopAt(P.R, x, y)) { go(P, x, y); return 'di'; }
-      if (Core.canStopAt(P.R, x, y)) { go(P, x, y); return 'di'; }
+      if (Core.canStopAt(P.R, x, y)) {
+        if (P.previewMove && !(P.target && P.target.x === x && P.target.y === y)) {
+          P.target = { x, y };
+          P.path = Core.pathTo(P.R, x, y);
+          P.ver++;
+          return 'dich';
+        }
+        go(P, x, y);
+        return 'di';
+      }
       if (P.R.cost.has(y * P.R.w + x)) { P.target = null; P.path = null; P.ver++; return 'quaduoc'; }
       cancel(P); return 'huy';
     }

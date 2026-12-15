@@ -24,6 +24,13 @@ Object.assign(HUD, {
     if (g && G.goalOpen) {
       c.font = `400 ${sh ? 12 * d : fs * .85}px system-ui, sans-serif`;
       lines = this.wrap(c, T('hud.goal', { goal: g.win }), w - 8 * d).concat(this.wrap(c, T('hud.lose', { lose: g.lose }), w - 8 * d));
+      for (const q of Core.lossProgress(S)) {
+        if (q.type === 'reach' || q.type === 'area') {
+          const arrived = q.type === 'reach' ? q.arrived.length : q.arrived;
+          const total = q.type === 'reach' ? arrived + q.missing.length : q.total;
+          lines.push(...this.wrap(c, T('hud.goalArrival', { arrived, total }), w - 8 * d));
+        }
+      }
       h = Math.max(mb, (sh ? 21 : 28) * d + lines.length * fs * 1.15 + 6 * d);
       this.panel(c, x - 6 * d, y - 4 * d, w + 8 * d, h + 8 * d);
     }

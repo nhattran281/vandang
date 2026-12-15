@@ -26,7 +26,7 @@ const HUD = {
     c.fillStyle = 'rgba(2,3,8,.6)'; c.fillRect(0, 0, W, H);
     const onOff = v => T(v ? 'ui.on' : 'ui.off');
     const rows = [[T('settings.shake', { v: onOff(G.shakeOn) }), 'rung'], [T('settings.sound', { v: onOff(G.soundOn) }), 'tieng'],
-      [T('settings.music', { v: onOff(G.musicOn) }), 'nhac'], [T('settings.autoEnd', { v: onOff(G.autoEndOn) }), 'tuhetluot'], [T('settings.orient', { v: T(G.orient === 'may' || G.portraitOk ? 'orient.auto' : 'orient.land') }), 'huongtran'], [T('ui.lang', { v: T('lang.name') }), 'ngonngu']];
+      [T('settings.music', { v: onOff(G.musicOn) }), 'nhac'], [T('settings.autoEnd', { v: onOff(G.autoEndOn) }), 'tuhetluot'], [T('settings.orient', { v: T(G.orient === 'may' || G.portraitOk ? 'orient.auto' : 'orient.land') }), 'huongtran'], [T('ui.lang', { v: T('lang.name') }), 'ngonngu'], [T('settings.previewMove', { v: onOff(G.play?.previewMove) }), 'xemduongdi']];
     const low = W > H && R.cssH < this.SHORT_H;   // màn ngang rất thấp (~280 pt): 3 cột, nút 40 px (T12-13: nút Đóng ra ngoài vùng an toàn)
     const bh = (low ? 44 : 52) * d, gap = (low ? 6 : 12) * d, top = (low ? 28 : 56) * d, foot = (low ? 2 : 34) * d;
     const two = !low && top + (rows.length + 1) * (bh + gap) + foot > H - 16 * d && W > H, cols = low ? 3 : two ? 2 : 1;
@@ -69,8 +69,10 @@ const HUD = {
       if (!G.title || W <= H) this.fitText(c, T('game.short') + ' · ' + Txt.map(S.id), sl + pad, st + pad, W - sl - sr - pad * 2);   // tên ngắn cho thanh trên (en: Mist & Lantern)
       hy = st + pad + fs * 1.5;
     }
-    const hw = battle && W > H ? this.barW : W - sl - sr - pad * 2, tut = battle && this.tutorial();
-    const ha = battle ? this.hintAlpha(tut || this.hint(), tut ? 7 : 4.5) : 1;   // màn thấp: gợi ý chỉ hiện vài giây rồi ẩn (hintAlpha, 76-hud-ngang)
+    const hw = battle && W > H ? this.barW : W - sl - sr - pad * 2;
+    const planning = battle && P.previewMove && P.mode === 'chon';
+    const tut = battle && (planning ? this.hint() : this.tutorial());
+    const ha = planning && P.target ? 1 : battle ? this.hintAlpha(tut || this.hint(), tut ? 7 : 4.5) : 1;   // màn thấp: gợi ý chỉ hiện vài giây rồi ẩn (hintAlpha, 76-hud-ngang)
     if (tut) {   // chương hướng dẫn (tuần 5 mục 4): gợi ý đi → đánh → chờ trong ô nổi bật, xuống dòng nếu dài
      if (ha > 0) {
       c.globalAlpha = ha;
@@ -142,6 +144,7 @@ const HUD = {
     }
     }
     c.save(); this.clipHud(c, W, H);
+    if (planning && P.target && !Play.busy(P)) this.moveCostMark(c, P, d);
     if (S.trial && !P.over && !P.battle) this.trialMarks(c, P, d);
     if (S.flute && !P.over && !P.battle) this.fluteMarks(c, P, d);
     this.workDots(c, P, d); this.foeMarks(c, P, d); this.statusMarks(c, P, d); this.auraMarks(c, P, d); this.lootMarks(c, P, d); this.statusFx(c, P, d); c.restore();   // + số tiếp sức (tuần 8 mục 3)   // icon trạng thái trên đầu quân + nhãn gắn/hết (tuần 8 mục 1)
@@ -153,6 +156,31 @@ const HUD = {
     if (P.over) this.result(c, P.over, W, H, d, sl, sr, sb, pad);
     if (G.toast) this.banner(c, { text: G.toast.text, side: 'ta', t: G.toast.t, dur: G.toast.dur }, W, H, d);
     else if (P.note && !P.battle && !P.cast && !P.levelUp && !P.over) this.banner(c, { text: this.noteText(P, P.note), side: 'ta', t: P.note.t, dur: this.NOTE_TIME }, W, H, d);
+  },
+  // Chi phí đọc ngay trên ô đích, kể cả khi sương phủ mặt đất.
+  moveCostMark(c, P, d) {
+    const { x, y } = P.target;
+    const cost = P.R.cost.get(y * P.R.w + x);
+    const [sx, sy] = screenOfTile(x, y);
+    const cx = sx * d, top = (sy - 31) * d, half = 12 * d, h = 21 * d;
+    c.save();
+    c.fillStyle = '#ffe09b';
+    c.beginPath();
+    c.moveTo(cx - half, top);
+    c.lineTo(cx + half, top);
+    c.lineTo(cx + half, top + h);
+    c.lineTo(cx + 4 * d, top + h);
+    c.lineTo(cx, top + h + 6 * d);
+    c.lineTo(cx - 4 * d, top + h);
+    c.lineTo(cx - half, top + h);
+    c.closePath();
+    c.fill();
+    c.fillStyle = '#201408';
+    c.font = `700 ${14 * d}px system-ui, sans-serif`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(String(cost), cx, top + h / 2);
+    c.restore();
   },
   // Dấu đích luôn hiện. Tên lính chỉ vẽ khi đang nhìn thấy.
   fluteMarks(c, P, d) {
@@ -1208,7 +1236,13 @@ const HUD = {
     if (P.mode === 'may') return T('hint.aiMoving', { side: Txt.side(P.S.phase === 'npc' ? 'npc' : 'dich') }) + (P.ff !== 1 ? (P.ff ? T('hint.ffX', { n: P.ff }) : T('hint.ffSkip')) : '');
     if (P.mode === 'di') return T('hint.walking');
     if (P.mode === 'menu') return Play.towerOf && Play.towerOf(P) ? T('hint.light') : T(Play.targets(P).length || Play.canSkill(P) || (Play.canItem && Play.canItem(P)) ? 'hint.menuAct' : 'hint.menuWait') + (P.undo ? T('hint.moveAgain') : '');
-    if (P.mode === 'chon') return T(G.last === 'quaduoc' ? 'hint.passOnly' : 'hint.pickTile');
+    if (P.mode === 'chon') {
+      if (P.previewMove && P.target && P.R) {
+        const { x, y } = P.target;
+        return T('hint.previewConfirm', { n: P.R.cost.get(y * P.R.w + x) });
+      }
+      return T(G.last === 'quaduoc' ? 'hint.passOnly' : P.previewMove ? 'hint.previewPick' : 'hint.pickTile');
+    }
     if (P.pick) return T('hint.pickAttacker');
     const rw = Core.reinforceDue ? Core.reinforceDue(P.S).filter(w => !w.blocked.length).length : 0;   // viện binh cuối lượt địch này (tuần 8 mục 5)
     const rt = P.S.roots && P.S.turn <= 2 && Core.rootOwners && Core.rootOwners(P.S).length ? ' ' + T('hint.roots') : '';   // rễ Mộc tinh (tuần 10 mục 1): nhắc 2 lượt đầu

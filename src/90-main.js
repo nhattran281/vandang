@@ -263,6 +263,13 @@ function hudAction(act) {
   if (act === 'tieng') { setSound(!G.soundOn); G.last = act; return true; }
   if (act === 'nhac') { setMusic(!G.musicOn); G.last = act; return true; }   // nhạc nền (tuần 11): phím N
   if (act === 'huongtran') { setOrient(G.orient === 'may' || G.portraitOk ? 'ngang' : 'may'); G.last = act; return true; }
+  if (act === 'xemduongdi' && G.settings) {
+    P.previewMove = !P.previewMove;
+    P.target = null; P.path = null; P.ver++;
+    savePref('previewMove', P.previewMove);
+    G.last = act;
+    return true;
+  }
   if (act === 'tuhetluot') { setAutoEnd(!G.autoEndOn); G.last = act; return true; }
   if (act === 'caidat') { G.menu = null; G.settings = true; G.last = act; return true; }
   if (act === 'xoay_trai' || act === 'xoay_phai' || act === 'xoay_goc') { if (!canRotate()) return false; if (act === 'xoay_goc') camRotateReset(); else camRotate(act === 'xoay_phai' ? HPI : -HPI); G.menu = null; G.last = act; return true; }   // xoay camera (tuần 12)
@@ -379,8 +386,14 @@ function loadSpeed() { if (HASH.manual) return 1; try { const v = +localStorage.
 function saveSpeed(v) { if (HASH.manual) return; try { localStorage.setItem(FF_KEY, String(v)); } catch (e) {} }
 // Cài đặt (tuần 6): rung camera (GDD 1.1, cho người nhạy cảm) và âm thanh. Nhớ qua các lần chơi như tốc độ tua;
 // #manual luôn mặc định (bật cả hai) và không ghi localStorage. G.settings = bảng Cài đặt đang mở.
-const PREF = { shake: 'vandang.shake', sound: 'vandang.sound', music: 'vandang.music', autoend: 'vandang.autoend' };
-function loadPref(k) { if (HASH.manual) return true; try { return localStorage.getItem(PREF[k]) !== '0'; } catch (e) { return true; } }
+const PREF = { shake: 'vandang.shake', sound: 'vandang.sound', music: 'vandang.music', autoend: 'vandang.autoend', previewMove: 'vandang.previewMove' };
+function loadPref(k, fallback = true) {
+  if (HASH.manual) return fallback;
+  try {
+    const v = localStorage.getItem(PREF[k]);
+    return v === null ? fallback : v !== '0';
+  } catch (e) { return fallback; }
+}
 function savePref(k, on) { if (!HASH.manual) try { localStorage.setItem(PREF[k], on ? '1' : '0'); } catch (e) {} }
 function setShake(on, keep = true) { G.shakeOn = !!on; FX.shakeK = G.shakeOn ? 1 : 0; if (!G.shakeOn) FX.shake = 0; if (keep) savePref('shake', G.shakeOn); }
 // Tự hết lượt (B1b): tắt → Play giữ lượt ta, HUD hiện nút Hết lượt khi mọi quân đã đi.
@@ -496,7 +509,7 @@ function initInput() {
     if (e.key === 'Escape') { Play.cancel(P); G.sel = null; }
     else if (e.key === 'e' || e.key === 'E') hudAction('hetluot');
     else if (e.key === 't' || e.key === 'T') hudAction('tua');
-    else if (e.key === 'Enter' || e.key === ' ') tapTile(s);
+    else if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) tapTile(s);
     else if (e.key === 'f' || e.key === 'F' || e.key === '0') camReset();
     else if (e.key === 'ArrowUp' || e.key === 'w') m = [0, -1]; else if (e.key === 'ArrowDown' || e.key === 's') m = [0, 1];
     else if (e.key === 'ArrowLeft' || e.key === 'a') m = [-1, 0]; else if (e.key === 'ArrowRight' || e.key === 'd') m = [1, 0];
@@ -629,6 +642,7 @@ function boot() {
   R.scene.add(B.group); activateGridBoard(B);
   G.play = Play.create(S, DATA, seed); Play.setSpeed(G.play, loadSpeed());
   setShake(loadPref('shake'), false); setSound(loadPref('sound'), false); setMusic(loadPref('music'), false); setAutoEnd(loadPref('autoend'), false); loadOrient();
+  G.play.previewMove = loadPref('previewMove', false);
   R.touch = !HASH.manual && matchMedia('(pointer: coarse)').matches;
   if (S.chapter) G.play.banner.chapter = S.chapter;   // băng đầu trận: tên chương · Lượt N (chữ ghép ở HUD.bannerText)
   if (S.goal) { G.play.banner.sub = 'goal'; G.play.banner.dur = 2.6; }

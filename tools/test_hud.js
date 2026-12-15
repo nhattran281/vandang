@@ -109,19 +109,42 @@ t('thanh trên không đè gợi ý ở 360 / 390 / 430 px (vi + en), chỉ còn
     assert.ok(open || texts.filter(o => o.t && o.y > goal.y + 20 && o.y < barBottom).length === 1, 'mục tiêu 1 dòng khi đóng');
   }
 });
-t('Vùng nguy hiểm có nút 44 px, tách khỏi mục tiêu và có nhãn Bật/Tắt trong Menu', () => {
-  for (const [W, H] of [[360, 844], [667, 280], [844, 390]]) {
+t('Vùng nguy hiểm: nút tròn góc dưới trái (≥ 48 px), không đè mục tiêu / nút khác, có nhãn Bật/Tắt trong Menu', () => {
+  for (const [W, H] of [[360, 844], [390, 844], [667, 280], [844, 390]]) {
     const P = battle(W, H);
     draw();
     const button = V.HUD.btns.find(b => b.act === 'vungnguyhiem');
-    const goal = V.HUD.btns.find(b => b.act === 'muctieu_xem');
-    const neighbor = V.HUD.btns.find(b => b.act === (W > H ? 'tua' : 'menu'));
-    assert.ok(button.w >= 44 && button.h >= 44);
-    assert.ok(goal.x + goal.w <= button.x && button.x + button.w <= neighbor.x);
+    assert.ok(button && button.w >= 48 && button.h >= 48, 'nút ≥ 48 px ở ' + W);
+    assert.ok(button.x < W / 3 && button.y + button.h > H * .6, 'góc dưới trái ở ' + W);
+    assert.ok(button.y + button.h <= H - R2.safe[3] && button.x >= R2.safe[0], 'trong vùng an toàn');
+    for (const o of V.HUD.btns) if (o !== button) assert.ok(!over(o, button), 'đè nút ' + o.act);
+    assert.ok(texts.some(o => o.t === 'Vùng nguy hiểm'), 'có nhãn dưới nút');
     assert.ok(V.HUD.menuItems(P, true).some(item => item.act === 'vungnguyhiem' && !item.main));
     V.Play.toggleDanger(P);
     assert.ok(V.HUD.menuItems(P, true).some(item => item.act === 'vungnguyhiem' && item.main));
+    P.mode = 'menu'; P.unit = P.S.units.find(o => o.tpl === 'dang'); draw();
+    assert.ok(!acts().includes('vungnguyhiem'), 'sau khi đi: không có nút tròn, còn trong Menu');
   }
+});
+t('màn dọc sau khi đi: tối đa 4 nút một hàng, nút ≥ 48 px, Đánh sát mép phải hàng dưới, việc của màn ở hàng dưới', () => {
+  for (const W of [360, 390, 430]) {
+    const P = battle(W, 844), u = P.S.units.find(o => o.tpl === 'dang');
+    const full = V.HUD.menuActs; V.HUD.menuActs = () => [['Hoàn tác', 'hoantac'], ['Chờ', 'cho'], ['Sáo', 'sao'], ['Kỹ năng', 'kynang'], ['Vật phẩm', 'vatpham'], ['Mở rương', 'moruong'], ['Nói chuyện', 'noichuyen'], ['Đánh', 'danh']];
+    P.mode = 'menu'; P.unit = u; P.undo = {}; draw(); V.HUD.menuActs = full;
+    const B = V.HUD.btns.filter(b => ['hoantac', 'cho', 'sao', 'kynang', 'vatpham', 'moruong', 'noichuyen', 'danh'].includes(b.act)), at = a => B.find(b => b.act === a);
+    assert.strictEqual(B.length, 8);
+    for (const b of B) assert.ok(b.w >= 48 && b.h >= 48 && b.x >= 0 && b.x + b.w <= W, 'nút ' + b.act + ' ở ' + W);
+    const ys = [...new Set(B.map(b => b.y))].sort((a, b) => b - a);
+    assert.strictEqual(ys.length, 2, 'hai hàng'); for (const y of ys) assert.ok(B.filter(b => b.y === y).length <= 4);
+    for (const a of ['hoantac', 'cho', 'moruong', 'danh']) assert.strictEqual(at(a).y, ys[0], a + ' ở hàng dưới');
+    for (const a of ['kynang', 'vatpham', 'noichuyen', 'sao']) assert.strictEqual(at(a).y, ys[1], a + ' ở hàng trên');
+    assert.ok(at('danh').x > at('moruong').x && at('moruong').x > at('cho').x && at('cho').x > at('hoantac').x, 'thứ tự hàng dưới');
+    assert.ok(at('kynang').x < at('vatpham').x && at('vatpham').x < at('noichuyen').x && at('noichuyen').x < at('sao').x, 'thứ tự hàng trên');
+    for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) assert.ok(!over(B[i], B[j]) && Math.max(B[j].x - B[i].x - B[i].w, B[i].x - B[j].x - B[j].w, B[j].y - B[i].y - B[i].h, B[i].y - B[j].y - B[j].h) >= 8, 'khoảng cách 8 px');
+  }
+  const rows = V.HUD.actRows([['Chờ', 'cho'], ['Thắp', 'thap']]);
+  assert.strictEqual(JSON.stringify(rows.map(r => r.map(a => a[1] + ':' + a[2]))), JSON.stringify([['cho:false', 'thap:goal']]), 'không có Đánh: việc của màn nổi bật');
+  assert.strictEqual(JSON.stringify(V.HUD.actRows([['Hoàn tác', 'hoantac'], ['Chờ', 'cho']]).map(r => r.map(a => a[2]))), JSON.stringify([[false, true]]), 'chỉ Chờ: Chờ là nút chính như cũ');
 });
 t('không có nút Hết lượt khi còn quân chưa đi; tắt Tự hết lượt + mọi quân đã đi thì có nút lớn', () => {
   const P = battle(390, 844); assert.ok(V.Play.left(P) > 0); draw(); assert.ok(!acts().includes('hetluot'));

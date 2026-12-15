@@ -475,6 +475,7 @@ function initInput() {
     if (P.levelUp) { hudAction('lencap'); return; }
     if (P.talk) { hudAction('tiep_thoai'); return; }
     if (P.cut && (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape')) { hudAction('bo_cut'); return; }   // tháp sáng: bỏ qua
+    if ((e.key === 'v' || e.key === 'V') && (P.mode === 'cho' || P.mode === 'chon' || P.mode === 'menu')) { hudAction('vungnguyhiem'); return; }   // Vùng nguy hiểm
     if (P.mode === 'menu') { if (e.key === 'Enter' || e.key === ' ') hudAction('cho'); else if (e.key === 'Escape' || e.key === 'Backspace') hudAction('hoantac'); else if ((e.key === 'l' || e.key === 'L') && Play.towerOf(P)) hudAction('thap'); else if (e.key === 'x' || e.key === 'X') hudAction('danh'); else if (e.key === 'k' || e.key === 'K') hudAction('kynang'); else if (e.key === 'i' || e.key === 'I') hudAction('vatpham'); return; }
     if (P.mode === 'kynang') { if (e.key === 'Escape' || e.key === 'Backspace') hudAction('quaylai'); else if (/^[1-9]$/.test(e.key) && P.skills[+e.key - 1]) hudAction('kn:' + P.skills[+e.key - 1].id); return; }
     if (P.mode === 'vatpham') { if (e.key === 'Escape' || e.key === 'Backspace') hudAction('quaylai'); else if (/^[1-9]$/.test(e.key) && P.bag[+e.key - 1]) hudAction('vp:' + P.bag[+e.key - 1].id); return; }

@@ -136,7 +136,8 @@ Object.assign(HUD, {
     const d = R.dpr, [sl, st, sr, sb] = this.inset(), pad = 12 * d, nb = this.btns.length, F = this.focusOf(list);
     let pos = key && this._placed && this._placed.key === key ? this._placed.pos : null;
     if (!pos) {
-      const bot = R.dh - sb - pad, top = st + pad, x0 = sl + pad;
+      const dz = side === 'goc' && this.btns.find(b => b.act === 'vungnguyhiem');   // bảng quân: đứng ngay phải nút Vùng nguy hiểm, vẫn trong tầm ngón cái
+      const bot = R.dh - sb - pad, top = st + pad, x0 = dz ? dz.x + dz.span + 8 * d : sl + pad;
       let best = Infinity;
       const widths = [w, Math.min(w, 260 * d)];
       if (this.short && narrow) widths.push(Math.min(w, 210 * d));
@@ -152,7 +153,7 @@ Object.assign(HUD, {
           let s = 0;
           for (const q of this.btns) if (this.hitsBtn(x, y, ww, h, q, 6 * d)) s += 1e7;
           F.forEach((f, i) => { if (this.hides(f, x, y, ww, b)) s += i === F.length - 1 ? 1e5 : 1e3; });
-          if (y < (this.textTop || 0) && x < x0 + (this.barW || 0)) s += 1;
+          if (y < (this.textTop || 0) && x < sl + pad + (this.barW || 0)) s += 1;
           if (s < best) { best = s; pos = { x, b, w: ww, h }; }
           if (!s) break;
         }
@@ -185,6 +186,7 @@ Object.assign(HUD, {
     else if (m === 'muctieu_vp') this.ring(c, P.ifc ? [[T('btn.use'), 'dungvp']] : [], back);
     else if (m === 'muctieu_kn') this.ring(c, P.sfc ? [[T('btn.use'), 'dungkn']] : [], back);
     else if (m === 'muctieu') this.ring(c, P.fc ? this.foeActs(P).reverse().concat([[T('btn.attack'), 'xacnhan']]) : [], back);   // vòng nút: Đánh (◀ ▶ ở thanh vũ khí) · Kỹ năng · Vật phẩm
+    if (this.dangerOk(P, bv)) this.dangerBtn(c, P, sl + pad, H - sb - pad, d);   // góc dưới trái; bảng quân tự né (placeWide)
     const list = Math.min(340 * d, W - sl - sr - 200 * d);
     if (m === 'kynang') this.placeWide(c, (cc, b, x, w) => this.skillMenu(cc, P, W, b, d, x, pad, w), list, [P.unit], '', P.skills);   // khóa chỗ: bảng không nhảy khi camera trượt
     if (m === 'vatpham') this.placeWide(c, (cc, b, x, w) => this.itemMenu(cc, P, W, b, d, x, pad, w), list, [P.unit]);

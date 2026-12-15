@@ -142,7 +142,7 @@ const Save = (() => {
   function newCampaign(data, opts) {
     opts = opts || {};
     const mode = MODES.includes(opts.mode) ? opts.mode : 'casual';
-    return { v: VERSION, kind: 'campaign', mode, seed: (opts.seed != null ? opts.seed : 1) >>> 0, chapter: 0, done: false, party: [], convoy: [], record: [], money: 0, talks: [], lore: [] };
+    return { v: VERSION, kind: 'campaign', mode, seed: (opts.seed != null ? opts.seed : 1) >>> 0, chapter: 0, done: false, party: [], convoy: [], record: [], money: 0, talks: [], lore: [], ...(opts.skillProgress === true ? { skillProgress: true } : {}) };
   }
   const chapterOf = (C, data) => chapters(data)[C.chapter] || null;
   const lanterns = C => (C.record || []).reduce((a, r) => a + (r.kept | 0) + (r.villages | 0), 0);
@@ -193,6 +193,12 @@ const Save = (() => {
       if (m) applyMember(u, m, data);
       return true;
     });
+    if (C.skillProgress) for (const u of S.units) {
+      if (u.side !== 'dich' && Core.skillTree(u, data).length) {
+        u.skillProgress = true;
+        Core.syncSkillTree(u, data);
+      }
+    }
     if (rules.noLantern) for (const u of S.units) if (u.side === 'ta') delete u.light;   // đèn lồng của Đăng tắt theo chương
     for (const u of S.units) { u.hp = u.stats.hp; u.res = Object.assign({}, u.resMax); u.done = false; }
     if (Core.monsterInit) Core.monsterInit(S, data);   // tiếp sức + Ma da lặn (tuần 8 mục 3)
@@ -487,6 +493,10 @@ const Save = (() => {
     if (!e.to.includes(to)) return { ok: false, error: `${tpl}: không thăng sang '${to}'` };
     const N = clone(C), i = N.party.findIndex(p => p.tpl === tpl), u = Core.makeUnit(tpl, data, 'ta', 0, 0, 1);
     applyMember(u, N.party[i], data);
+    if (C.skillProgress && Core.skillTree(u, data).length) {
+      u.skillProgress = true;
+      Core.syncSkillTree(u, data);
+    }
     const log = Core.promote(u, to, data); if (!log.ok) return log;
     N.party[i] = memberOf(u);
     if (e.item) N.convoy.splice(N.convoy.indexOf(e.item), 1);
@@ -598,6 +608,7 @@ const Save = (() => {
 
   function checkCampaign(C, data) {
     if (!C || C.kind !== 'campaign' || !MODES.includes(C.mode) || !Number.isInteger(C.chapter) || C.chapter < 0 || !Array.isArray(C.party) || !Array.isArray(C.convoy) || !Array.isArray(C.record)) return 'trạng thái chiến dịch không hợp lệ';   // [dev] lỗi dữ liệu cho người làm game, không hiện cho người chơi
+    if (C.skillProgress !== undefined && typeof C.skillProgress !== 'boolean') return 'skillProgress phải là boolean';
     if (C.story !== undefined && !(Array.isArray(C.story) && C.story.every(k => typeof k === 'string'))) return 'story phải là mảng chuỗi';   // [dev] tuần 9 mục 2
     if (C.more !== undefined && typeof C.more !== 'string') return 'more phải là id chương';   // [dev] tuần 10 mục 1: "còn tiếp"
     if (C.money !== undefined && !(Number.isInteger(C.money) && C.money >= 0)) return 'money phải là số nguyên ≥ 0';   // [dev] tuần 9 mục 3

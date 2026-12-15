@@ -14,6 +14,32 @@ Object.assign(Core, (() => {
   const any = g => !!(g && (g.exp.length || g.levels.length || g.ranks.length));
   const learner = u => !!u && u.side === 'ta' && u.hp > 0;
 
+  // Thứ tự nút trong dữ liệu: nút cha luôn đứng trước nút con.
+  const skillTree = (u, data) => data.units.templates[u.tpl]?.skillTree || [];
+  function syncSkillTree(u, data) {
+    if (!u.skillProgress) return [];
+    const tree = skillTree(u, data);
+    if (!tree.length) return [];
+    const available = new Set();
+    for (const node of tree) {
+      if (node.lv && node.lv > elv(u)) continue;
+      if (node.class && node.class !== u.cls) continue;
+      if (node.after && !available.has(node.after)) continue;
+      available.add(node.id);
+    }
+    const learned = [...available].filter(id => !u.skills.includes(id));
+    u.skills = [...available];
+    const resources = data.units.templates[u.tpl].skillResources || {};
+    for (const id of available) {
+      const resource = data.skills.skills[id].resource;
+      if (resources[resource] && !(resource in u.resMax)) {
+        u.resMax[resource] = resources[resource];
+        u.res[resource] = resources[resource];
+      }
+    }
+    return learned;
+  }
+
   // ----- Công thức EXP (GDD 5.1) -----
   // Đánh trúng: max(1, (31 + cấp địch − cấp ta) / 3), chia làm tròn xuống.
   // Cấp dùng để tính EXP (tuần 8 mục 5): quân đã thăng class (tier 2) tính cấp + 20 → thăng xong (về cấp 1) không nhận EXP quá nhiều.
@@ -44,7 +70,8 @@ Object.assign(Core, (() => {
       u.exp -= per; const gains = rollGains(u, rng), lv0 = u.lv; u.lv++;
       for (const k in gains) u.stats[k] += gains[k];
       if (gains.hp) u.hp += gains.hp;                    // HP hiện tại tăng theo HP tối đa
-      out.levels.push({ uid: u.uid, tpl: u.tpl, from: lv0, to: u.lv, gains, stats: Object.assign({}, u.stats) });
+      const learned = syncSkillTree(u, data);
+      out.levels.push({ uid: u.uid, tpl: u.tpl, from: lv0, to: u.lv, gains, stats: Object.assign({}, u.stats), ...(learned.length ? { learned } : {}) });
     }
     if (u.lv >= ML) u.exp = 0;
     const last = out.exp[out.exp.length - 1]; last.exp = u.exp; last.lv = u.lv;
@@ -126,7 +153,8 @@ Object.assign(Core, (() => {
     u.cls = to; u.tier = 2; u.lv = 1; u.exp = 0; u.hp = u.stats.hp;
     u.growth = Core.growthOf(Object.assign({}, tpl, { class: to }), data);
     Core.equipFirst(u);
-    return { ok: true, uid: u.uid, tpl: u.tpl, from, to, gains, ranks };
+    const learned = syncSkillTree(u, data);
+    return { ok: true, uid: u.uid, tpl: u.tpl, from, to, gains, ranks, ...(learned.length ? { learned } : {}) };
   }
   // Kiểm tra promotion trong classes.json. Trả về mảng lỗi.
   function validatePromotion(data) {
@@ -155,5 +183,5 @@ Object.assign(Core, (() => {
 
   const rngOf = ctx => (ctx && ctx.rng) || Core.rng(((ctx && ctx.seed != null ? ctx.seed : 1) ^ 0x5bd1e995) >>> 0);
 
-  return { promoData, promoPath, promote, validatePromotion, effLevel: elv, hitExp, killExp, rollGains, gainExp, gainWexp, awardCombat, awardSkill, supportExp, growthAny: any, growthRng: rngOf, emptyGrowth: empty };
+  return { skillTree, syncSkillTree, promoData, promoPath, promote, validatePromotion, effLevel: elv, hitExp, killExp, rollGains, gainExp, gainWexp, awardCombat, awardSkill, supportExp, growthAny: any, growthRng: rngOf, emptyGrowth: empty };
 })());

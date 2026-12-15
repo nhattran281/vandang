@@ -73,6 +73,7 @@ Object.assign(HUD, {
     out.push({ rotate: true });
     if (!wide) out.push({ label: this.speedLabel(P), act: 'tua' });
     out.push({ label: T('menu.help'), act: 'cachchoi' });
+    if (P.S.units.some(u => u.side === 'ta' && u.hp > 0 && Core.skillTree(u, DATA).length)) out.push({ label: T('tree.title'), act: 'caykynang' });
     if (G.campaign) out.push({ label: T('menu.saveExit'), act: 'luuve', off: !idle });
     out.push({ label: T('btn.settings'), act: 'caidat' });
     return out;

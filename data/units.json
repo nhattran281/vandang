@@ -25,6 +25,12 @@
       "weapons": ["kiem_sat", "lua_den"],
       "ranks": { "kiem": "C", "lua_den": "E" },
       "skills": ["soi", "tran", "hoa", "ho"],
+      "skillTree": [
+        {"id": "soi","lv": 1},
+        {"id": "tran","lv": 1},
+        {"id": "ho","lv": 3,"after": "soi"},
+        {"id": "hoa","lv": 4,"after": "tran"}
+      ],
       "resources": { "dau_den": 6 },
       "class": "dang_su",
       "base": { "hp": 2, "str": 1, "mag": 1, "skl": 2, "spd": 2, "lck": 5, "def": 1, "res": 1, "con": 1 },
@@ -39,6 +45,8 @@
       "lv": 1,
       "weapons": ["lua_den"],
       "ranks": { "lua_den": "E" },
+      "skillTree": [{ "id": "den_ho_menh", "class": "den_thieng" }],
+      "skillResources": { "dau_den": 2 },
       "class": "hon_lua",
       "base": { "hp": 1, "str": 1, "mag": 1, "skl": 1, "spd": 1, "lck": 7, "def": 1, "res": 1 },
       "growth": { "hp": 20, "mag": 30, "skl": 20, "spd": 20, "lck": 20, "def": 10, "res": 25 },
@@ -51,6 +59,8 @@
       "lv": 8,
       "weapons": ["kiem_thep"],
       "ranks": { "kiem": "A" },
+      "skillTree": [{ "id": "che_chan", "lv": 9 }],
+      "skillResources": { "the_luc": 2 },
       "class": "cam_ve",
       "base": { "hp": 8, "str": 0, "skl": 6, "spd": 5, "lck": 4, "def": 0, "res": 3, "con": 1 },
       "growth": { "hp": -60, "str": -40, "skl": -25, "spd": -15, "lck": -10, "def": -40, "res": -5 },
@@ -64,6 +74,11 @@
       "weapons": ["sao_truc", "ong_thoi"],
       "ranks": { "nhac_khi": "E" },
       "skills": ["hat_xam", "noi_phet", "ve_khich"],
+      "skillTree": [
+        {"id": "noi_phet","lv": 2},
+        {"id": "hat_xam","lv": 2},
+        {"id": "ve_khich","lv": 4,"after": "hat_xam"}
+      ],
       "resources": { "nhip_dan": 4 },
       "class": "hat_rong",
       "base": { "hp": 1, "skl": 1, "spd": 1, "lck": 3, "res": 1 },
@@ -77,6 +92,8 @@
       "lv": 4,
       "weapons": ["no_tay"],
       "ranks": { "no": "C", "cung": "E" },
+      "skillTree": [{ "id": "yem_ho", "lv": 5 }],
+      "skillResources": { "the_luc": 2 },
       "class": "cung_thu",
       "base": { "hp": 4, "str": 2, "skl": 3, "spd": 2, "lck": 2, "def": 1, "res": 1, "con": 1 },
       "growth": { "str": 5, "skl": 10, "def": 5 },
@@ -208,6 +225,8 @@
       "ai": { "type": "mo_ruong" },
       "weapons": ["kiem_sat"],
       "ranks": { "kiem": "E" },
+      "skillTree": [{ "id": "nghi_binh", "lv": 4 }],
+      "skillResources": { "the_luc": 2 },
       "class": "dao_tac",
       "base": { "hp": 1, "skl": 1, "spd": 1, "lck": 2 },
       "growth": { "spd": 5, "lck": 10 },
@@ -222,6 +241,11 @@
       "weapons": ["kinh_tru_ta"],
       "ranks": { "tru_ta": "E" },
       "skills": ["tung_kinh", "tinh_tam", "tru_ta"],
+      "skillTree": [
+        {"id": "tung_kinh","lv": 4},
+        {"id": "tinh_tam","lv": 4},
+        {"id": "tru_ta","lv": 6,"after": "tung_kinh"}
+      ],
       "resources": { "niem_luc": 5 },
       "class": "y_su",
       "base": { "hp": 4, "mag": 2, "skl": 2, "lck": 2, "def": 2, "res": 2 },
@@ -258,6 +282,12 @@
       "weapons": ["giot_set"],
       "ranks": { "set": "C" },
       "skills": ["trieu", "cuon", "suong_mat", "set_uot"],
+      "skillTree": [
+        {"id": "trieu","lv": 5},
+        {"id": "cuon","lv": 5},
+        {"id": "suong_mat","lv": 6,"after": "trieu"},
+        {"id": "set_uot","lv": 7,"after": "trieu"}
+      ],
       "resources": { "linh_luc": 6 },
       "class": "phap_thuy",
       "base": { "hp": 2, "mag": 2, "skl": 1, "spd": 1, "lck": 1, "res": 1 },
@@ -286,6 +316,12 @@
       "weapons": ["da_phep"],
       "ranks": { "dat": "C" },
       "skills": ["dung_vach", "nang_dat", "thach_giap", "da_lo"],
+      "skillTree": [
+        {"id": "dung_vach","lv": 6},
+        {"id": "da_lo","lv": 6},
+        {"id": "thach_giap","lv": 7,"after": "dung_vach"},
+        {"id": "nang_dat","lv": 8,"after": "dung_vach"}
+      ],
       "resources": { "linh_luc": 6 },
       "class": "phap_son",
       "base": { "hp": 3, "mag": 2, "skl": 1, "def": 1, "res": 1 },

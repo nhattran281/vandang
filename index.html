@@ -393,6 +393,7 @@ const SH = {
   uTime: { value: 0 }, uTexA: { value: null }, uTexH: { value: null }, uBump: { value: 0.055 },
   uSky: { value: new THREE.Color(0.012, 0.022, 0.045) }, uWind: { value: 1 },
   uCover: { value: new THREE.Vector4(0, 0.55, 0.3, 0.5) }, uCoverCol: { value: new THREE.Vector3(1, 1, 1) }, uCoverP: { value: new THREE.Vector4(0.7, 0.6, 0.0, 0.0) },
+  uMoonTrail: { value: 0 },
   uWat: { value: new THREE.Vector4(0, 1, 1, 0) }, uWatA: { value: new THREE.Vector3(0.012, 0.02, 0.03) }, uWatB: { value: new THREE.Vector3(0.3, 0.4, 0.5) },
   // Vân Đăng tuần 7 mục 4 — nhìn xuyên vật che: tối đa 4 mục tiêu (ô đang chọn, quân đang đi/đánh). uSee[i] = (x, y, z trong không gian camera, cao độ thế giới);
   // uSeeUp = vector "lên trên" (chiều cao một quân) trong không gian camera; uSeeN = số mục tiêu. Đất / vách / nhà / cây (world, deco) cao hơn mục tiêu
@@ -410,7 +411,7 @@ function litMaterial(kind, params = {}) {
   mat.onBeforeCompile = sh => {
     sh.uniforms.uTime = SH.uTime; sh.uniforms.uTexA = SH.uTexA; sh.uniforms.uTexH = SH.uTexH; sh.uniforms.uBump = SH.uBump; sh.uniforms.uSky = SH.uSky; sh.uniforms.uWind = SH.uWind;
     if (world) { sh.uniforms.uSee = SH.uSee; sh.uniforms.uSeeUp = SH.uSeeUp; sh.uniforms.uSeeN = SH.uSeeN; }
-    if (water) { sh.uniforms.uWD = SH.uWD; sh.uniforms.uWDMap = SH.uWDMap; sh.uniforms.uWDTex = SH.uWDTex; sh.uniforms.uWatS = SH.uWatS; sh.uniforms.uFoamC = SH.uFoamC; }
+    if (water) { sh.uniforms.uWD = SH.uWD; sh.uniforms.uWDMap = SH.uWDMap; sh.uniforms.uWDTex = SH.uWDTex; sh.uniforms.uWatS = SH.uWatS; sh.uniforms.uFoamC = SH.uFoamC; sh.uniforms.uMoonTrail = SH.uMoonTrail; }
     sh.uniforms.uCover = SH.uCover; sh.uniforms.uCoverCol = SH.uCoverCol; sh.uniforms.uCoverP = SH.uCoverP; sh.uniforms.uWat = SH.uWat; sh.uniforms.uWatA = SH.uWatA; sh.uniforms.uWatB = SH.uWatB;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
@@ -450,7 +451,7 @@ float cwSee(vec3 fv, float wy) {
   return a;
 }` : ''}
 ${inst ? 'varying float vFlash;' : ''}
-${water ? 'varying vec3 vWw; uniform vec4 uWD; uniform vec4 uWDMap; uniform sampler2D uWDTex; uniform vec3 uWatS; uniform vec3 uFoamC;' : ''}
+${water ? 'varying vec3 vWw; uniform vec4 uWD; uniform vec4 uWDMap; uniform sampler2D uWDTex; uniform vec3 uWatS; uniform vec3 uFoamC; uniform float uMoonTrail;' : ''}
 vec3 cwBump(vec3 P, vec3 N, float dBx, float dBy, float sc) {
   vec3 dPdx = dFdx(P), dPdy = dFdy(P);
   vec3 R1 = cross(dPdy, N), R2 = cross(N, dPdx);
@@ -537,7 +538,15 @@ ${world ? `if (uCover.x > 0.001) {
 totalEmissiveRadiance += diffuseColor.rgb * vSurf.w * 6.0;
 ${water ? 'if (uWat.x > 1.5 && uWat.x < 2.5) totalEmissiveRadiance += mix(vec3(0.7, 0.07, 0.008), vec3(1.45, 0.42, 0.05), wHeat * wHeat) * (1.0 - wMask) + vec3(0.1, 0.012, 0.0) * wMask * (0.3 + wn2);' : ''}
 ${inst ? 'totalEmissiveRadiance += vec3(1.0, 0.8, 0.55) * vFlash * 0.55;' : ''}`)
-      .replace('#include <opaque_fragment>', `${water ? 'outgoingLight += uSky * (0.4 + 4.0 * pow(1.0 - clamp(normal.z, 0.0, 1.0), 2.0)) * (1.5 - 0.6 * min(vSurf.z, 1.0)) * (1.0 - wMask * 0.8) * (uWD.x > 0.5 ? mix(uWD.w, 0.62, wDep) * (1.0 - wFoam) : 1.0);' : ''}
+      // Vệt trăng đứt trên sóng, chỉ trên nước sâu; dùng lại nhiễu gợn nước.
+      .replace('#include <opaque_fragment>', `${water ? `outgoingLight += uSky * (0.4 + 4.0 * pow(1.0 - clamp(normal.z, 0.0, 1.0), 2.0)) * (1.5 - 0.6 * min(vSurf.z, 1.0)) * (1.0 - wMask * 0.8) * (uWD.x > 0.5 ? mix(uWD.w, 0.62, wDep) * (1.0 - wFoam) : 1.0);
+if (uMoonTrail > 0.0 && uWD.x > 0.5) {
+  float offset = (vWw.x - 2.0 - 0.18 * (vWw.z + 12.0)) * 0.32;
+  float spread = max(0.0, 1.0 - abs(offset + (wn1 - 0.5) * 0.55));
+  float wave = 0.5 + 0.5 * sin(vWw.z * 8.0 + wn2 * 6.283 + uTime * 1.7);
+  float band = smoothstep(0.79, 0.98, wave) * spread * spread * smoothstep(0.35, 0.9, wDep);
+  outgoingLight += vec3(1.0, 0.67, 0.36) * uMoonTrail * band * (1.0 - wFoam);
+}` : ''}
 #include <opaque_fragment>`);
   };
   return mat;
@@ -974,13 +983,14 @@ function initRenderer() {
   // dưới mép map; màu sương = uFogCol + 0,3 × uMistAmb (theo bảng màu). Đèn trong sương (uFogL xyz + w, uFogC màu; quầng tắt nhanh q²):
   // w > 0 đèn thật — làm sương ánh màu và rọi ấm lên chỗ đã tan; w < 0 đèn giả Ma trơi — chỉ làm sương tự sáng (xanh lục), sương vẫn dày.
   // uFogCol.w = 0: chương không sương, bỏ qua.
+  // Nền trời chỉ hiện ngoài bàn cờ, nơi không có chiều sâu của hình học.
   M.atmo = fsMat(`
 precision highp float;
 varying vec2 vUv;
 uniform sampler2D tColor; uniform sampler2D tDepth;
 uniform mat4 uInvVP; uniform vec3 uCamDir; uniform vec2 uPx; uniform float uTime;
 uniform vec3 uLightPos[${R.NL}]; uniform vec3 uLightCol[${R.NL}];
-uniform vec3 uMistAmb; uniform vec4 uMist;
+uniform vec3 uMistAmb; uniform vec4 uMist; uniform vec4 uHorizon;
 uniform vec3 uAO;
 uniform vec2 uDither; uniform vec2 uWind;
 uniform sampler2D tFog; uniform vec4 uFogMap; uniform vec4 uFogCol; uniform vec4 uFogL[6]; uniform vec3 uFogC[6];
@@ -1025,11 +1035,16 @@ void main(){
         col = mix(col + G * 0.7, FL, dens);
       }
     }
+  } else if (uHorizon.w > 0.0) {
+    vec2 q = (vUv - vec2(.33, .62)) * vec2(1.24, 1.6);
+    float horizon = max(0.0, 1.0 - dot(q, q));
+    col += uHorizon.rgb * horizon * horizon;
   }
   gl_FragColor = vec4(col, 1.0);
 }`, {
     tColor: { value: null }, tDepth: { value: null }, uInvVP: { value: new THREE.Matrix4() }, uCamDir: { value: new THREE.Vector3() }, uPx: { value: new THREE.Vector2() }, uTime: SH.uTime,
     uLightPos: { value: R.lightPos }, uLightCol: { value: R.lightCol }, uMistAmb: { value: new THREE.Vector3(0.05, 0.08, 0.14) }, uMist: { value: new THREE.Vector4(-0.3, 0.42, 0.75, 0.1) },
+    uHorizon: { value: new THREE.Vector4() },
     uAO: { value: new THREE.Vector3(1.0, 18, 0.7) }, uDither: { value: R.ditherOfs }, uWind: { value: new THREE.Vector2() },
     tFog: { value: null }, uFogMap: { value: new THREE.Vector4(0, 0, 1, 1) }, uFogCol: { value: new THREE.Vector4(0, 0, 0, 0) },   // sương (59-suong)
     uFogL: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 1)) }, uFogC: { value: Array.from({ length: 6 }, () => new THREE.Vector3()) },
@@ -1352,11 +1367,12 @@ const BIOMES = [
     key: 'trung_thu', name: 'Fishing Village (Mid-Autumn night)',
     col: { stone: 0x6a6c78, stoneD: 0x44465a, stoneL: 0x8e90a0, earth: 0x4c4440, earthD: 0x342e2e, grass: 0x34483e, grassD: 0x283a32, moss: 0x34483a, road: 0x6e6658, roadD: 0x4e483e, mud: 0x2e2a2a, bark: 0x3a3028, tuftA: 0x3e5244, tuftB: 0x6a6a52, leaf: 0x203a2c, leafL: 0x30523c, thatch: 0x66563c },
     strata: [0x4c4440, 0x3a3432, 0x5e5450, 0x2e2828, 0x544a46, 0x40383a, 0x665a54, 0x383030],
-    hemi: [0x7c8cc8, 0x2c2430, 1.3], moon: [0xffe0a0, 2.2], fill: [0xff9a50, .38], moonPos: [22, 34, -30],
-    clear: [.008, .01, .026], mistAmb: [.12, .12, .2], mist: [-.3, .4, .5, .28], sky: [.028, .032, .075], lift: [.016, .012, .02], sat: .92, expo: 1.18, sprAmb: [.14, .13, .2],
+    hemi: [0x85b9df, 0x30232b, 1.52], moon: [0xffdfac, 2.45], fill: [0x78b3fa, .45], moonPos: [10, 32, -29],
+    clear: [.002, .007, .017], mistAmb: [.025, .082, .13], mist: [-.22, .55, .36, .32], sky: [.013, .045, .1], lift: [.009, .014, .018], sat: 1.05, expo: 1.13, sprAmb: [.13, .18, .24],
+    horizon: [.013, .053, .082], fogTint: [.011, .035, .064], moonTrail: .34, grain: .012,
     cover: [0, .55, .3, .5], coverCol: [1, 1, 1], coverP: [.7, .6, 0, 0],
-    wat: [0, .7, 1.1, 0], watA: [.006, .02, .045], watB: [.25, .34, .5],
-    depth: { shal: [.05, .12, .2], foam: [.45, .5, .62], k: [1, 1, .6, .4] },   // biển đêm: nông xanh thẫm, bọt bạc ánh trăng
+    wat: [0, .68, 1.28, 0], watA: [.004, .028, .068], watB: [.25, .34, .5],
+    depth: { shal: [.026, .135, .196], foam: [.26, .51, .61], k: [1, .72, .72, .30] },   // biển đêm: nông xanh thẫm, bọt bạc ánh trăng
     fall: [0, 1, 1, 0], fallA: [.016, .03, .05], fallB: [.2, .28, .4], spray: 'water',
     relief: [1.3, .3, .8, .3], puddles: 4, ponds: 1, sway: .8, wind: .8, beacon: 0,
     wx: { n: [.04, 0], velA: [.05, .16, .03], swayA: [1, .6], sizeA: [.02, .04], colA: [1.7, 1.05, .4, 1], alA: [.55, .45, 0], yA: [-.3, 6.5], velB: [0, 0, 0], swayB: [0, 0], sizeB: [.03, .03], colB: [1, 1, 1, 1], alB: [0, 0, 0], yB: [0, 1], amb: [.14, .13, .2] },
@@ -1421,6 +1437,10 @@ function setBiomeLook(B, instant) {
   SH.uCover.value.fromArray(b.cover); SH.uCoverCol.value.fromArray(b.coverCol); SH.uCoverP.value.fromArray(b.coverP);
   SH.uWat.value.fromArray(b.wat); SH.uWatA.value.fromArray(b.watA); SH.uWatB.value.fromArray(b.watB); SH.uWind.value = b.sway;
   const f = MAT.fall.uniforms; f.uFP.value.fromArray(b.fall); f.uFA.value.fromArray(b.fallA); f.uFB.value.fromArray(b.fallB);
+  const [r, g, blue] = b.horizon || [0, 0, 0];
+  R.mats.atmo.uniforms.uHorizon.value.set(r, g, blue, b.horizon ? 1 : 0);
+  SH.uMoonTrail.value = b.moonTrail || 0;
+  R.mats.up.uniforms.uGrain.value = b.grain ?? .035;
   setWeather(b.wx, instant);
   const m = B.mirrored, p = b.moonPos; LT.moon.position.set(m ? p[2] : p[0], p[1], m ? p[0] : p[2]); LT.moon.target.position.set(0, 0, 0);
   applyLook(LOOK.cur);
@@ -1651,6 +1671,71 @@ function updateDeco(D, dt, pts) {
     if (Math.abs(it.k - goal) > .002) { it.k += (goal - it.k) * step; if (Math.abs(it.k - goal) < .01) it.k = goal; decoPose(it); dirty.add(it.m); }
   }
   for (const m of dirty) m.instanceMatrix.needsUpdate = true;
+}
+
+// Nhà mái tranh và thuyền nan của Làng Chài. Gộp vào lưới tĩnh của bàn cờ.
+function coastalHut(mesh, x, y, z, angle, tone) {
+  const cs = Math.cos(angle), sn = Math.sin(angle);
+  const at = (a, b, c) => [x + a * cs + c * sn, y + b, z - a * sn + c * cs];
+  const box = (w, h, d, a, b, c, color, layer = L_WOOD, emis = 0) =>
+    mesh.box(w, h, d, ...at(a, b, c), color, { l: layer, r: [0, angle, 0], jit: 0, emis });
+  const frame = C(0x613d26), wall = C(0xbd8b51), thatch = mulC(C(0xc29a58), tone);
+  const ridge = C(0x805133);
+  box(1.5, .12, 1.23, 0, .06, 0, C(0x786552), L_MASON);
+  box(1.41, .76, 1.16, 0, .5, 0, wall, L_THATCH);
+  for (const a of [-.68, .68]) for (const c of [-.56, .56]) box(.10, .81, .10, a, .52, c, frame);
+  box(.42, .63, .045, -.28, .43, .595, frame);
+  box(.3, .54, .025, -.28, .39, .62, C(0x342520));
+  box(.33, .29, .055, .31, .54, .6, frame);
+  box(.24, .2, .035, .31, .54, .63, C(0xb87736), L_PLAIN, .28);
+  box(.03, .24, .04, .31, .54, .65, frame);
+  box(1.46, .065, .065, 0, .31, -.585, frame);
+  box(1.46, .065, .065, 0, .67, .596, frame);
+  const gable = C(0x916b45);
+  mesh.tri(at(-.72, .83, .59), at(.72, .83, .59), at(0, 1.5, .59), gable, L_THATCH, .94);
+  mesh.tri(at(.72, .83, -.59), at(-.72, .83, -.59), at(0, 1.5, -.59), gable, L_THATCH, .94);
+  // Mái dày ở đỉnh, hơi võng và xòe xuống hiên.
+  const roof = [[0, 1.55], [.32, 1.25], [.62, 1.01], [.89, .87]];
+  for (const side of [-1, 1]) for (let j = 1; j < roof.length; j++) {
+    const [a, b] = roof[j - 1], [c, d] = roof[j];
+    const corners = [at(side * a, b, -.81), at(side * a, b, .81), at(side * c, d, .81), at(side * c, d, -.81)];
+    if (side < 0) corners.reverse();
+    mesh.quad(...corners, mulC(thatch, 1 - j * .075), L_THATCH, .92, { uvs: .95 });
+  }
+  mesh.seg(at(0, 1.54, -.85), at(0, 1.54, .85), .052, .052, ridge, { n: 5, l: L_WOOD, jit: 0 });
+  // Diềm mái là dải gỗ phẳng, không cần mỗi đoạn một thanh trụ.
+  for (const zSide of [-1, 1]) for (const xSide of [-1, 1]) {
+    const zEdge = zSide * .812;
+    for (let j = 1; j < roof.length; j++) {
+      const [a, b] = roof[j - 1], [d, h] = roof[j];
+      const trim = [at(xSide * a, b, zEdge), at(xSide * a, b - .066, zEdge),
+        at(xSide * d, h - .066, zEdge), at(xSide * d, h, zEdge)];
+      if (xSide !== zSide) trim.reverse();
+      mesh.quad(...trim, ridge, L_WOOD, .92);
+    }
+  }
+}
+
+function coastalBoat(mesh, x, y, z, redSail) {
+  const ring = [[0, -1.05], [.43, -.64], [.51, 0], [.43, .64], [0, 1.05], [-.43, .64], [-.51, 0], [-.43, -.64]];
+  const hull = C(0x66402d), trim = C(0xc08851), deck = C(0x855a39);
+  const keel = ([a, b]) => [x + a * .55, y - .18, z + b * .84];
+  const rim = ([a, b]) => [x + a, y + .22 + .12 * Math.abs(b), z + b];
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i], b = ring[(i + 1) % ring.length], p = rim(a), q = rim(b);
+    mesh.quad(keel(b), keel(a), p, q, hull, L_WOOD, .85);
+    mesh.tri([x, y + .18, z], q, p, deck, L_WOOD, .9);
+    mesh.seg(p, q, .036, .036, trim, { n: 5, l: L_WOOD, jit: 0 });
+  }
+  for (const c of [-.46, .18, .58]) mesh.box(.72, .055, .14, x, y + .265, z + c, trim, { l: L_WOOD, jit: 0 });
+  const top = [x, y + 1.73, z - .5], mast = [x, y + .16, z - .5];
+  mesh.seg(mast, top, .043, .029, hull, { n: 5, l: L_WOOD, jit: 0 });
+  const sheet = redSail ? C(0x9b492f) : C(0xd5b782);
+  // Cánh buồm lệch trục một chút để thấy mặt vải từ cả camera dọc lẫn ngang.
+  const a = [x, y + 1.64, z - .49], b = [x + .05, y + .53, z - .47], c = [x + .48, y + .55, z + .73], d = [x + .32, y + .94, z + .03];
+  for (const order of [[a, b, d], [b, c, d], [a, d, b], [b, d, c]]) mesh.tri(...order, sheet, L_CLOTH, .95, { sway: .11, uvs: .85 });
+  mesh.seg(b, c, .022, .016, hull, { n: 5, l: L_WOOD, jit: 0 });
+  mesh.seg(top, rim(ring[4]), .008, .008, C(0x8d7453), { n: 3, l: L_WOOD, jit: 0 });
 }
 
 // ===== Vân Đăng · Logic lõi =====
@@ -2363,11 +2448,9 @@ function buildGridBoard(S, seed) {
           for (const sx of [-1, 1]) land.cone(.06, .2, cx + sx * 1.02, y0 + hh + .64, cz, ngoiD, { n: 4, l: L_SLATE, r: [0, 0, sx * -.5] });
           break;
         }
-        if (S.decor && S.decor.wall === 'nha') {   // nhà tranh (map A làng chài): nền đất, vách gỗ, mái tranh
-          block(cx, cz, g + .12, jc(COL.earth), L_DIRT); const y0 = g + .12;
-          land.box(1.5, .95, 1.3, cx, y0 + .48, cz, jc(COL.wood, .12), { l: L_WOOD });
-          land.box(.34, .55, .06, cx + .25, y0 + .28, cz + .66, COL.woodD, { l: L_WOOD });
-          land.cone(1.35, .95, cx, y0 + 1.42, cz, jc(COL.thatch, .1), { n: 4, l: L_THATCH, r: [0, PI / 4, 0] });
+        if (S.decor && S.decor.wall === 'nha') {
+          block(cx, cz, g + .12, jc(COL.earth), L_DIRT);
+          coastalHut(land, cx, g + .12, cz, ((t.x + 2 * t.y) % 4) * HPI, .91 + .16 * rng());
           break;
         }
         block(cx, cz, g + 1.5, jc(COL.stoneD, .08), L_MASON);
@@ -2387,12 +2470,8 @@ function buildGridBoard(S, seed) {
   }
   // Thuyền neo ở bến (decor.boats; Ch.1 = ô đích 'chạy tới thuyền'): thân gỗ thuôn hai đầu + cột buồm cói.
   for (const [bx, by] of (S.decor && S.decor.boats) || []) {
-    const { x, z } = tileWorld(S, bx, by), y = standY(S, bx, by) - .2;
-    land.box(1.1, .3, 1.5, x, y + .1, z, COL.woodD, { l: L_WOOD });
-    for (const sz of [-1, 1]) land.box(.7, .26, .4, x, y + .1, z + sz * .9, COL.woodD, { l: L_WOOD, r: [0, PI / 4, 0] });
-    for (const sx of [-1, 1]) land.box(.08, .2, 1.6, x + sx * .55, y + .32, z, COL.wood, { l: L_WOOD });
-    land.cyl(.04, 1.6, x, y + .95, z - .55, COL.woodD, { n: 5, l: L_WOOD });
-    land.box(.05, .9, .7, x, y + 1.15, z - .2, COL.thatch, { l: L_THATCH });
+    const { x, z } = tileWorld(S, bx, by);
+    coastalBoat(land, x, standY(S, bx, by) - .12, z, bx % 2 === 0);
   }
   // Sạp chợ ma (decor.stalls): sạp tre thấp lệch về một góc ô (quân vẫn đứng giữa ô), mái che vải, thúng mủng, hàng hóa vàng mã
   for (const [sx0, sy0] of D.stalls || []) {
@@ -10280,7 +10359,8 @@ function initFogView(S) {
   t.magFilter = t.minFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = false; t.colorSpace = THREE.NoColorSpace;
   U.tFog.value = t; U.uFogMap.value.set(-S.w * TS / 2, -S.h * TS / 2, 1 / (S.w * TS), 1 / (S.h * TS));
   const C = Core.fogCfg(S, DATA); FOGV.lvl = FOG_LOOK[C.id] || FOG_LOOK.suong;
-  U.uFogCol.value.set(FOGV.lvl.col[0], FOGV.lvl.col[1], FOGV.lvl.col[2], 1);
+  const tint = (G.B && G.B.bio && G.B.bio.fogTint) || FOGV.lvl.col;
+  U.uFogCol.value.set(tint[0], tint[1], tint[2], 1);
   // Mới vào trận: sương đứng sẵn theo trạng thái hiện tại (không tan từ đặc ra).
   fogVisibility(G.play); fogTargets(FOGV.cur); fogUpload();
 }

@@ -121,6 +121,7 @@ const SH = {
   uTime: { value: 0 }, uTexA: { value: null }, uTexH: { value: null }, uBump: { value: 0.055 },
   uSky: { value: new THREE.Color(0.012, 0.022, 0.045) }, uWind: { value: 1 },
   uCover: { value: new THREE.Vector4(0, 0.55, 0.3, 0.5) }, uCoverCol: { value: new THREE.Vector3(1, 1, 1) }, uCoverP: { value: new THREE.Vector4(0.7, 0.6, 0.0, 0.0) },
+  uMoonTrail: { value: 0 },
   uWat: { value: new THREE.Vector4(0, 1, 1, 0) }, uWatA: { value: new THREE.Vector3(0.012, 0.02, 0.03) }, uWatB: { value: new THREE.Vector3(0.3, 0.4, 0.5) },
   // Vân Đăng tuần 7 mục 4 — nhìn xuyên vật che: tối đa 4 mục tiêu (ô đang chọn, quân đang đi/đánh). uSee[i] = (x, y, z trong không gian camera, cao độ thế giới);
   // uSeeUp = vector "lên trên" (chiều cao một quân) trong không gian camera; uSeeN = số mục tiêu. Đất / vách / nhà / cây (world, deco) cao hơn mục tiêu
@@ -138,7 +139,7 @@ function litMaterial(kind, params = {}) {
   mat.onBeforeCompile = sh => {
     sh.uniforms.uTime = SH.uTime; sh.uniforms.uTexA = SH.uTexA; sh.uniforms.uTexH = SH.uTexH; sh.uniforms.uBump = SH.uBump; sh.uniforms.uSky = SH.uSky; sh.uniforms.uWind = SH.uWind;
     if (world) { sh.uniforms.uSee = SH.uSee; sh.uniforms.uSeeUp = SH.uSeeUp; sh.uniforms.uSeeN = SH.uSeeN; }
-    if (water) { sh.uniforms.uWD = SH.uWD; sh.uniforms.uWDMap = SH.uWDMap; sh.uniforms.uWDTex = SH.uWDTex; sh.uniforms.uWatS = SH.uWatS; sh.uniforms.uFoamC = SH.uFoamC; }
+    if (water) { sh.uniforms.uWD = SH.uWD; sh.uniforms.uWDMap = SH.uWDMap; sh.uniforms.uWDTex = SH.uWDTex; sh.uniforms.uWatS = SH.uWatS; sh.uniforms.uFoamC = SH.uFoamC; sh.uniforms.uMoonTrail = SH.uMoonTrail; }
     sh.uniforms.uCover = SH.uCover; sh.uniforms.uCoverCol = SH.uCoverCol; sh.uniforms.uCoverP = SH.uCoverP; sh.uniforms.uWat = SH.uWat; sh.uniforms.uWatA = SH.uWatA; sh.uniforms.uWatB = SH.uWatB;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
@@ -178,7 +179,7 @@ float cwSee(vec3 fv, float wy) {
   return a;
 }` : ''}
 ${inst ? 'varying float vFlash;' : ''}
-${water ? 'varying vec3 vWw; uniform vec4 uWD; uniform vec4 uWDMap; uniform sampler2D uWDTex; uniform vec3 uWatS; uniform vec3 uFoamC;' : ''}
+${water ? 'varying vec3 vWw; uniform vec4 uWD; uniform vec4 uWDMap; uniform sampler2D uWDTex; uniform vec3 uWatS; uniform vec3 uFoamC; uniform float uMoonTrail;' : ''}
 vec3 cwBump(vec3 P, vec3 N, float dBx, float dBy, float sc) {
   vec3 dPdx = dFdx(P), dPdy = dFdy(P);
   vec3 R1 = cross(dPdy, N), R2 = cross(N, dPdx);
@@ -265,7 +266,15 @@ ${world ? `if (uCover.x > 0.001) {
 totalEmissiveRadiance += diffuseColor.rgb * vSurf.w * 6.0;
 ${water ? 'if (uWat.x > 1.5 && uWat.x < 2.5) totalEmissiveRadiance += mix(vec3(0.7, 0.07, 0.008), vec3(1.45, 0.42, 0.05), wHeat * wHeat) * (1.0 - wMask) + vec3(0.1, 0.012, 0.0) * wMask * (0.3 + wn2);' : ''}
 ${inst ? 'totalEmissiveRadiance += vec3(1.0, 0.8, 0.55) * vFlash * 0.55;' : ''}`)
-      .replace('#include <opaque_fragment>', `${water ? 'outgoingLight += uSky * (0.4 + 4.0 * pow(1.0 - clamp(normal.z, 0.0, 1.0), 2.0)) * (1.5 - 0.6 * min(vSurf.z, 1.0)) * (1.0 - wMask * 0.8) * (uWD.x > 0.5 ? mix(uWD.w, 0.62, wDep) * (1.0 - wFoam) : 1.0);' : ''}
+      // Vệt trăng đứt trên sóng, chỉ trên nước sâu; dùng lại nhiễu gợn nước.
+      .replace('#include <opaque_fragment>', `${water ? `outgoingLight += uSky * (0.4 + 4.0 * pow(1.0 - clamp(normal.z, 0.0, 1.0), 2.0)) * (1.5 - 0.6 * min(vSurf.z, 1.0)) * (1.0 - wMask * 0.8) * (uWD.x > 0.5 ? mix(uWD.w, 0.62, wDep) * (1.0 - wFoam) : 1.0);
+if (uMoonTrail > 0.0 && uWD.x > 0.5) {
+  float offset = (vWw.x - 2.0 - 0.18 * (vWw.z + 12.0)) * 0.32;
+  float spread = max(0.0, 1.0 - abs(offset + (wn1 - 0.5) * 0.55));
+  float wave = 0.5 + 0.5 * sin(vWw.z * 8.0 + wn2 * 6.283 + uTime * 1.7);
+  float band = smoothstep(0.79, 0.98, wave) * spread * spread * smoothstep(0.35, 0.9, wDep);
+  outgoingLight += vec3(1.0, 0.67, 0.36) * uMoonTrail * band * (1.0 - wFoam);
+}` : ''}
 #include <opaque_fragment>`);
   };
   return mat;

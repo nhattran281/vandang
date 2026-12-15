@@ -30,7 +30,8 @@ function initFogView(S) {
   t.magFilter = t.minFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = false; t.colorSpace = THREE.NoColorSpace;
   U.tFog.value = t; U.uFogMap.value.set(-S.w * TS / 2, -S.h * TS / 2, 1 / (S.w * TS), 1 / (S.h * TS));
   const C = Core.fogCfg(S, DATA); FOGV.lvl = FOG_LOOK[C.id] || FOG_LOOK.suong;
-  U.uFogCol.value.set(FOGV.lvl.col[0], FOGV.lvl.col[1], FOGV.lvl.col[2], 1);
+  const tint = (G.B && G.B.bio && G.B.bio.fogTint) || FOGV.lvl.col;
+  U.uFogCol.value.set(tint[0], tint[1], tint[2], 1);
   // Mới vào trận: sương đứng sẵn theo trạng thái hiện tại (không tan từ đặc ra).
   fogVisibility(G.play); fogTargets(FOGV.cur); fogUpload();
 }

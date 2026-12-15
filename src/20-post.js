@@ -45,13 +45,14 @@ function initRenderer() {
   // dưới mép map; màu sương = uFogCol + 0,3 × uMistAmb (theo bảng màu). Đèn trong sương (uFogL xyz + w, uFogC màu; quầng tắt nhanh q²):
   // w > 0 đèn thật — làm sương ánh màu và rọi ấm lên chỗ đã tan; w < 0 đèn giả Ma trơi — chỉ làm sương tự sáng (xanh lục), sương vẫn dày.
   // uFogCol.w = 0: chương không sương, bỏ qua.
+  // Nền trời chỉ hiện ngoài bàn cờ, nơi không có chiều sâu của hình học.
   M.atmo = fsMat(`
 precision highp float;
 varying vec2 vUv;
 uniform sampler2D tColor; uniform sampler2D tDepth;
 uniform mat4 uInvVP; uniform vec3 uCamDir; uniform vec2 uPx; uniform float uTime;
 uniform vec3 uLightPos[${R.NL}]; uniform vec3 uLightCol[${R.NL}];
-uniform vec3 uMistAmb; uniform vec4 uMist;
+uniform vec3 uMistAmb; uniform vec4 uMist; uniform vec4 uHorizon;
 uniform vec3 uAO;
 uniform vec2 uDither; uniform vec2 uWind;
 uniform sampler2D tFog; uniform vec4 uFogMap; uniform vec4 uFogCol; uniform vec4 uFogL[6]; uniform vec3 uFogC[6];
@@ -96,11 +97,16 @@ void main(){
         col = mix(col + G * 0.7, FL, dens);
       }
     }
+  } else if (uHorizon.w > 0.0) {
+    vec2 q = (vUv - vec2(.33, .62)) * vec2(1.24, 1.6);
+    float horizon = max(0.0, 1.0 - dot(q, q));
+    col += uHorizon.rgb * horizon * horizon;
   }
   gl_FragColor = vec4(col, 1.0);
 }`, {
     tColor: { value: null }, tDepth: { value: null }, uInvVP: { value: new THREE.Matrix4() }, uCamDir: { value: new THREE.Vector3() }, uPx: { value: new THREE.Vector2() }, uTime: SH.uTime,
     uLightPos: { value: R.lightPos }, uLightCol: { value: R.lightCol }, uMistAmb: { value: new THREE.Vector3(0.05, 0.08, 0.14) }, uMist: { value: new THREE.Vector4(-0.3, 0.42, 0.75, 0.1) },
+    uHorizon: { value: new THREE.Vector4() },
     uAO: { value: new THREE.Vector3(1.0, 18, 0.7) }, uDither: { value: R.ditherOfs }, uWind: { value: new THREE.Vector2() },
     tFog: { value: null }, uFogMap: { value: new THREE.Vector4(0, 0, 1, 1) }, uFogCol: { value: new THREE.Vector4(0, 0, 0, 0) },   // sương (59-suong)
     uFogL: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 1)) }, uFogC: { value: Array.from({ length: 6 }, () => new THREE.Vector3()) },

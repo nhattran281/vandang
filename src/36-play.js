@@ -833,7 +833,7 @@ const Play = (() => {
   const freshLeft = P => P.S.units.filter(u => fresh(P, u)).length;
   const allMoved = P => left(P) > 0 && !freshLeft(P);
   // Nút Hết lượt: cả đội đã đi (kể cả hết việc, để còn Hoàn tác) hoặc "Tự hết lượt" tắt mà hết quân.
-  const endPrompt = P => canSuspend(P) && (!!(P.S.trial && P.mode === 'cho') || !!(P.S.flute && P.mode === 'cho' && P.S.noise && P.S.noise.turn === P.S.turn) || allMoved(P) || ((P.holdTurn || P.holdForRewind) && !left(P)));
+  const endPrompt = P => canSuspend(P) && (!!(P.S.trial && P.mode === 'cho') || !!(P.S.flute && P.mode === 'cho' && P.S.noise && P.S.noise.turn === P.S.turn) || allMoved(P) || (!!(P.holdTurn || P.holdForRewind) && !left(P)));
   // Quân đang mang trạng thái (cho phần vẽ / bảng thông tin): [{ id, turns, amount? }].
   const statusesOf = u => (u && u.statuses || []).map(s => ({ id: s.id, turns: s.turns, amount: s.amount }));
 

@@ -1,6 +1,6 @@
 # Vân Đăng
 
-Nhập vai chiến thuật theo lượt, 3D isometric, chạy trong **một file HTML**, ưu tiên điện thoại màn hình dọc. Khung luật Fire Emblem GBA, thế giới dân gian Việt. Tài liệu thiết kế: `GDD_Van_Dang.md` (trong Project).
+Nhập vai chiến thuật theo lượt, 3D isometric, chạy trong **một file HTML**, hỗ trợ điện thoại màn hình dọc và ngang. Khung luật Fire Emblem GBA, thế giới dân gian Việt. Luật chơi và nội dung được ghi trong [GDD Vân Đăng](docs/GDD_Van_Dang.md).
 
 Quy chuẩn giao diện và thao tác trong game được ghi trong [DESIGN.md](DESIGN.md).
 
@@ -8,9 +8,17 @@ Nền kỹ thuật fork từ [Cinderwatch](https://github.com/kevintngo/cinderwa
 
 ![Map thử trên điện thoại](media/tuan1-dien-thoai.jpg)
 
-**Chơi ngay:** https://nhattran281.github.io/vandang/ (GitHub Pages, nhánh `main`).
+[Chơi bản phát hành trên GitHub Pages](https://nhattran281.github.io/vandang/). Trang lấy bản từ nhánh `main`.
 
-## Trạng thái: Bản 0.2 + tuần 9 mục 1–2 (Ch.4 Chợ Ma; Thắp tháp + Linh thăng Đèn Thiêng) + tuần 8 mục 1–4 (trạng thái; kỹ năng Đăng/Cuội chạy thật: đẩy lùi, đốt rừng, Soi, Hát Xẩm; cơ chế quái Ch.1–3: Ma da kéo + ẩn nước, trành tiếp sức Hùm tinh, Ma đè gây Ngủ; sương & ánh sáng + Ma trơi) + hết tuần 7 (tạo hình nhân vật theo nhóm, hiệu ứng kỹ năng, bảng màu + cây Việt, camera nhìn xuyên, ánh sáng & nước theo độ sâu) — hết tuần 6: GSAP Timeline cho di chuyển + trận đánh, tua lượt địch, hit-stop + rung camera; đa ngôn ngữ Việt/Anh, Nhạc khí của Cuội, menu Kỹ năng; UX mobile + checklist phát hành)
+## Nội dung trong repo
+
+- Chiến dịch có 8 chương, trại nghỉ sau Ch.1–7 và màn kết chiến dịch. Xem [dữ liệu các chương](data/chapters.json) và [dữ liệu trại nghỉ](data/nghi_chan.json).
+- Trên máy cảm ứng, trận mặc định nhắc xoay ngang. Chọn **Vẫn chơi dọc** để vào trận hoặc đặt **Hướng trận → Theo máy** trong Cài đặt.
+- Các thay đổi giao diện đang được duyệt gồm chạm đồng đội để nói chuyện, Túi và Kho theo ô, cùng cải tiến bảng dự báo và nút chiến đấu. [PR #78](https://github.com/nhattran281/vandang/pull/78) · [PR #79](https://github.com/nhattran281/vandang/pull/79).
+
+## Nhật ký triển khai
+
+Các mục theo tuần dưới đây ghi lại hành vi và kết quả kiểm thử tại mốc thực hiện.
 
 - Đã gỡ logic tower defense (`60-towers`, `61-monsters`, `62-game`).
 - Dữ liệu dạng JSON trong `data/`, được nhúng vào bản build.
@@ -19,7 +27,7 @@ Nền kỹ thuật fork từ [Cinderwatch](https://github.com/kevintngo/cinderwa
 - Tuần 2: tìm đường (`Core.reachable/pathTo/canStopAt`); chạm quân ta để tô vùng đi, chạm ô đích để xem đường, chạm lần nữa để đi; chạm ngoài vùng để hủy. Đi xong chọn **Chờ** hoặc **Hoàn tác**; nút **Hết lượt**; vòng lượt Ta → Địch → NPC (máy tạm thời chỉ tiến về quân ta gần nhất). Bàn phím: mũi tên + Enter, Esc hủy/hoàn tác, E hết lượt.
 - Tuần 3: công thức chiến đấu `src/36-combat.js` (`Core.forecast`, `Core.fight`; 2RN, khắc chế, độ bền, hạng vũ khí). Đi xong, nếu có địch trong tầm vũ khí đang cầm thì menu có **Đánh** → ô đỏ là tầm đánh, chạm một địch để xem **bảng dự báo** (2 cột ta/địch: vũ khí, HP, ST ×2 khi đánh đôi, Trúng, Chí mạng, Độ bền nếu có; khắc chế ghi tên luật màu cam; bên không phản đòn được hiện "–"). Chạm lại mục tiêu hoặc nút **Đánh** để xác nhận → phát lại nhật ký đòn (số bay lên, HP tụt dần, Trượt / Chí mạng), quân về 0 HP rút lui (Casual). Đăng/Linh ngã → Thua trận. Đổi vũ khí tự do (GDD 2.5): mục tiêu tính theo mọi vũ khí dùng được trong túi; thanh **◀ ▶** trên bảng dự báo đổi giữa các món với tới mục tiêu; xác nhận thì món đó thành món đang cầm (lên đầu túi) và quyết định phản đòn lượt địch. Bàn phím: X = Đánh, Tab = đổi mục tiêu, ←/→ = đổi vũ khí, Enter = xác nhận, Esc = quay lại.
 - Tuần 3: khung kỹ năng (logic thuần, chưa có UI) `src/37-skills.js` + `data/skills.json` (GDD 2.6): `Core.skillTargets`, `Core.useSkill`, `Core.skillForecast`, `Core.canAfford`, `Core.refillResources`, `Core.validateSkills`. Tài nguyên riêng mỗi trận (Dầu đèn, Nhịp đàn, Linh lực, Niệm lực), hồi đầy đầu trận; tầm ≤ `rangeCap` (4 ≈ 1/3 cạnh map). Đăng có Soi · Trấn · Hỏa · Hộ (6 Dầu đèn). Kỹ năng sát thương dùng công thức + khắc chế của `36-combat.js` (1 đòn, không phản đòn, không đánh đôi); trạng thái chạy thật từ tuần 8 mục 1; đẩy, đốt rừng, Soi, Hát Xẩm chạy thật từ tuần 8 mục 2.
-- Tuần 5: lưu game `src/39-save.js` + `data/campaign.json` (GDD 5.4, 2.9, 9). Trạng thái chiến dịch JSON có số phiên bản (chương, chế độ Casual/Classic, đội: cấp/EXP/chỉ số/hạng/túi đồ/ai đã chết, đồ lấy được, rương giữ được → số đèn lồng). Lưu tự động sau mỗi chương + 1 ô **Lưu tạm** giữa trận (gồm trạng thái RNG, nạp lại chơi tiếp ra đúng kết quả cũ). Màn chính: Tiếp tục / Chơi mới · Casual / Chơi mới · Classic; bản lưu hỏng hoặc khác phiên bản thì báo, không vỡ game. Thắng tạm thời = hạ hết địch. `#map=…` vẫn chạy map thử như cũ (không lưu).
+- Tuần 5: lưu game `src/39-save.js` + dữ liệu chiến dịch (hiện ở `data/chapters.json`) (GDD 5.4, 2.9, 9). Trạng thái chiến dịch JSON có số phiên bản (chương, chế độ Casual/Classic, đội: cấp/EXP/chỉ số/hạng/túi đồ/ai đã chết, đồ lấy được, rương giữ được → số đèn lồng). Lưu tự động sau mỗi chương + 1 ô **Lưu tạm** giữa trận (gồm trạng thái RNG, nạp lại chơi tiếp ra đúng kết quả cũ). Màn chính: Tiếp tục / Chơi mới · Casual / Chơi mới · Classic; bản lưu hỏng hoặc khác phiên bản thì báo, không vỡ game. Thắng tạm thời = hạ hết địch. `#map=…` vẫn chạy map thử như cũ (không lưu).
 - Tuần 5 mục 3: đủ class + nhân vật + quái cho Ch.1–3 (GDD 7, 8). Class mới: Hát Rong (Cuội), Cung Thủ (Hùng Nỏ, lính Viện cung), Ma Nước, Ma Trành, Yêu Thú, Bóng Đè; mỗi class ghi `weaponTypes` (loại vũ khí cầm được). Phe ta thêm **Cuội** (Nhịp đàn 4: Hát Xẩm · Nói Phét · Vè Khích — chạy thật từ tuần 8) và **Hùng Nỏ** (Nỏ tay, khắc Bay). Địch: lính Viện kiếm/giáo/cung, Ma da (Ma, Thủy, chỉ đi nước), Ma trành, Hùm tinh (boss nhỏ, Yêu), Ma đè (Ma, Âm khí đánh vào Kháng); hành vi AI mặc định khai báo trong mẫu. Vũ khí bẩm sinh của quái: loại `vuot` (Nanh vuốt) và `am_khi` (Âm khí). Cơ chế riêng của quái (Ma da kéo/ẩn nước, trành tiếp sức Hùm tinh, Ma đè gây Ngủ) ghi ở `units.json → traits` / `traitTypes` (live: false, tuần 8). **Cung/nỏ đứng cao hơn mục tiêu +1 tầm** (GDD 3.2; `weapons.json → types.highGround`, `Core.rangeBonus`), áp cả khi phản đòn, cho bảng dự báo, menu Đánh và AI. Phần vẽ đọc `look.rig` (người: foot/ogre/…; quái: wraith/wolf/…) và các cờ bộ phận (`units.json → _look`).
 - Tuần 5 mục 4: **khung chương + Ch.1 Làng Chài Cháy**. Danh sách chương chuyển sang `data/chapters.json` (thay `campaign.json`): map, ghi đè lớp quân/roster (dùng lại map), gia nhập, điều kiện thắng/thua, luật chương (`noSkills`, `noStatus`, `fog`, `deadZone`), hội thoại mở/kết, gợi ý hướng dẫn. Điều kiện chung `Core.outcome` (34-core): hạ hết địch · tới ô đích (mặc định = `exits`) · hạ boss · cả đội tới vùng · giữ sống N lượt; thua: Đăng/Linh ngã · quá N lượt · quân cần bảo vệ ngã. Luồng: màn chính → **màn chương** (mục tiêu, luật, gia nhập, hội thoại) → trận (dòng mục tiêu, gợi ý hướng dẫn 2 lượt đầu, ô đích tô vàng) → **kết quả** (lý do, số lượt, quân ngã, đã lưu, hội thoại kết) → Chương sau. Map A `lang_chai` (biển phía Bắc, bến + 2 thuyền = ô đích, nhà tranh từ ô `#` qua `decor`). `noSkills` chặn kỹ năng ở cả AI và `Core.useSkill`.
 
@@ -132,7 +140,9 @@ CHROME=/usr/bin/google-chrome node tools/shot_skills.js [index.html] [nhãn]  # 
 
 Mở `index.html` (chạy được từ `file://`). Cờ URL: `#map=thu`, `#ch=ch1` (chạy thẳng một chương từ màn chương, bản lưu tạm trong bộ nhớ, không đụng bản lưu thật; thêm `&skip=1` để bỏ màn chương), `#biome=fen`, `#sel=4,5` (chọn sẵn ô), `#seed=N`, `#fps=1`, `#manual=1`, `#lang=en` (ngôn ngữ).
 
-Kiểm tra phát hành (Chrome + Playwright, xem `tools/CHECKLIST-0.1.md`):
+Kiểm thử trên Cloud bằng `tools/qa_all.sh nhanh`. Công cụ build ở thư mục tạm, chạy từng bài nối tiếp và trả mã lỗi nếu có bài chưa đạt. Một số bài, gồm A2HS, cần Chrome/Chromium và Playwright.
+
+Kiểm tra phát hành bằng Chrome + Playwright theo [checklist QA](tools/CHECKLIST-0.1.md).
 
 ```bash
 CHROME=/usr/bin/google-chrome node tools/qa_mobile.js en   # vùng chạm, vùng an toàn, xoay, cỡ chữ, bảng không che quân: 3 khung × 9 trạng thái

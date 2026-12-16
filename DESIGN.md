@@ -63,7 +63,7 @@ Bảng màu ở trên ghi các giá trị đại diện đang dùng. Dùng chữ
 ## Màn trận
 
 - Thanh trên cho thấy tên màn, lượt, phe đang đi và mục tiêu. Người chơi chạm vào mục tiêu để xem thêm điều kiện thắng và thua.
-- Đặt lệnh trong vùng ngón cái. Khi màn dọc chật, chia lệnh thành nhiều hàng. Nút lệnh trong trận cao 48 CSS px và cách nhau 8 CSS px. Màn ngang bố trí lệnh bên phải và chừa chỗ để nhìn quân đang đánh.
+- Đặt lệnh trong vùng ngón cái. Khi màn dọc chật, chia lệnh thành nhiều hàng. Cụm lệnh chính ở màn dọc dùng nút cao 48 CSS px và khoảng cách 8 CSS px. Màn ngang bố trí lệnh bên phải và chừa chỗ để nhìn quân đang đánh.
 - Mỗi nhóm ưu tiên một hành động có ích ở thời điểm đó. Lệnh quay lại, chờ và thao tác bổ sung vẫn có nhãn rõ.
 - Bảng dự báo tách hai bên, dùng nhãn sát thương, tỉ lệ trúng và chí mạng. Tỉ lệ có dấu phần trăm. Nếu đối thủ không phản đòn được, nói rõ điều đó.
 - Đặt bảng gần thao tác liên quan và ưu tiên giữ quân, ô đích và đường đi trong tầm nhìn.
@@ -82,7 +82,7 @@ Mã tham chiếu [HUD trại](src/73-hud-nghi.js), [thao tác tương tác](src/
 
 - Chừa vùng an toàn cho tai thỏ và thanh hệ thống. Kiểm tra màn dọc nhỏ và màn ngang thấp với tên tiếng Việt và tiếng Anh thực tế.
 - Ưu tiên độ tương phản chữ ít nhất 4,5:1, đo trên nền thực của thành phần. Nút không khả dụng cần có dấu hiệu dễ nhận ra. Phản hồi khi nhấn giữ nguyên vị trí và kích thước nút.
-- Giữ nhãn cho điều khiển biểu tượng, viền focus rõ cho Tab và kích hoạt nút bằng Enter hoặc Space. Game ưu tiên tắt rung camera khi hệ thống yêu cầu giảm chuyển động, trừ khi người chơi đã lưu lựa chọn.
+- Gắn nhãn cho nút biểu tượng. Các nút có nhãn trong lớp điều khiển HTML nhận Tab và có viền focus, Enter hoặc Space để kích hoạt. Khi đang chọn mục tiêu và focus ở bàn cờ, Tab vẫn chuyển qua các mục tiêu. Game ưu tiên tắt rung camera khi hệ thống yêu cầu giảm chuyển động, trừ khi người chơi đã lưu lựa chọn.
 - Khi sửa HUD, kiểm tra thao tác thật xem người chơi có thể đi từ chọn quân đến xác nhận đánh, hoặc từ chạm đồng đội đến đóng thoại và chuyển đồ. Tham chiếu [lớp nút bàn phím](src/76-hud-focus.js).
 
 ## Tài liệu tham khảo

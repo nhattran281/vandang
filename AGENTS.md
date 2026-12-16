@@ -3,7 +3,7 @@
 Hướng dẫn cho agent code (Codex, Claude Code…) làm việc trong repo này. Đọc hết file này trước khi làm bất kỳ việc gì.
 
 ## 1. Dự án là gì
-- **Vân Đăng**: nhập vai chiến thuật theo lượt (khung luật Fire Emblem GBA + gia vị kỹ năng/trạng thái/môi trường bản nhẹ), 3D isometric, **một file `index.html`**, ưu tiên **điện thoại màn hình dọc**.
+- **Vân Đăng**: nhập vai chiến thuật theo lượt (khung luật Fire Emblem GBA + gia vị kỹ năng/trạng thái/môi trường bản nhẹ), 3D isometric, **một file `index.html`**, hỗ trợ **điện thoại màn hình dọc và ngang**.
 - Fork từ Cinderwatch (MIT). three.js r170, GSAP 3.15.1 (chỉ cho hiển thị).
 - Thế giới, nhân vật, quái vật: **thiết kế gốc theo dân gian Việt**.
 - Tài liệu thiết kế: `docs/GDD_Van_Dang.md` (chuẩn), `docs/GDD_Phu_luc_Phat_hanh.md` (thị trường, phát hành, quảng cáo, thư viện ngoài, quy tắc hình ảnh mục H). **Chỉ đọc mục được thẻ việc chỉ định**, không đọc cả file nếu không cần.
@@ -13,11 +13,11 @@ Hướng dẫn cho agent code (Codex, Claude Code…) làm việc trong repo nà
 ## 2. Cấu trúc
 | Đường dẫn | Nội dung |
 |---|---|
-| `src/*.js` | Mã nguồn, nối theo thứ tự tên file. `34`–`39` = **logic** (Core, combat, skills, AI, level, save). `10`–`30`, `40`–`72` = **phần vẽ / HUD / hiệu ứng**. `80` âm thanh, `90` main. |
+| `src/*.js` | Mã nguồn, nối theo thứ tự tên file. `34`–`39` = **logic** (Core, combat, skills, AI, level, save). `10`–`33` và `40`–`79` gồm phần vẽ, HUD và hiệu ứng. `80` âm thanh, `89` luồng trại và lưu tự động, `90` main. |
 | `data/*.json` | Dữ liệu (class, unit, vũ khí, kỹ năng, trạng thái, địa hình, chương, map, AI, i18n). Được nhúng vào bản build. |
 | `data/i18n/vi.json`, `en.json` | Mọi chữ người chơi thấy. Khóa phẳng, tham số `{…}`. |
 | `tools/build.py` | Nối `data` + `src` + three.js + GSAP → `index.html`. |
-| `tools/test_*.js` | Test chạy bằng Node, không cần trình duyệt. |
+| `tools/test_*.js` | Test chạy bằng Node. Bài A2HS cần Playwright và Chrome/Chromium. |
 | `tools/bot_play.js`, `qa_mobile.js`, `perf_probe.js` | Bot chơi thử / QA mobile / hiệu năng (Playwright + Chrome headless). Checklist: `tools/CHECKLIST-0.1.md`. |
 | `tools/sim/` | Cấu hình chỉ cho công cụ mô phỏng (đội chuẩn, mục tiêu cân bằng). **Không** nhúng vào game; đừng để cấu hình công cụ trong `data/`. |
 | `tools/shots/` | Ảnh và báo cáo sinh ra (không commit trừ khi thẻ việc yêu cầu). |
@@ -26,7 +26,7 @@ Hướng dẫn cho agent code (Codex, Claude Code…) làm việc trong repo nà
 ## 3. Lệnh
 ```bash
 python3 tools/build.py                                  # build index.html — chạy sau MỌI thay đổi src/ hoặc data/
-for f in tools/test_*.js; do timeout 300 node "$f" || echo "FAIL $f"; done   # toàn bộ test
+bash tools/qa_all.sh nhanh                              # build tạm và test nối tiếp, mỗi test có timeout
 node tools/test_<tên>.js                                # một test
 CHROME=/usr/bin/google-chrome timeout 240 node tools/bot_play.js 42          # bot Ch.1–3
 BOT_CH=ch5 CHROME=/usr/bin/google-chrome timeout 240 node tools/bot_play.js 42   # bot một chương

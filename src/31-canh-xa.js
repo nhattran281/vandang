@@ -20,17 +20,17 @@ function cxWaterMat(bx, bz) {
 uniform float uTime; uniform vec2 uB; varying vec3 vW;
 void main() {
   vec2 o = max(vec2(-uB.x - vW.x, -uB.y - vW.z), 0.0);
-  if (o.x <= 0.15 && o.y <= 0.15) discard;   // bàn cờ và mọi chỗ phía trước: không vẽ
+  if (o.x <= 0.15 && o.y <= 0.15) discard;   // board + foreground: skip
   float e = length(o), far = smoothstep(14.0, 70.0, e);
   float n = cxN(vW.xz * 0.35 + vec2(uTime * 0.04, 0.0));
   vec3 shal = vec3(0.115, 0.13, 0.095), chan = vec3(0.06, 0.068, 0.052), silv = vec3(0.205, 0.21, 0.225);
   vec3 c = mix(shal, chan, smoothstep(0.8, 7.0, e + (n - 0.5) * 2.0));
   c = mix(c, silv, far * (0.7 + 0.3 * n));
-  c += vec3(0.05, 0.03, 0.025) * far * smoothstep(0.55, 0.9, cxN(vW.xz * vec2(0.05, 0.4) + 3.0));   // ánh hồng của trời chỗ nước lặng
-  // dòng chảy chậm theo trục x: vệt mảnh, đứt quãng
+  c += vec3(0.05, 0.03, 0.025) * far * smoothstep(0.55, 0.9, cxN(vW.xz * vec2(0.05, 0.4) + 3.0));   // pink sky glint on calm water
+  // slow current lines along x
   float ln = sin(vW.z * 2.1 + cxN(vec2(vW.x * 0.08 - uTime * 0.06, vW.z * 0.5)) * 5.0);
   c += vec3(0.022, 0.024, 0.026) * smoothstep(0.93, 1.0, ln) * smoothstep(0.3, 0.7, cxN(vW.xz * vec2(0.12, 0.6) - vec2(uTime * 0.1, 0.0))) * (1.0 - far);
-  // bóng cầu tàu dưới nước, vỡ theo gợn
+  // jetty reflection broken by ripples
   vec2 j = vW.xz - vec2(-uB.x - 3.6, 5.0); float rip = cxN(vec2(vW.x * 0.8, vW.z * 5.0 - uTime * 0.5));
   float jet = (1.0 - smoothstep(3.0, 3.6, abs(j.x))) * (1.0 - smoothstep(0.3, 1.6, j.y)) * step(0.0, j.y) * step(0.4, rip);
   c *= 1.0 - 0.32 * jet;

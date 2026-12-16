@@ -34,7 +34,7 @@ setTimeout(() => { console.error('shot_canh_gpu: quá 180 s, dừng'); process.e
     page.on('pageerror', e => errors.push(`${V.id}: ${e.message}`));
     await page.goto('file:///' + FILE.replace(/\\/g, '/') + '#ch=ch2&lang=vi&seed=3&skip=1');
     await page.waitForFunction(() => window.__vd && window.__vd.G.play, null, { timeout: 40000 });
-    await page.evaluate(() => { const G = __vd.G; G.intro = null; G.play.banner = null; G.play.tut = null; });
+    await page.evaluate(() => { const V = __vd, G = V.G; G.intro = null; G.play.banner = null; G.play.tut = null; if (V.R.cssH > V.R.cssW) V.hudAction('vandoc'); });   // dọc: bỏ màn 'Xoay ngang để vào trận'
     await page.waitForTimeout(2000);
     const shot = async (moc, extra) => { const f = `${TAG}-${V.id}-${moc}.png`; await page.screenshot({ path: path.join(OUT, f) });
       const c = await calls(page); stats.shots.push(Object.assign({ view: V.id, moc, file: f, calls: c }, extra || {})); console.log(JSON.stringify(stats.shots[stats.shots.length - 1])); };

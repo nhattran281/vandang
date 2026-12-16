@@ -14239,7 +14239,7 @@ function camFrame() {
   const bv = Anim.battle(P); if (bv) for (const u of [bv.a, bv.d]) if (u && u.hp > 0 && u.side !== 'ta') add(u.x, u.y);
   if (G.sel && Core.inside(S, G.sel.x, G.sel.y)) add(G.sel.x, G.sel.y);
   if (!n) return null;
-  for (const g of (S.goal && S.goal.win) || []) if (g.type === 'reach') for (const t of g.tiles || S.exits || []) add(t[0], t[1]);   // ô đích phải nằm trong khung (không thì người chơi không thấy mục tiêu)
+  if (!(tall && S.chapter === 'ch1')) for (const g of (S.goal && S.goal.win) || []) if (g.type === 'reach')   // Ch.1 màn ngang thường (16/12): zoom gần quanh đội, không kéo ô thuyền vào khung; thuyền tự vào khung khi đội tới gần for (const t of g.tiles || S.exits || []) add(t[0], t[1]);   // ô đích phải nằm trong khung (không thì người chơi không thấy mục tiêu)
   if (S.trial) { add(...S.trial.cfg.post); for (const [x,y] of S.trial.cfg.goal.tiles || S.trial.cfg.towers.at) add(x,y); }
   const M = S.flute || S.trial ? 1 : tall ? 3 : 2; x0 = Math.max(0, x0 - M); y0 = Math.max(0, y0 - M); x1 = Math.min(S.w - 1, x1 + M); y1 = Math.min(S.h - 1, y1 + M);
   const c = CAM._ff;   // bộ nhớ: cùng hộp / cỡ / góc → trả lại kết quả cũ (không tính + cấp phát lại mỗi khung)

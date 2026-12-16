@@ -371,7 +371,7 @@ const Play = (() => {
   function rootsOf(P) { return P.mode === 'menu' && P.unit && Core.cutTiles ? Core.cutTiles(P.S, P.unit) : []; }
   function cutRoots(P) {
     if (!rootsOf(P).length) return false;
-    const u = P.unit, r = Core.cutRoots(P.S, u); if (!r.ok) return false;
+    const u = P.unit, r = Core.cutRoots(P.S, u, P.data); if (!r.ok) return false;
     pushSfx(P, [{ uid: u.uid, id: 'cut', kind: 'cut', amount: r.n }]);
     u.done = true; lockMoves(P); clearSel(P); if (checkWin(P)) return true;
     autoEnd(P);
@@ -411,7 +411,7 @@ const Play = (() => {
   // Khoảnh khắc tháp sáng: P.cut = { id, uid, x, y, promote?, t, dur } — phần vẽ (57-thap) đọc; không có logic trận trong lúc này.
   // Thời lượng = dur của kịch bản data/cutscenes.json (tuần 10 mục 4; id lạ dùng 'thap'), không có dữ liệu thì CUT_TIME.
   const cutDur = (P, id) => { const D = (P.data && P.data.cutscenes) || {}, c = D[id] || D.thap; return c && c.dur > 0 ? c.dur : CUT_TIME; };
-  function startCut(P, e) { const id = e.cutscene || 'thap'; P.cut = { id, uid: e.uid, x: e.x, y: e.y, promote: e.promote ? e.promote.to : null, ...(e.promote?.learned ? { learned: e.promote.learned } : {}), t: 0, dur: cutDur(P, id) }; P.ver++; }
+  function startCut(P, e) { const id = e.cutscene || 'thap'; if (P.turnStart) P.rewindBlocked = true; P.cut = { id, uid: e.uid, x: e.x, y: e.y, promote: e.promote ? e.promote.to : null, ...(e.promote?.learned ? { learned: e.promote.learned } : {}), t: 0, dur: cutDur(P, id) }; P.ver++; }
   function skipCut(P) { if (!P.cut) return false; P.cut = null; P.ver++; return true; }
   // Hoàn tác: về ô cũ, chọn lại quân đó (như lúc vừa chạm vào nó).
   function undo(P) {
@@ -513,7 +513,7 @@ const Play = (() => {
     if (o && o.gameOver) { P.over = { win: false, type: 'lord', uid: o.uid, side: 'dich', turns: P.S.turn }; P.ver++; return; }
     if (checkWin(P)) return;
     if (machine(P)) { P.mode = 'may'; P.gap = GAP_TIME; return; }   // trận của quân máy: đi tiếp quân sau
-    autoEnd(P);
+    autoEnd(P, true);
   }
   // Ảnh chụp phát lại tại thời điểm hiện tại, cho phần vẽ: HP đang hiện, đòn đang chạy, số bay lên, quân đang rút lui.
   function battleView(P) {
@@ -594,10 +594,10 @@ const Play = (() => {
     return true;
   }
   // ----- Vật phẩm (tuần 9 mục 3, GDD 2.1, 5.5; logic 37-items) -----
-  const canItem = P => !!(P.unit && (P.unit.items || []).length && Core.itemTargets);
+  const canItem = P => !!(P.unit && ((P.unit.items || []).length || Core.legendItem?.(P.S, P.unit, P.data)) && Core.itemTargets);
   // Danh sách vật phẩm của quân đang chọn (mỗi loại một dòng, theo thứ tự trong túi): { id, count, targets, ok }.
   function itemList(P) {
-    const u = P.unit, L = u.items || [], ids = L.filter((id, i) => L.indexOf(id) === i);
+    const u = P.unit, iron = Core.legendItem?.(P.S, u, P.data), L = iron ? [...(u.items || []), iron] : (u.items || []), ids = L.filter((id, i) => L.indexOf(id) === i);
     return ids.map(id => { const n = Core.itemTargets(P.S, u, id, P.data).length; return { id, count: L.filter(x => x === id).length, targets: n, ok: n > 0 }; });
   }
   // Từ bảng dự báo đánh sang Kỹ năng (chỉ chiêu lên địch đang chạm) / Vật phẩm.
@@ -661,16 +661,20 @@ const Play = (() => {
     const again = (c.effects || []).find(e => e.type === 'refresh' && e.applied);
     if (again && machine(P) && !P.queue.includes(again.target)) P.queue.unshift(again.target);
     if (machine(P)) { P.mode = 'may'; P.gap = GAP_TIME; return; }   // kỹ năng của quân máy: đi tiếp quân sau
-    autoEnd(P);
+    autoEnd(P, true);
   }
 
   // ----- Vòng lượt -----
   // Tự hết lượt khi mọi quân ta đã đi. P.holdTurn (Cài đặt "Tự hết lượt: Tắt", B1b) → chờ người chơi bấm Hết lượt.
   // Hết lượt khi không quân nào còn việc; chỉ gọi sau Đánh / Chờ / kỹ năng…, không sau nước đi. Đang bận thì nhớ (endWhenFree).
-  function autoEnd(P) { if (!P.holdTurn && !pending(P).length && !endTurn(P)) P.endWhenFree = true; }
+  function autoEnd(P, resolved = false) {
+    if (pending(P).length) return;
+    if (resolved && P.lanternReady && P.turnStart?.battle.turn === P.S.turn && !P.rewindBlocked) { P.holdForRewind = true; return; }
+    if (!P.holdTurn && !endTurn(P)) P.endWhenFree = true;
+  }
   function endTurn(P) {
     if (P.S.phase !== 'ta' || busy(P) || !['cho', 'chon', 'menu'].includes(P.mode)) return false;
-    P.endWhenFree = false; clearSel(P); startPhase(P, 'dich'); return true;
+    P.endWhenFree = false; P.holdForRewind = false; clearSel(P); startPhase(P, 'dich'); return true;
   }
   function startPhase(P, side) {
     const S = P.S;
@@ -687,6 +691,7 @@ const Play = (() => {
     for (const e of env) if (e.kind === 'thapLit') { startCut(P, e); if (e.promote) pushSfx(P, [{ uid: e.uid, id: 'promote', kind: 'promote', cls: e.promote.to }]); }   // tháp sáng (+ thăng theo cốt truyện)   // tuần 8 mục 2: tắt ô cháy / nguồn sáng hết hạn, đứng trên ô cháy → Bỏng
     pushSfx(P, Core.statusPhaseStart(S, side));   // đầu lượt: Bỏng trừ HP, Ngủ mất lượt (u.done)
     if (S.relicKnown) pushSfx(P, Save.collectRelics(S, P.data));
+    Core.legendObserve?.(S);
     fogTick(P);
     // Sang phe khác = mọi quân ta đã xong lượt: xét thắng/thua ngay (tuần 6 mục 3). Không có bước này thì khi địch + NPC đã hết,
     // phe trống bị bỏ qua và lượt ta mới xoá cờ done trước khi kịp xét → 'area' / 'reach' không bao giờ thoả (bot kẹt Ch.2).
@@ -738,6 +743,7 @@ const Play = (() => {
   function checkWin(P) {
     const o = P.over ? null : Core.outcome(P.S);
     if (!o) return false;
+    Core.legendObserve?.(P.S);
     clearSel(P); P.mode = 'cho'; P.queue = []; P.act = null; P.banner = null; P.anim = null;
     P.over = Object.assign({}, o, { side: o.win ? 'ta' : 'dich', turns: P.S.turn }); P.ver++;
     return true;
@@ -769,7 +775,7 @@ const Play = (() => {
     if (!P.anim && checkWin(P)) return;
     if (P.banner) { P.banner.t += dt; if (P.banner.t >= P.banner.dur) { P.banner = null; P.ver++; } return; }
     // Lượt ta mà mọi quân ta còn sống đều mất lượt (Ngủ): tự hết lượt.
-    if (P.S.phase === 'ta' && P.mode === 'cho' && !P.auto && !P.holdTurn && (!left(P) || (P.endWhenFree && !pending(P).length)) && P.S.units.some(u => u.side === 'ta' && u.hp > 0)) { endTurn(P); return; }
+    if (P.S.phase === 'ta' && P.mode === 'cho' && !P.auto && !P.holdTurn && !P.holdForRewind && (!left(P) || (P.endWhenFree && !pending(P).length)) && P.S.units.some(u => u.side === 'ta' && u.hp > 0)) { endTurn(P); return; }
     const a = P.anim;
     if (a) {
       a.t += dt; if (a.t < a.dur) return;
@@ -827,7 +833,7 @@ const Play = (() => {
   const freshLeft = P => P.S.units.filter(u => fresh(P, u)).length;
   const allMoved = P => left(P) > 0 && !freshLeft(P);
   // Nút Hết lượt: cả đội đã đi (kể cả hết việc, để còn Hoàn tác) hoặc "Tự hết lượt" tắt mà hết quân.
-  const endPrompt = P => canSuspend(P) && (!!(P.S.trial && P.mode === 'cho') || !!(P.S.flute && P.mode === 'cho' && P.S.noise && P.S.noise.turn === P.S.turn) || allMoved(P) || (!!P.holdTurn && !left(P)));
+  const endPrompt = P => canSuspend(P) && (!!(P.S.trial && P.mode === 'cho') || !!(P.S.flute && P.mode === 'cho' && P.S.noise && P.S.noise.turn === P.S.turn) || allMoved(P) || ((P.holdTurn || P.holdForRewind) && !left(P)));
   // Quân đang mang trạng thái (cho phần vẽ / bảng thông tin): [{ id, turns, amount? }].
   const statusesOf = u => (u && u.statuses || []).map(s => ({ id: s.id, turns: s.turns, amount: s.amount }));
 

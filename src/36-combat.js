@@ -139,7 +139,7 @@ Object.assign(Core, (() => {
       if (woke && woke.length) st.woke = woke;
       // Trúng mà mục tiêu còn sống: gắn trạng thái của vũ khí (onHit, vd Sáo trúc −2 Thủ) và của quái (traits gay_trang_thai, vd Ma đè → Ngủ).
       if (h.hit && tg.hp > 0) {
-        const src2 = (w && w.onHit || []).concat((src.traits || []).filter(t => t.type === 'gay_trang_thai'));
+        const src2 = (w && w.onHit || []).concat((src.traits || []).filter(t => t.type === 'gay_trang_thai' && !Core.hasStatus?.(src, 'giam')));
         if (src2.length) st.effects = src2.map(e => onHitStatus(src, tg, e, rng, ctx));
       }
       log.push(st);   // wid/wtype: cho EXP vũ khí (39-level)
@@ -150,6 +150,7 @@ Object.assign(Core, (() => {
     const res = { forecast: fc, strikes: log, outcome: fallen ? knockOut(fallen, ctx.mode || 'casual') : null };
     // Cơ chế quái (tuần 8 mục 3, 35-status): có S + data thì bên đánh nổi lên (Ma da), kéo nước (pull), tính lại tiếp sức. Không gọi RNG.
     if (ctx.S && ctx.data) Object.assign(res, Core.afterFight(ctx.S, att, def, log, ctx.data, ctx));
+    if (ctx.S) Core.legendCombat?.(ctx.S, att, def, res);
     return res;
   }
 

@@ -5,7 +5,7 @@ const Huong = {
     const P = G.play;
     return !!(v.touch && v.dh > v.dw && G.orient !== 'may' && !G.portraitOk && P && !P.over && P.S.phase === 'ta' && !G.title && !G.intro && !G.rest && !G.cs && !G.ending && !G.help);
   },
-  advance(G, Play, v, dt) { if (!G.title && !G.intro && !G.rest && !G.settings && !G.menu && !G.detail && !G.help && !this.paused(G, v)) Play.advance(G.play, dt); },
+  advance(G, Play, v, dt) { if (!G.title && !G.intro && !G.rest && !G.settings && !G.menu && !G.detail && !G.help && !G.rewindConfirm && !G.battleBook && G.rewinding == null && !this.paused(G, v)) Play.advance(G.play, dt); },
 };
 
 Object.assign(HUD, {
@@ -187,7 +187,7 @@ Object.assign(HUD, {
     else if (m === 'kynang' || m === 'vatpham') this.ring(c, [], back);
     else if (m === 'muctieu_vp') this.ring(c, P.ifc ? [[T('btn.use'), 'dungvp']] : [], back);
     else if (m === 'muctieu_kn') this.ring(c, P.sfc ? [[T('btn.use'), 'dungkn']] : [], back);
-    else if (m === 'muctieu') this.ring(c, P.fc ? this.foeActs(P).reverse().concat([[T('btn.attack'), 'xacnhan']]) : [], back);   // vòng nút: Đánh (◀ ▶ ở thanh vũ khí) · Kỹ năng · Vật phẩm
+    else if (m === 'muctieu') this.ring(c, P.fc ? this.foeActs(P).concat([[T('btn.attack'), 'xacnhan']]) : [], back);   // vòng nút: Đánh (◀ ▶ ở thanh vũ khí) · Kỹ năng · Vật phẩm
     const list = Math.min(340 * d, W - sl - sr - 200 * d);
     if (m === 'kynang') this.placeWide(c, (cc, b, x, w) => this.skillMenu(cc, P, W, b, d, x, pad, w), list, [P.unit], '', P.skills);   // khóa chỗ: bảng không nhảy khi camera trượt
     if (m === 'vatpham') this.placeWide(c, (cc, b, x, w) => this.itemMenu(cc, P, W, b, d, x, pad, w), list, [P.unit]);

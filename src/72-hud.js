@@ -18,6 +18,8 @@ const HUD = {
     if (G.menu && this.ctx) this.menuPanel(this.ctx, R.dw, R.dh, R.dpr);
     if (G.settings && this.ctx) this.settings(this.ctx, R.dw, R.dh, R.dpr);
     if (G.help && this.ctx) this.helpPanel(this.ctx, R.dw, R.dh, R.dpr);
+    if (G.rewindConfirm || G.rewinding != null) this.rewindPanel(this.ctx, R.dw, R.dh, R.dpr);
+    else if (G.legendFlash && !G.battleBook && !G.play.over && !G.menu && !G.detail && !G.settings && !G.help && !G.cs) this.legendMoment(this.ctx, R.dw, R.dh, R.dpr);
     this.drawPress?.();
     this.syncKeys?.();
   },
@@ -28,7 +30,7 @@ const HUD = {
     c.fillStyle = 'rgba(2,3,8,.6)'; c.fillRect(0, 0, W, H);
     const onOff = v => T(v ? 'ui.on' : 'ui.off');
     const rows = [[T('settings.shake', { v: onOff(G.shakeOn) }), 'rung'], [T('settings.sound', { v: onOff(G.soundOn) }), 'tieng'],
-      [T('settings.music', { v: onOff(G.musicOn) }), 'nhac'], [T('settings.autoEnd', { v: onOff(G.autoEndOn) }), 'tuhetluot'], [T('settings.orient', { v: T(G.orient === 'may' || G.portraitOk ? 'orient.auto' : 'orient.land') }), 'huongtran'], [T('ui.lang', { v: T('lang.name') }), 'ngonngu'], [T('settings.previewMove', { v: onOff(G.play?.previewMove) }), 'xemduongdi']];
+      [T('settings.music', { v: onOff(G.musicOn) }), 'nhac'], [T('settings.autoEnd', { v: onOff(G.autoEndOn) }), 'tuhetluot'], [T('settings.orient', { v: T(G.orient === 'may' || G.portraitOk ? 'orient.auto' : 'orient.land') }), 'huongtran'], [T('ui.lang', { v: T('lang.name') }), 'ngonngu'], [T('settings.previewMove', { v: onOff(G.play?.previewMove) }), 'xemduongdi'], [T('legend.settings', { v: T(G.legendHints ? 'ui.on' : 'legend.discover') }), 'goi_y_phep']];
     const low = W > H && R.cssH < this.SHORT_H;   // màn ngang rất thấp (~280 pt): 3 cột, nút 40 px (T12-13: nút Đóng ra ngoài vùng an toàn)
     const bh = (low ? 44 : 52) * d, gap = (low ? 6 : 12) * d, top = (low ? 28 : 56) * d, foot = (low ? 2 : 34) * d;
     const two = !low && top + (rows.length + 1) * (bh + gap) + foot > H - 16 * d && W > H, cols = low ? 3 : two ? 2 : 1;
@@ -57,7 +59,7 @@ const HUD = {
     this.btns = []; this.boxes = [];
     if (G.cs) { this.cutHud(c, W, H, d, sl, st, sr, sb, pad); return; }        // cutscene (tuần 10 mục 3b-2): không HUD trận
     if (G.ending) { this.ending(c, G.ending, W, H, d, sl, sr, sb, pad); return; }   // màn Hết chiến dịch
-    if (G.title && G.title.book) { this.titleBook(c, W, H, d, sl, st, sr, sb, pad); return; }   // Sổ tay từ màn chính (74-so-tay)
+    if (G.battleBook || G.title?.book) { this.titleBook(c, W, H, d, sl, st, sr, sb, pad); return; }   // Sổ tay từ màn chính (74-so-tay)
     if (G.rest && !G.title) {   // màn Nghỉ chân (tuần 10 mục 4, 73-hud-nghi)
       this.rest(c, W, H, d, sl, st, sr, sb, pad); if (G.toast) this.banner(c, { text: G.toast.text, side: 'ta', t: G.toast.t, dur: G.toast.dur }, W, H, d); return;
     }
@@ -89,14 +91,16 @@ const HUD = {
     if (G.intro) { this.intro(c, G.intro, W, H, d, sl, sr, sb, pad); if (G.toast) this.banner(c, { text: G.toast.text, side: 'ta', t: G.toast.t, dur: G.toast.dur }, W, H, d); return; }   // toast: vd đã thăng class (tuần 8 mục 5)
     this.killLabel(c, d);
     this.textTop = hy + 4 * d;   // mép dưới chữ gợi ý / mục tiêu: bảng dời lên trên đặt dưới mép này
-    const bottom = H - sb - pad, sel = G.sel, bv = Anim.battle(P);   // trận đang phát: giá trị do GSAP Timeline ghi (54-anim)
+    const bottom = H - sb - pad;
+    if (battle && !P.over && !Play.machine(P) && ['cho', 'chon', 'menu'].includes(P.mode)) this.dangerButton(c, P, sl + pad, bottom - 48 * d, 48 * d, d);
+    const sel = G.sel, bv = Anim.battle(P);   // trận đang phát: giá trị do GSAP Timeline ghi (54-anim)
     if (W > H) this.wideHud(c, P, W, H, d, sl, st, sr, sb, pad, fs);
     else {
     const idle = Play.canSuspend(P);
     // Khối dưới (tuần 6 mục 3, GDD 1.1): nút hành động luôn sát đáy (vùng ngón cái); bảng thông tin / dự báo nằm ngay trên nút,
     // và tự dời lên trên (dưới chữ gợi ý) nếu che quân/ô đang chọn hay đang giao tranh (HUD.place).
     const rowTop = bottom - pad - 50 * d - 6 * d, pw = Math.min(W - sl - sr - pad * 2, 400 * d);
-    let top = bottom; // mép trên của khối dưới cùng
+    let top = bottom - (battle && !P.over && !Play.machine(P) ? 56 * d : 0); // chừa nút Vùng nguy hiểm
     // Menu hành động sau khi đi: Kỹ năng (quân có kỹ năng, chương cho dùng) / Đánh (khi có địch trong tầm) / Chờ / Hoàn tác. Vật phẩm, Mở rương thêm sau.
     // Hết lượt an toàn (B1b): chỉ hiện nút lớn khi mọi quân đã đi mà "Tự hết lượt" đang tắt; hết lượt sớm thì qua ☰ Menu.
     let endTop = null;
@@ -108,7 +112,7 @@ const HUD = {
     if (P.mode === 'menu' && !P.anim) {
       const acts = this.menuActs(P);
       if (Play.endPrompt(P)) acts.push([T('btn.endTurn'), 'hetluot']);
-      top = this.actionDock(c, acts, bottom, sl, sr, W, pad, d);
+      top = this.actionDock(c, acts, bottom, sl + 56 * d, sr, W, pad, d);
 
     }
     if (sel && (P.mode === 'cho' || P.mode === 'chon' || P.mode === 'menu' || P.mode === 'may') && !P.note) {
@@ -395,14 +399,21 @@ const HUD = {
       c.fillText(T('intro.progress', { i: li + 1, n: lines.length }), W / 2, ty - 18 * d); c.textAlign = 'left';
       return;
     }
-    const w = Math.min(W - sl - sr - pad * 2, 460 * d), x = (W - w) / 2;
+    const wideBets = W > H && Core.legendBoasts(S, DATA).length;
+    const w = Math.min(W - sl - sr - pad * 2, (wideBets ? 390 : 460) * d), x = wideBets ? sl + pad : (W - w) / 2;
     const rows = [[T('intro.goal'), g.win], [T('intro.lose'), g.lose]], rt = this.rulesText(S.rules);
     if (rt) rows.push([T('intro.rules'), rt, 'rules']);
     if (S.tide) rows.push([T('intro.tide'), T('intro.tideTxt')]);   // thủy triều (tuần 10 mục 3a, Ch.8)
     if (S.lanternCfg) rows.push([T('intro.lanterns'), (S.lanterns || []).length ? T('intro.lanternsN', { n: S.lanterns.length, list: this.lanternList(S) }) : T('intro.lanterns0')]);   // đèn lồng của dân
     if ((ch.join || []).length) rows.push([T('intro.join'), ch.join.map(id => this.speaker(id)).join(T('join.list'))]);
-    if (G.campaign) rows.push([T('intro.money'), T('money.n', { n: G.campaign.money | 0 })]);   // quan tiền (tuần 9 mục 3)
+    if (G.campaign && W <= H) rows.push([T('intro.money'), T('money.n', { n: G.campaign.money | 0 })]);   // quan tiền (tuần 9 mục 3)
     c.font = `400 ${fs}px system-ui, sans-serif`;
+    const bets = Core.legendBoasts(S, DATA), cfg = DanGian.config(S, DATA);
+    if (W <= H && bets.length) {
+      rows.push([T('boast.title'), bets[0] && T('boast.' + bets[0].id)]);
+      for (const bet of bets.slice(1)) rows.push(['', T('boast.' + bet.id)]);
+    }
+    if (W <= H && cfg) rows.push([T('legend.clue'), T('legend.' + cfg.boss + '.rumor')]);
     const wrapped = rows.map(([k, v, tag]) => [k, this.wrap(c, v, w - pad * 2 - 84 * d), tag]), lh = fs * 1.4;
     const h = pad * 2 + 34 * d + wrapped.reduce((a, [, L]) => a + L.length * lh + 4 * d, 0);
     const y = W > H ? (R.safe ? R.safe[1] : 0) + 48 * d : Math.max((R.safe ? R.safe[1] : 0) + 92 * d, H * .14);   // ngang: nâng bảng, chừa hàng nút
@@ -413,6 +424,12 @@ const HUD = {
       c.font = `600 ${fs * .85}px system-ui, sans-serif`; c.fillStyle = 'rgba(200,190,170,.8)'; c.fillText(k, x + pad, yy + 1 * d);
       c.font = `400 ${fs}px system-ui, sans-serif`; c.fillStyle = tag === 'rules' && S.rules.deadZone ? '#ff8f74' : '#f2e6cc';
       L.forEach((l, i) => c.fillText(l, x + pad + 84 * d, yy + i * lh)); yy += L.length * lh + 4 * d;
+    }
+    if (wideBets) {
+      const bx = x + w + pad, bw = Math.min(W - sr - pad - bx, 360 * d), t = [T('boast.title'), ...bets.map(b => T('boast.' + b.id))];
+      if (cfg) t.push(T('legend.' + cfg.boss + '.rumor'));
+      const bh = this.info(this.dryCtx(), t, bx, 0, bw, fs, pad, d);
+      this.info(c, t, bx, y + bh, bw, fs, pad, d);
     }
     const acts = lines.length ? [[T('btn.skip'), 'vaotran'], [T('btn.next'), 'tiep']] : [[T('btn.enter'), 'vaotran']];
     if (G.campaign) acts.unshift([T('prep.title'), 'chuan_bi']);
@@ -505,6 +522,14 @@ const HUD = {
       else if (q.type === 'boss') info.push(T('result.bossAlive', { who: Txt.unit(q.tpl) }));
       else if (q.type === 'rescue') info.push(T('result.notRescued', { who: Txt.unit(q.tpl) }));
     }
+    if (O.loan) info.push(T('rewind.loan'));
+    if (O.lanternGift) info.push(T('rewind.gift'));
+    else if (O.banyanGain) info.push(T('rewind.gain', { n: O.banyanGain }));
+    if (O.win && S.chapter === 'ch7') info.push(T('legend.ironGift'));
+    if (O.legend) info.push(T('legend.solved'));
+    const cfg = DanGian.config(S, DATA);
+    if (!O.win && cfg && G.legendHints) info.push(T('legend.' + cfg.boss + '.answer'));
+    for (const b of O.boasts || []) info.push(T('boast.' + b.state) + ' · ' + T('boast.' + b.id) + (b.state === 'lost' ? ' ' + T('boast.' + b.id + '.excuse') : ''));
     if (O.saved) info.push(this.savedText(O.saved));
     if (O.saved && O.saved.money) info.push(T('result.money', { gain: O.saved.money.gain, total: O.saved.money.total }));   // quan tiền (tuần 9 mục 3)
     c.font = `400 ${fs}px system-ui, sans-serif`;
@@ -529,7 +554,7 @@ const HUD = {
       this.row(c, acts, bottom, sl, sr, W, pad, d);
     }
     if (S.flute) this.row(c, [[T('flute.retry'), 'sao_retry']], bottom, sl, sr, W, pad, d);
-    if (G.campaign) this.row(c, O.win ? (O.saved && O.saved.round ? [[T('btn.mainMenu'), 'manchinh'], [T('btn.nextRound', { n: O.saved.round }), 'chuongsau']] : G.campaign.done ? [[T('btn.mainMenu'), 'manchinh']] : [[T('btn.mainMenu'), 'manchinh'], [T('btn.nextChapter'), 'chuongsau']]) : [[T('btn.mainMenu'), 'manchinh'], [T('btn.retry'), 'choilai']], bottom, sl, sr, W, pad, d);   // + Sang hiệp N (tuần 10 mục 3b)
+    if (G.campaign) this.row(c, O.win ? (O.saved && O.saved.round ? [[T('btn.mainMenu'), 'manchinh'], [T('btn.nextRound', { n: O.saved.round }), 'chuongsau']] : G.campaign.done ? [[T('btn.mainMenu'), 'manchinh']] : [[T('btn.mainMenu'), 'manchinh'], [T('btn.nextChapter'), 'chuongsau']]) : [[T('btn.mainMenu'), 'manchinh'], [T('btn.retry'), 'choilai'], ...(G.play.turnStart && !G.play.rewindBlocked ? [[T('rewind.retry'), 'lai_luot']] : [])], bottom, sl, sr, W, pad, d);   // + Sang hiệp N (tuần 10 mục 3b)
   },
   // Gợi ý hướng dẫn của chương (tutorial.hints) theo trạng thái Play, chỉ trong tutorial.turns lượt đầu và khi đang tới lượt ta.
   tutorial() {
@@ -639,14 +664,21 @@ const HUD = {
   // Hành động chính luôn ở hàng dưới. Hàng thừa dùng ô đủ rộng cho cả biểu tượng và chữ.
   actionDock(c, acts, bottom, sl, sr, W, pad, d) {
     const w = Math.min(W - sl - sr - pad * 2, 460 * d), x = sl + (W - sl - sr - w) / 2;
-    const gap = 8 * d, bh = 48 * d, cols = Math.max(1, Math.min(4, Math.floor((w + gap) / (106 * d))));
+    const gap = 8 * d, bh = 48 * d, cols = Math.max(1, Math.min(4, Math.floor((w + gap) / (56 * d))));
     const rows = Math.ceil(acts.length / cols), top = bottom - rows * (bh + gap) + gap;
-    const perRow = Math.floor(acts.length / rows), extra = acts.length % rows;
-    const emphasis = ['xacnhan', 'hetluot', 'danh', 'thap', 'noichuyen', 'chatre', 'moruong', 'cho'];
+    let spare = acts.length - Math.min(cols, acts.length);
+    const emphasis = ['xacnhan', 'danh', 'hetluot', 'thap', 'noichuyen', 'chatre', 'moruong', 'cho'];
     const primary = emphasis.find(key => acts.some(a => a[1] === key));
+    const priority = ['hoantac', 'cho', 'thap', 'noichuyen', 'chatre', 'moruong'];
+    const main = acts.find(a => a[1] === primary);
+    const lower = priority.map(key => acts.find(a => a[1] === key && a !== main)).filter(Boolean).slice(0, cols - Number(!!main));
+    if (main) lower.push(main);
+    acts = acts.filter(a => !lower.includes(a)).concat(lower);
     let index = 0;
     for (let row = 0; row < rows; row++) {
-      const n = perRow + (row >= rows - extra ? 1 : 0), bw = (w - (n - 1) * gap) / n;
+      const n = row === rows - 1 ? Math.min(cols, acts.length) : Math.min(cols, spare);
+      spare -= n;
+      const bw = (w - (n - 1) * gap) / n;
       for (let col = 0; col < n; col++) {
         const [label, act] = acts[index++];
         this.button(c, label, act, x + col * (bw + gap), top + row * (bh + gap), bw, bh, act === primary);
@@ -704,6 +736,8 @@ const HUD = {
     [[D.absorb, 0], [A.absorb, 1]].forEach(([n, i]) => { if (n) { const o = T('fx.shield', { n }); effs[i] = effs[i] ? effs[i] + ' · ' + o : o; } });
     // Cơ chế quái (tuần 8 mục 3): tiếp sức (Hùm tinh) và Ma da trúng thì kéo xuống nước (Core.pullPreview, chỉ khi kéo được thật).
     const S0 = G.map, add = (i, o) => { effs[i] = effs[i] ? effs[i] + ' · ' + o : o; };
+    if (b.yeuKhi) add(1, T('legend.guard', { n: b.yeuKhi }));
+    if (wa?.sfc?.legend) add(0, T('legend.spark'));
     [[a, 0, A.canAttack, b], [b, 1, D.canCounter, a]].forEach(([u, i, ok, o]) => {
       if (u.aura) add(i, T('fx.aura', { list: this.auraList(u) }));
       if (S0 && ok && !bv && Core.traitOf(u, 'keo_nuoc') && Core.pullPreview(S0, u, o, DATA)) add(i, T('fx.pull'));
@@ -1160,6 +1194,7 @@ const HUD = {
     const u = P.unit, f = P.sfc, k = DATA.skills.skills[P.skill], tg = Core.unitAt(P.S, P.sAim.x, P.sAim.y);
     if (f.damage && tg) return this.forecast(c, u, tg, f.damage, x, bottom, w, d, false, { skill: P.skill, sfc: f });   // vũ khí tạm của kỹ năng: Txt.weapon ra tên kỹ năng
     const fs = 15 * d, pad = 10 * d, lines = [];
+    if (f.legend) lines.push(['✦', T('legend.spark')]);
     lines.push([T('fc.cost'), T('skill.cost', { n: k.cost, res: Txt.res(k.resource) }) + `  (${(u.res[k.resource] | 0)} → ${(u.res[k.resource] | 0) - k.cost})`, null, 'res.' + k.resource]);
     if (f.heal != null) lines.push([T('fc.heal'), '+' + f.heal + ' HP']);
     // Tuần 8 mục 2: hiệu ứng tất định ghi theo dự báo thật (Core.skillForecast): đẩy được / va / xuống nước / bị Trói; đốt ô chỉ khi ô cháy được.
@@ -1204,7 +1239,7 @@ const HUD = {
       c.font = `600 ${fs * .85}px system-ui, sans-serif`; c.fillStyle = k.ok ? '#f2e6cc' : 'rgba(200,190,170,.5)'; c.textAlign = 'right';
       this.fitText(c, T('item.count', { n: k.count }), bx + bw - pad * .7, yy + 8 * d, bw * .25); c.textAlign = 'left';
       c.font = `400 ${fs * .8}px system-ui, sans-serif`; c.fillStyle = k.ok ? 'rgba(220,210,190,.8)' : '#ff8f74';
-      this.fitText(c, k.ok ? Txt.itemDesc(k.id) : T('item.noUse'), bx + 40 * d, yy + 7 * d + fs * 1.4, bw - 40 * d - pad);
+      this.fitText(c, k.ok ? Txt.itemDesc(k.id) : k.id === 'khoi_sat' ? T(P.S.legend.hot ? 'legend.ironHot' : 'legend.ironCold') : T('item.noUse'), bx + 40 * d, yy + 7 * d + fs * 1.4, bw - 40 * d - pad);
       if (k.ok) this.btns.push({ x: bx, y: yy, w: bw, h: bh, act: 'vp:' + k.id, label: Txt.item(k.id) });
       yy += bh + gap;
     }
@@ -1216,6 +1251,8 @@ const HUD = {
     if (f.heal != null && tg) lines.push([T('fc.heal'), `+${f.heal} HP  (${tg.hp} → ${tg.hp + f.heal}/${tg.stats.hp})`]);
     if (f.cure && f.cure.length) lines.push([T('fc.cure'), f.cure.map(Txt.status).join(', ')]);
     if (f.light) lines.push([T('fc.torch'), T('fc.torchVal', { r: f.light.radius, t: f.light.turns })]);
+    if (f.legend) lines.push(['✦', T('legend.ironImpact', { n: f.damage })]);
+    if (f.heatIron) lines.push(['✦', T('legend.ironHeat')]);
     if (!lines.length) lines.push(['', T('fc.nothing')]);
     c.font = `400 ${fs * .9}px system-ui, sans-serif`;
     const wrapped = lines.map(([a, b]) => [a, this.wrap(c, b, w - pad * 2 - 70 * d)]), lh = fs * 1.35;
@@ -1234,6 +1271,7 @@ const HUD = {
   },
   // Thông báo sau khi dùng kỹ năng không có trận (P.note): hồi máu / hành động thêm (Hát Xẩm) / đã dùng.
   noteText(P, n) {
+    if (n.effects?.some(e => e.type === 'heatIron')) return T('legend.ironHot');
     if (n.item) {   // vật phẩm (tuần 9 mục 3)
       const by = P.S.units.find(o => o.uid === n.uid), tgt = n.target != null ? P.S.units.find(o => o.uid === n.target) : null, fx = n.effects || [];
       const heal = fx.find(e => e.type === 'heal' && e.applied), cure = fx.find(e => e.type === 'cure' && e.applied), lit = fx.find(e => e.type === 'light');

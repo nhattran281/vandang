@@ -143,6 +143,12 @@ Object.assign(Core, (() => {
     S.tide.surge = { uid: u.uid, from: from != null ? from : S.turn | 0, every: t.every || 3, add: t.add || 1, max: t.max != null ? t.max : 9 };
     return S;
   }
+  function endTideSurge(S, data) {
+    if (!S.tide?.surge) return;
+    delete S.tide.surge;
+    const level = baseAt(S, S.turn);
+    if (level !== S.tide.level) applyLevel(S, level, data);
+  }
   const surgeNext = S => !!(S.tide && surgeOn(S, (S.turn | 0) + 1));
 
   // ----- Sập cầu (Thuồng luồng) -----
@@ -256,5 +262,5 @@ Object.assign(Core, (() => {
   }
 
   const tideDepth = (S, x, y) => S.tide ? depthOf(S, x, y) : 0;
-  return { tideAt, tideDepth, tideLevel, tidePlan, tideNext, tidePhaseStart, tideInit, tideSurgeInit, surgeNext, bridgeWarnAt, bridgesIntact, shoreTile, lanternInit, lanternAt, lanternsOver, lanternBuff, lanternPhaseStart, validateTide };
+  return { tideAt, tideDepth, tideLevel, tidePlan, tideNext, tidePhaseStart, tideInit, tideSurgeInit, endTideSurge, surgeNext, bridgeWarnAt, bridgesIntact, shoreTile, lanternInit, lanternAt, lanternsOver, lanternBuff, lanternPhaseStart, validateTide };
 })());

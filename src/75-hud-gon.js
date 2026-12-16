@@ -2,21 +2,22 @@
 Object.assign(HUD, {
   // Trái: tên màn · Lượt N, dưới là mục tiêu 1 dòng (chạm mở đủ). Phải: nút ☰ 48 px. Trả về mép dưới thanh.
   topBar(c, P, W, d, sl, st, sr, pad, fs) {
-    const S = G.map, sh = this.short, mb = (sh ? 44 : 48) * d, mx = W - sr - pad - mb, y = st + pad, x = sl + pad, wide = W > R.dh, sw = 60 * d;
-    const dx = mx - mb - 8 * d - (wide ? sw + 8 * d : 0);
-    const right = P.over ? mx : dx;
+    const S = G.map, sh = this.short, mb = 48 * d, mx = W - sr - pad - mb, y = st + pad, x = sl + pad, wide = W > R.dh, sw = 60 * d;
+    const oil = Save.banyanOil(G.campaign, DATA), lamp = !P.over && Save.hasLantern(G.campaign);
+    const dx = mx - mb - 8 * d, sx = (lamp ? dx : mx) - 8 * d - sw;
+    const right = P.over ? W - sr - pad : wide ? sx : lamp ? dx : mx;
     const w = wide ? Math.min(right - 10 * d - x, Math.max(360 * d, W * .46)) : right - 10 * d - x;
     this.barW = w;
-    if (!P.over && wide) this.speedBtn(c, P, mx - 8 * d - sw, y, sw, mb);
+    if (!P.over && wide) this.speedBtn(c, P, sx, y, sw, mb);
+    if (lamp) {
+      c.globalAlpha = oil && !P.rewindBlocked && !Play.busy(P) ? 1 : .55;
+      this.button(c, '', 'den_lui', dx, y, mb, mb, false);
+      Icons.draw(c, 'map.lantern', dx + 6 * d, y + 12 * d, 23 * d, '#ffd27a');
+      c.fillStyle = '#ffd27a'; c.font = `700 ${14 * d}px system-ui, sans-serif`; c.fillText(oil, dx + 31 * d, y + 16 * d);
+      this.btns.at(-1).label = T('rewind.label', { n: oil });
+      c.globalAlpha = 1;
+    }
     if (!P.over) {
-      this.button(c, '', 'vungnguyhiem', dx, y, mb, mb, !!P.danger);
-      Object.assign(this.btns.at(-1), { label: T(P.danger ? 'danger.off' : 'danger.on'), pressed: !!P.danger });
-      const cx = dx + mb / 2, cy = y + mb / 2;
-      c.strokeStyle = c.fillStyle = P.danger ? '#39161d' : '#ff8ba4'; c.lineWidth = 2 * d;
-      c.beginPath(); c.moveTo(cx, cy - 10 * d); c.lineTo(cx + 11 * d, cy + 8 * d);
-      c.lineTo(cx - 11 * d, cy + 8 * d); c.closePath(); c.stroke();
-      c.fillRect(cx - d, cy - 4 * d, 2 * d, 6 * d);
-      c.fillRect(cx - d, cy + 4 * d, 2 * d, 2 * d);
       this.button(c, '', 'menu', mx, y, mb, mb, false);
       this.btns.at(-1).label = T('menu.title');
       c.fillStyle = '#ffd27a'; for (let i = 0; i < 3; i++) c.fillRect(mx + 13 * d, y + ((sh ? 14 : 16) + i * 7) * d, 22 * d, 2.5 * d);
@@ -32,6 +33,11 @@ Object.assign(HUD, {
           const total = q.type === 'reach' ? arrived + q.missing.length : q.total;
           lines.push(...this.wrap(c, T('hud.goalArrival', { arrived, total }), w - 8 * d));
         }
+      }
+      const bets = Core.legendBoasts(S, DATA);
+      if (bets.length) {
+        lines.push(T('boast.title'));
+        for (const b of bets) lines.push(...this.wrap(c, (b.state === 'won' ? '✓ ' : b.state === 'lost' ? '× ' : '○ ') + T('boast.' + b.id), w - 16 * d));
       }
       h = Math.max(mb, (sh ? 21 : 28) * d + lines.length * fs * 1.15 + 6 * d);
     }
@@ -70,6 +76,62 @@ Object.assign(HUD, {
     }
     return y + h;
   },
+  dangerButton(c, P, x, y, size, d) {
+    this.button(c, '', 'vungnguyhiem', x, y, size, size, !!P.danger);
+    Object.assign(this.btns.at(-1), { label: T(P.danger ? 'danger.off' : 'danger.on'), pressed: !!P.danger });
+    const cx = x + size / 2, cy = y + size / 2;
+    c.strokeStyle = c.fillStyle = P.danger ? '#39161d' : '#ff8ba4'; c.lineWidth = 2 * d;
+    c.beginPath(); c.moveTo(cx, cy - 10 * d); c.lineTo(cx + 11 * d, cy + 8 * d);
+    c.lineTo(cx - 11 * d, cy + 8 * d); c.closePath(); c.stroke();
+    c.fillRect(cx - d, cy - 4 * d, 2 * d, 6 * d); c.fillRect(cx - d, cy + 4 * d, 2 * d, 2 * d);
+  },
+  rewindPanel(c, W, H, d) {
+    this.btns = [];
+    if (G.rewinding != null) {
+      const t = Math.min(1, (G.t - G.rewinding) / .82);
+      c.fillStyle = `rgba(5,11,15,${.55 + .4 * t})`; c.fillRect(0, 0, W, H);
+      const x = W / 2, y = H / 2;
+      Icons.draw(c, 'map.lantern', x - 24 * d, y - 24 * d, 48 * d, '#ffd27a');
+      for (let i = 0; i < 6; i++) {
+        const a = i * Math.PI / 3 - t * Math.PI * 2;
+        const px = x + Math.cos(a) * 64 * d, py = y + Math.sin(a) * 35 * d;
+        c.fillStyle = '#17130e'; c.strokeStyle = '#c9954e'; c.lineWidth = d;
+        c.beginPath(); c.arc(px, py - 8 * d, 4 * d, 0, Math.PI * 2); c.fill(); c.stroke();
+        c.fillRect(px - 5 * d, py - 3 * d, 10 * d, 17 * d);
+        c.strokeRect(px - 5 * d, py - 3 * d, 10 * d, 17 * d);
+      }
+      return;
+    }
+    const [sl, st, sr, sb] = this.inset(), pad = 16 * d, gap = 8 * d;
+    const w = Math.min(420 * d, W - sl - sr - 2 * pad), x = sl + (W - sl - sr - w) / 2;
+    const n = Save.banyanOil(G.campaign, DATA);
+    c.font = `400 ${16 * d}px system-ui, sans-serif`;
+    const lines = this.wrap(c, T('rewind.confirm', { n: n - 1 }), w - 2 * pad);
+    const h = (112 + lines.length * 22) * d, y = st + (H - st - sb - h) / 2;
+    c.fillStyle = '#03070bac'; c.fillRect(0, 0, W, H);
+    c.fillStyle = '#131b20'; c.fillRect(x, y, w, h); this.panel(c, x, y, w, h);
+    c.fillStyle = '#f5e9ca'; c.font = `700 ${20 * d}px system-ui, sans-serif`;
+    c.fillText(T('rewind.title'), x + pad, y + pad);
+    c.font = `400 ${16 * d}px system-ui, sans-serif`;
+    lines.forEach((l, i) => c.fillText(l, x + pad, y + (48 + 22 * i) * d));
+    const bw = (w - 2 * pad - gap) / 2, by = y + h - pad - 48 * d;
+    this.button(c, T('btn.back'), 'den_lui_huy', x + pad, by, bw, 48 * d, false);
+    this.button(c, T('rewind.action'), 'den_lui_xacnhan', x + pad + bw + gap, by, bw, 48 * d, true);
+  },
+  legendMoment(c, W, H, d) {
+    const age = G.t - G.legendFlash.t, duration = 3.2;
+    if (age >= duration) return;
+    const alpha = Math.min(1, age * 5, (duration - age) * 2);
+    c.save(); c.globalAlpha = alpha;
+    const x = W / 2, y = H * .31;
+    Icons.draw(c, 'map.lantern', x - 20 * d, y - 40 * d, 40 * d, '#ffd691');
+    c.textAlign = 'center'; c.fillStyle = '#ffe3a0'; c.font = `800 ${24 * d}px system-ui, sans-serif`;
+    c.shadowBlur = 14 * d; c.shadowColor = '#3e2106';
+    c.fillText(T('legend.solved'), x, y + 5 * d);
+    c.font = `600 ${15 * d}px system-ui, sans-serif`;
+    this.fitText(c, T('legend.' + G.legendFlash.tpl + '.payoff'), x, y + 38 * d, W - 32 * d);
+    c.restore();
+  },
   // Menu ☰: Mục tiêu · Hết lượt · Xoay / Góc gốc · Tốc độ địch · Lưu & về màn chính · Cài đặt · Đóng. Màn ngang thấp: 2 cột.
   menuPanel(c, W, H, d) {
     const P = G.play, idle = Play.canSuspend(P);
@@ -106,8 +168,8 @@ Object.assign(HUD, {
   },
   menuItems(P, idle) {
     const out = [];
-    const wide = R.dw > R.dh;   // ngang: mục tiêu + tốc độ đã có trên màn
-    if (G.map.goal && !wide) out.push({ label: T('menu.goal'), act: 'muctieu_menu' });
+    const wide = R.dw > R.dh;
+    if (G.map.goal) out.push({ label: T('menu.goal'), act: 'muctieu_menu' });
     const n = Play.left(P), armed = !!(G.menu && G.menu.armed && idle && n);
     out.push({ label: armed ? T('menu.endTurnConfirm', { n }) : T('btn.endTurn'), act: 'hetluot_menu', off: !idle, main: armed });
     out.push({ rotate: true });
@@ -115,7 +177,10 @@ Object.assign(HUD, {
     out.push({ label: T(P.danger ? 'danger.off' : 'danger.on'), act: 'vungnguyhiem', main: !!P.danger });
     out.push({ label: T('menu.help'), act: 'cachchoi' });
     if (P.S.units.some(u => u.side === 'ta' && u.hp > 0 && Core.skillTree(u, DATA).length)) out.push({ label: T('tree.title'), act: 'caykynang' });
-    if (G.campaign) out.push({ label: T('menu.saveExit'), act: 'luuve', off: !idle });
+    if (G.campaign) {
+      out.push({ label: T('nghi.lore.title'), act: 'sotay_tran' });
+      out.push({ label: T('menu.saveExit'), act: 'luuve', off: !idle });
+    }
     out.push({ label: T('btn.settings'), act: 'caidat' });
     return out;
   },
@@ -129,6 +194,11 @@ Object.assign(HUD, {
       this.weaponLine(u, u.weapon),
     ]);
     const st = this.statusLine(u); if (st) out.push(st);
+    const cfg = DanGian.config(S, DATA);
+    if (cfg?.boss === u.tpl) out.push(T(S.legend?.solved ? 'legend.solved' : 'legend.unknown'));
+    if (u.yeuKhi) out.push(T('legend.guard', { n: u.yeuKhi }));
+    if (S.legend?.openTurn === S.turn && u.tpl === 'ngu_tinh' && !S.legend.solved) out.push(T('legend.mouth'));
+    if (Core.legendItem(S, u, DATA)) out.push(T(S.legend.hot ? 'legend.ironHot' : 'legend.ironCold'));
     // Việc cần biết ngay khi nhắm quân này (còn lại nằm ở Chi tiết).
     if (u.side === 'npc' && S.recruit && S.recruit.some(r => r.tpl === u.tpl)) out.push(T(Core.isHeld && Core.isHeld(u) ? 'info.held' : 'info.recruit'));
     if (Core.isHidden(S, u)) out.push({ segs: [['status.uot', T('info.hidden')]] });
@@ -199,6 +269,11 @@ Object.assign(HUD, {
     if (gx) out.push(T('info.calls', { n: u.called | 0, m: gx.max || 99 }));
     if (u.rootT === S.turn - (S.phase === 'ta' ? 1 : 0) && !Core.hasStatus(u, 'troi') && S.roots) out.push(T('info.rootFree'));
     const st = this.statusLine(u); if (st) out.push(st);
+    const cfg = DanGian.config(S, DATA);
+    if (cfg?.boss === u.tpl) {
+      if (u.yeuKhi) out.push(T('legend.guard', { n: u.yeuKhi }));
+      out.push(T(S.legend?.solved ? 'legend.solved' : 'legend.unknown'), T('legend.' + u.tpl + '.lore'));
+    }
     return out;
   },
   detailPanel(c, W, H, d) {

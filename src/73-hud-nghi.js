@@ -4,7 +4,7 @@
 function gearIcon(id) {
   const w = DATA.weapons.items[id];
   if (w) return 'wtype.' + w.type;
-  return { thuoc: 'camp.potion', nuoc_gung: 'camp.herb', duoc: 'camp.torch' }[id] || 'camp.bag';
+  return { thuoc: 'camp.potion', nuoc_gung: 'camp.herb', duoc: 'camp.torch', khoi_sat: 'wtype.dat' }[id] || 'camp.bag';
 }
 Object.assign(HUD, {
   restHead(c, W, d, sl, st, sr, pad) {

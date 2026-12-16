@@ -24,6 +24,7 @@ Object.assign(Core, (() => {
   //   ally: đồng minh còn sống (không thù địch; chính mình nếu range min = 0) mà vật phẩm có tác dụng (heal: còn thiếu máu; cure: có trạng thái giải được).
   //   tile: ô trong map đi được với quân bộ, không có rương, chưa có đuốc.
   function itemTargets(S, u, id, data, opts) {
+    if (id === data.dan_gian?.legends.ch8.iron) return Core.legendIronTargets?.(S, u, data, opts?.from) || [];
     const k = itemDef(id, data); if (!k) return [];
     const [fx, fy] = (opts && opts.from) || [u.x, u.y], [lo, hi] = k.range, out = [];
     for (let y = Math.max(0, fy - hi); y <= Math.min(S.h - 1, fy + hi); y++)
@@ -56,6 +57,9 @@ Object.assign(Core, (() => {
   // Dự báo (không đổi trạng thái; bảng dự báo / AI): { item, heal?, cure?: [id], light?: { radius, turns } }.
   function itemForecast(S, u, id, x, y, data) {
     const k = itemDef(id, data), tg = Core.unitAt(S, x, y), out = { item: id };
+    if (id === data.dan_gian?.legends.ch8.iron && itemTargets(S, u, id, data).some(t => t.x === x && t.y === y)) {
+      return S.legend.hot ? { ...out, legend: true, damage: Math.min(tg.hp, data.dan_gian.legends.ch8.damage) } : { ...out, heatIron: true };
+    }
     if (!k) return out;
     for (const e of k.effects) {
       if (e.type === 'heal') out.heal = healOf(e, tg);
@@ -69,6 +73,7 @@ Object.assign(Core, (() => {
   // Trả về { ok:false, code, error } (không đổi gì) hoặc { ok:true, item, x, y, target, left, effects:[...] }:
   //   heal { target, amount, hp } · cure { target, cured:[id], statuses:[sự kiện 'off'] } · light { x, y, radius, until }.
   function useItem(S, u, id, x, y, data) {
+    if (id === data.dan_gian?.legends.ch8.iron && u.hp > 0 && itemTargets(S, u, id, data).some(t => t.x === x && t.y === y)) return Core.legendUseIron(S, u, x, y, data);
     const k = itemDef(id, data);
     if (!k) return { ok: false, code: 'unknown', error: `vật phẩm lạ '${id}'` };
     const i = bag(u).indexOf(id);

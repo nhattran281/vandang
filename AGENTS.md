@@ -8,6 +8,8 @@ Hướng dẫn cho agent code (Codex, Claude Code…) làm việc trong repo nà
 - Thế giới, nhân vật, quái vật: **thiết kế gốc theo dân gian Việt**.
 - Tài liệu thiết kế: `docs/GDD_Van_Dang.md` (chuẩn), `docs/GDD_Phu_luc_Phat_hanh.md` (thị trường, phát hành, quảng cáo, thư viện ngoài, quy tắc hình ảnh mục H). **Chỉ đọc mục được thẻ việc chỉ định**, không đọc cả file nếu không cần.
 
+- Công việc UI/UX đọc [DESIGN.md](DESIGN.md) trước khi sửa HUD, menu, hội thoại hoặc túi đồ. Dùng bảng màu, mẫu tương tác và hướng dẫn kiểm tra của Vân Đăng trong tài liệu đó.
+
 ## 2. Cấu trúc
 | Đường dẫn | Nội dung |
 |---|---|

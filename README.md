@@ -2,6 +2,8 @@
 
 Nhập vai chiến thuật theo lượt, 3D isometric, chạy trong **một file HTML**, ưu tiên điện thoại màn hình dọc. Khung luật Fire Emblem GBA, thế giới dân gian Việt. Tài liệu thiết kế: `GDD_Van_Dang.md` (trong Project).
 
+Quy chuẩn giao diện và thao tác trong game được ghi trong [DESIGN.md](DESIGN.md).
+
 Nền kỹ thuật fork từ [Cinderwatch](https://github.com/kevintngo/cinderwatch) (MIT) của Kevin Ngo; three.js r170 (MIT).
 
 ![Map thử trên điện thoại](media/tuan1-dien-thoai.jpg)

@@ -72,10 +72,20 @@ function baseRings() {
   const r = new THREE.InstancedMesh(g, m, 96); r.instanceMatrix.setUsage(THREE.DynamicDrawUsage); r.frustumCulled = false; r.renderOrder = 4; r.count = 0;
   r.setColorAt(0, new THREE.Color(1, 1, 1)); R.scene.add(r); UNITS.rings = r; UNITS._m4 = new THREE.Matrix4(); UNITS._c = new THREE.Color(); return r;
 }
+function actTiles() {   // ô sáng dưới quân còn việc: tấm vuông phẳng hơi nhỏ hơn ô, màu lam đèn, cộng sáng (1 draw call)
+  if (UNITS.act) return UNITS.act;
+  const g = new THREE.PlaneGeometry(TS * .88, TS * .88); g.rotateX(-PI / 2);
+  const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(.3, .75, 1), transparent: true, opacity: .45, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+  const r = new THREE.InstancedMesh(g, m, 48); r.instanceMatrix.setUsage(THREE.DynamicDrawUsage); r.frustumCulled = false; r.renderOrder = 3; r.count = 0; R.scene.add(r); UNITS.act = r; return r;
+}
 function drawUnits(S, t, P) {
   syncUnitViews(S);
   UNITS.torch.length = 0;
   const RG = baseRings(); let rn = 0;
+  // Quân ta còn việc (Play.dots, thay chấm xanh trên đầu từ 16/12): ô dưới chân sáng lam, thở nhẹ; cả đội đã đi mà còn việc thì nháy nhanh hơn.
+  const work = P && P.S && P.S.phase === 'ta' && !P.over && P.mode !== 'may' && !(Play.busy(P) && !P.anim) ? Play.dots(P) : [], AT = actTiles(); let an = 0;
+  const pulse = work.length && Play.allMoved(P) ? .45 + .55 * Math.abs(Math.sin(t * 4)) : .78 + .22 * Math.sin(t * 2.4);
+  AT.material.opacity = .5 * pulse;
   const I = KIT.item, bv = Anim.battle(P), cv = Anim.cast(P);   // I: vũ khí / khiên theo tên trong look; bv: trận đang phát, cv: kỹ năng không trận đang phát (GSAP Timeline, 54-anim)
   for (const v of UNITS.views) {
     const u = v.u, look = v.look;
@@ -141,8 +151,10 @@ function drawUnits(S, t, P) {
     for (const f of LOOK_FLAGS) e[f] = !!look[f];
     if (look.staff) e.staff = true;
     RIGOUT.torch.set(v.x, v.y + 1.6, v.z);
+    const busy = work.includes(u) && !a && !inFight;
+    if (busy && !cp && !G.cs && !G.rest && !G.title && an < 48) { const p = tileWorld(S, u.x, u.y); UNITS._m4.makeScale(1, 1, 1).setPosition(p.x, standY(S, u.x, u.y) + .035, p.z); AT.setMatrixAt(an++, UNITS._m4); }
     if (!cp && !G.cs && !G.rest && !G.title && rn < 96 && (v.sink || 0) < .3 && ko < .5) {   // vòng đế
-      const k = Math.min(1.6, (look.scale || 1) * (v.group === 'yeu' ? 1.1 : 1)) * TS * .55, c = BASE_COL[u.side] || BASE_COL.npc, f = spent ? .45 : 1;
+      const k = Math.min(1.6, (look.scale || 1) * (v.group === 'yeu' ? 1.1 : 1)) * TS * .55, c = busy ? [.55, .95, 1] : BASE_COL[u.side] || BASE_COL.npc, f = spent || (u.side === 'ta' && !busy && P && P.S && P.S.phase === 'ta') ? .45 : 1;
       UNITS._m4.makeScale(k, 1, k).setPosition(v.x, v.y + .045, v.z); RG.setMatrixAt(rn, UNITS._m4); RG.setColorAt(rn, UNITS._c.setRGB(c[0] * f, c[1] * f, c[2] * f)); rn++;
     }
     v.draw(e);   // nhóm người / ma / yêu thú (55-hinh-*.js); mỗi hàm đặt RIGOUT.torch = chỗ lửa của quân (đuốc, đèn lồng, ma trơi)
@@ -151,6 +163,7 @@ function drawUnits(S, t, P) {
       v.light.lx = q.x; v.light.ly = q.y + .3; v.light.lz = q.z; v.light.alive = sk < .5; if (sk < .5) UNITS.torch.push(v.light);
     }
   }
+  AT.count = an; AT.visible = an > 0; AT.instanceMatrix.needsUpdate = true;
   RG.count = rn; RG.visible = rn > 0; RG.instanceMatrix.needsUpdate = true; if (RG.instanceColor) RG.instanceColor.needsUpdate = true;
 }
 

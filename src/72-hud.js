@@ -144,7 +144,7 @@ const HUD = {
     c.save(); this.clipHud(c, W, H);
     if (S.trial && !P.over && !P.battle) this.trialMarks(c, P, d);
     if (S.flute && !P.over && !P.battle) this.fluteMarks(c, P, d);
-    this.workDots(c, P, d); this.foeMarks(c, P, d); this.statusMarks(c, P, d); this.auraMarks(c, P, d); this.lootMarks(c, P, d); this.statusFx(c, P, d); c.restore();   // + số tiếp sức (tuần 8 mục 3)   // icon trạng thái trên đầu quân + nhãn gắn/hết (tuần 8 mục 1)
+    this.foeMarks(c, P, d); this.statusMarks(c, P, d); this.auraMarks(c, P, d); this.lootMarks(c, P, d); this.statusFx(c, P, d); c.restore();   // + số tiếp sức (tuần 8 mục 3)   // icon trạng thái trên đầu quân + nhãn gắn/hết (tuần 8 mục 1)
     this.skillText(c, P, d);   // chữ / nốt nhạc của hiệu ứng kỹ năng (tuần 7 mục 2; hình 3D ở 57-skillfx)
     if (P.levelUp) this.levelUp(c, P.levelUp, W, H, d);
     else if (P.talk) { const L = P.talk.lines[P.talk.i]; if (L) this.talk(c, { who: L.who, text: T(L.key) }, bottom, W, d, sl, sr, pad); }   // hội thoại chiêu mộ (tuần 9)
@@ -899,7 +899,7 @@ const HUD = {
       c.globalAlpha = 1; c.textBaseline = 'top';
     }
   },
-  // Chấm xanh (Play.dots): quân còn làm được gì; cả đội đã đi thì nháy.
+  // (16/12) Chấm xanh trên đầu đã bỏ: quân còn việc (Play.dots) giờ sáng ô dưới chân (actTiles, 55-units). workDots giữ lại không gọi.
   // Dấu đỏ mục tiêu (Play.markFoes): vòng đỏ + ngắm bốn mũi, thở nhẹ.
   foeMarks(c, P, d) {
     const list = Play.markFoes(P); if (!list.length) return;

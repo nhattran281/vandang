@@ -184,6 +184,18 @@ function rigHuman(kit, sp, e) {
   if (e.bow || e.xbow) {
     const d = e.draw || 0; shL = -HPI + (e.pitch || 0); elL = -.05; rzL = .05; shR = -HPI + (e.pitch || 0) + .1; elR = -.2 - d * 1.9; twist = .2 + d * .25; atk = -1;
   }
+  if (e.dang && e.lanternCast && atk >= 0) {
+    // Thế phát đèn: tay trái mở về mục tiêu, tay phải giữ cán vũ khí.
+    const gather = easeInOut(clamp(atk / .38, 0, 1));
+    const release = atk < .52 ? easeIn(clamp((atk - .38) / .14, 0, 1)) : 1;
+    const hold = 1 - easeOut(clamp((atk - .52) / .48, 0, 1));
+    shL = lerp(shL, lerp(-1.45, -2.18, release), gather * hold);
+    elL = lerp(elL, lerp(-1.45, -.17, release), gather * hold);
+    shR = lerp(shR, -.46, gather * hold);
+    bladeA = lerp(bladeA, .4, gather * hold);
+    twist = lerp(twist, -.22 + .35 * release, gather * hold);
+    atk = -1;
+  }
   if (atk >= 0) {
     const t = atk;
     if (t < .38) { const u = easeInOut(t / .38); shR = lerp(shR, -3.35, u); elR = lerp(elR, -.95, u); bladeA = lerp(bladeA, -2.95, u); twist = lerp(twist, -.42, u); lean = lerp(lean, -.12, u); }

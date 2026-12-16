@@ -62,9 +62,20 @@ function unitWorld(S, u, bv) {
 }
 const unitTile = (u, bv) => bv && bv.pull && bv.pull.uid === u.uid && bv.pull.k < 1 ? bv.pull.from : [u.x, u.y];
 
+// Vòng đế theo phe (16/12): vòng mỏng dưới chân để đọc phe khi quân nhỏ (ta = lam đèn · địch = đỏ · NPC = vàng); hết lượt thì tối đi.
+// Một InstancedMesh (1 draw call), dựng lúc cần; chỉ phần vẽ.
+const BASE_COL = { ta: [.35, .78, 1], dich: [1, .3, .22], npc: [1, .82, .38] };
+function baseRings() {
+  if (UNITS.rings) return UNITS.rings;
+  const g = new THREE.RingGeometry(.5, .66, 28); g.rotateX(-PI / 2);
+  const m = new THREE.MeshBasicMaterial({ transparent: true, opacity: .8, depthWrite: false, toneMapped: false });
+  const r = new THREE.InstancedMesh(g, m, 96); r.instanceMatrix.setUsage(THREE.DynamicDrawUsage); r.frustumCulled = false; r.renderOrder = 4; r.count = 0;
+  r.setColorAt(0, new THREE.Color(1, 1, 1)); R.scene.add(r); UNITS.rings = r; UNITS._m4 = new THREE.Matrix4(); UNITS._c = new THREE.Color(); return r;
+}
 function drawUnits(S, t, P) {
   syncUnitViews(S);
   UNITS.torch.length = 0;
+  const RG = baseRings(); let rn = 0;
   const I = KIT.item, bv = Anim.battle(P), cv = Anim.cast(P);   // I: vũ khí / khiên theo tên trong look; bv: trận đang phát, cv: kỹ năng không trận đang phát (GSAP Timeline, 54-anim)
   for (const v of UNITS.views) {
     const u = v.u, look = v.look;
@@ -130,12 +141,17 @@ function drawUnits(S, t, P) {
     for (const f of LOOK_FLAGS) e[f] = !!look[f];
     if (look.staff) e.staff = true;
     RIGOUT.torch.set(v.x, v.y + 1.6, v.z);
+    if (!cp && !G.cs && !G.rest && !G.title && rn < 96 && (v.sink || 0) < .3 && ko < .5) {   // vòng đế
+      const k = Math.min(1.6, (look.scale || 1) * (v.group === 'yeu' ? 1.1 : 1)) * TS * .55, c = BASE_COL[u.side] || BASE_COL.npc, f = spent ? .45 : 1;
+      UNITS._m4.makeScale(k, 1, k).setPosition(v.x, v.y + .045, v.z); RG.setMatrixAt(rn, UNITS._m4); RG.setColorAt(rn, UNITS._c.setRGB(c[0] * f, c[1] * f, c[2] * f)); rn++;
+    }
     v.draw(e);   // nhóm người / ma / yêu thú (55-hinh-*.js); mỗi hàm đặt RIGOUT.torch = chỗ lửa của quân (đuốc, đèn lồng, ma trơi)
     if (v.flame) {
       const q = RIGOUT.torch, sk = v.sink || 0; v.flame.x = q.x; v.flame.y = q.y; v.flame.z = q.z; v.flame.on = Math.max(0, 1 - sk * 1.6);   // lặn: tắt đốm ma trơi
       v.light.lx = q.x; v.light.ly = q.y + .3; v.light.lz = q.z; v.light.alive = sk < .5; if (sk < .5) UNITS.torch.push(v.light);
     }
   }
+  RG.count = rn; RG.visible = rn > 0; RG.instanceMatrix.needsUpdate = true; if (RG.instanceColor) RG.instanceColor.needsUpdate = true;
 }
 
 // Hiệu ứng lúc trúng (tuần 6, GDD 1.1), gọi mỗi bước sau drawUnits. Mốc trúng do Timeline trận báo (Anim.impacts: mỗi đòn đúng một lần).

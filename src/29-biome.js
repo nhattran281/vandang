@@ -133,7 +133,7 @@ const BIOMES = [
     col: { stone: 0x666270, stoneD: 0x403c4a, stoneL: 0x8a8698, earth: 0x423a3e, earthD: 0x2c2628, grass: 0x34403a, grassD: 0x28342e, moss: 0x344438, road: 0x625e68, roadD: 0x44404a, mud: 0x2a2428, bark: 0x34282a, tuftA: 0x3c4a40, tuftB: 0x5e6056, leaf: 0x22342a, leafL: 0x324a3a, thatch: 0x5e5244 },
     strata: [0x423a3e, 0x342c30, 0x544a50, 0x2c2428, 0x4c4248, 0x3a3034, 0x5e5258, 0x342a2e],
     hemi: [0x8a98d0, 0x281e30, 1.3], moon: [0xe4ecff, 2.0], fill: [0x8a4aa8, .4], moonPos: [-10, 52, -24],
-    clear: [.006, .005, .014], mistAmb: [.1, .07, .15], mist: [-.3, .4, .6, .24], sky: [.024, .02, .045], lift: [.014, .01, .026], sat: .88, expo: 1.18, sprAmb: [.1, .085, .15],
+    clear: [.006, .005, .014], mistAmb: [.1, .07, .15], mist: [-.3, .4, .6, .24], sky: [.024, .02, .045], lift: [.02, .016, .032], sat: .9, expo: 1.32, sprAmb: [.1, .085, .15],
     cover: [0, .55, .3, .5], coverCol: [1, 1, 1], coverP: [.7, .6, 0, 0],
     wat: [0, 1, 1, 0], watA: [.012, .02, .03], watB: [.3, .4, .5], fall: [0, 1, 1, 0], fallA: [.022, .034, .054], fallB: [.2, .27, .38], spray: 'water',
     relief: [1.2, .3, .8, 0], puddles: 6, ponds: 0, sway: .4, wind: .5, beacon: 0,
@@ -182,7 +182,7 @@ const BIOMES = [
     col: { stone: 0x6c7068, stoneD: 0x4c504a, stoneL: 0x8c9086, earth: 0x584a3c, earthD: 0x3c3229, grass: 0x4c6234, grassD: 0x3a4e2a, moss: 0x48602e, road: 0x7a6a50, roadD: 0x5a4e3c, mud: 0x3a3028, bark: 0x403428, tuftA: 0x6a7a3a, tuftB: 0xa09a5a, leaf: 0x2e5028, leafL: 0x4a7232, thatch: 0x7a6a46 },
     strata: [0x584a3c, 0x44382e, 0x6a5a48, 0x3a3028, 0x5e4e3e, 0x4a3e32, 0x726252, 0x40362c],
     hemi: [0x98a8a8, 0x2c3024, 1.05], moon: [0xffb888, 1.45], fill: [0x6a7aa0, .34], moonPos: [30, 16, 18],
-    clear: [.035, .04, .04], mistAmb: [.2, .24, .22], mist: [-.3, .45, .5, .45], sky: [.08, .1, .1], lift: [.018, .022, .02], sat: .84, expo: 1.0, sprAmb: [.26, .3, .28],
+    clear: [.035, .04, .04], mistAmb: [.13, .16, .15], mist: [-.3, .45, .5, .32], sky: [.08, .1, .1], lift: [.018, .022, .02], sat: .9, expo: 1.06, sprAmb: [.26, .3, .28],
     cover: [0, .55, .3, .5], coverCol: [1, 1, 1], coverP: [.7, .6, 0, 0],
     wat: [0, .5, .9, 0], watA: [.016, .03, .022], watB: [.12, .18, .13],
     depth: { shal: [.1, .17, .11], foam: [.3, .36, .28], k: [1, .9, .45, .5] },   // đầm: nước nông xanh rêu, chỗ sâu xám lục sẫm, bọt mờ (không trắng)

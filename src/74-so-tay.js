@@ -8,8 +8,7 @@ function bookCampaign() {
   if (G.title) return G.title.C;
   const C = G.campaign, S = G.map, id = DATA.dan_gian.legends[S?.chapter]?.boss;
   if (!G.battleBook || !id || !S.legend?.seen && !S.legend?.solved) return C;
-  const record = S.legend.solved ? [...C.record, { chapter: S.chapter, legend: true }] : C.record;
-  return { ...C, record, legendSeen: [...(C.legendSeen || []), id] };
+  return { ...C, legendSeen: [...(C.legendSeen || []), id] };
 }
 // Thẻ vừa nhận từ kỷ vật trong phiên này (đọc xong thì bản lưu không còn ghi).
 const BOOK_RELIC = new Set();
@@ -51,7 +50,7 @@ function bookScroll(dy) {
 function bookOrigin(C, id) {
   const card = DATA.nghi_chan.cards[id], done = new Set((C.record || []).map(r => r.chapter));
   const r = DATA.nghi_chan.rests.find(r => (done.has(r.after) || r.id === C.rest) && (r.lore || []).includes(id));
-  if (card.relic && (!r || BOOK_RELIC.has(id) || (C.unreadRelics || []).includes(id))) return T('nghi.lore.relic', { name: T(card.relic.name) });
+  if (card.relic && ((!r && (C.lore || []).includes(id)) || BOOK_RELIC.has(id) || (C.unreadRelics || []).includes(id))) return T('nghi.lore.relic', { name: T(card.relic.name) });
   return r ? T('nghi.lore.opened', { name: T('nghi.' + r.id + '.title') }) : '';
 }
 
@@ -195,7 +194,7 @@ Object.assign(HUD, {
     for (const part of text.split('\n')) { for (const l of this.wrap(c, part, tw)) { c.fillText(l, x, yy); yy += lh; } yy += 4 * d; }
     const legend = Object.entries(DATA.dan_gian.legends).find(([, cfg]) => cfg.boss === id);
     if (legend) {
-      const solved = C.record?.some(r => r.chapter === legend[0] && r.legend);
+      const solved = (G.battleBook && G.map.chapter === legend[0] && G.map.legend?.solved) || C.record?.some(r => r.chapter === legend[0] && r.legend);
       c.fillStyle = '#ffd27a'; c.fillText(T(solved ? 'legend.solved' : 'legend.unknown'), x, yy); yy += lh;
       c.fillStyle = '#f2e6cc';
       const lines = [T('legend.' + id + '.lore')];

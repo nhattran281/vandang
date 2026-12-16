@@ -665,9 +665,9 @@ const Save = (() => {
     if (C.skillProgress !== undefined && typeof C.skillProgress !== 'boolean') return 'skillProgress phải là boolean';   // [dev]
     if (C.story !== undefined && !(Array.isArray(C.story) && C.story.every(k => typeof k === 'string'))) return 'story phải là mảng chuỗi';   // [dev] tuần 9 mục 2
     if (C.more !== undefined && typeof C.more !== 'string') return 'more phải là id chương';   // [dev] tuần 10 mục 1: "còn tiếp"
-    if (C.lantern !== undefined && typeof C.lantern !== 'boolean') return 'lantern phải là boolean';
-    if (C.banyanOil !== undefined && !(Number.isInteger(C.banyanOil) && C.banyanOil >= 0 && C.banyanOil <= (data.dan_gian?.oilMax ?? 3))) return 'banyanOil ngoài giới hạn';
-    if (C.losses !== undefined && !(C.losses && typeof C.losses.chapter === 'string' && Number.isInteger(C.losses.count) && C.losses.count >= 1)) return 'losses không hợp lệ';
+    if (C.lantern !== undefined && typeof C.lantern !== 'boolean') return 'lantern phải là boolean';   // [dev]
+    if (C.banyanOil !== undefined && !(Number.isInteger(C.banyanOil) && C.banyanOil >= 0 && C.banyanOil <= (data.dan_gian?.oilMax ?? 3))) return 'banyanOil ngoài giới hạn';   // [dev]
+    if (C.losses !== undefined && !(C.losses && typeof C.losses.chapter === 'string' && Number.isInteger(C.losses.count) && C.losses.count >= 1)) return 'losses không hợp lệ';   // [dev]
     if (C.money !== undefined && !(Number.isInteger(C.money) && C.money >= 0)) return 'money phải là số nguyên ≥ 0';   // [dev] tuần 9 mục 3
     for (const k of ['talks', 'lore', 'unreadRelics', 'legendSeen']) if (C[k] !== undefined && !(Array.isArray(C[k]) && C[k].every(x => typeof x === 'string'))) return k + ' phải là mảng chuỗi';   // [dev] tuần 10 mục 4
     if (C.rest !== undefined && typeof C.rest !== 'string') return 'rest phải là id lần nghỉ chân';   // [dev]

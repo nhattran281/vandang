@@ -1735,7 +1735,27 @@ function coastalBoat(mesh, x, y, z, redSail) {
   const a = [x, y + 1.64, z - .49], b = [x + .05, y + .53, z - .47], c = [x + .48, y + .55, z + .73], d = [x + .32, y + .94, z + .03];
   for (const order of [[a, b, d], [b, c, d], [a, d, b], [b, d, c]]) mesh.tri(...order, sheet, L_CLOTH, .95, { sway: .11, uvs: .85 });
   mesh.seg(b, c, .022, .016, hull, { n: 5, l: L_WOOD, jit: 0 });
+  coastalPennant(mesh, x, top[1] - .02, top[2], redSail);
   mesh.seg(top, rim(ring[4]), .008, .008, C(0x8d7453), { n: 3, l: L_WOOD, jit: 0 });
+}
+
+// Lá cờ ở mũi thuyền đón gió. Mép cột đứng yên, mép ngoài dùng cùng shader với tán cây.
+function coastalPennant(mesh, x, y, z, redSail) {
+  const cloth = C(redSail ? 0xbd5239 : 0x32807e), hem = C(0xe6ba77);
+  const panels = [
+    [[x, y, z], [x, y - .23, z], [x + .22, y - .04, z + .055], [x + .22, y - .20, z + .055]],
+    [[x + .22, y - .04, z + .055], [x + .22, y - .20, z + .055], [x + .48, y - .13, z + .1]],
+  ];
+  // Chia cờ thành hai dải để sóng gió truyền từ cột ra đầu lá cờ.
+  for (let panel = 0; panel < panels.length; panel++) {
+    const vertices = panels[panel], faces = panel ? [[0, 1, 2]] : [[0, 1, 2], [2, 1, 3]];
+    for (const face of faces) for (const order of [face, [...face].reverse()]) {
+      const corners = order.map(i => vertices[i]);
+      const start = mesh.S.length;
+      mesh.tri(...corners, panel ? hem : cloth, L_CLOTH, .94);
+      for (let i = 0; i < 3; i++) mesh.S[start + i * 4 + 2] = ((corners[i][0] - x) / .48) ** 2 * 1.7;
+    }
+  }
 }
 
 // ===== Vân Đăng · Logic lõi =====
@@ -7586,6 +7606,7 @@ function rigHuman(kit, sp, e) {
   // Màu theo bộ phận (tuần 7): áo = tint, da (đầu, cẳng tay) = tintSkin, quần (chân) = tintLeg; thiếu thì dùng tint như cũ.
   const tS = e.tintSkin === undefined ? tint : e.tintSkin, tL = e.tintLeg === undefined ? tint : e.tintLeg;
   const sw = Math.sin(ph) * sp.stride * mv, cw = Math.cos(ph);
+  let brace = 0;
   let twist = Math.sin(ph) * .12 * mv, lean = sp.lean * mv + sp.stoop, lunge = 0, dip = 0;
   let shR = .25 * sw - .15, elR = -.35, bladeA = .55, shL = -.7 * sw - .1, elL = -.3, rzR = -.1, rzL = .1;
   if (e.shamble) { shR = -1.0 + .12 * Math.sin(ph); elR = -.7; shL = -.75 + .2 * Math.sin(ph + 1); elL = -.5; bladeA = .2; }
@@ -7607,6 +7628,17 @@ function rigHuman(kit, sp, e) {
     if (t < .38) { const u = easeInOut(t / .38); shR = lerp(shR, -3.35, u); elR = lerp(elR, -.95, u); bladeA = lerp(bladeA, -2.95, u); twist = lerp(twist, -.42, u); lean = lerp(lean, -.12, u); }
     else if (t < .52) { const u = easeIn((t - .38) / .14); shR = lerp(-3.35, -.85, u); elR = lerp(-.95, -.12, u); bladeA = lerp(-2.95, 1.75, u); twist = lerp(-.42, .42, u); lean = lerp(-.12, .26, u); lunge = .14 * u; dip = .05 * u; }
     else { const u = easeOut((t - .52) / .48); shR = lerp(-.85, shR, u); elR = lerp(-.12, elR, u); bladeA = lerp(1.75, bladeA, u); twist = lerp(.42, twist, u); lean = lerp(.26, lean, u); lunge = .14 * (1 - u); dip = .05 * (1 - u); }
+  }
+  // Đăng hạ trọng tâm, tay trái ghìm đà trước khi thu đao.
+  if (e.dang && atk >= 0) {
+    const load = atk < .38 ? easeInOut(atk / .38) : 1 - easeIn(clamp((atk - .38) / .14, 0, 1));
+    const strike = atk < .38 ? 0 : atk < .52 ? easeIn((atk - .38) / .14) : 1 - easeOut(clamp((atk - .52) / .48, 0, 1));
+    brace = .58 * load + .32 * strike;
+    shL -= .68 * load + .4 * strike;
+    elL -= .96 * load + .42 * strike;
+    rzL += .27 * load + .23 * strike;
+    dip += .12 * load + .045 * strike;
+    lunge += -.08 * load + .04 * strike;
   }
   const bob = -sp.uLeg * (1 - Math.cos(sw)) - dip + (e.heavy ? Math.abs(Math.sin(ph)) * .035 * mv : Math.abs(Math.sin(ph)) * .02 * mv);
   const M0 = xf(_M[0], null, e.x, e.y, e.z, 0, e.yaw, 0, s, s, s);
@@ -7630,9 +7662,9 @@ function rigHuman(kit, sp, e) {
   if (e.plate) I.plate.put(M2, fl, e.dim || null);
   if (e.hood) I.hood.put(M3, fl, e.dim || null); if (e.robe) I.robe.put(M2, fl, e.dim || null); if (e.drum) I.drum.put(M2, fl, e.dim || null); if (e.standard) I.standard.put(M2, 0, e.dim || null);
   if (e.keg) I.keg.put(M2, fl, e.dim || null); if (e.wraps) { I.wraps.put(M2, fl, e.dim || null); I.wrapHead.put(M3, fl, e.dim || null); } if (e.crown) I.crown.put(M3, fl, e.dim || null);
-  const kL = Math.max(0, cw) * 1.0 * mv, kR = Math.max(0, -cw) * 1.0 * mv;
-  const M10 = xf(_M[10], M1, sp.hipX, 0, 0, -sw - kL * .25, 0, 0), M11 = xf(_M[11], M10, 0, -sp.uLeg, 0, kL, 0, 0);
-  const M12 = xf(_M[12], M1, -sp.hipX, 0, 0, sw - kR * .25, 0, 0), M13 = xf(_M[13], M12, 0, -sp.uLeg, 0, kR, 0, 0);
+  const kL = Math.max(0, cw) * mv + brace, kR = Math.max(0, -cw) * mv + brace;
+  const M10 = xf(_M[10], M1, sp.hipX, 0, 0, -sw - kL * .25 - brace * .24, 0, 0), M11 = xf(_M[11], M10, 0, -sp.uLeg, 0, kL, 0, 0);
+  const M12 = xf(_M[12], M1, -sp.hipX, 0, 0, sw - kR * .25 - brace * .24, 0, 0), M13 = xf(_M[13], M12, 0, -sp.uLeg, 0, kR, 0, 0);
   kit.uLeg.put(M10, fl, tL); kit.lLeg.put(M11, fl, tL); kit.uLeg.put(M12, fl, tL); kit.lLeg.put(M13, fl, tL);
   return M3;
 }
@@ -8299,7 +8331,7 @@ function veMa(e, look) {
 // Mọi hình dáng là thiết kế gốc theo trang phục dân gian Việt (nón mê, áo the, áo tứ thân, nón chóp, mũ trụ).
 const HN = { hat: {}, coat: {}, back: {}, wrist: {}, mouth: {} };
 // Vị trí tâm đèn lồng sau lưng Đăng, trong hệ tọa độ thân (M2) — lửa xanh + ánh sáng đặt ở đây.
-const DEN_LONG_POS = [.12, .86, -.33];
+const DEN_LONG_POS = [.12, .86, -.33], DEN_DANG_POS = [.43, .79, -.27];
 
 function nguoiKit(cap) {
   const k = {}, limb = cap * 2, W = [.9, .9, .9], Wd = [.62, .62, .62], skin = COL.skin, hair = [.05, .045, .045], N = () => ({ l: L_CLOTH, jit: .03 });
@@ -8386,8 +8418,43 @@ function initHinhNguoi() {
   // Râu bạc (Trấn)
   HN.hat.rau = B(S => { const w = C(0xe6e2d6); S.box(.15, .09, .05, 0, .06, .09, w, { jit: 0 }); S.cone(.05, .09, 0, -.01, .09, w, { n: 5, r: [PI, 0, 0] }); S.box(.12, .025, .03, 0, .115, .108, w, { jit: 0 }); });
 
+  // Tóc búi cao và mái tóc của Đăng.
+  HN.hat.dang = B(S => {
+    const ink = C(0x151424);
+    S.ico(.146, 0, .257, -.015, ink, { d: 1, sc: [1, .68, 1], jit: 0 });
+    S.ico(.081, 0, .36, -.075, ink, { d: 1, jit: 0 });
+    S.cyl(.068, .023, 0, .32, -.075, gold, { n: 8 });
+    S.seg([-.15, .33, -.07], [.15, .37, -.07], .008, .012, gold, { n: 5 });
+    for (const side of [-1, 1]) {
+      S.box(.055, .012, .014, side * .053, .18, .108, ink, { r: [0, 0, side * .19], jit: 0 });
+      S.seg([side * .055, .29, .083], [side * .117, .145, .083], .052, .007, ink, { n: 6 });
+    }
+  }, 2);
   // ---------- Áo / giáp (gắn vào thân, M2) ----------
-  // Giáp đan bùa giấy, vảy đồng (Đăng): áo giáp vảy, bùa giấy vàng treo trước bụng, vạt áo xanh sẫm tới gối
+  HN.coat.dang = B(S => {
+    const blue = C(0x195173), trim = C(0xd5a34d), paper = C(0xf0ca71);
+    S.box(.35, .34, .24, 0, .235, 0, bronzeD, { l: L_METAL });
+    for (const side of [-1, 1]) {
+      S.box(.20, .46, .055, side * .12, -.18, .117, blue, { l: L_CLOTH, r: [0, 0, side * .14] });
+      S.box(.20, .024, .057, side * .149, -.39, .12, trim, { r: [0, 0, side * .14] });
+      S.box(.18, .11, .285, side * .226, .395, 0, blue, { r: [0, 0, -side * .37] });
+      S.box(.19, .026, .29, side * .24, .36, 0, trim, { r: [0, 0, -side * .37] });
+      S.box(.068, .20, .035, side * .072, .366, .147, blue, { r: [0, 0, -side * .68] });
+    }
+    for (let row = 0; row < 3; row++) for (let i = -2; i <= 2; i++) {
+      const x = i * .064 + (row % 2 ? .012 : -.012);
+      S.ico(.043, x, .142 + row * .062, .138, (i + row) % 2 ? bronze : trim,
+        { d: 0, sc: [1, 1.25, .30], l: L_METAL, rough: .54, jit: 0 });
+    }
+    S.box(.39, .066, .29, 0, .069, 0, C(0xa93027), { l: L_CLOTH });
+    S.ico(.051, 0, .073, .162, trim, { d: 1, sc: [1, 1, .42] });
+    for (const i of [-1, 0, 1]) {
+      S.box(.052, .15, .014, i * .074, -.04, .156, paper, { r: [0, 0, i * .13] });
+      S.box(.012, .081, .016, i * .074, -.04, .162, red, { r: [0, 0, i * .13] });
+    }
+    S.box(.33, .38, .045, 0, -.14, -.11, C(0x18394c), { l: L_CLOTH });
+  }, 2, .34);
+  // Giáp bùa cũ dùng chung cho các quân Đăng Viện.
   HN.coat.giap_bua = B(S => {
     S.box(.36, .36, .245, 0, .23, 0, bronzeD, { l: L_METAL, rough: .55 });
     for (const y of [.09, .17, .25, .33]) S.box(.37, .022, .25, 0, y, .002, bronze, { l: L_METAL, rough: .45, jit: .04 });
@@ -8492,6 +8559,24 @@ function initHinhNguoi() {
     for (let a = 0; a < 4; a++) S.box(.014, .19, .014, x + Math.cos(a * HPI + .78) * .07, y, z + Math.sin(a * HPI + .78) * .07, bronzeD, { l: L_METAL, jit: 0 });
     S.box(.1, .16, .1, x, y, z, C(0x6fc4ff), { emis: .5, jit: 0, l: L_PLAIN });
   }, 4, .2);
+  // Đèn lệch vai để đọc được dáng người ở góc nhìn từ trên xuống.
+  HN.back.den_dang = B(S => {
+    const [x, y, z] = DEN_DANG_POS;
+    const base = [.07, .11, -.15], bend = [.14, .94, -.24], top = [.28, 1.07, -.25];
+    const hook = [x, 1.04, z];
+    S.seg(base, bend, .023, .019, COL.woodD, { n: 5, l: L_WOOD });
+    S.seg(bend, top, .019, .016, COL.woodD, { n: 5, l: L_WOOD });
+    S.seg(top, hook, .016, .012, COL.woodD, { n: 5, l: L_WOOD });
+    S.seg(hook, [x, y + .11, z], .009, .009, COL.rope, { n: 4 });
+    S.cyl(.08, .034, x, y + .109, z, bronze, { n: 8 });
+    S.ico(.124, x, y, z, C(0x1776bd), { d: 1, sc: [1, 1.09, 1], jit: 0 });
+    for (let i = 0; i < 8; i++) {
+      const a = i * PI / 4, at = (r, h) => [x + r * Math.sin(a), y + h, z + r * Math.cos(a)];
+      for (const side of [-1, 1]) S.seg(at(.134, 0), at(.072, side * .114), .008, .006, C(0x134766), { n: 4, jit: 0 });
+    }
+    S.cyl(.079, .03, x, y - .111, z, bronze, { n: 8 });
+    S.seg([x, y - .13, z], [x, y - .27, z], .01, .029, C(0x1488bb), { n: 5, l: L_CLOTH, sway: .34 });
+  }, 2, .38);
   // Đàn nguyệt đeo chéo sau lưng (Cuội): bầu tròn + cần dài
   HN.back.dan_nguyet = B(S => {
     S.cyl(.13, .04, 0, 0, 0, C(0x8a4a24), { n: 10, r: [HPI, 0, 0], l: L_WOOD });
@@ -8551,18 +8636,20 @@ function veNguoi(e, look) {
   const k = !look.rig || look.rig === 'foot' ? 'nguoi' : look.rig;   // ogre / skel / golem giữ kit cũ
   e.flute = !!look.flute; e.xbow = !!look.xbow; e.pole = look.weapon === 'dai_dao' || look.weapon === 'giao';
   if (k === 'nguoi') { const lg = look.tint2 || [.3, .28, .27]; e.tintLeg = e.dim ? lg.map((c, i) => c * e.dim[i]) : lg; e.tintSkin = e.dim; }
+  const dang = look.lantern === 'blue' && look.back === 'den_long';
+  e.dang = dang;
   rigHuman(KIT[k], SPEC[k], e);
   const fl = e.flash || 0, d = e.dim || null, M2 = _M[2], M3 = _M[3];
   const put = (tab, id, M) => { if (id && tab[id]) tab[id].put(M, fl, d); };
-  put(HN.hat, look.hat, M3); if (look.beard) HN.hat.rau.put(M3, fl, d); if (look.bald) HN.hat.troc.put(M3, fl, d);   // đầu trọc (Sư Không, tuần 9)
-  put(HN.coat, look.coat, M2);
+  put(HN.hat, dang ? 'dang' : look.hat, M3); if (look.beard) HN.hat.rau.put(M3, fl, d); if (look.bald) HN.hat.troc.put(M3, fl, d);   // đầu trọc (Sư Không, tuần 9)
+  put(HN.coat, dang ? 'dang' : look.coat, M2);
   if (look.back === 'dan_nguyet') HN.back.dan_nguyet.put(xf(_M[14], M2, 0, .22, -.15, 0, 0, .55), fl, d);
   else if (look.back === 'ong_ten') HN.back.ong_ten.put(xf(_M[14], M2, .1, .26, -.15, -.15, 0, -.35), fl, d);
-  else put(HN.back, look.back, M2);
+  else put(HN.back, dang ? 'den_dang' : look.back, M2);
   put(HN.wrist, look.wrist, _M[5]);
   if (look.flute) HN.mouth.sao.put(M3, fl, d);
   if (look.xbow) HN.no.put(xf(_M[9], _M[5], 0, -SPEC[k].lArm, 0, 0, 0, 0), fl, d);
-  if (look.back === 'den_long') RIGOUT.torch.set(DEN_LONG_POS[0], DEN_LONG_POS[1], DEN_LONG_POS[2]).applyMatrix4(M2);
+  if (look.back === 'den_long') RIGOUT.torch.set(...(dang ? DEN_DANG_POS : DEN_LONG_POS)).applyMatrix4(M2);
 }
 
 // ===== Vân Đăng · Tạo hình nhóm YÊU THÚ (tuần 7 mục 1, GDD 7 + 8) =====
@@ -9455,7 +9542,20 @@ function veCast(S, P, t, c, A, SG) {
     A.push(w.x, y0 + 1.6, w.z, 4.2, 5.2, 0, 0, .7 * g, 1.1 * g, 2 * g, .7, 2, 0, 0, 0);
     luaXanh(A, w.x, y0 + .35, w.z, .6, g, 3.3, t);   // đốm lửa xanh trên ô (shader loại 8 như đèn lồng — tuần 8 mục 2)
     if (c.ring > 0 && c.ring < 1) A.push(w.x, y0 + .09, w.z, TS * 5.2, TS * 5.2, 0, 0, 1.1 * f, 1.6 * f, 2.6 * f, 1, 4, 0, c.ring, 1);
-    if (vu) skBeam(SG, vu.x, vu.y + 1.75 * skOf(vu), vu.z, w.x, y0 + .5, w.z, [.4, .75, 1.6], c.flare * .8);   // đèn lồng → ô
+    // Tia đi từ tâm đèn, sau đó tách thành vòng sao ở ô được soi.
+    if (vu) {
+      const lamp = vu.light, x = lamp ? lamp.lx : vu.x, y = lamp ? lamp.ly - .3 : vu.y + 1.75 * skOf(vu);
+      skBeam(SG, x, y, lamp ? lamp.lz : vu.z, w.x, y0 + .5, w.z, [.4, .75, 1.6], c.flare * .8);
+    }
+    if (c.ring > 0 && c.ring < 1) {
+      const spread = easeOut(c.ring), life = Math.sin(PI * c.ring) * f;
+      for (let i = 0; i < 8; i++) {
+        const angle = i * TAU / 8 + spread * .42, r = .25 + spread * TS * 1.22;
+        const x = w.x + Math.sin(angle) * r, z = w.z + Math.cos(angle) * r;
+        const rise = .2 + spread * (.31 + (i % 3) * .13);
+        A.push(x, y0 + rise, z, .2, .32, angle, 0, .55, 1.65, 2.8, life, 5, i, 0, 0);
+      }
+    }
     skLight(w.x, y0 + 1.6, w.z, 16 * g, 0xa8dcff);
   } else if (c.skill === 'tran' && vu && vt) {
     // Sóng đẩy: vòng sáng trên đất loang từ Đăng + bức sóng cong đi qua mục tiêu.

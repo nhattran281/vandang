@@ -5,7 +5,7 @@
 // Mọi hình dáng là thiết kế gốc theo trang phục dân gian Việt (nón mê, áo the, áo tứ thân, nón chóp, mũ trụ).
 const HN = { hat: {}, coat: {}, back: {}, wrist: {}, mouth: {} };
 // Vị trí tâm đèn lồng sau lưng Đăng, trong hệ tọa độ thân (M2) — lửa xanh + ánh sáng đặt ở đây.
-const DEN_LONG_POS = [.12, .86, -.33];
+const DEN_LONG_POS = [.12, .86, -.33], DEN_DANG_POS = [.43, .79, -.27];
 
 function nguoiKit(cap) {
   const k = {}, limb = cap * 2, W = [.9, .9, .9], Wd = [.62, .62, .62], skin = COL.skin, hair = [.05, .045, .045], N = () => ({ l: L_CLOTH, jit: .03 });
@@ -92,8 +92,43 @@ function initHinhNguoi() {
   // Râu bạc (Trấn)
   HN.hat.rau = B(S => { const w = C(0xe6e2d6); S.box(.15, .09, .05, 0, .06, .09, w, { jit: 0 }); S.cone(.05, .09, 0, -.01, .09, w, { n: 5, r: [PI, 0, 0] }); S.box(.12, .025, .03, 0, .115, .108, w, { jit: 0 }); });
 
+  // Tóc búi cao và mái tóc của Đăng.
+  HN.hat.dang = B(S => {
+    const ink = C(0x151424);
+    S.ico(.146, 0, .257, -.015, ink, { d: 1, sc: [1, .68, 1], jit: 0 });
+    S.ico(.081, 0, .36, -.075, ink, { d: 1, jit: 0 });
+    S.cyl(.068, .023, 0, .32, -.075, gold, { n: 8 });
+    S.seg([-.15, .33, -.07], [.15, .37, -.07], .008, .012, gold, { n: 5 });
+    for (const side of [-1, 1]) {
+      S.box(.055, .012, .014, side * .053, .18, .108, ink, { r: [0, 0, side * .19], jit: 0 });
+      S.seg([side * .055, .29, .083], [side * .117, .145, .083], .052, .007, ink, { n: 6 });
+    }
+  }, 2);
   // ---------- Áo / giáp (gắn vào thân, M2) ----------
-  // Giáp đan bùa giấy, vảy đồng (Đăng): áo giáp vảy, bùa giấy vàng treo trước bụng, vạt áo xanh sẫm tới gối
+  HN.coat.dang = B(S => {
+    const blue = C(0x195173), trim = C(0xd5a34d), paper = C(0xf0ca71);
+    S.box(.35, .34, .24, 0, .235, 0, bronzeD, { l: L_METAL });
+    for (const side of [-1, 1]) {
+      S.box(.20, .46, .055, side * .12, -.18, .117, blue, { l: L_CLOTH, r: [0, 0, side * .14] });
+      S.box(.20, .024, .057, side * .149, -.39, .12, trim, { r: [0, 0, side * .14] });
+      S.box(.18, .11, .285, side * .226, .395, 0, blue, { r: [0, 0, -side * .37] });
+      S.box(.19, .026, .29, side * .24, .36, 0, trim, { r: [0, 0, -side * .37] });
+      S.box(.068, .20, .035, side * .072, .366, .147, blue, { r: [0, 0, -side * .68] });
+    }
+    for (let row = 0; row < 3; row++) for (let i = -2; i <= 2; i++) {
+      const x = i * .064 + (row % 2 ? .012 : -.012);
+      S.ico(.043, x, .142 + row * .062, .138, (i + row) % 2 ? bronze : trim,
+        { d: 0, sc: [1, 1.25, .30], l: L_METAL, rough: .54, jit: 0 });
+    }
+    S.box(.39, .066, .29, 0, .069, 0, C(0xa93027), { l: L_CLOTH });
+    S.ico(.051, 0, .073, .162, trim, { d: 1, sc: [1, 1, .42] });
+    for (const i of [-1, 0, 1]) {
+      S.box(.052, .15, .014, i * .074, -.04, .156, paper, { r: [0, 0, i * .13] });
+      S.box(.012, .081, .016, i * .074, -.04, .162, red, { r: [0, 0, i * .13] });
+    }
+    S.box(.33, .38, .045, 0, -.14, -.11, C(0x18394c), { l: L_CLOTH });
+  }, 2, .34);
+  // Giáp bùa cũ dùng chung cho các quân Đăng Viện.
   HN.coat.giap_bua = B(S => {
     S.box(.36, .36, .245, 0, .23, 0, bronzeD, { l: L_METAL, rough: .55 });
     for (const y of [.09, .17, .25, .33]) S.box(.37, .022, .25, 0, y, .002, bronze, { l: L_METAL, rough: .45, jit: .04 });
@@ -198,6 +233,24 @@ function initHinhNguoi() {
     for (let a = 0; a < 4; a++) S.box(.014, .19, .014, x + Math.cos(a * HPI + .78) * .07, y, z + Math.sin(a * HPI + .78) * .07, bronzeD, { l: L_METAL, jit: 0 });
     S.box(.1, .16, .1, x, y, z, C(0x6fc4ff), { emis: .5, jit: 0, l: L_PLAIN });
   }, 4, .2);
+  // Đèn lệch vai để đọc được dáng người ở góc nhìn từ trên xuống.
+  HN.back.den_dang = B(S => {
+    const [x, y, z] = DEN_DANG_POS;
+    const base = [.07, .11, -.15], bend = [.14, .94, -.24], top = [.28, 1.07, -.25];
+    const hook = [x, 1.04, z];
+    S.seg(base, bend, .023, .019, COL.woodD, { n: 5, l: L_WOOD });
+    S.seg(bend, top, .019, .016, COL.woodD, { n: 5, l: L_WOOD });
+    S.seg(top, hook, .016, .012, COL.woodD, { n: 5, l: L_WOOD });
+    S.seg(hook, [x, y + .11, z], .009, .009, COL.rope, { n: 4 });
+    S.cyl(.08, .034, x, y + .109, z, bronze, { n: 8 });
+    S.ico(.124, x, y, z, C(0x1776bd), { d: 1, sc: [1, 1.09, 1], jit: 0 });
+    for (let i = 0; i < 8; i++) {
+      const a = i * PI / 4, at = (r, h) => [x + r * Math.sin(a), y + h, z + r * Math.cos(a)];
+      for (const side of [-1, 1]) S.seg(at(.134, 0), at(.072, side * .114), .008, .006, C(0x134766), { n: 4, jit: 0 });
+    }
+    S.cyl(.079, .03, x, y - .111, z, bronze, { n: 8 });
+    S.seg([x, y - .13, z], [x, y - .27, z], .01, .029, C(0x1488bb), { n: 5, l: L_CLOTH, sway: .34 });
+  }, 2, .38);
   // Đàn nguyệt đeo chéo sau lưng (Cuội): bầu tròn + cần dài
   HN.back.dan_nguyet = B(S => {
     S.cyl(.13, .04, 0, 0, 0, C(0x8a4a24), { n: 10, r: [HPI, 0, 0], l: L_WOOD });
@@ -257,16 +310,18 @@ function veNguoi(e, look) {
   const k = !look.rig || look.rig === 'foot' ? 'nguoi' : look.rig;   // ogre / skel / golem giữ kit cũ
   e.flute = !!look.flute; e.xbow = !!look.xbow; e.pole = look.weapon === 'dai_dao' || look.weapon === 'giao';
   if (k === 'nguoi') { const lg = look.tint2 || [.3, .28, .27]; e.tintLeg = e.dim ? lg.map((c, i) => c * e.dim[i]) : lg; e.tintSkin = e.dim; }
+  const dang = look.lantern === 'blue' && look.back === 'den_long';
+  e.dang = dang;
   rigHuman(KIT[k], SPEC[k], e);
   const fl = e.flash || 0, d = e.dim || null, M2 = _M[2], M3 = _M[3];
   const put = (tab, id, M) => { if (id && tab[id]) tab[id].put(M, fl, d); };
-  put(HN.hat, look.hat, M3); if (look.beard) HN.hat.rau.put(M3, fl, d); if (look.bald) HN.hat.troc.put(M3, fl, d);   // đầu trọc (Sư Không, tuần 9)
-  put(HN.coat, look.coat, M2);
+  put(HN.hat, dang ? 'dang' : look.hat, M3); if (look.beard) HN.hat.rau.put(M3, fl, d); if (look.bald) HN.hat.troc.put(M3, fl, d);   // đầu trọc (Sư Không, tuần 9)
+  put(HN.coat, dang ? 'dang' : look.coat, M2);
   if (look.back === 'dan_nguyet') HN.back.dan_nguyet.put(xf(_M[14], M2, 0, .22, -.15, 0, 0, .55), fl, d);
   else if (look.back === 'ong_ten') HN.back.ong_ten.put(xf(_M[14], M2, .1, .26, -.15, -.15, 0, -.35), fl, d);
-  else put(HN.back, look.back, M2);
+  else put(HN.back, dang ? 'den_dang' : look.back, M2);
   put(HN.wrist, look.wrist, _M[5]);
   if (look.flute) HN.mouth.sao.put(M3, fl, d);
   if (look.xbow) HN.no.put(xf(_M[9], _M[5], 0, -SPEC[k].lArm, 0, 0, 0, 0), fl, d);
-  if (look.back === 'den_long') RIGOUT.torch.set(DEN_LONG_POS[0], DEN_LONG_POS[1], DEN_LONG_POS[2]).applyMatrix4(M2);
+  if (look.back === 'den_long') RIGOUT.torch.set(...(dang ? DEN_DANG_POS : DEN_LONG_POS)).applyMatrix4(M2);
 }

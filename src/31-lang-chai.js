@@ -60,5 +60,25 @@ function coastalBoat(mesh, x, y, z, redSail) {
   const a = [x, y + 1.64, z - .49], b = [x + .05, y + .53, z - .47], c = [x + .48, y + .55, z + .73], d = [x + .32, y + .94, z + .03];
   for (const order of [[a, b, d], [b, c, d], [a, d, b], [b, d, c]]) mesh.tri(...order, sheet, L_CLOTH, .95, { sway: .11, uvs: .85 });
   mesh.seg(b, c, .022, .016, hull, { n: 5, l: L_WOOD, jit: 0 });
+  coastalPennant(mesh, x, top[1] - .02, top[2], redSail);
   mesh.seg(top, rim(ring[4]), .008, .008, C(0x8d7453), { n: 3, l: L_WOOD, jit: 0 });
+}
+
+// Lá cờ ở mũi thuyền đón gió. Mép cột đứng yên, mép ngoài dùng cùng shader với tán cây.
+function coastalPennant(mesh, x, y, z, redSail) {
+  const cloth = C(redSail ? 0xbd5239 : 0x32807e), hem = C(0xe6ba77);
+  const panels = [
+    [[x, y, z], [x, y - .23, z], [x + .22, y - .04, z + .055], [x + .22, y - .20, z + .055]],
+    [[x + .22, y - .04, z + .055], [x + .22, y - .20, z + .055], [x + .48, y - .13, z + .1]],
+  ];
+  // Chia cờ thành hai dải để sóng gió truyền từ cột ra đầu lá cờ.
+  for (let panel = 0; panel < panels.length; panel++) {
+    const vertices = panels[panel], faces = panel ? [[0, 1, 2]] : [[0, 1, 2], [2, 1, 3]];
+    for (const face of faces) for (const order of [face, [...face].reverse()]) {
+      const corners = order.map(i => vertices[i]);
+      const start = mesh.S.length;
+      mesh.tri(...corners, panel ? hem : cloth, L_CLOTH, .94);
+      for (let i = 0; i < 3; i++) mesh.S[start + i * 4 + 2] = ((corners[i][0] - x) / .48) ** 2 * 1.7;
+    }
+  }
 }

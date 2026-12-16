@@ -215,7 +215,7 @@ const MEASURE = `(() => { const V = __vd, R = V.R, HUD = V.HUD, k = R.cssW / R.d
       const squeezeMin = Math.min(1, ...m.squeeze.map(([, ratio]) => ratio));
       if (squeezeMin < .85) bad.push(`ép ngang ${(squeezeMin * 100).toFixed(1)}% < 85%`);
       const portrait = m.H > m.W;
-      if (portrait && ['menu', 'dubao', 'chon', 'didoicho', 'noichuyen', 'thap', 'dubaovp', 'chatre6', 'giaicuu7', 'nghi', 'nghicho', 'nghilang', 'nghi6'].includes(st)) for (const b of m.btns.filter(b => !['menu', 'muctieu_xem', 'chitiet'].includes(b.act)))   // thanh trên + nút Chi tiết trên bảng (bảng tự dời) không thuộc vùng ngón cái
+      if (portrait && ['menu', 'dubao', 'chon', 'didoicho', 'noichuyen', 'thap', 'dubaovp', 'chatre6', 'giaicuu7', 'nghi', 'nghicho', 'nghilang', 'nghi6'].includes(st)) for (const b of m.btns.filter(b => !['menu', 'muctieu_xem', 'chitiet', 'vungnguyhiem'].includes(b.act)))   // thanh trên (gồm nút Vùng nguy hiểm ⚠, T12-20) + nút Chi tiết trên bảng (bảng tự dời) không thuộc vùng ngón cái
         if (b.y < m.H * 2 / 3) bad.push(`nút ${b.act} không ở 1/3 dưới (y=${b.y.toFixed(0)})`);
       if (['dubao', 'tran', 'chon', 'didoicho', 'bangdich', 'xongluot', 'menu', 'noichuyen', 'thap', 'thapsang', 'dubaovp', 'dubao5', 'chatre6', 'giaicuu7', 'daubay7', 'trieu8', 'hiep2', 'vongnut'].includes(st)) for   // danh sách kỹ năng / vật phẩm là bảng chọn tạm thời: chỉ ghi nhận, không tính lỗi
          (const [fx, fy] of m.focus) for (const p of m.panels)

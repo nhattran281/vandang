@@ -13,9 +13,10 @@
 const FOGV = { on: false, S: null, tex: null, data: null, cur: null, vis: null, lvl: null, L: [], C: [], NL: 6, flames: [], glow: [] };
 // Độ dày đích theo mức sương: [đang thấy, đã khám phá, chưa khám phá], màu sương (tuyến tính).
 const FOG_LOOK = {
-  suong: { k: [.06, .5, .84], col: [.03, .036, .044] },
-  nhe:   { k: [.04, .32, .62], col: [.045, .052, .06] },
-  toi:   { k: [.1, .62, .94], col: [.004, .005, .009] },
+  // 16/12: ô đã khám phá / chưa khám phá mỏng hơn để lưới và địa hình còn đọc được (Ch.5, Ch.7 trước đây xám / tím đục cả màn).
+  suong: { k: [.05, .4, .8], col: [.03, .036, .044] },
+  nhe:   { k: [.03, .2, .46], col: [.04, .046, .056] },
+  toi:   { k: [.07, .44, .86], col: [.008, .008, .02] },
 };
 
 function initFogView(S) {

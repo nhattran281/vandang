@@ -23,7 +23,9 @@ function applyCamera() {
 // trong khung trừ chỗ HUD (thanh trên, cột nút phải / vòng nút, bảng quân dưới). Trả { x, z, zoom } (zoom 1–2,2) hoặc null khi cả bàn cờ đã vừa (đội rải rộng) → camera mặc định.
 // Chỉ phần vẽ: không đụng logic / RNG.
 function camFrame() {
-  const P = G.play, S = G.map; if (!P || !S || !R.cssH || (!S.flute && !S.trial && (R.cssH >= HUD.SHORT_H || R.dw < R.dh))) return null;
+  // 16/12: màn ngang thường (cao ≥ SHORT_H) cũng tự căn quanh đội ta để quân không còn ~20 px; chỉ zoom gần (≥ 1), không lùi xa hơn mặc định.
+  const P = G.play, S = G.map; if (!P || !S || !R.cssH || (!S.flute && !S.trial && R.dw < R.dh)) return null;
+  const tall = !S.flute && !S.trial && R.cssH >= HUD.SHORT_H;
   // Hộp bao (ô) của quân ta còn sống + hai bên đang giao tranh + ô đích 'reach' (thuyền Ch.1), không cấp phát mảng mỗi khung.
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, n = 0;
   const add = (x, y) => { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; n++; };
@@ -31,19 +33,19 @@ function camFrame() {
   const bv = Anim.battle(P); if (bv) for (const u of [bv.a, bv.d]) if (u && u.hp > 0 && u.side !== 'ta') add(u.x, u.y);
   if (G.sel && Core.inside(S, G.sel.x, G.sel.y)) add(G.sel.x, G.sel.y);
   if (!n) return null;
-  for (const g of (S.goal && S.goal.win) || []) if (g.type === 'reach') for (const t of g.tiles || S.exits || []) add(t[0], t[1]);   // ô đích phải nằm trong khung (không thì người chơi không thấy mục tiêu)
+  if (!(tall && S.chapter === 'ch1')) for (const g of (S.goal && S.goal.win) || []) if (g.type === 'reach')   // Ch.1 màn ngang thường (16/12): zoom gần quanh đội, không kéo ô thuyền vào khung; thuyền tự vào khung khi đội tới gần for (const t of g.tiles || S.exits || []) add(t[0], t[1]);   // ô đích phải nằm trong khung (không thì người chơi không thấy mục tiêu)
   if (S.trial) { add(...S.trial.cfg.post); for (const [x,y] of S.trial.cfg.goal.tiles || S.trial.cfg.towers.at) add(x,y); }
-  const M = S.flute || S.trial ? 1 : 2; x0 = Math.max(0, x0 - M); y0 = Math.max(0, y0 - M); x1 = Math.min(S.w - 1, x1 + M); y1 = Math.min(S.h - 1, y1 + M);
+  const M = S.flute || S.trial ? 1 : tall ? 3 : 2; x0 = Math.max(0, x0 - M); y0 = Math.max(0, y0 - M); x1 = Math.min(S.w - 1, x1 + M); y1 = Math.min(S.h - 1, y1 + M);
   const c = CAM._ff;   // bộ nhớ: cùng hộp / cỡ / góc → trả lại kết quả cũ (không tính + cấp phát lại mỗi khung)
   if (c && c.s === S && c.x0 === x0 && c.x1 === x1 && c.y0 === y0 && c.y1 === y1 && c.W === R.cssW && c.H === R.cssH && c.yaw === CAM.yaw && c.elev === CAM.elev && c.sf === R.safe) return c.r;
   const sy = Math.sin(CAM.yaw), cy = Math.cos(CAM.yaw), se = Math.sin(CAM.elev), ce = Math.cos(CAM.elev);
   let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
   for (let i = 0; i < 4; i++) { const w = tileWorld(S, i & 1 ? x1 : x0, i & 2 ? y1 : y0), u = w.x * cy - w.z * sy, v = -se * (w.x * sy + w.z * cy); u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
   v1 += 2 * ce; u0 -= .7; u1 += .7; v0 -= .7;   // thân quân cao ~2 đơn vị; nửa ô lề
-  const k = 1 / R.dpr, sf = R.safe || [0, 0, 0, 0], ml = sf[0] * k + 10, mr = sf[2] * k + ((S.flute || S.trial) && R.cssH > R.cssW ? 10 : 100), mt = sf[1] * k + 76, mb = sf[3] * k + 50, W = R.cssW, H = R.cssH;
-  const zw = CAM.base * (W - ml - mr) / (H * (u1 - u0)), zh = CAM.base * (H - mt - mb) / (H * (v1 - v0)), zoom = clamp(Math.min(zw, zh), .85, 2.2);
+  const k = 1 / R.dpr, sf = R.safe || [0, 0, 0, 0], ml = sf[0] * k + 10, mr = sf[2] * k + ((S.flute || S.trial) && R.cssH > R.cssW ? 10 : 100), mt = sf[1] * k + 76, mb = sf[3] * k + (tall ? 96 : 50), W = R.cssW, H = R.cssH;
+  const zw = CAM.base * (W - ml - mr) / (H * (u1 - u0)), zh = CAM.base * (H - mt - mb) / (H * (v1 - v0)), zoom = tall ? Math.min(Math.min(zw, zh), 1.45) : clamp(Math.min(zw, zh), .85, 2.2);
   let r = null;
-  if (zoom >= .85) { const upp = CAM.base / zoom / H, cu = (u0 + u1) / 2 - (ml - mr) / 2 * upp, cv = (v0 + v1) / 2 + (mt - mb) / 2 * upp, w = (ce * CAM.y - cv) / se; r = { x: cy * cu + sy * w, z: -sy * cu + cy * w, zoom }; }
+  if (tall ? zoom >= 1.08 : zoom >= .85) { const upp = CAM.base / zoom / H, cu = (u0 + u1) / 2 - (ml - mr) / 2 * upp, cv = (v0 + v1) / 2 + (mt - mb) / 2 * upp, w = (ce * CAM.y - cv) / se; r = { x: cy * cu + sy * w, z: -sy * cu + cy * w, zoom }; }
   CAM._ff = { s: S, x0, x1, y0, y1, W, H, yaw: CAM.yaw, elev: CAM.elev, sf: R.safe, r };
   return r;
 }
@@ -69,7 +71,7 @@ function updateCamera(dt) {
   // Góc ngẩng đủ để mọi ô chạm được tính lại theo từng góc xoay (camElevNeed, đệm theo bậc 3°, bậc 0 giữ _elevP / _elevL như cũ).
   const portrait = R.dw < R.dh, S = G.map; if (!CAM.twist) CAM.yawOff = Math.abs(CAM.yawTo - CAM.yawOff) < .002 ? CAM.yawTo : damp(CAM.yawOff, CAM.yawTo, 9, dt);
   if (!CAM.twist && CAM.yawOff === CAM.yawTo) { const k = Math.round(CAM.yawTo / TAU); if (k) { CAM.yawTo -= k * TAU; CAM.yawOff = CAM.yawTo; } }   // đã đứng yên: gộp vòng 360° về 0
-  CAM.yaw = (portrait ? .22 : PI / 4) + CAM.yawOff;
+  CAM.yaw = (portrait ? .22 : PI / 4) + CAM.yawOff + (G.title && !G.title.book ? .16 * Math.sin((G.t || 0) * .11) : 0);   // màn chính (16/12): camera lắc chậm quanh bàn cờ làm nền sống
   const e0 = (portrait ? 50 : 38) * PI / 180, bucket = Math.round(((CAM.yawOff % TAU) + TAU) % TAU / (PI / 60)) % 120, ek = bucket === 0 ? (portrait ? '_elevP' : '_elevL') : (portrait ? '_elevP' : '_elevL') + bucket;
   if (S && S[ek] === undefined) S[ek] = camElevNeed(S, CAM.yaw, e0);
   const eT = S ? S[ek] : e0; CAM.elev = CAM.elevT === undefined || Math.abs(CAM.yawTo - CAM.yawOff) < .002 && !CAM.twist ? eT : damp(CAM.elev, eT, 8, dt); CAM.elevT = eT;

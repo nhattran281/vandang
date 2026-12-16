@@ -144,7 +144,7 @@ const HUD = {
     c.save(); this.clipHud(c, W, H);
     if (S.trial && !P.over && !P.battle) this.trialMarks(c, P, d);
     if (S.flute && !P.over && !P.battle) this.fluteMarks(c, P, d);
-    this.workDots(c, P, d); this.foeMarks(c, P, d); this.statusMarks(c, P, d); this.auraMarks(c, P, d); this.lootMarks(c, P, d); this.statusFx(c, P, d); c.restore();   // + số tiếp sức (tuần 8 mục 3)   // icon trạng thái trên đầu quân + nhãn gắn/hết (tuần 8 mục 1)
+    this.foeMarks(c, P, d); this.statusMarks(c, P, d); this.auraMarks(c, P, d); this.lootMarks(c, P, d); this.statusFx(c, P, d); c.restore();   // + số tiếp sức (tuần 8 mục 3)   // icon trạng thái trên đầu quân + nhãn gắn/hết (tuần 8 mục 1)
     this.skillText(c, P, d);   // chữ / nốt nhạc của hiệu ứng kỹ năng (tuần 7 mục 2; hình 3D ở 57-skillfx)
     if (P.levelUp) this.levelUp(c, P.levelUp, W, H, d);
     else if (P.talk) { const L = P.talk.lines[P.talk.i]; if (L) this.talk(c, { who: L.who, text: T(L.key) }, bottom, W, d, sl, sr, pad); }   // hội thoại chiêu mộ (tuần 9)
@@ -525,13 +525,34 @@ const HUD = {
     return Txt.hint(G.chapter.id, k, { who: who.join(T('join.or')) });
   },
   // Màn chính (tuần 5): Tiếp tục (nếu có bản lưu) · Chơi mới Casual / Classic. Bản lưu hỏng/khác phiên bản thì báo, không vỡ.
+  // Đèn lồng giấy vẽ bằng canvas (logo màn chính, 16/12): thân đỏ, đai vàng, lửa trong chập chờn theo pulse. Không dùng ảnh ngoài.
+  lanternGlyph(c, x, y, r, pulse) {
+    c.save(); c.translate(x, y);
+    c.strokeStyle = '#c9a25a'; c.lineWidth = r * .08; c.beginPath(); c.moveTo(0, -r * 1.35); c.lineTo(0, -r * .95); c.stroke();
+    const g = c.createRadialGradient(0, r * .05, r * .1, 0, 0, r * 1.05); g.addColorStop(0, `rgba(255,${(200 + 40 * pulse) | 0},120,1)`); g.addColorStop(.45, '#e2502c'); g.addColorStop(1, '#7a1a12');
+    c.shadowColor = `rgba(255,120,40,${(.7 * pulse).toFixed(3)})`; c.shadowBlur = r * 1.2;
+    c.fillStyle = g; c.beginPath(); c.ellipse(0, 0, r * .78, r * .95, 0, 0, TAU); c.fill(); c.shadowBlur = 0;
+    c.fillStyle = '#d9a845'; c.fillRect(-r * .5, -r * 1.02, r, r * .16); c.fillRect(-r * .5, r * .86, r, r * .16);
+    c.strokeStyle = 'rgba(120,30,20,.6)'; c.lineWidth = r * .05; for (const k of [-.4, 0, .4]) { c.beginPath(); c.ellipse(0, 0, r * .78 * Math.abs(k || .02) + (k ? 0 : 0), r * .93, 0, 0, TAU); c.stroke(); }
+    c.strokeStyle = '#d9a845'; c.lineWidth = r * .07; c.beginPath(); c.moveTo(0, r * 1.02); c.lineTo(0, r * 1.4); c.stroke();
+    c.restore();
+  },
   title(c, TI, W, H, d) {
-    c.fillStyle = 'rgba(2,3,8,.55)'; c.fillRect(0, 0, W, H);
+    // 16/12: nền = bàn cờ thật (camera lắc chậm, 90-main) dưới lớp tối có quầng: tối ở mép, sáng dần quanh tên game.
+    const vg = c.createRadialGradient(W / 2, H * .3, Math.min(W, H) * .1, W / 2, H * .45, Math.max(W, H) * .75);
+    vg.addColorStop(0, 'rgba(10,8,14,.28)'); vg.addColorStop(.55, 'rgba(4,4,10,.55)'); vg.addColorStop(1, 'rgba(1,1,4,.86)'); c.fillStyle = vg; c.fillRect(0, 0, W, H);
     const low = W > H && H < 340 * d;   // màn ngang rất thấp (844×280): thu gọn tên / nút / khoảng cách để Cài đặt và ghi chú nằm trong khung
     const bw = Math.min(W - 48 * d, 320 * d), bx = (W - bw) / 2, bh = (low ? 44 : 52) * d, gap = (low ? 8 : 12) * d;
     let y = W > H ? Math.max((R.safe ? R.safe[1] : 0) + (low ? 6 : 16) * d, low ? 0 : H * .06) : H * .2;   // màn ngang thấp: bắt đầu cao hơn để ghi chú dưới không tràn
     c.textAlign = 'center'; c.textBaseline = 'top';
-    c.font = `700 ${(low ? 30 : 40) * d}px system-ui, sans-serif`; c.fillStyle = '#e8b04a'; this.fitText(c, T('game.title'), W / 2, y, W - 24 * d); y += (low ? 40 : 56) * d;   // tên dài (en) ép vừa bề ngang
+    const fsT = (low ? 30 : 40) * d; c.font = `700 ${fsT}px Georgia, 'Times New Roman', serif`;
+    const tw = Math.min(c.measureText(T('game.title')).width, W - 24 * d - fsT * 1.4), lx = W / 2 - tw / 2 - fsT * .55, pulse = .75 + .25 * Math.sin((G.t || 0) * 2.1);
+    c.save(); c.shadowColor = `rgba(255,170,60,${(.55 * pulse).toFixed(3)})`; c.shadowBlur = 22 * d;   // quầng đèn sau chữ
+    c.fillStyle = '#f0bd58'; this.fitText(c, T('game.title'), W / 2 + fsT * .35, y, W - 24 * d - fsT * 1.4); c.restore();
+    this.lanternGlyph(c, lx, y + fsT * .5, fsT * .5, pulse);   // đèn lồng nhỏ bên trái tên game
+    y += fsT * 1.08;
+    c.font = `italic 400 ${(low ? 12 : 14) * d}px Georgia, 'Times New Roman', serif`; c.fillStyle = 'rgba(240,215,170,.78)'; this.fitText(c, T('title.sub'), W / 2, y, W - 24 * d);
+    y += (low ? 18 : 30) * d;
     const C = G.campaign, ch = C && Save.chapterOf(C, DATA), info = [];
     if (TI.hasSave && ch) info.push(T('title.saveInfo', { ch: Txt.chapter(ch.id), mode: T(C.mode === 'classic' ? 'mode.classic' : 'mode.casual') }) + (TI.resumed ? T('title.resumed', { n: G.map.turn }) : ''));
     if (TI.done) info.push(TI.more ? T('title.more', { ch: this.moreText(TI.more) }) : T('title.done', { n: TI.lanterns }));   // còn tiếp (tuần 10 mục 1)
@@ -878,7 +899,7 @@ const HUD = {
       c.globalAlpha = 1; c.textBaseline = 'top';
     }
   },
-  // Chấm xanh (Play.dots): quân còn làm được gì; cả đội đã đi thì nháy.
+  // (16/12) Chấm xanh trên đầu đã bỏ: quân còn việc (Play.dots) giờ sáng ô dưới chân (actTiles, 55-units). workDots giữ lại không gọi.
   // Dấu đỏ mục tiêu (Play.markFoes): vòng đỏ + ngắm bốn mũi, thở nhẹ.
   foeMarks(c, P, d) {
     const list = Play.markFoes(P); if (!list.length) return;
@@ -1211,7 +1232,7 @@ const HUD = {
     if (P.mode === 'chon') return T(G.last === 'quaduoc' ? 'hint.passOnly' : 'hint.pickTile');
     if (P.pick) return T('hint.pickAttacker');
     const rw = Core.reinforceDue ? Core.reinforceDue(P.S).filter(w => !w.blocked.length).length : 0;   // viện binh cuối lượt địch này (tuần 8 mục 5)
-    const rt = P.S.roots && P.S.turn <= 2 && Core.rootOwners && Core.rootOwners(P.S).length ? ' ' + T('hint.roots') : '';   // rễ Mộc tinh (tuần 10 mục 1): nhắc 2 lượt đầu
+    const rt = P.S.roots && P.S.turn <= 2 && Core.rootOwners && Core.rootOwners(P.S).length ? ' · ' + T('hint.roots') : '';   // rễ Mộc tinh (tuần 10 mục 1): nhắc 2 lượt đầu
     const tp = P.S.tide && Core.tidePlan ? Core.tidePlan(P.S) : [], tw = tp.filter(c => !c.bridge);
     const th = (tw.length ? T(tw.some(c => c.to === 'sau') ? 'hint.tideDeep' : 'hint.tide') : '')   // nước lên lượt sau (tuần 10 mục 3a)
       + (Core.surgeNext && Core.surgeNext(P.S) ? T('hint.surge') : '') + (tp.some(c => c.bridge) ? T('hint.bridge') : '');   // triều cường, cầu sắp sập (tuần 10 mục 3b)

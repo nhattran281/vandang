@@ -993,6 +993,7 @@
  "nghi.shop.bought": "Đã mua {name}",
  "nghi.shop.sold": "Đã bán +{gain}",
  "nghi.shop.empty": "Không có gì để bán.",
+ "title.sub": "Truyện chiến thuật dân gian Việt",
  "title.lore": "Sổ tay · Đã mở {n}/{m}",
  "nghi.lore.count": "Đã mở {n}/{m}",
  "nghi.lore.meet": "Gặp ở",

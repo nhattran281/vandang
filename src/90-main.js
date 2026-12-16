@@ -449,9 +449,20 @@ const placeOf = (x, y) => { const w = tileWorld(G.map, x, y); return { x: w.x, y
 
 function initInput() {
   const el = R.canvas, pts = new Map(); let drag = 0, pinch = 0;
-  el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }); CAM.touching = pts.size; if (pts.size === 1) drag = pinch = 0; else pinch = 1; });
+  el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }); CAM.touching = pts.size; if (pts.size === 1) {
+      drag = pinch = 0;
+      HUD.pressAct = HUD.hit(e.clientX, e.clientY);
+    } else {
+      HUD.pressAct = null;
+      pinch = 1;
+    } });
   el.addEventListener('pointermove', e => {
-    const p = pts.get(e.pointerId); if (!p) return;
+    const p = pts.get(e.pointerId);
+    if (!p) {
+      if (e.pointerType === 'mouse') el.style.cursor = HUD.hit(e.clientX, e.clientY) ? 'pointer' : '';
+      return;
+    }
+    if (HUD.pressAct && HUD.hit(e.clientX, e.clientY) !== HUD.pressAct) HUD.pressAct = null;
     if (G.help || G.settings || Huong.paused(G, R)) { if (Math.hypot(e.clientX - p.x0, e.clientY - p.y0) > 8) drag = 1; return; }
     if (pts.size === 1) { const dx = e.clientX - p.x, dy = e.clientY - p.y; if (drag || Math.hypot(e.clientX - p.x0, e.clientY - p.y0) > 8) { drag = 1; if (!bookScroll(dy)) camPan(dx * R.dpr, dy * R.dpr); } }
     else if (pts.size === 2) {
@@ -466,20 +477,22 @@ function initInput() {
   // Âm thanh (80-audio): trình duyệt chỉ cho bật sau một thao tác của người chơi. Nhạc + tiếng nền chạy ở AU.update trong frame (tuần 11).
   const sound = () => { try { AU.unlock(); } catch (e) {} };
   el.addEventListener('pointerdown', sound); window.addEventListener('keydown', sound);
-  const up = e => { const p = pts.get(e.pointerId); if (!p) return; pts.delete(e.pointerId); CAM.touching = pts.size; if (pts.size < 2) CAM.twist = false; if (!drag && !pinch && pts.size === 0 && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) <= 8) { const act = HUD.hit(e.clientX, e.clientY); if (act) hudAction(act); else if (Huong.paused(G, R) || G.help || G.settings) {} else if (G.menu) hudAction('dong_menu'); else if (G.detail) hudAction('dong_chitiet'); else if (G.cs && G.cs.moment) hudAction('bo_cut'); else if (G.rest) restTap(e.clientX, e.clientY); else if (G.intro) hudAction('tiep'); else if (G.cs || G.ending) { /* cutscene / Hết chiến dịch: chỉ nút */ } else if (G.outro && G.play.over) hudAction('tiep_ket'); else if (!G.title && !G.settings) tapTile(pickAt(e.clientX, e.clientY)); } if (pts.size === 0) pinch = 0; };
+  const up = e => { const p = pts.get(e.pointerId); if (!p) return; HUD.pressAct = null; pts.delete(e.pointerId); CAM.touching = pts.size; if (pts.size < 2) CAM.twist = false; if (!drag && !pinch && pts.size === 0 && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) <= 8) { const act = HUD.hit(e.clientX, e.clientY); if (act) hudAction(act); else if (Huong.paused(G, R) || G.help || G.settings) {} else if (G.menu) hudAction('dong_menu'); else if (G.detail) hudAction('dong_chitiet'); else if (G.cs && G.cs.moment) hudAction('bo_cut'); else if (G.rest) restTap(e.clientX, e.clientY); else if (G.intro) hudAction('tiep'); else if (G.cs || G.ending) { /* cutscene / Hết chiến dịch: chỉ nút */ } else if (G.outro && G.play.over) hudAction('tiep_ket'); else if (!G.title && !G.settings) tapTile(pickAt(e.clientX, e.clientY)); } if (pts.size === 0) pinch = 0; };
   el.addEventListener('pointerup', up);
   const cancel = e => {
     if (!pts.delete(e.pointerId)) return;
-    CAM.touching = pts.size; drag = 1;
+    CAM.touching = pts.size; drag = 1; HUD.pressAct = null;
     if (pts.size < 2) CAM.twist = false;
   };
   el.addEventListener('pointercancel', cancel);
   el.addEventListener('lostpointercapture', cancel);
-  window.addEventListener('blur', () => { pts.clear(); CAM.touching = 0; CAM.twist = false; });
+  window.addEventListener('blur', () => { pts.clear(); CAM.touching = 0; CAM.twist = false; HUD.pressAct = null; });
   const wheelBlocked = () => G.help || G.settings || Huong.paused(G, R);
   el.addEventListener('wheel', e => { e.preventDefault(); if (!wheelBlocked() && !bookScroll(-e.deltaY)) camZoomAt(Math.exp(-e.deltaY * .0015), e.clientX * R.dpr, e.clientY * R.dpr); }, { passive: false });
   window.addEventListener('keydown', e => {
     if (document.querySelector('#skill-tree[open], .campaign-dialog[open]')) return;
+    if (e.key !== 'Escape' && e.target.closest?.('#hud-keys')) return;
+    if (e.key === 'Tab' && (G.menu || G.detail || G.settings || G.help || G.cs || G.rest || G.intro || G.title || G.play.levelUp || G.play.talk)) return;
     const s = G.sel; let m = null;
     const P = G.play;
     if (e.key === 'r' || e.key === 'R') { hudAction('rung'); return; }
@@ -641,7 +654,8 @@ function boot() {
   const B = G.B = rsc ? buildRestBoard(S, rsc, +(HASH.seed || 1)) : buildGridBoard(S, +(HASH.seed || 1));
   R.scene.add(B.group); activateGridBoard(B);
   G.play = Play.create(S, DATA, seed); Play.setSpeed(G.play, loadSpeed());
-  setShake(loadPref('shake'), false); setSound(loadPref('sound'), false); setMusic(loadPref('music'), false); setAutoEnd(loadPref('autoend'), false); loadOrient();
+  const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  setShake(loadPref('shake', !reduceMotion), false); setSound(loadPref('sound'), false); setMusic(loadPref('music'), false); setAutoEnd(loadPref('autoend'), false); loadOrient();
   G.play.previewMove = loadPref('previewMove', false);
   R.touch = !HASH.manual && matchMedia('(pointer: coarse)').matches;
   if (S.chapter) G.play.banner.chapter = S.chapter;   // băng đầu trận: tên chương · Lượt N (chữ ghép ở HUD.bannerText)

@@ -10,6 +10,7 @@ Object.assign(HUD, {
     if (!P.over && wide) this.speedBtn(c, P, mx - 8 * d - sw, y, sw, mb);
     if (!P.over) {
       this.button(c, '', 'vungnguyhiem', dx, y, mb, mb, !!P.danger);
+      Object.assign(this.btns.at(-1), { label: T(P.danger ? 'danger.off' : 'danger.on'), pressed: !!P.danger });
       const cx = dx + mb / 2, cy = y + mb / 2;
       c.strokeStyle = c.fillStyle = P.danger ? '#39161d' : '#ff8ba4'; c.lineWidth = 2 * d;
       c.beginPath(); c.moveTo(cx, cy - 10 * d); c.lineTo(cx + 11 * d, cy + 8 * d);
@@ -17,13 +18,14 @@ Object.assign(HUD, {
       c.fillRect(cx - d, cy - 4 * d, 2 * d, 6 * d);
       c.fillRect(cx - d, cy + 4 * d, 2 * d, 2 * d);
       this.button(c, '', 'menu', mx, y, mb, mb, false);
+      this.btns.at(-1).label = T('menu.title');
       c.fillStyle = '#ffd27a'; for (let i = 0; i < 3; i++) c.fillRect(mx + 13 * d, y + ((sh ? 14 : 16) + i * 7) * d, 22 * d, 2.5 * d);
     }
     const g = S.goal && Txt.goal(S.goal);
     let lines = [], h = mb;
     if (g && G.goalOpen) {
       c.font = `400 ${sh ? 12 * d : fs * .85}px system-ui, sans-serif`;
-      lines = this.wrap(c, T('hud.goal', { goal: g.win }), w - 8 * d).concat(this.wrap(c, T('hud.lose', { lose: g.lose }), w - 8 * d));
+      lines = this.wrap(c, T('hud.goal', { goal: g.win }), w - 16 * d).concat(this.wrap(c, T('hud.lose', { lose: g.lose }), w - 16 * d));
       for (const q of Core.lossProgress(S)) {
         if (q.type === 'reach' || q.type === 'area') {
           const arrived = q.type === 'reach' ? q.arrived.length : q.arrived;
@@ -32,17 +34,39 @@ Object.assign(HUD, {
         }
       }
       h = Math.max(mb, (sh ? 21 : 28) * d + lines.length * fs * 1.15 + 6 * d);
-      this.panel(c, x - 6 * d, y - 4 * d, w + 8 * d, h + 8 * d);
     }
-    c.font = `600 ${sh ? 14 * d : fs * 1.15}px system-ui, sans-serif`; c.fillStyle = '#e8b04a';
-    this.fitText(c, (S.trial ? T(S.trial.cfg.towers ? 'trial.phaiTitle' : 'trial.tich') : S.flute ? T('flute.title') : Txt.map(S.id)) + ' · ' + T('hud.turn', { n: S.turn }), x, y + (sh ? 2 : 3) * d, w);
+    const label = S.trial ? T(S.trial.cfg.towers ? 'trial.phaiTitle' : 'trial.tich') : S.flute ? T('flute.title') : Txt.map(S.id);
+    const phase = T('side.' + S.phase), phaseColor = { ta: '#ace0c6', dich: '#ffc5b2', npc: '#e8d5a8' }[S.phase] || '#f3e8ce';
+    c.fillStyle = '#131b20f4'; c.fillRect(x, y, w, h);
+    c.strokeStyle = '#9b8352'; c.lineWidth = d; c.strokeRect(x + .5, y + .5, w - 1, h - 1);
+    c.fillStyle = phaseColor; c.fillRect(x, y, 3 * d, h);
+    const inset = 10 * d, inner = w - inset * 2;
+    c.font = `700 ${(sh ? 13 : 15) * d}px system-ui, sans-serif`;
+    const shortPhase = g ? T('sideShort.' + S.phase) : '', badge = shortPhase ? 14 * d + c.measureText(shortPhase).width : 0;
+    c.fillStyle = '#f5e9ca';
+    this.fitText(c, label + ' · ' + T('hud.turn', { n: S.turn }), x + inset, y + 5 * d, inner - badge);
+    if (badge) {
+      c.textAlign = 'right'; c.fillStyle = phaseColor;
+      c.font = `700 ${11 * d}px system-ui, sans-serif`; c.fillText(shortPhase, x + w - inset, y + 7 * d);
+      c.textAlign = 'left';
+    }
     if (g) {
-      c.fillStyle = 'rgba(255,210,122,.9)';
-      const gf = sh ? 12 * d : fs * .85, gy = (sh ? 21 : 28) * d;
-      if (G.goalOpen) { c.font = `400 ${gf}px system-ui, sans-serif`; lines.forEach((l, i) => c.fillText(l, x, y + gy + i * fs * 1.15)); }
-      else { c.font = `400 ${gf}px system-ui, sans-serif`; this.fitText(c, T('hud.goal', { goal: g.win }), x, y + gy, w); }
-      // Đang mở danh sách kỹ năng / vật phẩm: danh sách có thể cao tới thanh trên (màn ngang) → mục tiêu không nhận chạm.
-      if (P.mode !== 'kynang' && P.mode !== 'vatpham') this.btns.push({ x, y, w, h, act: 'muctieu_xem' });
+      const gf = sh ? 12 * d : fs * .85, gy = (sh ? 21 : 26) * d;
+      c.fillStyle = '#eadcc1'; c.font = `400 ${gf}px system-ui, sans-serif`;
+      if (G.goalOpen) lines.forEach((l, i) => c.fillText(l, x + inset, y + gy + i * fs * 1.15));
+      else this.fitText(c, g.win, x + inset, y + gy, inner - 13 * d);
+      const ax = x + w - inset, ay = y + gy + 6 * d;
+      if (!G.goalOpen) {
+        c.strokeStyle = '#f3d691'; c.lineWidth = 1.6 * d;
+        c.beginPath(); c.moveTo(ax - 8 * d, ay - 2 * d); c.lineTo(ax - 4 * d, ay + 2 * d); c.lineTo(ax, ay - 2 * d); c.stroke();
+      }
+      if (P.mode !== 'kynang' && P.mode !== 'vatpham') this.btns.push({
+        x, y, w, h, act: 'muctieu_xem', label: T(G.goalOpen ? 'hud.objectiveClose' : 'hud.objectiveToggle') + ' · ' + g.win,
+        expanded: !!G.goalOpen,
+      });
+    } else {
+      c.font = `600 ${12 * d}px system-ui, sans-serif`; c.fillStyle = phaseColor;
+      this.fitText(c, phase, x + inset, y + 25 * d, inner);
     }
     return y + h;
   },
@@ -65,9 +89,9 @@ Object.assign(HUD, {
       const cx = x + 16 * d + (i % cols) * (bw + gap);
       if (it.rotate) {
         const w3 = (bw - gap * 2) / 3;
-        this.button(c, '', 'xoay_trai', cx, yy, w3, bh, false); this.rotIcon(c, cx, yy, w3, bh, -1);
+        this.button(c, '', 'xoay_trai', cx, yy, w3, bh, false); this.btns.at(-1).label = T('hud.rotateLeft'); this.rotIcon(c, cx, yy, w3, bh, -1);
         this.button(c, T('btn.camReset'), 'xoay_goc', cx + w3 + gap, yy, w3, bh, false);
-        this.button(c, '', 'xoay_phai', cx + (w3 + gap) * 2, yy, w3, bh, false); this.rotIcon(c, cx + (w3 + gap) * 2, yy, w3, bh, 1);
+        this.button(c, '', 'xoay_phai', cx + (w3 + gap) * 2, yy, w3, bh, false); this.btns.at(-1).label = T('hud.rotateRight'); this.rotIcon(c, cx + (w3 + gap) * 2, yy, w3, bh, 1);
       } else if (it.off) {   // không dùng được lúc này: vẽ mờ, không nhận chạm
         c.globalAlpha = .4; this.button(c, it.label, it.act, cx, yy, bw, bh, false); this.btns.pop(); c.globalAlpha = 1;
       } else this.button(c, it.label, it.act, cx, yy, bw, bh, !!it.main);

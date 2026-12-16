@@ -72,11 +72,11 @@ t('giữ chỗ theo key suốt một trận (quân lao tới / lùi về không 
 });
 // ---------- Giao diện gọn (B1b): vẽ cả HUD trận bằng logic + chữ thật, ngữ cảnh vẽ giả ----------
 const rd = p => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
-const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), status: rd('data/status.json'), ai: rd('data/ai.json'), items: rd('data/items.json'), chapters: rd('data/chapters.json'), maps: {}, i18n: { vi: rd('data/i18n/vi.json'), en: rd('data/i18n/en.json') } };
+const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), status: rd('data/status.json'), ai: rd('data/ai.json'), items: rd('data/items.json'), dan_gian: rd('data/dan_gian.json'), chapters: rd('data/chapters.json'), maps: {}, i18n: { vi: rd('data/i18n/vi.json'), en: rd('data/i18n/en.json') } };
 for (const f of fs.readdirSync(path.join(ROOT, 'data/maps'))) if (f.endsWith('.json')) { const m = rd('data/maps/' + f); DATA.maps[m.id] = m; }
 const R2 = { dpr: 1, dw: 390, dh: 844, safe: [0, 47, 0, 34] }, G2 = {};
 const g2 = { R: R2, G: G2, DATA, HASH: {}, THREE: {}, document: {}, PX: {}, Anim: { battle: () => null, cast: () => null, battleSkill: () => null }, Icons: { has: () => false, draw: () => false, drawOutlined: () => false, segs: () => 0, segsWidth: () => 1e9, fx: () => null } };
-const files = ['05-i18n.js', '34-core.js', '35-status.js', '35-suong.js', '35-thap.js', '36-combat.js', '36-play.js', '37-skills.js', '37-items.js', '38-ai.js', '39-level.js', '39-save.js', '72-hud.js', '75-hud-gon.js', '76-hud-ngang.js'];
+const files = ['05-i18n.js', '34-core.js', '35-status.js', '35-suong.js', '35-thap.js', '36-combat.js', '36-play.js', '37-skills.js', '37-items.js', '38-ai.js', '38-dan-gian.js', '39-level.js', '39-save.js', '72-hud.js', '75-hud-gon.js', '76-hud-ngang.js'];
 const V = vm.runInNewContext(files.map(f => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8')).join('\n') + '\n({ HUD, I18N, Core, Play, Save, Huong })', g2);
 V.I18N.load(DATA.i18n);
 const texts = [];
@@ -109,15 +109,22 @@ t('thanh trên không đè gợi ý ở 360 / 390 / 430 px (vi + en), chỉ còn
     assert.ok(open || texts.filter(o => o.t && o.y > goal.y + 20 && o.y < barBottom).length === 1, 'mục tiêu 1 dòng khi đóng');
   }
 });
-t('Vùng nguy hiểm có nút 44 px, tách khỏi mục tiêu và có nhãn Bật/Tắt trong Menu', () => {
+t('Vùng nguy hiểm ở góc dưới trái, có nút 48 px và nhãn Bật/Tắt trong Menu', () => {
   for (const [W, H] of [[360, 844], [667, 280], [844, 390]]) {
     const P = battle(W, H);
     draw();
     const button = V.HUD.btns.find(b => b.act === 'vungnguyhiem');
     const goal = V.HUD.btns.find(b => b.act === 'muctieu_xem');
     const neighbor = V.HUD.btns.find(b => b.act === (W > H ? 'tua' : 'menu'));
-    assert.ok(button.w >= 44 && button.h >= 44);
-    assert.ok(goal.x + goal.w <= button.x && button.x + button.w <= neighbor.x);
+    assert.ok(button.w >= 48 && button.h >= 48);
+    assert.ok(button.x < W / 3 && button.y > H / 2);
+    assert.ok(!over(button, goal) && !over(button, neighbor));
+    assert.ok(!acts().includes('den_lui'), 'Ch.1 chưa nhận đèn');
+    Object.assign(G2.campaign, { lantern: true, banyanOil: 2 });
+    draw();
+    const lantern = V.HUD.btns.find(b => b.act === 'den_lui'), menu = V.HUD.btns.find(b => b.act === 'menu');
+    assert.ok(lantern.w >= 48 && lantern.h >= 48 && lantern.x + lantern.w <= menu.x - 8);
+    assert.ok(lantern.label.includes('2'));
     assert.ok(V.HUD.menuItems(P, true).some(item => item.act === 'vungnguyhiem' && !item.main));
     V.Play.toggleDanger(P);
     assert.ok(V.HUD.menuItems(P, true).some(item => item.act === 'vungnguyhiem' && item.main));

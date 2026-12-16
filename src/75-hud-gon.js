@@ -12,7 +12,7 @@ Object.assign(HUD, {
     if (lamp) {
       c.globalAlpha = oil && !P.rewindBlocked && !Play.busy(P) ? 1 : .55;
       this.button(c, '', 'den_lui', dx, y, mb, mb, false);
-      Icons.draw(c, 'map.lantern', dx + 6 * d, y + 12 * d, 23 * d, '#ffd27a');
+      Icons.draw(c, 'ui.turnLantern', dx + 6 * d, y + 12 * d, 23 * d, '#ffd27a');
       c.fillStyle = '#ffd27a'; c.font = `700 ${14 * d}px system-ui, sans-serif`; c.fillText(oil, dx + 31 * d, y + 16 * d);
       this.btns.at(-1).label = T('rewind.label', { n: oil });
       c.globalAlpha = 1;
@@ -34,7 +34,7 @@ Object.assign(HUD, {
           lines.push(...this.wrap(c, T('hud.goalArrival', { arrived, total }), w - 8 * d));
         }
       }
-      const bets = Core.legendBoasts(S, DATA);
+      const bets = (Core.legendBoasts?.(S, DATA) || []);
       if (bets.length) {
         lines.push(T('boast.title'));
         for (const b of bets) lines.push(...this.wrap(c, (b.state === 'won' ? '✓ ' : b.state === 'lost' ? '× ' : '○ ') + T('boast.' + b.id), w - 16 * d));
@@ -91,7 +91,7 @@ Object.assign(HUD, {
       const t = Math.min(1, (G.t - G.rewinding) / .82);
       c.fillStyle = `rgba(5,11,15,${.55 + .4 * t})`; c.fillRect(0, 0, W, H);
       const x = W / 2, y = H / 2;
-      Icons.draw(c, 'map.lantern', x - 24 * d, y - 24 * d, 48 * d, '#ffd27a');
+      Icons.draw(c, 'ui.turnLantern', x - 24 * d, y - 24 * d, 48 * d, '#ffd27a');
       for (let i = 0; i < 6; i++) {
         const a = i * Math.PI / 3 - t * Math.PI * 2;
         const px = x + Math.cos(a) * 64 * d, py = y + Math.sin(a) * 35 * d;
@@ -194,11 +194,11 @@ Object.assign(HUD, {
       this.weaponLine(u, u.weapon),
     ]);
     const st = this.statusLine(u); if (st) out.push(st);
-    const cfg = DanGian.config(S, DATA);
+    const cfg = DATA.dan_gian?.legends[S.chapter];
     if (cfg?.boss === u.tpl) out.push(T(S.legend?.solved ? 'legend.solved' : 'legend.unknown'));
     if (u.yeuKhi) out.push(T('legend.guard', { n: u.yeuKhi }));
     if (S.legend?.openTurn === S.turn && u.tpl === 'ngu_tinh' && !S.legend.solved) out.push(T('legend.mouth'));
-    if (Core.legendItem(S, u, DATA)) out.push(T(S.legend.hot ? 'legend.ironHot' : 'legend.ironCold'));
+    if (Core.legendItem?.(S, u, DATA)) out.push(T(S.legend.hot ? 'legend.ironHot' : 'legend.ironCold'));
     // Việc cần biết ngay khi nhắm quân này (còn lại nằm ở Chi tiết).
     if (u.side === 'npc' && S.recruit && S.recruit.some(r => r.tpl === u.tpl)) out.push(T(Core.isHeld && Core.isHeld(u) ? 'info.held' : 'info.recruit'));
     if (Core.isHidden(S, u)) out.push({ segs: [['status.uot', T('info.hidden')]] });
@@ -269,7 +269,7 @@ Object.assign(HUD, {
     if (gx) out.push(T('info.calls', { n: u.called | 0, m: gx.max || 99 }));
     if (u.rootT === S.turn - (S.phase === 'ta' ? 1 : 0) && !Core.hasStatus(u, 'troi') && S.roots) out.push(T('info.rootFree'));
     const st = this.statusLine(u); if (st) out.push(st);
-    const cfg = DanGian.config(S, DATA);
+    const cfg = DATA.dan_gian?.legends[S.chapter];
     if (cfg?.boss === u.tpl) {
       if (u.yeuKhi) out.push(T('legend.guard', { n: u.yeuKhi }));
       out.push(T(S.legend?.solved ? 'legend.solved' : 'legend.unknown'), T('legend.' + u.tpl + '.lore'));

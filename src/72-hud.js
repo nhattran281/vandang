@@ -399,7 +399,7 @@ const HUD = {
       c.fillText(T('intro.progress', { i: li + 1, n: lines.length }), W / 2, ty - 18 * d); c.textAlign = 'left';
       return;
     }
-    const wideBets = W > H && Core.legendBoasts(S, DATA).length;
+    const wideBets = W > H && (Core.legendBoasts?.(S, DATA) || []).length;
     const w = Math.min(W - sl - sr - pad * 2, (wideBets ? 390 : 460) * d), x = wideBets ? sl + pad : (W - w) / 2;
     const rows = [[T('intro.goal'), g.win], [T('intro.lose'), g.lose]], rt = this.rulesText(S.rules);
     if (rt) rows.push([T('intro.rules'), rt, 'rules']);
@@ -408,7 +408,7 @@ const HUD = {
     if ((ch.join || []).length) rows.push([T('intro.join'), ch.join.map(id => this.speaker(id)).join(T('join.list'))]);
     if (G.campaign && W <= H) rows.push([T('intro.money'), T('money.n', { n: G.campaign.money | 0 })]);   // quan tiền (tuần 9 mục 3)
     c.font = `400 ${fs}px system-ui, sans-serif`;
-    const bets = Core.legendBoasts(S, DATA), cfg = DanGian.config(S, DATA);
+    const bets = (Core.legendBoasts?.(S, DATA) || []), cfg = DATA.dan_gian?.legends[S.chapter];
     if (W <= H && bets.length) {
       rows.push([T('boast.title'), bets[0] && T('boast.' + bets[0].id)]);
       for (const bet of bets.slice(1)) rows.push(['', T('boast.' + bet.id)]);
@@ -527,7 +527,7 @@ const HUD = {
     else if (O.banyanGain) info.push(T('rewind.gain', { n: O.banyanGain }));
     if (O.win && S.chapter === 'ch7') info.push(T('legend.ironGift'));
     if (O.legend) info.push(T('legend.solved'));
-    const cfg = DanGian.config(S, DATA);
+    const cfg = DATA.dan_gian?.legends[S.chapter];
     if (!O.win && cfg && G.legendHints) info.push(T('legend.' + cfg.boss + '.answer'));
     for (const b of O.boasts || []) info.push(T('boast.' + b.state) + ' · ' + T('boast.' + b.id) + (b.state === 'lost' ? ' ' + T('boast.' + b.id + '.excuse') : ''));
     if (O.saved) info.push(this.savedText(O.saved));

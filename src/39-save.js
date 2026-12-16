@@ -607,10 +607,11 @@ const Save = (() => {
     return { ok: true, C: N };
   }
   // Cất 1 món từ quân tpl vào kho đồ. Vũ khí: không cất vũ khí cuối cùng, không cất vũ khí đã mòn (kho chỉ giữ id = đầy độ bền).
-  function stash(C, tpl, id, data) {
+  function stash(C, tpl, id, data, slot) {
     const N = clone(C), m = memberAt(N, tpl);
     if (!m) return { ok: false, code: 'who', error: `không có '${tpl}' trong đội` };
-    const wi = (m.inventory || []).findIndex(it => it.id === id);
+    const inv = m.inventory || [], wi = Number.isInteger(slot) ? slot : inv.findIndex(it => it.id === id);
+    if (Number.isInteger(slot) && inv[wi]?.id !== id) return { ok: false, code: 'none', error: 'ô vũ khí đã đổi' };
     if (data && data.weapons && data.weapons.items[id] && wi >= 0) {
       const w = data.weapons.items[id], it = m.inventory[wi];
       if (m.inventory.length <= 1) return { ok: false, code: 'last', error: `không cất vũ khí cuối cùng của ${tpl}` };

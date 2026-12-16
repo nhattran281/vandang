@@ -1164,11 +1164,13 @@ const HUD = {
       const bx = x + pad * .6, bw = w - pad * 1.2;
       c.fillStyle = k.ok ? 'rgba(232,176,74,.16)' : 'rgba(255,255,255,.04)'; c.fillRect(bx, yy, bw, bh);
       c.strokeStyle = k.ok ? 'rgba(232,176,74,.85)' : 'rgba(200,190,170,.25)'; c.lineWidth = Math.max(1, d); c.strokeRect(bx + .5, yy + .5, bw - 1, bh - 1);
-      c.font = `700 ${fs}px system-ui, sans-serif`; c.fillStyle = k.ok ? '#ffd27a' : 'rgba(200,190,170,.5)'; this.fitText(c, Txt.item(k.id), bx + pad * .7, yy + 7 * d, bw * .7);
+      c.font = `700 ${fs}px system-ui, sans-serif`; c.fillStyle = k.ok ? '#ffd27a' : 'rgba(200,190,170,.5)';
+      this.fitText(c, Txt.item(k.id), bx + 40 * d, yy + 7 * d, Math.max(1, bw * .73 - 40 * d));
+      Icons.draw(c, gearIcon(k.id), bx + 8 * d, yy + 15 * d, 26 * d);
       c.font = `600 ${fs * .85}px system-ui, sans-serif`; c.fillStyle = k.ok ? '#f2e6cc' : 'rgba(200,190,170,.5)'; c.textAlign = 'right';
       this.fitText(c, T('item.count', { n: k.count }), bx + bw - pad * .7, yy + 8 * d, bw * .25); c.textAlign = 'left';
       c.font = `400 ${fs * .8}px system-ui, sans-serif`; c.fillStyle = k.ok ? 'rgba(220,210,190,.8)' : '#ff8f74';
-      this.fitText(c, k.ok ? Txt.itemDesc(k.id) : T('item.noUse'), bx + pad * .7, yy + 7 * d + fs * 1.4, bw - pad * 1.4);
+      this.fitText(c, k.ok ? Txt.itemDesc(k.id) : T('item.noUse'), bx + 40 * d, yy + 7 * d + fs * 1.4, bw - 40 * d - pad);
       if (k.ok) this.btns.push({ x: bx, y: yy, w: bw, h: bh, act: 'vp:' + k.id });
       yy += bh + gap;
     }

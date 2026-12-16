@@ -197,13 +197,13 @@ const canRotate = () => !!G.play && !G.title && !G.intro && !G.rest && !G.cs && 
 // Chạm vào hình quân (tuần 12): ô bị vật che sát (Ch.8 (5,8) sau tháp (5,9)) chỉ lộ dải hẹp nên chạm ô khó; chạm vào thân quân thì chọn ô quân đứng.
 // Thân quân = đoạn thẳng từ chân tới đầu chiếu lên màn hình, bán kính ~0,3 ô (nhân tỷ lệ quân); quân gần camera hơn thắng. Quân ẩn trong sương không chạm được.
 const _pu = new THREE.Vector3();
-function pickUnit(cssX, cssY) {
+function pickUnit(cssX, cssY, height = 1.05) {
   if (!G.play || !G.map || typeof UNITS === 'undefined') return null;
   const sc = (x, y, z) => { _pu.set(x, y, z).project(R.cam); return [(_pu.x + 1) / 2 * R.cssW, (1 - _pu.y) / 2 * R.cssH, _pu.z]; };
   let best = null;
   for (const v of UNITS.views) {
     const u = v.u; if (!u || u.hp <= 0 || v.hidden || u.escaped || !Core.inside(G.map, u.x, u.y) || (v.look && v.look.hide)) continue;
-    const k = v.scale || (v.look && v.look.scale) || 1, a = sc(v.x, v.y, v.z), b = sc(v.x, v.y + 1.05 * k, v.z), r = sc(v.x + Math.cos(CAM.yaw) * .3 * k, v.y + .5 * k, v.z - Math.sin(CAM.yaw) * .3 * k), c = sc(v.x, v.y + .5 * k, v.z);
+    const k = v.scale || (v.look && v.look.scale) || 1, a = sc(v.x, v.y, v.z), b = sc(v.x, v.y + height * k, v.z), r = sc(v.x + Math.cos(CAM.yaw) * .3 * k, v.y + .5 * k, v.z - Math.sin(CAM.yaw) * .3 * k), c = sc(v.x, v.y + .5 * k, v.z);
     const rad = Math.hypot(r[0] - c[0], r[1] - c[1]), vx = b[0] - a[0], vy = b[1] - a[1], L2 = vx * vx + vy * vy || 1, t = clamp(((cssX - a[0]) * vx + (cssY - a[1]) * vy) / L2, 0, 1);
     const d = Math.hypot(cssX - (a[0] + vx * t), cssY - (a[1] + vy * t)); if (d > rad) continue;
     if (!best || c[2] < best.z) best = { x: u.x, y: u.y, z: c[2] };
@@ -211,7 +211,7 @@ function pickUnit(cssX, cssY) {
   return best && { x: best.x, y: best.y };
 }
 // Toạ độ màn hình (CSS px) giữa thân quân (cho QA / bot nhắm vào quân).
-function unitScreen(u) { const v = UNITS.views.find(o => o.u === u); if (!v || v.hidden) return null; const k = v.scale || (v.look && v.look.scale) || 1; _pu.set(v.x, v.y + .5 * k, v.z).project(R.cam); return [Math.round((_pu.x + 1) / 2 * R.cssW), Math.round((1 - _pu.y) / 2 * R.cssH)]; }
+function unitScreen(u, lift = .5) { const v = UNITS.views.find(o => o.u === u); if (!v || v.hidden) return null; const k = v.scale || (v.look && v.look.scale) || 1; _pu.set(v.x, v.y + lift * k, v.z).project(R.cam); return [Math.round((_pu.x + 1) / 2 * R.cssW), Math.round((1 - _pu.y) / 2 * R.cssH)]; }
 // Một lần chạm bàn cờ: chạm trúng thân quân thì lấy ô quân đứng, không thì ô theo tia (pickTile).
 function pickAt(cssX, cssY) { return pickUnit(cssX, cssY) || pickTile(cssX, cssY); }
 // Từ toạ độ màn hình (CSS px) ra ô map: chiếu tia camera xuống mặt phẳng, tinh chỉnh theo độ cao ô.
@@ -466,7 +466,7 @@ function initInput() {
   // Âm thanh (80-audio): trình duyệt chỉ cho bật sau một thao tác của người chơi. Nhạc + tiếng nền chạy ở AU.update trong frame (tuần 11).
   const sound = () => { try { AU.unlock(); } catch (e) {} };
   el.addEventListener('pointerdown', sound); window.addEventListener('keydown', sound);
-  const up = e => { const p = pts.get(e.pointerId); if (!p) return; pts.delete(e.pointerId); CAM.touching = pts.size; if (pts.size < 2) CAM.twist = false; if (!drag && !pinch && pts.size === 0 && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) <= 8) { const act = HUD.hit(e.clientX, e.clientY); if (act) hudAction(act); else if (Huong.paused(G, R) || G.help || G.settings) {} else if (G.menu) hudAction('dong_menu'); else if (G.detail) hudAction('dong_chitiet'); else if (G.cs && G.cs.moment) hudAction('bo_cut'); else if (G.rest) { if (!G.cs && G.rest.view === 'dialog') hudAction('nghi_tiep'); } else if (G.intro) hudAction('tiep'); else if (G.cs || G.ending) { /* cutscene / Hết chiến dịch: chỉ nút */ } else if (G.outro && G.play.over) hudAction('tiep_ket'); else if (!G.title && !G.settings) tapTile(pickAt(e.clientX, e.clientY)); } if (pts.size === 0) pinch = 0; };
+  const up = e => { const p = pts.get(e.pointerId); if (!p) return; pts.delete(e.pointerId); CAM.touching = pts.size; if (pts.size < 2) CAM.twist = false; if (!drag && !pinch && pts.size === 0 && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) <= 8) { const act = HUD.hit(e.clientX, e.clientY); if (act) hudAction(act); else if (Huong.paused(G, R) || G.help || G.settings) {} else if (G.menu) hudAction('dong_menu'); else if (G.detail) hudAction('dong_chitiet'); else if (G.cs && G.cs.moment) hudAction('bo_cut'); else if (G.rest) restTap(e.clientX, e.clientY); else if (G.intro) hudAction('tiep'); else if (G.cs || G.ending) { /* cutscene / Hết chiến dịch: chỉ nút */ } else if (G.outro && G.play.over) hudAction('tiep_ket'); else if (!G.title && !G.settings) tapTile(pickAt(e.clientX, e.clientY)); } if (pts.size === 0) pinch = 0; };
   el.addEventListener('pointerup', up);
   const cancel = e => {
     if (!pts.delete(e.pointerId)) return;

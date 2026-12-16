@@ -348,7 +348,7 @@
       "cutscene": "nghi_ch7",
       "talks": [
         {"id": "dang_linh", "who": ["dang", "linh"], "lines": [{"who": "linh"}, {"who": "dang"}, {"who": "linh"}, {"who": "dang"}, {"who": "linh"}, {"who": "dang"}]},
-        {"id": "dang_dan", "who": ["dang", "dan_lang"], "need": ["dang"], "lines": [{"who": "dan_lang"}, {"who": "dang"}, {"who": "dan_lang"}, {"who": "dang"}, {"who": "dan_lang"}]}
+        {"id": "dang_dan", "who": ["dang", "dan_lang"], "need": ["dang"], "lines": [{"who": "dan_lang"}, {"who": "dang"}, {"who": "dan_lang"}, {"who": "dang"}, {"who": "dan_lang"}, {"who": "dan_lang"}]}
       ],
       "tale": {"lines": [{"who": "cuoi"}, {"who": "linh"}, {"who": "cuoi"}, {"who": "linh"}, {"who": "cuoi"}, {"who": "linh"}]},
       "lore": ["ram_thang_bay", "trung_thu", "den_ong_sao", "chi_hang", "mua_lan", "dau_bay", "ngu_tinh", "thuong_luong"],

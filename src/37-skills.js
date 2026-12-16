@@ -149,6 +149,7 @@ Object.assign(Core, (() => {
         if (k.target === 'tile') { if (tileOk(S, k, x, y)) out.push({ x, y }); continue; }   // Triều / Dựng Vách / Nâng Đất: chỉ ô đổi được
         // Đơn vị chính mình được tính ở ô xuất phát (trường hợp AI thử ô khác).
         const o = (x === fx && y === fy) ? u : Core.unitAt(S, x, y);
+        if (!o && S.legend && Core.legendRootAim?.(S, u, id, x, y, data)) { out.push({ x, y }); continue; }
         if (!o || o.hp <= 0 || (o === u && (x !== fx || y !== fy))) continue;
         if (Core.isHeld && Core.isHeld(o)) continue;   // quân bị giữ (Linh ở Ch.7, tuần 10 mục 2): không nhắm được, kể cả kỹ năng hỗ trợ
         if (k.target === 'enemy' ? !hostile(u, o) : (o !== u && hostile(u, o))) continue;
@@ -213,6 +214,7 @@ Object.assign(Core, (() => {
         out.chain = chainTargets(S, u, tg, f, data).map(o => ({ uid: o.uid, x: o.x, y: o.y, fc: withWeapon(u, w, () => Core.forecast(u, o, ctxOf(S, u, o, data, ctx))) }));
       }
     }
+    if (S.legend && Core.legendSkillClue?.(S, u, id, tg, x, y, data)) out.legend = true;
     return out;
   }
 
@@ -310,6 +312,7 @@ Object.assign(Core, (() => {
     }
     // Lửa đốt rễ (tuần 10 mục 1, 35-moc): kỹ năng có hiệu ứng ignite (Hỏa) đốt mất rễ ở ô đích, trúng hay trượt, rừng hay không.
     if (k.effects.some(e => e.type === 'ignite') && Core.rootAt && Core.clearRoot(S, x, y)) effects.push({ type: 'rootBurn', x, y, applied: true });
+    if (S.legend) Core.legendSkill?.(S, u, id, tg, effects, data, wet0);
     Core.refreshAuras(S);   // tiếp sức (tuần 8 mục 3)
     return { ok: true, skill: id, cost: k.cost, resource: k.resource, left: u.res[k.resource], x, y, target: tg ? tg.uid : null, combat, effects };
   }

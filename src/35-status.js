@@ -34,9 +34,10 @@ Object.assign(Core, (() => {
   // Tuần 8 mục 3: cộng thêm tiếp sức của quái (u.aura.stats, Core.refreshAuras — vd Hùm tinh +2 Sức/Tốc mỗi trành còn sống).
   function effStats(u) {
     const au = u.aura && u.aura.stats;
-    if (!list(u).length && !au) return u.stats;
+    if (!list(u).length && !au && !u.yeuKhi) return u.stats;
     const m = Object.assign({}, list(u).length ? statusFx(u).stats : null);
     if (au) for (const k in au) m[k] = (m[k] | 0) + au[k];
+    if (u.yeuKhi) m.def = (m.def | 0) + u.yeuKhi;
     const ks = Object.keys(m); if (!ks.length) return u.stats;
     const o = Object.assign({}, u.stats); for (const k of ks) o[k] = Math.max(0, (o[k] | 0) + m[k]);
     return o;
@@ -192,7 +193,7 @@ Object.assign(Core, (() => {
       for (const tr of s.traits || []) {
         if (tr.type !== 'tiep_suc') continue;
         for (const o of S.units) {
-          if (o.hp <= 0 || o === s || o.side !== s.side || o.tpl !== tr.to) continue;
+          if (o.hp <= 0 || o === s || o.side !== s.side || o.tpl !== tr.to || o.noSupport) continue;
           const a = o.aura || (o.aura = { n: 0, stats: {} }); a.n++;
           for (const k in tr.stats) a.stats[k] = (a.stats[k] | 0) + tr.stats[k];
         }

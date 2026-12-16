@@ -1,0 +1,20 @@
+{
+  "oilMax": 3,
+  "loanAfter": 2,
+  "hints": [3, 6],
+  "boasts": {
+    "ch2": [{"id":"no_pull","rule":"noPull"},{"id":"early_ferry","rule":"turns","n":8}],
+    "ch3": [{"id":"tiger_guarded","rule":"guardedKill"},{"id":"forest_safe","rule":"noFall"}],
+    "ch4": [{"id":"no_thief","rule":"noEscape"},{"id":"all_chests","rule":"allChests"}],
+    "ch5": [{"id":"fox","rule":"legend"},{"id":"marsh_safe","rule":"noFall"}],
+    "ch6": [{"id":"roots","rule":"legend"},{"id":"quick_roots","rule":"turns","n":12}],
+    "ch7": [{"id":"early_rescue","rule":"turns","n":9},{"id":"rescue_safe","rule":"noFall"}],
+    "ch8": [{"id":"hot_iron","rule":"legend"},{"id":"shore_safe","rule":"noFall"}]
+  },
+  "legends": {
+    "ch3": {"boss":"hum_tinh","guard":2,"count":2,"fear":1},
+    "ch5": {"boss":"ho_tinh","guard":3,"prison":2},
+    "ch6": {"boss":"moc_tinh","guard":3,"count":3,"radius":2},
+    "ch8": {"boss":"ngu_tinh","round":1,"iron":"khoi_sat","range":[1,2],"damage":24}
+  }
+}

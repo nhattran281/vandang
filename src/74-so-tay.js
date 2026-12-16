@@ -3,16 +3,21 @@
 // Màn ngang: hình bên trái, chữ bên phải. Quái = chân dung mô hình 3D trong game (WebGL, vẽ vào đúng ô hình dưới #hud, chỗ đó HUD để trong suốt);
 // lễ / tục / tích = khung chữ tạm (chỗ của tranh khắc gỗ sau này). Màn chính chỉ đọc: không đổi bản lưu.
 
-const bookState = () => G.title ? G.title.book : G.rest;
-const bookCampaign = () => G.title ? G.title.C : G.campaign;
+const bookState = () => G.battleBook || (G.title ? G.title.book : G.rest);
+function bookCampaign() {
+  if (G.title) return G.title.C;
+  const C = G.campaign, S = G.map, id = DATA.dan_gian.legends[S?.chapter]?.boss;
+  if (!G.battleBook || !id || !S.legend?.seen && !S.legend?.solved) return C;
+  return { ...C, legendSeen: [...(C.legendSeen || []), id] };
+}
 // Thẻ vừa nhận từ kỷ vật trong phiên này (đọc xong thì bản lưu không còn ghi).
 const BOOK_RELIC = new Set();
 function bookOpen(id) {
   const C = bookCampaign(), more = { card: id, scroll: 0 };
   if ((C.unreadRelics || []).includes(id)) BOOK_RELIC.add(id);
-  if (!G.title) { const res = Save.readLore(C, id, DATA); if (!res.ok) { restErr(res.code); return false; } restSave(res.C); return restGo('card', more); }
+  if (!G.title && !G.battleBook) { const res = Save.readLore(C, id, DATA); if (!res.ok) { restErr(res.code); return false; } restSave(res.C); return restGo('card', more); }
   if (!Save.loreList(C, DATA).some(o => o.id === id)) return false;
-  Object.assign(G.title.book, more, { view: 'card' }); return true;
+  Object.assign(bookState(), more, { view: 'card' }); return true;
 }
 function bookStep(k) {
   const ids = Save.loreList(bookCampaign(), DATA).map(o => o.id), i = ids.indexOf(bookState().card);
@@ -20,12 +25,20 @@ function bookStep(k) {
 }
 // Thao tác khi Sổ tay mở từ màn chính.
 function bookAction(act) {
-  const Q = G.title.book;
+  const Q = bookState();
   if (act.startsWith('nghi_c:')) return bookOpen(act.slice(7));
   if (act === 'st_truoc' || act === 'st_sau') return bookStep(act === 'st_sau' ? 1 : -1);
   if (act === 'nghi_prev') { Q.page--; return true; }
   if (act === 'nghi_next') { Q.page++; return true; }
-  if (act === 'nghi_back') { if (Q.view === 'card') Q.view = 'lore'; else G.title.book = null; return true; }
+  if (act === 'boast_chapters') { Q.view = 'chapters'; Q.page = 0; return true; }
+  if (act.startsWith('boast_ch:')) { Q.chapter = act.slice(9); Q.view = 'chapter'; Q.page = 0; return true; }
+  if (act === 'nghi_back') {
+    if (Q.view === 'chapter') Q.view = 'chapters';
+    else if (Q.view !== 'lore') Q.view = 'lore';
+    else if (G.battleBook) G.battleBook = null;
+    else G.title.book = null;
+    return true;
+  }
   return false;
 }
 // Kéo / lăn chuột trên thẻ = cuộn chữ (thay vì dời camera). dy: px CSS, dương = ngón kéo xuống.
@@ -37,7 +50,7 @@ function bookScroll(dy) {
 function bookOrigin(C, id) {
   const card = DATA.nghi_chan.cards[id], done = new Set((C.record || []).map(r => r.chapter));
   const r = DATA.nghi_chan.rests.find(r => (done.has(r.after) || r.id === C.rest) && (r.lore || []).includes(id));
-  if (card.relic && (!r || BOOK_RELIC.has(id) || (C.unreadRelics || []).includes(id))) return T('nghi.lore.relic', { name: T(card.relic.name) });
+  if (card.relic && ((!r && (C.lore || []).includes(id)) || BOOK_RELIC.has(id) || (C.unreadRelics || []).includes(id))) return T('nghi.lore.relic', { name: T(card.relic.name) });
   return r ? T('nghi.lore.opened', { name: T('nghi.' + r.id + '.title') }) : '';
 }
 
@@ -112,15 +125,35 @@ function portraitDraw(tpl, rect, top) {
 Object.assign(HUD, {
   // Sổ tay mở từ màn chính: danh sách thẻ đã mở, hoặc một thẻ.
   titleBook(c, W, H, d, sl, st, sr, sb, pad) {
-    const Q = G.title.book;
+    const Q = bookState();
     if (Q.view === 'card') return this.loreCard(c, W, H, d, sl, st, sr, sb, pad);
     c.fillStyle = 'rgba(2,3,8,.62)'; c.fillRect(0, 0, W, H);
-    this.loreIndex(c, { W, H, d, sl, sr, pad, top: st + pad, bottom: H - sb - pad, state: Q }, G.title.C, [[T('btn.back'), 'nghi_back']]);
+    const A = { W, H, d, sl, sr, pad, top: st + pad, bottom: H - sb - pad, state: Q }, C = bookCampaign(), back = [[T('btn.back'), 'nghi_back']];
+    if (Q.view === 'chapters' || Q.view === 'chapter') this.chapterLedger(c, A, Q, C, back);
+    else this.loreIndex(c, A, C, back.concat([[T('boast.chapters'), 'boast_chapters']]));
+  },
+  chapterLedger(c, A, Q, C, back) {
+    const records = new Map((C.record || []).map(r => [r.chapter, r]));
+    if (Q.view === 'chapter') {
+      const rec = records.get(Q.chapter);
+      const rows = (rec?.boasts || []).map(b => ({ label: T('boast.' + b.id), sub: T('boast.' + b.state), icon: 'camp.talk' }));
+      if (rec?.legend) rows.push({ label: T('legend.solved'), icon: 'map.lantern' });
+      return this.list(c, A, Txt.chapter(Q.chapter), rows.length ? null : T('boast.noRecord'), rows, back, 1);
+    }
+    const rows = Object.entries(DATA.dan_gian.boasts).map(([ch, bets]) => {
+      const r = records.get(ch), n = (r?.boasts || []).filter(b => b.state === 'won').length;
+      return { label: Txt.chapter(ch), sub: r?.boasts ? T('boast.chapterCount', { n, m: bets.length }) : T('boast.noRecord'), icon: 'camp.book', dim: !r?.boasts, act: r?.boasts ? 'boast_ch:' + ch : null };
+    });
+    return this.list(c, A, T('boast.chapters'), null, rows, back, 2);
   },
   loreIndex(c, A, C, back) {
     const rows = Save.loreList(C, DATA).map(o => ({ label: T('lore.' + o.id + '.title'), sub: T('nghi.lore.kind.' + o.kind), icon: o.kind === 'quai' ? 'wtype.am_khi' : o.kind === 'le' ? 'map.lantern' : o.kind === 'tuc' ? 'map.village' : 'camp.book', main: !o.seen, act: 'nghi_c:' + o.id }));
     const count = T('nghi.lore.count', { n: rows.length, m: Object.keys(DATA.nghi_chan.cards).length });
-    return this.list(c, A, T('nghi.lore.title'), rows.length ? count : count + '\n' + T('nghi.lore.empty'), rows, back, 2);
+    const records = C.record || [], n = new Set(records.flatMap(r => (r.boasts || []).filter(b => b.state === 'won').map(b => b.id))).size;
+    const m = Object.values(DATA.dan_gian.boasts).reduce((a, b) => a + b.length, 0), q = Object.keys(DATA.dan_gian.legends).length;
+    const p = new Set(records.filter(r => r.legend).map(r => r.chapter)).size;
+    const sub = rows.length ? count + '\n' + T('boast.progress', { n, m, p, q }) : count + '\n' + T('nghi.lore.empty');
+    return this.list(c, A, T('nghi.lore.title'), sub, rows, back, 2);
   },
   // Giấy dó: sợi giấy rải cố định + viền mực kép. fill = false: chỉ phủ sợi + viền lên ô hình 3D.
   paper(c, x, y, w, h, d, st, fill) {
@@ -159,6 +192,15 @@ Object.assign(HUD, {
     const key = 'lore.' + id + '.body', text = T((DATA.i18n[I18N.lang()] || {})[key] ? key : 'lore.' + id + '.text');
     c.font = `400 ${fs}px system-ui, sans-serif`; c.fillStyle = '#f2e6cc';
     for (const part of text.split('\n')) { for (const l of this.wrap(c, part, tw)) { c.fillText(l, x, yy); yy += lh; } yy += 4 * d; }
+    const legend = Object.entries(DATA.dan_gian.legends).find(([, cfg]) => cfg.boss === id);
+    if (legend) {
+      const solved = (G.battleBook && G.map.chapter === legend[0] && G.map.legend?.solved) || C.record?.some(r => r.chapter === legend[0] && r.legend);
+      c.fillStyle = '#ffd27a'; c.fillText(T(solved ? 'legend.solved' : 'legend.unknown'), x, yy); yy += lh;
+      c.fillStyle = '#f2e6cc';
+      const lines = [T('legend.' + id + '.lore')];
+      if (solved) lines.push(T('legend.' + id + '.payoff'));
+      for (const l of lines.flatMap(t => this.wrap(c, t, tw))) { c.fillText(l, x, yy); yy += lh; }
+    }
     if (info) {
       const lw = 78 * d, vx = x + lw, vw = tw - lw, rule = () => { yy += 6 * d; c.fillStyle = 'rgba(232,176,74,.35)'; c.fillRect(x, yy, tw, d); yy += 8 * d; };
       const label = k => { c.font = `600 ${13 * d}px system-ui, sans-serif`; c.fillStyle = '#e8b04a'; c.textAlign = 'left'; c.textBaseline = 'top'; c.fillText(T(k), x, yy + d); };

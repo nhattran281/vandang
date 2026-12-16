@@ -5,7 +5,7 @@ const Huong = {
     const P = G.play;
     return !!(v.touch && v.dh > v.dw && G.orient !== 'may' && !G.portraitOk && P && !P.over && P.S.phase === 'ta' && !G.title && !G.intro && !G.rest && !G.cs && !G.ending && !G.help);
   },
-  advance(G, Play, v, dt) { if (!G.title && !G.intro && !G.rest && !G.settings && !G.menu && !G.detail && !G.help && !this.paused(G, v)) Play.advance(G.play, dt); },
+  advance(G, Play, v, dt) { if (!G.title && !G.intro && !G.rest && !G.settings && !G.menu && !G.detail && !G.help && !G.rewindConfirm && !G.battleBook && G.rewinding == null && !this.paused(G, v)) Play.advance(G.play, dt); },
 };
 
 Object.assign(HUD, {
@@ -105,7 +105,7 @@ Object.assign(HUD, {
       },
     };
     return {
-      w: 250 * d,
+      w: (open ? 300 : 250) * d,
       draw: (c, b, x, w) => {
         const ah = at && this.foeAttackable(S, sel) ? 56 * d : 0, av = 58 * d, h = av + 12 * d + extra.length * 18 * d + ah, y = b - h, tx = x + av + 14 * d, tw = w - av - 20 * d;
         this.panel(c, x, y, w, h);
@@ -123,7 +123,7 @@ Object.assign(HUD, {
           if (l.segs) Icons.segs(c, l.segs, x + 8 * d, ly, 12 * d, '#e6dccb'); else { c.fillStyle = '#e6dccb'; this.fitText(c, typeof l === 'string' ? l : l.t, x + 8 * d, ly, w - 16 * d); } });
         if (at) this.btns.push({ x: x + 6 * d, y: y + 6 * d, w: av, h: av, act: 'avatar' });
         if (ah) this.button(c, T('btn.attack'), 'danh_dich', x + 6 * d, y + h - 54 * d, w - 12 * d, 48 * d, true);
-        return h + (open ? this.briefPanel(S, sel, lines, x, Math.max(w, 300 * d), fs, pad, d, true)(c, y - 6 * d, x, Math.max(w, 300 * d)) + 6 * d : 0);
+        return h + (open ? this.briefPanel(S, sel, lines, x, w, fs, pad, d, true)(c, y - 6 * d, x, w) + 6 * d : 0);
       },
     };
   },
@@ -147,7 +147,8 @@ Object.assign(HUD, {
         const h = draw(this.dryCtx(), bot, x0, ww); this.btns.length = nb;
         const x1 = R.dw - sr - pad - ww, xs = [x0, x1];
         for (let x = x0 + 20 * d; x < x1; x += 20 * d) xs.push(x);
-        const bs = [bot, Math.max(top + h, (this.textTop || 0) + h), top + h, (R.dh + h) / 2];
+        const danger = side === 'goc' ? this.btns.find(b => b.act === 'vungnguyhiem') : null;
+        const bs = [bot, ...(danger ? [danger.y - 8 * d] : []), Math.max(top + h, (this.textTop || 0) + h), top + h, (R.dh + h) / 2];
         if (this.short) for (let b = top + h; b < bot; b += 8 * d) bs.push(b);
         const spots = side === 'goc' ? [].concat(...xs.map(x => bs.map(b => [x, b]))) : [].concat(...bs.map(b => xs.map(x => [x, b])));
         for (const [x, b] of spots) {
@@ -187,7 +188,7 @@ Object.assign(HUD, {
     else if (m === 'kynang' || m === 'vatpham') this.ring(c, [], back);
     else if (m === 'muctieu_vp') this.ring(c, P.ifc ? [[T('btn.use'), 'dungvp']] : [], back);
     else if (m === 'muctieu_kn') this.ring(c, P.sfc ? [[T('btn.use'), 'dungkn']] : [], back);
-    else if (m === 'muctieu') this.ring(c, P.fc ? this.foeActs(P).reverse().concat([[T('btn.attack'), 'xacnhan']]) : [], back);   // vòng nút: Đánh (◀ ▶ ở thanh vũ khí) · Kỹ năng · Vật phẩm
+    else if (m === 'muctieu') this.ring(c, P.fc ? this.foeActs(P).concat([[T('btn.attack'), 'xacnhan']]) : [], back);   // vòng nút: Đánh (◀ ▶ ở thanh vũ khí) · Kỹ năng · Vật phẩm
     const list = Math.min(340 * d, W - sl - sr - 200 * d);
     if (m === 'kynang') this.placeWide(c, (cc, b, x, w) => this.skillMenu(cc, P, W, b, d, x, pad, w), list, [P.unit], '', P.skills);   // khóa chỗ: bảng không nhảy khi camera trượt
     if (m === 'vatpham') this.placeWide(c, (cc, b, x, w) => this.itemMenu(cc, P, W, b, d, x, pad, w), list, [P.unit]);

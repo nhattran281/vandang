@@ -192,7 +192,7 @@ const Core = (() => {
 
   // ---------- Mẫu đơn vị: nhãn, loại di chuyển, vũ khí theo class, cơ chế quái, look (chốt tuần 5) ----------
   const TAGS = ['Nguoi', 'Ma', 'Yeu', 'Bay', 'Thuy'];                    // GDD 2.4
-  const STATUS_IDS = ['ngu', 'choang', 'me_hoac', 'bong', 'uot', 'troi'];  // GDD 2.7
+  const STATUS_IDS = ['ngu', 'choang', 'me_hoac', 'bong', 'uot', 'troi', 'giam', 'hoang'];  // GDD 2.7
   // Rig mà 55-units.js vẽ được (giữ khớp với RIGS ở 55-units.js).
   const LOOK_RIGS = ['foot', 'ogre', 'skel', 'golem', 'wraith', 'wolf', 'toad', 'wisp', 'spider', 'bat', 'rat', 'slime'];
   function validateUnits(data) {
@@ -337,6 +337,7 @@ const Core = (() => {
   function escape(S, u) {
     if (u.hp <= 0 || !isExit(S, u.x, u.y)) return { ok: false, error: 'không đứng ở ô thoát' };
     u.escaped = true; u.hp = 0;
+    Core.legendObserve?.(S);
     return { ok: true, loot: (u.loot || []).slice() };
   }
 

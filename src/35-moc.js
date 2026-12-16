@@ -39,6 +39,7 @@ Object.assign(Core, (() => {
   function rootPlan(S, data, side) {
     const out = [], taken = new Set((S.roots || []).map(r => r[1] * S.w + r[0]));
     for (const o of rootOwners(S, side)) {
+      if (o.rootsSealed) continue;
       const tr = trait(o, 're_lan'), foes = S.units.filter(v => v.hp > 0 && hostile(o, v) && Core.inside(S, v.x, v.y) && !v.escaped);
       if (!foes.length) continue;
       const near = (x, y) => Math.min(...foes.map(v => dist(x, y, v.x, v.y)));
@@ -69,10 +70,11 @@ Object.assign(Core, (() => {
     if (!u || u.hp <= 0 || !S.roots || !rootFoe(S, u)) return [];
     return [[u.x, u.y], ...DIRS.map(([dx, dy]) => [u.x + dx, u.y + dy])].filter(([x, y]) => rootAt(S, x, y));
   }
-  function cutRoots(S, u) {
+  function cutRoots(S, u, data) {
     const tiles = cutTiles(S, u);
     if (!tiles.length) return { ok: false, error: 'không có rễ ở ô đứng hay ô kề' };
     for (const [x, y] of tiles) clearRoot(S, x, y);
+    if (u.side === 'ta') Core.legendRoots?.(S, tiles, data);
     return { ok: true, tiles, n: tiles.length };
   }
 

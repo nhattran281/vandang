@@ -225,10 +225,11 @@ function setBiomeLook(B, instant) {
   setWeather(b.wx, instant);
   const m = B.mirrored, p = b.moonPos; LT.moon.position.set(m ? p[2] : p[0], p[1], m ? p[0] : p[2]); LT.moon.target.position.set(0, 0, 0);
   applyLook(LOOK.cur);
+  ensureCanhXa(B);   // cảnh xa sau bàn cờ (31-canh-xa, chỉ Ch.2)
 }
 function updateBiomeLook(dt) {
   if (!LOOK.cur) return;
   const k = 1 - Math.exp(-dt * 1.6), a = LOOK.cur, b = LOOK.to;
   for (const key in a) { const x = a[key], y = b[key]; for (let i = 0; i < x.length; i++) x[i] += (y[i] - x[i]) * k; }
-  applyLook(a); WX.fade = Math.min(1, WX.fade + dt * .5); WX.u.uFade.value = WX.fade;
+  updateCanhXa(); applyLook(a); WX.fade = Math.min(1, WX.fade + dt * .5); WX.u.uFade.value = WX.fade;
 }

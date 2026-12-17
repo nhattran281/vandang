@@ -1,0 +1,67 @@
+{
+ "tag": "truoc",
+ "renderer": "ANGLE (AMD, AMD Radeon RX 9070 XT (0x00007550) Direct3D11 vs_5_0 ps_5_0, D3D11) | Google Inc. (AMD)",
+ "bytes": 2261023,
+ "shots": [
+  {
+   "view": "doc",
+   "moc": "dau",
+   "file": "truoc-doc-dau.png",
+   "calls": [
+    59,
+    68
+   ]
+  },
+  {
+   "view": "doc",
+   "moc": "giua",
+   "file": "truoc-doc-giua.png",
+   "calls": [
+    58,
+    67
+   ],
+   "turn": 2
+  },
+  {
+   "view": "doc",
+   "moc": "lite",
+   "file": "truoc-doc-lite.png",
+   "calls": [
+    58,
+    67
+   ]
+  },
+  {
+   "view": "ngang",
+   "moc": "dau",
+   "file": "truoc-ngang-dau.png",
+   "calls": [
+    59,
+    68
+   ]
+  },
+  {
+   "view": "ngang",
+   "moc": "giua",
+   "file": "truoc-ngang-giua.png",
+   "calls": [
+    59,
+    68
+   ],
+   "turn": 3
+  },
+  {
+   "view": "ngang",
+   "moc": "lite",
+   "file": "truoc-ngang-lite.png",
+   "calls": [
+    59,
+    68
+   ]
+  }
+ ],
+ "errors": [
+  "doc: chờ lượt địch quá lâu",
+  "doc: không hết lượt được"
+ ]
+}

@@ -169,7 +169,7 @@ t('hiệp 1: hạ Vô Minh thì thắng hiệp (boss); Linh / Đăng ngã thì t
   byTpl(S, 'vo_minh').hp = 0; eq(Core.outcome(S), { win: true, type: 'boss' });
   eq(Txt.goal(S.goal).win, 'Hiệp 1: hạ Vô Minh (nước lên theo lượt, giữ đất cao)');
   const N = Save.nextRound(C, S, DATA); assert.ok(N && N.round === 1);
-  const o = Save.outroOf(c8(), 0); eq([o.kind, o.lines.length, Txt.line('ch8', o.kind, 2).slice(0, 12)], ['r1.outro', 4, 'Mặt biển sôi']);
+  const o = Save.outroOf(c8(), 0); eq([o.kind, o.lines.length, Txt.line('ch8', o.kind, 4).slice(0, 12)], ['r1.outro', 6, 'Mặt biển sôi']);   // T13-6: + Đăng hỏi / Vô Minh "không biết"
   eq(Save.nextRound(C, N, DATA), null, 'hết hiệp');
 });
 t('lưu tạm giữ mức nước, địa hình ngập, đèn lồng; nạp lại chạy tiếp ra cùng kết quả', () => {
@@ -288,8 +288,8 @@ t('kết chiến dịch: thắng hiệp 2 = thắng Ch.8 → done, không còn "
   const N = Save.finishChapter(C, S, DATA);
   eq([N.chapter, N.done, N.more, N.money, N.record[N.record.length - 1].turns], [8, true, undefined, 800, S.turn]);
   assert.ok(Save.parse(JSON.stringify(Save.envChapter(N, 1)), 'chapter', DATA).ok);
-  const o = Save.outroOf(c8(), 1); eq([o.kind, o.lines.map(l => l.who)], ['r2.outro', [null, 'linh', 'dang', null, 'cuoi', 'tran']]);
-  assert.ok(/chuyện phét/.test(Txt.line('ch8', o.kind, 4))); I18N.setLang('en'); assert.ok(/tall tale/.test(Txt.line('ch8', o.kind, 4))); I18N.setLang('vi');
+  const o = Save.outroOf(c8(), 1); eq([o.kind, o.lines.map(l => l.who)], ['r2.outro', [null, 'linh', 'dang', null, 'ngu_tinh', 'cuoi', 'tran']]);   // T13-6: + Ngư tinh
+  assert.ok(/chuyện phét/.test(Txt.line('ch8', o.kind, 5))); I18N.setLang('en'); assert.ok(/tall tale/.test(Txt.line('ch8', o.kind, 5))); I18N.setLang('vi');
   // màn chính sau khi xong: Tiếp tục báo đã xong (begin → done)
   const b = Save.begin(Save.envChapter(N, 1), DATA); eq([b.ok, b.done], [true, true]);
 });

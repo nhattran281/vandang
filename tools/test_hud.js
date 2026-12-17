@@ -106,7 +106,7 @@ t('thanh trên không đè gợi ý ở 360 / 390 / 430 px (vi + en), chỉ còn
     assert.ok(below.length, 'có gợi ý dưới thanh');
     for (const o of texts) assert.ok(!o.t || o.y + o.h <= barBottom || o.y >= barBottom, `chữ "${o.t}" chờm mép thanh ở ${W} px`);
     assert.ok(!acts().some(a => ['tua', 'caidat', 'xoay_trai', 'xoay_phai'].includes(a)), 'nút cũ đã vào Menu');
-    assert.ok(open || texts.filter(o => o.t && o.y > goal.y + 20 && o.y < barBottom).length === 1, 'mục tiêu 1 dòng khi đóng');
+    { const n = texts.filter(o => o.t && o.y > goal.y + 20 && o.y < barBottom).length; assert.ok(open || n >= 1 && n <= 2, 'mục tiêu ≤ 2 dòng khi đóng (T13-1: xuống dòng thay vì cắt "…")'); }
   }
 });
 t('Vùng nguy hiểm có nút 44 px, tách khỏi mục tiêu và có nhãn Bật/Tắt trong Menu', () => {
@@ -228,6 +228,22 @@ t('Cách chơi: 3 trang, đủ nút ở dọc và ngang, chữ lấy từ i18n',
     battle(W, H, lang); G2.help = { page: 0 };
     for (let p = 0; p < 3; p++) { G2.help.page = p; draw(); assert.ok(acts().includes('help_dong')); assert.ok(texts.length >= 5); for (const o of texts) assert.ok(o.y < H && !/^help\./.test(o.t), o.t); }
   }
+});
+t('T13-3: trên đầu quân tối đa 2 icon trạng thái + "+N"; quân đang chọn / đang giao tranh hiện đủ', () => {
+  const P = battle(844, 390, 'vi'), S = P.S, ids = Object.keys(DATA.status.statuses).filter(k => DATA.status.statuses[k].icon).slice(0, 4);
+  assert.ok(ids.length === 4);
+  const [a, b, e] = [S.units.find(u => u.side === 'ta'), S.units.filter(u => u.side === 'ta')[1], S.units.find(u => u.side === 'dich')];
+  for (const u of [a, b, e]) u.statuses = ids.map(id => ({ id, turns: 2 }));
+  let icons = 0; const g = V.HUD; g2.Icons.drawOutlined = () => { icons++; return true; };
+  const run = () => { icons = 0; texts.length = 0; g.statusMarks(cv, P, 1); return { icons, plus: texts.filter(o => /^\+\d$/.test(o.t)).map(o => o.t) }; };
+  try {
+    const shown = [a, b, e].filter(u => g.shown(u) && V.Core.inside(S, u.x, u.y)).length;
+    assert.ok(shown === 3, 'cả 3 quân trong bàn'); let r = run(); assert.strictEqual(r.icons, 2 * shown, 'mỗi quân 2 icon'); assert.deepStrictEqual(r.plus, Array(shown).fill('+2'));
+    P.unit = a; r = run(); assert.strictEqual(r.icons, 4 + 2 * (shown - 1), 'quân đang chọn hiện đủ'); P.unit = null;
+    P.battle = { a: b, d: e }; r = run(); assert.strictEqual(r.icons, 2 + 4 * (shown - 1), 'hai bên đang giao tranh hiện đủ'); P.battle = null;
+    a.statuses = ids.slice(0, 2).map(id => ({ id, turns: 2 })); assert.deepStrictEqual(Array.from(g.statusShown(a, false).list.map(s => s.id)), ids.slice(0, 2)); assert.strictEqual(g.statusShown(a, false).more, 0);
+    assert.strictEqual(g.statusShown(b, false).more, 2); assert.strictEqual(g.statusShown(b, true).list.length, 4);
+  } finally { g2.Icons.drawOutlined = () => false; for (const u of [a, b, e]) u.statuses = []; }
 });
 // ---------- T13-5 (Ngư tinh hiệp 2): gợi ý "sắp dập lửa", nhãn nổi douse / retreat, thanh tiến độ tháp, dòng "Đang lặn" ----------
 // Dựng trên trận Ch.1: thêm một tháp đang thắp dở + Ngư tinh thật (Core.makeUnit, trait dap_lua / lan_lui từ units.json).

@@ -100,7 +100,7 @@ Object.assign(HUD, {
     c.fillStyle = '#f5ead5'; c.font = `600 ${(vertical ? 12 : 14) * d}px system-ui, sans-serif`;
     this.fitText(c, o.label, tx, y + (vertical ? h - 13 * d : o.sub ? h * .32 : h / 2), tw);
     if (o.sub) {
-      c.fillStyle = '#c4c6a9'; c.font = `500 ${11 * d}px system-ui, sans-serif`;
+      c.fillStyle = '#c4c6a9'; c.font = `500 ${12 * d}px system-ui, sans-serif`;
       this.fitText(c, o.sub, tx, y + h * .70, tw);
     }
     c.restore(); c.textAlign = 'left'; c.textBaseline = 'top';
@@ -125,7 +125,7 @@ Object.assign(HUD, {
       const w = Math.max(76 * d, c.measureText(label).width + 44 * d);
       const x = clamp(px - w / 2, sl + 4 * d, W - sr - w - 4 * d);
       let y = clamp(py - h - 4 * d, top + 3 * d, Math.max(top + 3 * d, floor - h));
-      while (labels.some(o => x < o.x + o.w + 4 * d && x + w + 4 * d > o.x && y < o.y + h + 4 * d && y + h + 4 * d > o.y)) y -= h + 5 * d;
+      while (labels.some(o => x < o.x + o.w + 6 * d && x + w + 6 * d > o.x && y < o.y + h + 6 * d && y + h + 6 * d > o.y)) y -= h + 6 * d;   // T13-1: cách ≥ 6 px
       // Giữ màn nhỏ gọn, chạm vào thân nhân vật luôn khả dụng.
       if (y < top) continue;
       c.beginPath(); c.moveTo(x + w / 2, y + h); c.lineTo(px, py + 5 * d);
@@ -145,7 +145,7 @@ Object.assign(HUD, {
     if (this.promoList().some(e => e.ok)) B.push({ label: T('nghi.btn.promo'), icon: 'buff', act: 'thangclass' });
     B.push({ label: T('btn.leave'), icon: 'camp.road', act: 'nghi_di', main: true });
     const w = Math.min(W - sl - sr - pad * 2, 550 * d), x = sl + (W - sl - sr - w) / 2;
-    const bgH = 61 * d, y = bottom - bgH, gap = 5 * d, cw = (w - gap * (B.length - 1)) / B.length;
+    const bgH = 61 * d, y = bottom - bgH, gap = 6 * d, cw = (w - gap * (B.length - 1)) / B.length;
     B.forEach((o, i) => this.campCard(c, o, x + i * (cw + gap), y, cw, bgH, d, true));
     if (Save.talkList(C, DATA).some(t => t.ok)) {
       this.restPeople(c, A, y - 32 * d);
@@ -161,7 +161,7 @@ Object.assign(HUD, {
     const m = C.party.find(p => p.tpl === Q.who);
     const inv = m.inventory || [], items = m.items || [], stored = Q.area === 'convoy';
     const w = Math.min(W - sl - sr - pad * 2, 590 * d), x = sl + (W - sl - sr - w) / 2;
-    const inner = w - pad * 2, gap = 5 * d, tall = inner < 490 * d;
+    const inner = w - pad * 2, gap = 6 * d, tall = inner < 490 * d;
     const wm = DATA.items.weaponMax || 5, im = Core.bagMax(DATA);
     const cols = Math.max(2, Math.min(8, Math.floor((inner + gap) / (49 * d))));
     const contents = this.counted(C.convoy.filter(id => DATA.weapons.items[id] || Core.isItem(id, DATA)));
@@ -188,7 +188,7 @@ Object.assign(HUD, {
       Icons.draw(c, gearIcon(o.id), tx + (width - 28 * d) / 2, ty + 7 * d, 28 * d);
       if (o.equipped) { c.fillStyle = '#cbe1a8'; c.fillRect(tx + 4 * d, ty + 4 * d, 4 * d, 4 * d); }
       if (o.n > 1) {
-        c.font = `700 ${11 * d}px system-ui, sans-serif`; c.textAlign = 'right'; c.textBaseline = 'bottom';
+        c.font = `700 ${12 * d}px system-ui, sans-serif`; c.textAlign = 'right'; c.textBaseline = 'bottom';
         c.fillStyle = '#fff2ca'; c.fillText('×' + o.n, tx + width - 3 * d, ty + hh - 2 * d);
         c.textAlign = 'left'; c.textBaseline = 'top';
       }

@@ -63,7 +63,10 @@ Object.assign(Core, (() => {
   // Trả về { dealt, taken, kill, die, touch }: HP kỳ vọng mất của bên bị đánh / bên đánh, xác suất hạ gục / bị hạ,
   // touch = xác suất bên bị đánh trúng ít nhất 1 đòn mà còn sống (đánh thức quân đang Ngủ vô ích).
   // Khiên (tuần 8): a.absorb / d.absorb = khiên của bên bị đánh / bên đánh, hút dần qua các đòn như Core.fight.
-  function expect(fc, aHp, dHp) {
+  // aMin / dMin: HP thấp nhất mỗi bên có thể về (1 = không chết — lan_lui.khongChet, Ngư tinh T13-5): không tính hạ gục, vẫn tính phản đòn.
+  const floorOf = o => ((o && o.traits) || []).some(t => t.type === 'lan_lui' && t.khongChet) ? 1 : 0;
+  function expect(fc, aHp, dHp, aMin, dMin) {
+    aMin = aMin | 0; dMin = dMin | 0;
     const a = fc.attacker, d = fc.defender, r = { dealt: 0, taken: 0, kill: 0, die: 0, touch: 0 };
     if (!a.canAttack) return r;
     const order = [a];
@@ -79,7 +82,7 @@ Object.assign(Core, (() => {
       }
       const s = order[i], p = s.trueHit / 100, c = s.crit / 100;
       // as / ds: khiên còn lại của bên đánh / bên bị đánh.
-      const hit = dmg => { if (s === a) { const k = Math.min(ds, dmg); return [ah, Math.max(0, dh - dmg + k), as, ds - k, true]; } const k = Math.min(as, dmg); return [Math.max(0, ah - dmg + k), dh, as - k, ds, tch]; };
+      const hit = dmg => { if (s === a) { const k = Math.min(ds, dmg); return [ah, Math.max(dMin, dh - dmg + k), as, ds - k, true]; } const k = Math.min(as, dmg); return [Math.max(aMin, ah - dmg + k), dh, as - k, ds, tch]; };
       go(i + 1, ah, dh, pr * (1 - p), as, ds, tch);
       const h1 = hit(s.dmg), h3 = hit(s.dmg * 3);
       go(i + 1, h1[0], h1[1], pr * p * (1 - c), h1[2], h1[3], h1[4]);
@@ -203,7 +206,7 @@ Object.assign(Core, (() => {
     function hurtRaw(t, v, x, y) {   // không dùng cache (AI kỹ năng hỗ trợ: thử mục tiêu ở ô khác / có chỉ số tạm)
       const c = t.cover.get(y * S.w + x); if (!c) return 0;
       const fc = withWeapon(t.o, c[0], () => Core.forecast(t.o, v, { distance: c[1], defTerrain: Core.terrainOf(S, x, y, data), atkH: c[2], defH: Core.heightAt(S, x, y), noCounter: true }));
-      return expect(fc, t.o.hp, v.hp).dealt;
+      return expect(fc, t.o.hp, v.hp, floorOf(t.o), floorOf(v)).dealt;
     }
     function hurt(t, v, x, y) {   // sát thương kỳ vọng t.o gây cho v nếu v đứng ở (x,y) lượt sau (0 nếu ngoài tầm)
       const k = (t.key || t.o.uid) + ':' + v.uid + ':' + (y * S.w + x);
@@ -315,7 +318,7 @@ Object.assign(Core, (() => {
     const openT = u.side === 'ta' && Core.towersOpen ? Core.towersOpen(S) : [];
     const chanSong = (tg, e) => { const tr = openT.length && Core.traitOf(tg, 'dap_lua'); return tr && !Core.retreating(S, tg) && openT.some(t => dist(tg.x, tg.y, t.x, t.y) <= (tr.radius | 0) + 2) ? (W.chanSong || 0) * e.touch : 0; };
     function score(fc, tg, x, y, extra, wpn) {
-      const e = expect(fc, u.hp, tg.hp), risk = tileRisk(x, y, tg, e.kill, Math.max(0, u.hp - e.taken)) * (1 - e.die);
+      const e = expect(fc, u.hp, tg.hp, floorOf(u), floorOf(tg)), risk = tileRisk(x, y, tg, e.kill, Math.max(0, u.hp - e.taken)) * (1 - e.die);
       const guard = wards.length ? guardOf(tg) * e.kill : 0;
       const wake = Core.canAct(tg) ? 0 : e.touch;   // đánh quân đang Ngủ mà không hạ được → nó tỉnh, lượt sau đánh lại
       const mon = charm ? 0 : monster(e, tg, x, y, wpn) + (Core.channelOf && Core.channelOf(S, tg) ? W.ngatThap * e.touch : 0) + goi(x, y) + chanSong(tg, e);   // ngắt người đang thắp tháp (tuần 9 mục 2) · gọi xác (tuần 10 mục 1)

@@ -286,7 +286,7 @@ t('tháp cuối: thời gian thắp = 4 lượt, cứ 3 đèn lồng bớt 1 (t�
 t('Sóng dập lửa (T13-5): Ngư tinh còn sống, không lặn, cách tháp đang thắp ≤ radius (4) → đầu lượt ta tiến độ −1 (về 0 = mất chuỗi), trước khi xét tháp sáng; báo trước (dousePlan); xa hơn / tháp chưa thắp / đã sáng thì không', () => {
   const { S } = r2({ record: [] }); only(S, ['dang', 'linh', 'ngu_tinh']); eq(S.towers[0].need, 4);
   const L = at(byTpl(S, 'linh'), 5, 9), F = at(byTpl(S, 'ngu_tinh'), 9, 10), T = S.towers[0];
-  eq(Core.traitOf(F, 'dap_lua'), { type: 'dap_lua', radius: 4, amount: 1 });
+  eq(Core.traitOf(F, 'dap_lua'), { type: 'dap_lua', radius: 4, amount: 1 });   // T13-5 chốt 17/12
   const step = () => { Core.statusPhaseEnd(S, 'ta'); S.turn++; L.done = false; return Core.envPhaseStart(S, 'ta', DATA); };
   eq(Core.dousePlan(S), [], 'cách 5: không báo');
   Core.lightTower(S, L); let ev = step(); assert.ok(!ev.some(e => e.kind === 'douse')); Core.lightTower(S, L); eq(T.prog, 2, 'cách 5: không dập');
@@ -302,18 +302,19 @@ t('Sóng dập lửa (T13-5): Ngư tinh còn sống, không lặn, cách tháp �
   const { S: B } = r2({ record: [] }); only(B, ['linh', 'ngu_tinh']); at(byTpl(B, 'linh'), 5, 9); at(byTpl(B, 'ngu_tinh'), 8, 9); Core.lightTower(B, byTpl(B, 'linh')); byTpl(B, 'ngu_tinh').hp = 0;
   eq(Core.dousePlan(B), []); Core.statusPhaseEnd(B, 'ta'); B.turn++; assert.ok(!Core.envPhaseStart(B, 'ta', DATA).some(e => e.kind === 'douse'));
 });
-t('Lặn lùi (T13-5): bị đánh mất HP xuống ≤ 50% → về ô nước sâu gốc xa tháp nhất trong tầm đi, 2 lượt không dập lửa / không hành động; tối đa max lần (1); trên 50% / đang lặn thì không', () => {
+t('Lặn lùi (T13-5): bị đánh mất HP xuống ≤ 50% → về ô nước sâu gốc xa tháp nhất trong tầm đi, turns (2) lượt không dập lửa / không hành động; tối đa max lần (1); trên 50% / đang lặn thì không', () => {
   const { S } = r2(); only(S, ['dang', 'linh', 'ngu_tinh']); turnTo(S, 3);
   const L = at(byTpl(S, 'linh'), 5, 9), D = at(byTpl(S, 'dang'), 7, 9), F = at(byTpl(S, 'ngu_tinh'), 8, 9), half = Math.floor(F.stats.hp / 2);
   const hit = (dmg) => Core.afterFight(S, D, F, [{ from: D.uid, to: F.uid, hit: true, damage: dmg }], DATA, { phase: S.phase });
   F.hp = half; eq(hit(0).retreat, undefined, 'không mất HP');
   F.hp = half + 2; eq(hit(1).retreat, undefined, 'còn trên 50%');
   F.hp = half; const r = hit(1).retreat; assert.ok(r, 'lặn lùi');
-  eq([r.uid, r.from, r.until, r.n, F.retreat, F.retreatN], [F.uid, [8, 9], S.turn + 2, 1, S.turn + 2, 1]);
+  const TN = Core.traitOf(F, 'lan_lui').turns; eq(TN, 2);
+  eq([r.uid, r.from, r.until, r.n, r.deep, F.retreat, F.retreatN], [F.uid, [8, 9], S.turn + TN, 1, false, S.turn + TN, 1]);
   const R = Core.reachable(Object.assign({}, S, { units: S.units.map(u => u === F ? Object.assign({}, F, { x: 8, y: 9 }) : u) }), Object.assign({}, F, { x: 8, y: 9 }), DATA);
   const dT = (x, y) => Math.abs(x - 5) + Math.abs(y - 9), cand = R.stops.map(i => [i % S.w, (i / S.w) | 0]).filter(([x, y]) => Core.tile(S, x, y).c === 'W' && !Core.tideDepth(S, x, y));
   eq(Core.tile(S, F.x, F.y).c, 'W'); eq(Core.tideDepth(S, F.x, F.y), 0, 'nước sâu gốc'); eq(dT(F.x, F.y), Math.max(...cand.map(([x, y]) => dT(x, y))), 'xa tháp nhất');
-  eq([Core.retreating(S, F), Core.retreating(S, F, S.turn + 2), Core.retreating(S, F, S.turn + 3)], [true, true, false]);
+  eq([Core.retreating(S, F), Core.retreating(S, F, S.turn + TN), Core.retreating(S, F, S.turn + TN + 1)], [true, true, false]);
   const p = Core.planTurn(S, F, DATA); eq([p.behavior, p.action, p.x, p.y], ['lan_lui', null, F.x, F.y], 'đang lặn: đứng yên, không đánh');
   // đang lặn: không dập dù đứng sát tháp; bị đánh tiếp không lặn thêm
   at(F, 8, 9); Core.lightTower(S, L); eq(Core.dousePlan(S), [], 'lặn tới hết lượt sau: không báo');
@@ -329,6 +330,21 @@ t('Lặn lùi (T13-5): bị đánh mất HP xuống ≤ 50% → về ô nước 
     const res = Core.fight(d, f, { phase: 'ta', data: DATA, S: X, rng: Core.rng(sd), distance: 1, atkTerrain: Core.terrainOf(X, 7, 9, DATA), defTerrain: Core.terrainOf(X, 8, 9, DATA), atkH: Core.heightAt(X, 7, 9), defH: Core.heightAt(X, 8, 9) });
     if (f.hp > 0 && f.hp <= Math.floor(f.stats.hp / 2)) { got = res; eq([res.retreat && res.retreat.uid, f.retreatN], [f.uid, 1]); } }
   assert.ok(got, 'có seed đánh trúng mà Ngư tinh còn sống');
+});
+t('Không chết (T13-5, lan_lui.khongChet): đòn đủ hạ Ngư tinh chỉ còn 1 HP rồi luôn lặn lùi (bỏ qua max, không tính lần); triều cường còn mãi; AI không tính hạ gục nó', () => {
+  const { S } = r2(); only(S, ['dang', 'linh', 'ngu_tinh']); turnTo(S, 3);
+  const D = at(byTpl(S, 'dang'), 7, 9), F = at(byTpl(S, 'ngu_tinh'), 8, 9); eq(Core.traitOf(F, 'lan_lui').khongChet, true);
+  F.retreatN = 1; let got = null;
+  for (let sd = 1; sd <= 60 && !got; sd++) { F.hp = 1; delete F.retreat; at(F, 8, 9); const ctx = { phase: 'ta', data: DATA, S, rng: Core.rng(sd), distance: 1, atkTerrain: Core.terrainOf(S, 7, 9, DATA), defTerrain: Core.terrainOf(S, 8, 9, DATA), atkH: Core.heightAt(S, 7, 9), defH: Core.heightAt(S, 8, 9) };
+    const res = Core.fight(D, F, ctx); if (res.strikes.some(q => q.to === F.uid && q.hit)) got = res; }
+  assert.ok(got, 'có seed đánh trúng'); eq([F.hp, got.outcome, F.spared, got.retreat.deep, F.retreatN], [1, null, undefined, true, 1], 'còn 1 HP, lặn, không tính lần');
+  assert.ok(Core.retreating(S, F) && !(F.x === 8 && F.y === 9));
+  // đang lặn mà bị đòn chí tử: giữ chỗ, lặn lại từ đầu
+  F.retreat = S.turn - 1 + 1; F.spared = true; const r = Core.retreatCheck(S, [F], DATA); eq([r.deep, r.until, r.to], [true, S.turn + Core.traitOf(F, 'lan_lui').turns, [F.x, F.y]]);
+  eq(Core.surgeNext(Object.assign({}, S, { turn: S.tide.surge.from + 2 })), true, 'còn sống → triều cường còn');
+  // AI phe ta: forecast đủ hạ nhưng kỳ vọng hạ = 0 (không bị thưởng hạ gục); vẫn đánh được để đẩy nó đi
+  at(F, 8, 9); delete F.retreat; F.hp = 1; S.phase = 'ta'; const p = Core.planTurn(S, D, DATA);
+  assert.ok(!p.parts || !(p.parts.kill > 0), 'không tính hạ gục Ngư tinh');
 });
 t('AI Ngư tinh (T13-5): Lao vào nhưng ưu tiên ô cách tháp ≤ radius (lạch / nước lên thì bơi sát đồi); phe ta đang lặn của nó không bị coi là đe dọa', () => {
   const { S } = r2(); only(S, ['dang', 'linh', 'ngu_tinh']); turnTo(S, 3); eq(S.tide.level, 2);

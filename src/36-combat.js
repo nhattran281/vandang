@@ -127,6 +127,9 @@ Object.assign(Core, (() => {
         crit = s.crit > 0 && rn(rng) < s.crit;   // chí mạng: 1RN, chỉ quay khi trúng
         damage = s.dmg * (crit ? CRIT_MULT : 1);
         absorbed = Core.absorb(tg, damage); damage -= absorbed;   // Khiên hút trước (tuần 8)
+        // Không chết (lan_lui.khongChet, Ngư tinh hiệp 2 — T13-5): đòn đủ hạ chỉ còn 1 HP, sau trận lặn lùi (35-trieu retreatCheck).
+        const kc = damage >= tg.hp && (tg.traits || []).some(t => t.type === 'lan_lui' && t.khongChet);
+        if (kc) { damage = tg.hp - 1; tg.spared = true; }
         tg.hp = Math.max(0, tg.hp - damage);
         if (w && w.maxUses) { w.uses--; broke = w.uses <= 0; }   // độ bền: trừ khi trúng
         woke = Core.wake(tg);   // bị đánh trúng thì tỉnh Ngủ (không phản đòn lại trong trận này: số liệu đã chốt đầu trận)

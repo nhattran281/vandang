@@ -239,8 +239,8 @@ Object.assign(Core, (() => {
     for (const [k, v] of [[att, def], [def, att]]) if (v.hp <= 0 && k.hp > 0 && v.loot && v.loot.length && !v.escaped) out.loot = Core.takeLoot(S, k, v);
     // Rơi đồ (tuần 9 mục 3, 37-items): quân ta hạ quân phe khác đang mang vật phẩm → nhận vật phẩm còn lại (vào túi nếu còn chỗ).
     for (const [k, v] of [[att, def], [def, att]]) if (v.hp <= 0 && k.hp > 0 && Core.dropItems && (v.items || []).length) { const dr = Core.dropItems(S, k, v, data); if (dr) out.drop = dr; }
-    // Lặn lùi (Ngư tinh, T13-5, 35-trieu): bên vừa mất HP mà xuống ≤ pct% → lặn về nước sâu gốc xa tháp. Không gọi RNG.
-    if (Core.retreatCheck) { const hurt = [att, def].filter(v => log.some(s => s.to === v.uid && s.hit && s.damage > 0)); const r = hurt.length && Core.retreatCheck(S, hurt, data); if (r) out.retreat = r; }
+    // Lặn lùi (Ngư tinh, T13-5, 35-trieu): bên vừa mất HP mà xuống ≤ pct% (hoặc spared: đòn chí tử bị chặn, kể cả khi đã 1 HP) → lặn về nước sâu gốc xa tháp. Không gọi RNG.
+    if (Core.retreatCheck) { const hurt = [att, def].filter(v => v.spared || log.some(s => s.to === v.uid && s.hit && s.damage > 0)); const r = hurt.length && Core.retreatCheck(S, hurt, data); if (r) out.retreat = r; }
     refreshAuras(S);
     return out;
   }

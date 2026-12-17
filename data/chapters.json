@@ -591,7 +591,7 @@
             "E": [
               { "tpl": "ma_da", "lv": 12, "ai": { "type": "lao_vao" } },
               { "tpl": "thuong_luong", "lv": 18 },
-              { "tpl": "ngu_tinh", "lv": 20 },
+              { "tpl": "ngu_tinh", "lv": 19 },
               { "tpl": "ma_da", "lv": 12, "ai": { "type": "lao_vao" } }
             ]
           },

@@ -213,8 +213,9 @@ function rigHuman(kit, sp, e) {
     dip += .12 * load + .045 * strike;
     lunge += -.08 * load + .04 * strike;
   }
+  { const cr = e.crouch || 0; if (cr > 0) { dip += cr * .07; lean += cr * .1; } }   // T13-9: nén thân trước khi vung
   const bob = -sp.uLeg * (1 - Math.cos(sw)) - dip + (e.heavy ? Math.abs(Math.sin(ph)) * .035 * mv : Math.abs(Math.sin(ph)) * .02 * mv);
-  const M0 = xf(_M[0], null, e.x, e.y, e.z, 0, e.yaw, 0, s, s, s);
+  const sqz = e.sq || 0, M0 = xf(_M[0], null, e.x, e.y, e.z, 0, e.yaw, 0, s * (1 + sqz * .1), s * (1 - sqz * .16), s * (1 + sqz * .1));   // T13-9: bẹp xuống lúc trúng
   const M1 = xf(_M[1], M0, 0, sp.hip + sp.uLeg * 0 + bob, lunge - fz * .06, lean * .4 - fz * .18, twist * .5, (e.shamble ? Math.sin(ph) * .05 * mv : 0));
   kit.pelvis.put(M1, fl, tint);
   const M2 = xf(_M[2], M1, 0, sp.pelvisH, 0, lean * .6 - fz * .4, twist, 0);

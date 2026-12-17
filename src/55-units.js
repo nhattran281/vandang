@@ -105,13 +105,13 @@ function drawUnits(S, t, P) {
     v.hx = v.x; v.hy = v.y; v.hz = v.z;   // chỗ đặt nhãn HUD (trước khi lao / chìm)
     // Đánh (Timeline trận, 54-anim): quay mặt vào đối thủ, lao tới + vung vũ khí (rig.atk) rồi lùi về; bên bị trúng giật lùi + chớp,
     // trượt thì né sang bên; rút lui = chìm xuống và mờ dần. Đánh gần lao ~1/3 ô, đánh xa chỉ nhích ~1/8 ô.
-    let atk = -1, flinch = 0, flash = 0;
+    let atk = -1, flinch = 0, flash = 0, crouch = 0, sq = 0;
     if (inFight) {
       const o = bv.a === u ? bv.d : bv.a, q = bv.U[u.uid], [ux, uy] = unitTile(u, bv), [ox, oy] = unitTile(o, bv); v.yaw = Math.atan2(ox - ux, oy - uy);
       const po = unitWorld(S, o, bv), dx = po.x - v.x, dz = po.z - v.z, len = Math.hypot(dx, dz) || 1, n = Math.abs(ox - ux) + Math.abs(oy - uy);
       const reach = q.lunge * (n <= 1 ? .34 : .12) * len / Math.max(1, n), side = q.dodge * .22 * len / Math.max(1, n);
       v.x += dx / len * (reach - side * .4) + dz / len * side; v.z += dz / len * (reach - side * .4) - dx / len * side;
-      atk = q.atk; flinch = q.flinch; flash = q.flash;
+      atk = q.atk; flinch = q.flinch; flash = q.flash; crouch = q.crouch; sq = q.sq;   // T13-9: nén thân bên đánh, co giãn bên bị đánh
       v.y -= ko * 1.6;
       if (bv.pull && bv.pull.uid === u.uid && bv.pull.k > 0 && bv.pull.k < 1) flinch = Math.max(flinch, Math.sin(bv.pull.k * PI) * .9);   // bị kéo: giật ngửa
     }
@@ -142,7 +142,7 @@ function drawUnits(S, t, P) {
     const t0 = look.tint ? (spent ? gray(look.tint) : look.tint) : null, tint = t0 && dim ? t0.map((c, i) => c * dim[i]) : (t0 || dim);
     const breath = Math.sin(t * 1.8 + v.seed) * .04;
     const e = {
-      x: v.x, y: v.y, z: v.z, yaw: v.yaw + Math.sin(t * .4 + v.seed) * .08, mv: cp ? cp.mv : a ? 1 : picked ? .25 : 0, ph: t * (a || (cp && cp.mv > .5) ? 9 : 4) + v.seed, atk, flinch, flash,
+      x: v.x, y: v.y, z: v.z, yaw: v.yaw + Math.sin(t * .4 + v.seed) * .08, mv: cp ? cp.mv : a ? 1 : picked ? .25 : 0, ph: t * (a || (cp && cp.mv > .5) ? 9 : 4) + v.seed, atk, flinch, flash, crouch, sq,
       lanternCast: bv?.cur?.s?.from === u.uid && bv.cur.s.wtype === 'lua_den' || cv?.u === u && cv.skill === 'soi',
       scale: (look.scale || 1) * 1.8, tint, dim, lseed: v.seed,
       weapon: look.weapon ? I[look.weapon] : null, wScale: look.weapon === 'greatsword' ? .8 : 1,

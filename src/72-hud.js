@@ -508,10 +508,15 @@ const HUD = {
     if (Q.step === 'confirm') acts.push([T('btn.promoteDo'), 'pc_ok']);
     this.row(c, acts, bottom, sl, sr, W, pad, d);
   },
+  FIN_DELAY: 1.4, FIN_FADE: 1.2,   // T13-13: bảng cuối game hiện sau 1,4 s, mờ dần 1,2 s
   // Kết quả trận: Thắng/Thua, lý do, số lượt, quân ta đã ngã, đã lưu; thắng thì hội thoại kết; rồi nút.
   result(c, O, W, H, d, sl, sr, sb, pad) {
     c.fillStyle = 'rgba(2,3,8,.5)'; c.fillRect(0, 0, W, H);
-    const S = G.map, fs = 15 * d, w = Math.min(W - sl - sr - pad * 2, 460 * d), x = (W - w) / 2;
+    // T13-13: thắng hiệp cuối của chiến dịch (không còn chương / hiệp sau) → bảng riêng "Đèn đã sáng": rộng hơn, tiêu đề lớn có đèn lồng + quầng ấm,
+    // hiện chậm (FIN_DELAY rồi mờ dần FIN_FADE theo G.t - G.endT, chỉ phần vẽ). Chương khác giữ bảng cũ.
+    const fin = !!(O.win && G.campaign && O.saved && O.saved.done && !O.saved.more && !O.saved.round), short = this.short;
+    const kF = fin ? smooth(0, 1, clamp(((G.t || 0) - (G.endT || 0) - this.FIN_DELAY) / this.FIN_FADE, 0, 1)) : 1;
+    const S = G.map, fs = 15 * d, w = Math.min(W - sl - sr - pad * 2, (fin ? 560 : 460) * d), x = (W - w) / 2;
     const fell = S.units.filter(u => u.side === 'ta' && u.hp <= 0 && !u.escaped);
     const n = O.turns || S.turn, list = fell.map(u => u.dead ? T('result.deadMark', { who: Txt.unit(u) }) : Txt.unit(u)).join(T('join.list'));
     const info = [Txt.outcome(O, S), S.chapter ? T('result.chapterTurns', { ch: Txt.chapter(S.chapter), n }) : T('result.turns', { n }),
@@ -533,19 +538,34 @@ const HUD = {
     let lines = info.flatMap(l => this.wrap(c, l, w - pad * 2));
     const lh = (this.short ? 18 : 22) * d, safeTop = (R.safe ? R.safe[1] : 0) + pad, bottom = H - sb - pad, Q = G.outro, talking = Q && Q.i < Q.lines.length;
     // T13-1: đang thoại kết → bảng nằm gọn giữa thanh trên và hộp thoại (không bị hộp thoại đè); thiếu chỗ thì chỉ giữ các dòng đầu, đủ bảng hiện khi hết thoại.
+    let lant = fin && !short, bigL = H > W, head = (lant ? (bigL ? 196 : 140) : fin ? 44 : 40) * d;   // phần tiêu đề của bảng (bảng cuối game: tiêu đề lớn + đèn lồng; thiếu chỗ thì bỏ đèn lồng)
     let lim = H - sb - 66 * d, top = safeTop;
     if (talking) {
       const tb = bottom - 50 * d - pad * 2, tl = { who: Q.lines[Q.i].who, text: Txt.line(Q.ch, Q.kind || 'outro', Q.i) };
       lim = tb - this.talkH(c, tl, W, d, sl, sr, pad) - 8 * d; top = Math.max(safeTop, this.textTop || 0);
-      const room = Math.floor((lim - top - pad * 2 - 40 * d) / lh); if (room < lines.length) lines = lines.slice(0, Math.max(0, room));
+      if (lant && lim - top - pad * 2 < head) { lant = false; head = 44 * d; }   // đang thoại mà không đủ chỗ cho đèn lồng + tiêu đề lớn → gọn lại
+      const room = Math.floor((lim - top - pad * 2 - head) / lh); if (room < lines.length) lines = lines.slice(0, Math.max(0, room));
     }
-    const h = pad * 2 + 40 * d + lines.length * lh;
+    const h = pad * 2 + head + lines.length * lh;
     const y = Math.max(top, Math.min(Math.max(safeTop + 92 * d, H * .16), lim - h));
-    this.panel(c, x, y, w, h);
-    c.font = `800 ${28 * d}px system-ui, sans-serif`; c.fillStyle = O.win ? '#8fc4ff' : '#ff8f74'; c.textAlign = 'center';
-    c.fillText(T(O.win ? 'result.win' : 'result.lose'), W / 2, y + pad);
+    if (fin) {   // quầng ánh đèn ấm sau bảng (mờ dần cùng bảng)
+      c.save(); c.globalAlpha = kF; const g = c.createRadialGradient(W / 2, y + h * .35, h * .1, W / 2, y + h * .35, Math.max(w, h) * .95);
+      g.addColorStop(0, 'rgba(255,176,72,.42)'); g.addColorStop(.5, 'rgba(226,100,44,.16)'); g.addColorStop(1, 'rgba(226,100,44,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H); c.restore();
+    }
+    c.save(); c.globalAlpha = kF;
+    if (fin) { if (c === this.ctx) this.box(x, y, w, h); c.fillStyle = 'rgba(34,18,10,.8)'; c.fillRect(x, y, w, h); c.strokeStyle = 'rgba(244,190,92,.8)'; c.lineWidth = Math.max(1.5, 1.5 * R.dpr); c.strokeRect(x + .5, y + .5, w - 1, h - 1); }
+    else this.panel(c, x, y, w, h);
+    c.textAlign = 'center';
+    if (fin) {
+      if (lant) { c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); this.relicLantern(c, W / 2, y + pad + (bigL ? 64 : 44) * d, (bigL ? 30 : 21) * d, G.t || 0); c.restore(); }   // đèn thiêng cổ vật, cắt trong khung bảng
+      c.font = `800 ${(lant ? 38 : 32) * d}px Georgia, 'Times New Roman', serif`; c.fillStyle = '#ffd27a'; c.textBaseline = 'top';
+      c.save(); c.shadowColor = 'rgba(255,170,60,.7)'; c.shadowBlur = 16 * d; this.fitText(c, T('result.winFinal'), W / 2, y + pad + (lant ? (bigL ? 144 : 96) * d : 0), w - pad * 2); c.restore();
+    } else {
+      c.font = `800 ${28 * d}px system-ui, sans-serif`; c.fillStyle = O.win ? '#8fc4ff' : '#ff8f74';
+      c.fillText(T(O.win ? 'result.win' : 'result.lose'), W / 2, y + pad);
+    }
     c.font = `400 ${fs}px system-ui, sans-serif`; c.fillStyle = '#f2e6cc';
-    lines.forEach((l, i) => this.fitText(c, l, W / 2, y + pad + 40 * d + i * lh, w - pad * 2)); c.textAlign = 'left';
+    lines.forEach((l, i) => this.fitText(c, l, W / 2, y + pad + head + i * lh, w - pad * 2)); c.textAlign = 'left'; c.restore();
     if (talking) {
       this.row(c, [[T('btn.skip'), 'boqua_ket'], [T('btn.next'), 'tiep_ket']], bottom, sl, sr, W, pad, d);
       this.talk(c, { who: Q.lines[Q.i].who, text: Txt.line(Q.ch, Q.kind || 'outro', Q.i) }, bottom - 50 * d - pad * 2, W, d, sl, sr, pad);
@@ -597,6 +617,57 @@ const HUD = {
     c.strokeStyle = '#d9a845'; c.lineWidth = r * .07; c.beginPath(); c.moveTo(0, r * 1.02); c.lineTo(0, r * 1.4); c.stroke();
     c.restore();
   },
+  // Đèn thiêng cổ vật (T13-13, bảng cuối game): đèn lồng sáu cạnh khung vàng, mái cánh sen, lụa đỏ có gân vàng + vân mây, đáy sen ngược, tua + ngọc bích;
+  // quầng ánh, hai vòng đứt nét xoay ngược chiều, tám dấu thoi (rune) và đom đóm quay quanh. Vẽ hoàn toàn bằng canvas, không ảnh ngoài, tất định theo t.
+  relicLantern(c, x, y, r, t, mini) {
+    const pulse = .8 + .2 * Math.sin(t * 2.1), gold = (a, b) => { const g = c.createLinearGradient(-r, 0, r, 0); g.addColorStop(0, b); g.addColorStop(.35, a); g.addColorStop(.5, '#fff0b8'); g.addColorStop(.7, a); g.addColorStop(1, b); return g; };
+    c.save(); c.translate(x, y);
+    if (!mini) {
+    const ag = c.createRadialGradient(0, 0, r * .2, 0, 0, r * 3.3); ag.addColorStop(0, `rgba(255,200,100,${(.6 * pulse).toFixed(3)})`); ag.addColorStop(.4, `rgba(255,130,50,${(.2 * pulse).toFixed(3)})`); ag.addColorStop(1, 'rgba(255,110,40,0)');
+    c.fillStyle = ag; c.beginPath(); c.arc(0, 0, r * 3.3, 0, TAU); c.fill();
+    c.save(); c.rotate(t * .12); c.fillStyle = 'rgba(255,214,140,.1)';   // tia sáng mảnh quay chậm
+    for (let i = 0; i < 12; i++) { c.rotate(TAU / 12); c.beginPath(); c.moveTo(0, 0); c.lineTo(-r * .07, -r * 3.1); c.lineTo(r * .07, -r * 3.1); c.fill(); } c.restore();
+    c.lineWidth = Math.max(1, r * .04); c.strokeStyle = 'rgba(244,196,98,.5)';   // hai vòng đứt nét xoay ngược chiều
+    c.setLineDash([r * .2, r * .32]); c.lineDashOffset = -t * r * .5; c.beginPath(); c.arc(0, 0, r * 2.35, 0, TAU); c.stroke();
+    c.setLineDash([r * .08, r * .2]); c.lineDashOffset = t * r * .4; c.beginPath(); c.arc(0, 0, r * 2.75, 0, TAU); c.stroke(); c.setLineDash([]);
+    for (let i = 0; i < 6; i++) { const al = Math.max(0, Math.sin(t * .8 + i * 1.9)) ** 2, a = i * TAU / 6 + t * .06; if (al < .02) continue;   // nét bùa trên vòng: lúc ẩn lúc hiện
+      c.save(); c.rotate(a); c.translate(0, -r * 2.55); c.strokeStyle = `rgba(255,236,170,${(.9 * al).toFixed(3)})`; c.lineWidth = Math.max(1, r * .05); c.lineCap = 'round';
+      c.beginPath(); c.moveTo(0, -r * .2); c.lineTo(0, r * .2); c.moveTo(-r * .12, -r * .08); c.lineTo(r * .12, -r * .08); c.moveTo(-r * .1, r * .08); c.lineTo(0, r * .02); c.lineTo(r * .1, r * .08); c.stroke(); c.restore(); }
+    c.fillStyle = 'rgba(255,220,140,.75)';   // tám dấu thoi quanh vòng ngoài
+    for (let i = 0; i < 8; i++) { const a = i * TAU / 8 - t * .14, px = Math.cos(a) * r * 2.55, py = Math.sin(a) * r * 2.55; c.save(); c.translate(px, py); c.rotate(a + PI / 2); c.beginPath(); c.moveTo(0, -r * .13); c.lineTo(r * .07, 0); c.lineTo(0, r * .13); c.lineTo(-r * .07, 0); c.closePath(); c.fill(); c.restore(); }
+    }
+    c.strokeStyle = '#d9a845'; c.lineWidth = r * .06; c.beginPath(); c.moveTo(0, -r * 2.05); c.lineTo(0, -r * 1.3); c.stroke();   // dây treo + núm
+    c.fillStyle = gold('#e9b84f', '#8a5a1c'); c.beginPath(); c.arc(0, -r * 2.05, r * .11, 0, TAU); c.fill();
+    c.beginPath(); c.moveTo(-r * .95, -r * .96); c.quadraticCurveTo(-r * .5, -r * 1.0, -r * .34, -r * 1.34); c.lineTo(r * .34, -r * 1.34); c.quadraticCurveTo(r * .5, -r * 1.0, r * .95, -r * .96); c.lineTo(r * .72, -r * .84); c.lineTo(-r * .72, -r * .84); c.closePath();   // mái cánh sen
+    c.fillStyle = gold('#f0c35e', '#8a5a1c'); c.fill(); c.strokeStyle = '#5a3512'; c.lineWidth = r * .04; c.stroke();
+    { const rg = c.createRadialGradient(-r * .02, -r * 1.12, r * .01, 0, -r * 1.08, r * .09); rg.addColorStop(0, '#ffd0c0'); rg.addColorStop(.5, '#d62828'); rg.addColorStop(1, '#5a0c10'); c.fillStyle = rg; c.beginPath(); c.arc(0, -r * 1.08, r * .085, 0, TAU); c.fill(); c.strokeStyle = '#5a3512'; c.lineWidth = r * .025; c.stroke(); }   // hồng ngọc trên mái
+    c.save(); c.shadowColor = `rgba(255,150,50,${(.8 * pulse).toFixed(3)})`; c.shadowBlur = r * 1.1;   // thân lụa đỏ, lõi lửa sáng
+    const bg = c.createRadialGradient(0, 0, r * .05, 0, 0, r * 1.0); bg.addColorStop(0, '#fff1b0'); bg.addColorStop(.3, `rgb(255,${(170 + 40 * pulse) | 0},80)`); bg.addColorStop(.62, '#d6402a'); bg.addColorStop(1, '#6e150f');
+    c.fillStyle = bg; c.beginPath(); c.moveTo(-r * .72, -r * .84); c.bezierCurveTo(-r * 1.05, -r * .3, -r * 1.05, r * .3, -r * .72, r * .84); c.lineTo(r * .72, r * .84); c.bezierCurveTo(r * 1.05, r * .3, r * 1.05, -r * .3, r * .72, -r * .84); c.closePath(); c.fill(); c.restore();
+    c.strokeStyle = '#e3b552'; c.lineWidth = r * .07;   // gân khung vàng
+    for (const k of [-.56, 0, .56]) { c.beginPath(); c.moveTo(k * r * .75, -r * .84); c.quadraticCurveTo(k * r * 1.55, 0, k * r * .75, r * .84); c.stroke(); }
+    c.lineWidth = r * .04; c.strokeStyle = 'rgba(255,226,150,.85)';   // vân mây: hai xoáy đối xứng + chấm
+    for (const sg of [-1, 1]) { c.beginPath(); c.arc(sg * r * .3, r * .34, r * .13, PI * .1, PI * 1.9); c.stroke(); c.beginPath(); c.arc(sg * r * .3, r * .34, r * .055, 0, TAU); c.stroke(); c.beginPath(); c.arc(sg * r * .3, -r * .38, r * .1, PI * .1, PI * 1.9); c.stroke(); }
+    // nét bùa chú: các nét vàng sáng tự vẽ dần lên thân đèn, giữ một lúc rồi mờ đi, mỗi nét lệch pha nhau (chỉ là hình, không phải chữ)
+    { const TAL = [[[0, -.62], [0, .62]], [[-.3, -.5], [.3, -.5]], [[-.22, -.2], [0, -.08], [.22, -.2]], [[-.34, .1], [-.1, .02], [.1, .2], [.34, .1]], [[-.18, .5], [-.18, .3], [.18, .3], [.18, .5]], [[0, -.34], [.16, -.3], [.1, -.14]]];
+      c.save(); c.lineCap = 'round'; c.lineJoin = 'round'; c.lineWidth = Math.max(1, r * .045); c.shadowColor = 'rgba(255,230,150,.9)'; c.shadowBlur = r * .25;
+      TAL.forEach((pts, i) => { const cyc = ((t * .16 + i * .17) % 1 + 1) % 1, prog = Math.min(1, cyc / .35), al = cyc < .35 ? 1 : cyc < .65 ? 1 : Math.max(0, 1 - (cyc - .65) / .25); if (al <= 0) return;
+        c.strokeStyle = `rgba(255,243,190,${(.85 * al).toFixed(3)})`; let len = 0; const seg = []; for (let k = 1; k < pts.length; k++) { const l = Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]); seg.push(l); len += l; }
+        let rem = prog * len; c.beginPath(); c.moveTo(pts[0][0] * r, pts[0][1] * r);
+        for (let k = 1; k < pts.length && rem > 0; k++) { const f = Math.min(1, rem / seg[k - 1]); c.lineTo((pts[k - 1][0] + (pts[k][0] - pts[k - 1][0]) * f) * r, (pts[k - 1][1] + (pts[k][1] - pts[k - 1][1]) * f) * r); rem -= seg[k - 1]; }
+        c.stroke(); });
+      c.restore(); }
+    for (const yy of [-.84, .84]) { c.fillStyle = gold('#f0c35e', '#8a5a1c'); c.fillRect(-r * .76, yy * r - r * .06, r * 1.52, r * .12); c.fillStyle = '#fff0b8'; for (let i = -3; i <= 3; i++) { c.beginPath(); c.arc(i * r * .22, yy * r, r * .028, 0, TAU); c.fill(); } }   // đai vàng đóng đinh
+    c.beginPath(); c.moveTo(-r * .72, r * .9); c.lineTo(-r * .3, r * 1.18); c.lineTo(r * .3, r * 1.18); c.lineTo(r * .72, r * .9); c.closePath(); c.fillStyle = gold('#e9b84f', '#7a4d16'); c.fill(); c.strokeStyle = '#5a3512'; c.lineWidth = r * .035; c.stroke();   // đáy sen ngược
+    c.strokeStyle = 'rgba(90,53,18,.7)'; for (const k of [-.4, -.13, .13, .4]) { c.beginPath(); c.moveTo(k * r * 1.5, r * .92); c.lineTo(k * r * .85, r * 1.16); c.stroke(); }
+    const sw = Math.sin(t * 1.5) * r * .09; c.strokeStyle = '#d9a845'; c.lineWidth = r * .05; c.beginPath(); c.moveTo(0, r * 1.18); c.lineTo(0, r * 1.5); c.stroke();
+    const jg = c.createRadialGradient(-r * .04, r * 1.56, r * .02, 0, r * 1.62, r * .17); jg.addColorStop(0, '#d6ffe0'); jg.addColorStop(.45, '#3fae78'); jg.addColorStop(1, '#14543a');   // hạt ngọc bích
+    c.fillStyle = jg; c.beginPath(); c.arc(0, r * 1.62, r * .15, 0, TAU); c.fill();
+    c.strokeStyle = '#c8321f'; c.lineWidth = r * .045; for (let i = -3; i <= 3; i++) { c.beginPath(); c.moveTo(0, r * 1.78); c.quadraticCurveTo(i * r * .09 + sw * .5, r * 2.0, i * r * .14 + sw, r * 2.3); c.stroke(); }   // tua đỏ đung đưa
+    c.fillStyle = '#e9b84f'; c.fillRect(-r * .1, r * 1.74, r * .2, r * .1);
+    for (let i = 0; i < 7; i++) { const a = t * .45 + i * 0.9, rr = r * (1.55 + .5 * Math.sin(t * .8 + i * 1.7)), al = .35 + .65 * Math.abs(Math.sin(t * 2.3 + i * 2.1)); c.fillStyle = `rgba(255,236,160,${al.toFixed(3)})`; c.beginPath(); c.arc(Math.cos(a) * rr * 1.1, Math.sin(a) * rr * .85 - r * .1, r * .045, 0, TAU); c.fill(); }   // đom đóm quay quanh
+    c.restore();
+  },
   title(c, TI, W, H, d) {
     // 16/12: nền = bàn cờ thật (camera lắc chậm, 90-main) dưới lớp tối có quầng: tối ở mép, sáng dần quanh tên game.
     const vg = c.createRadialGradient(W / 2, H * .3, Math.min(W, H) * .1, W / 2, H * .45, Math.max(W, H) * .75);
@@ -609,7 +680,7 @@ const HUD = {
     const tw = Math.min(c.measureText(T('game.title')).width, W - 24 * d - fsT * 1.4), lx = W / 2 - tw / 2 - fsT * .55, pulse = .75 + .25 * Math.sin((G.t || 0) * 2.1);
     c.save(); c.shadowColor = `rgba(255,170,60,${(.55 * pulse).toFixed(3)})`; c.shadowBlur = 22 * d;   // quầng đèn sau chữ
     c.fillStyle = '#f0bd58'; this.fitText(c, T('game.title'), W / 2 + fsT * .35, y, W - 24 * d - fsT * 1.4); c.restore();
-    this.lanternGlyph(c, lx, y + fsT * .5, fsT * .5, pulse);   // đèn lồng nhỏ bên trái tên game
+    c.save(); this.relicLantern(c, lx - fsT * .1, y + fsT * .62, fsT * .3, G.t || 0, true); c.restore();   // đèn thiêng nhỏ bên trái tên game (bản mini: không quầng/vòng để khỏi đè chữ)
     y += fsT * 1.08;
     c.font = `italic 400 ${(low ? 12 : 14) * d}px Georgia, 'Times New Roman', serif`; c.fillStyle = 'rgba(240,215,170,.78)'; this.fitText(c, T('title.sub'), W / 2, y, W - 24 * d);
     y += (low ? 18 : 30) * d;

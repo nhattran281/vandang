@@ -61,24 +61,28 @@ const Play = (() => {
   // lùi về. Thời lượng này nằm TRONG đồng hồ trận (P.battle.dur) nên logic và Timeline cùng độ dài; không đổi kết quả hay số lần gọi RNG.
   // SHAKE: biên độ rung camera (0–1, phần vẽ nhân ra toạ độ thế giới), tắt dần trong SHAKE_TIME tính từ lúc hết dừng hình.
   const HITSTOP_CRIT = .08, HITSTOP_KO = .1, SHAKE_CRIT = .6, SHAKE_KO = .8, SHAKE_TIME = .32;
+  // T13-9: zoom ngắn vào giữa hai bên (hệ số ×; chí mạng + hạ gục cùng lúc lấy mức lớn nhất), vào ZOOM_IN giây trước lúc trúng, giữ trong dừng hình, ra ZOOM_OUT giây;
+  // đảo sáng toàn màn FLASH_T giây (~2 khung); nén thân bên đánh WIND_T giây đầu đòn; co giãn thân bên bị đánh SQUASH_T giây. Chỉ phần vẽ: nằm trong đòn đã có, không đổi P.battle.dur.
+  const ZOOM_CRIT = 1.15, ZOOM_KO = 1.2, ZOOM_BOTH = 1.25, ZOOM_IN = .15, ZOOM_OUT = .2, FLASH_T = .034, WIND_T = .1, SQUASH_T = .24;
   const FOES = { ta: ['dich'], dich: ['ta', 'npc'], npc: ['dich'] };   // ai đánh được ai
   // Hiệu ứng kỹ năng không có trận (tuần 7 mục 2, GDD 1.1 luật "sống"): P.cast phát trong CAST[id] giây (thiếu → CAST._), mốc tác động
   // ở CAST_IMPACT. Kỹ năng có sát thương (Hỏa) vẫn phát như trận (P.battle.skill), hiệu ứng vẽ chồng lên Timeline trận, độ dài trận không đổi.
   const CAST = { soi: 1.1, tran: .95, ho: .9, hat_xam: 1.1, noi_phet: 1.1, ve_khich: 1.1, trieu: 1.1, cuon: .95, suong_mat: 1.0, _: .8 }, CAST_IMPACT = .32;   // + Lam Thủy (tuần 9 mục 4)
-  const TIMING = { STEP_TIME, STRIKE_TIME, IMPACT, DRAIN, POPUP, KO_TIME, END_TIME, PULL_TIME, HITSTOP_CRIT, HITSTOP_KO, SHAKE_CRIT, SHAKE_KO, SHAKE_TIME, CAST, CAST_IMPACT };
+  const TIMING = { STEP_TIME, STRIKE_TIME, IMPACT, DRAIN, POPUP, KO_TIME, END_TIME, PULL_TIME, HITSTOP_CRIT, HITSTOP_KO, SHAKE_CRIT, SHAKE_KO, SHAKE_TIME, ZOOM_CRIT, ZOOM_KO, ZOOM_BOTH, ZOOM_IN, ZOOM_OUT, FLASH_T, WIND_T, SQUASH_T, CAST, CAST_IMPACT };
   // Nhịp của một lần dùng kỹ năng không có trận: { ti: lúc tác động, dur }. Play (P.cast.dur) và Timeline (54-anim) cùng đọc hàm này.
   const castBeats = id => ({ ti: CAST_IMPACT, dur: CAST[id] || CAST._ });   // dùng chung với Timeline (54-anim)
   // Đòn nặng = trúng và (chí mạng hoặc đưa mục tiêu về 0 HP). Trả về số giây dừng hình (0 nếu đòn thường / trượt).
   const hitStop = s => !s.hit ? 0 : Math.max(s.crit ? HITSTOP_CRIT : 0, s.targetHp <= 0 ? HITSTOP_KO : 0);
   const shakeOf = s => !s.hit ? 0 : Math.max(s.crit ? SHAKE_CRIT : 0, s.targetHp <= 0 ? SHAKE_KO : 0) + (s.crit && s.targetHp <= 0 ? .2 : 0);
-  // Nhịp của một trận từ nhật ký Core.fight: mỗi đòn { t0: bắt đầu, ti: lúc trúng, stop: dừng hình, len: STRIKE_TIME + stop, shake };
+  const zoomOf = s => !s.hit ? 0 : s.crit && s.targetHp <= 0 ? ZOOM_BOTH : s.targetHp <= 0 ? ZOOM_KO : s.crit ? ZOOM_CRIT : 0;
+  // Nhịp của một trận từ nhật ký Core.fight: mỗi đòn { t0: bắt đầu, ti: lúc trúng, stop: dừng hình, len: STRIKE_TIME + stop, shake, zoom (0 = không zoom) };
   // tKO: hết đòn (bắt đầu rút lui / bị kéo); tPull: lúc bắt đầu kéo (res.pull, tuần 8 mục 3; kéo và ngã không cùng xảy ra);
   // dur: độ dài cả trận. Play (P.battle.dur, battleView) và Timeline (54-anim) cùng đọc hàm này.
   // Lặn lùi (Ngư tinh, T13-5): res.retreat đổi ô thì trượt như bị kéo (cùng tPull / PULL_TIME; kéo và lặn lùi không cùng một trận).
   const slideOf = res => res.pull || (res.retreat && (res.retreat.from[0] !== res.retreat.to[0] || res.retreat.from[1] !== res.retreat.to[1]) ? res.retreat : null);
   function beats(res) {
     let t = 0;
-    const strikes = res.strikes.map(s => { const stop = hitStop(s), b = { t0: t, ti: t + IMPACT, stop, len: STRIKE_TIME + stop, shake: shakeOf(s) }; t += b.len; return b; });
+    const strikes = res.strikes.map(s => { const stop = hitStop(s), b = { t0: t, ti: t + IMPACT, stop, len: STRIKE_TIME + stop, shake: shakeOf(s), zoom: zoomOf(s) }; t += b.len; return b; });
     const sl = slideOf(res);
     return { strikes, tKO: t, tPull: sl ? t : null, dur: t + (res.outcome ? KO_TIME : 0) + (sl ? PULL_TIME : 0) + END_TIME };
   }

@@ -126,6 +126,7 @@
  "outcome.win.area": "The whole party made it",
  "outcome.win.survive": "Survived long enough",
  "result.win": "Victory",
+ "result.winFinal": "The Lantern Is Lit",
  "result.lose": "Defeat",
  "result.turns": "{n} turns",
  "result.chapterTurns": "{ch} · {n} turns",

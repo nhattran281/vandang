@@ -245,6 +245,56 @@ t('rung camera: chỉ ở đòn nặng; tắt rung (on = false) thì luôn [0, 0
   }
   assert.ok(shookHeavy > 0);
 });
+t('T13-9 zoom chốt hạ: chỉ ở đòn nặng, đúng mức theo Play.beats, vào trước lúc trúng, giữ qua dừng hình, ra xong trước đòn sau; tắt Rung camera → không zoom; không đổi độ dài trận', () => {
+  let heavy = 0, both = 0;
+  const sw = (P, x) => { P.battle.t = x; Anim.sync(P, place); };
+  for (let seed = 1; seed <= 80; seed++) {
+    Anim.reset(); const P = fightP(seed), B = Play.beats(P.battle.res), st = P.battle.res.strikes;
+    B.strikes.forEach((q, j) => {
+      const s = st[j], want = !s.hit ? 0 : s.crit && s.targetHp <= 0 ? TM.ZOOM_BOTH : s.targetHp <= 0 ? TM.ZOOM_KO : s.crit ? TM.ZOOM_CRIT : 0;
+      assert.strictEqual(q.zoom, want, 'beats.zoom');
+      assert.strictEqual(q.zoom > 0, q.stop > 0, 'zoom đúng ở đòn có dừng hình');
+      if (!q.zoom) { sw(P, q.ti + .01); assert.strictEqual(Anim.zoom(P, true), null, 'đòn thường không zoom'); return; }
+      heavy++; if (q.zoom === TM.ZOOM_BOTH) both++;
+      sw(P, q.ti - TM.ZOOM_IN - .01); assert.strictEqual(Anim.zoom(P, true), null, 'chưa zoom trước ZOOM_IN');
+      sw(P, q.ti); near(Anim.zoom(P, true).k, q.zoom, 1e-6, 'đạt mức zoom lúc trúng');
+      sw(P, q.ti + q.stop - .001); near(Anim.zoom(P, true).k, q.zoom, 1e-6, 'giữ trong dừng hình');
+      assert.strictEqual(Anim.zoom(P, false), null, 'tắt rung → không zoom');
+      sw(P, q.ti + q.stop + TM.ZOOM_OUT + .01); assert.strictEqual(Anim.zoom(P, true), null, 'ra xong sau ZOOM_OUT');
+      assert.ok(q.ti + q.stop + TM.ZOOM_OUT < q.t0 + q.len, 'zoom ra xong trước hết đòn');
+      assert.ok(Anim.zoom(P, true) === null && P.battle.res.strikes[j] === s);
+    });
+  }
+  assert.ok(heavy >= 3, 'có đòn nặng: ' + heavy);
+});
+t('T13-9 đảo sáng: bật 1 → 0 chỉ quanh lúc trúng của đòn nặng (≤ FLASH_T), tắt Rung → 0; nén thân bên đánh và co giãn bên bị đánh có giá trị', () => {
+  let flashes = 0, crouched = 0, squashed = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    Anim.reset(); const P = fightP(seed), B = Play.beats(P.battle.res), st = P.battle.res.strikes;
+    const sw = x => { P.battle.t = x; Anim.sync(P, place); return Anim.battle(P); };
+    B.strikes.forEach((q, j) => {
+      const s = st[j];
+      let v = sw(q.t0 + TM.WIND_T); if (v.U[s.from].crouch > .5) crouched++;
+      sw(q.ti + .001); assert.strictEqual(Anim.flash(P, true), q.stop > 0 ? 1 : 0, 'đảo sáng đúng ở đòn nặng'); assert.strictEqual(Anim.flash(P, false), 0);
+      sw(q.ti + TM.FLASH_T + .005); assert.strictEqual(Anim.flash(P, true), 0, 'đảo sáng tắt sau FLASH_T');
+      if (q.stop > 0) flashes++;
+      if (s.hit) { v = sw(q.ti + .001); assert.ok(v.U[s.to].sq > .5, 'bẹp lúc trúng'); squashed++; sw(q.ti + q.stop + TM.SQUASH_T + .3); assert.ok(Math.abs(Anim.battle(P).U[s.to].sq) < .05, 'bật lại'); }
+    });
+  }
+  assert.ok(flashes && crouched && squashed);
+});
+t('T13-9 rung theo hướng đòn: có hướng thì lệch dọc hướng đó (không lệch ngang nhiều), tất định, vẫn tắt được; không hướng thì như cũ', () => {
+  let n = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    Anim.reset(); const P = fightP(seed), B = Play.beats(P.battle.res);
+    const j = B.strikes.findIndex(q => q.stop > 0); if (j < 0) continue;
+    const q = B.strikes[j], dir = () => [1, 0], sw = x => { P.battle.t = x; Anim.sync(P, place); };
+    let mx = 0, my = 0; for (let f = 0; f < 12; f++) { sw(q.ti + .002 * f); const a = Anim.shake(P, q.ti + .002 * f, true, dir), b = Anim.shake(P, q.ti + .002 * f, true, dir); eq(a, b, 'tất định'); mx = Math.max(mx, Math.abs(a[0])); my = Math.max(my, Math.abs(a[1])); }
+    assert.ok(mx > .02 && my < mx * .45, `dọc hướng đòn: ${mx} vs ${my}`);
+    sw(q.ti + .01); eq(Anim.shake(P, 1, false, dir), [0, 0]); n++;
+  }
+  assert.ok(n >= 3);
+});
 t('tua lượt địch: x1/x2/x4 cùng các đòn nặng (cùng hit-stop), dừng hình ngắn lại theo tốc độ; bỏ qua thì không có hit-stop, rung, hiệu ứng', () => {
   let tot = 0;
   for (const [ch, seed] of [['ch2', 10], ['ch3', 14], ['ch2', 27], ['ch3', 7]]) {   // seed có quân máy đánh chí mạng / hạ gục (dò sẵn) + 1 seed thường

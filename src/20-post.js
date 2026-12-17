@@ -45,13 +45,14 @@ function initRenderer() {
   // dưới mép map; màu sương = uFogCol + 0,3 × uMistAmb (theo bảng màu). Đèn trong sương (uFogL xyz + w, uFogC màu; quầng tắt nhanh q²):
   // w > 0 đèn thật — làm sương ánh màu và rọi ấm lên chỗ đã tan; w < 0 đèn giả Ma trơi — chỉ làm sương tự sáng (xanh lục), sương vẫn dày.
   // uFogCol.w = 0: chương không sương, bỏ qua.
+  // Nền trời chỉ hiện ngoài bàn cờ, nơi không có chiều sâu của hình học.
   M.atmo = fsMat(`
 precision highp float;
 varying vec2 vUv;
 uniform sampler2D tColor; uniform sampler2D tDepth;
 uniform mat4 uInvVP; uniform vec3 uCamDir; uniform vec2 uPx; uniform float uTime;
 uniform vec3 uLightPos[${R.NL}]; uniform vec3 uLightCol[${R.NL}];
-uniform vec3 uMistAmb; uniform vec4 uMist;
+uniform vec3 uMistAmb; uniform vec4 uMist; uniform vec4 uHorizon;
 uniform vec3 uAO;
 uniform vec2 uDither; uniform vec2 uWind;
 uniform sampler2D tFog; uniform vec4 uFogMap; uniform vec4 uFogCol; uniform vec4 uFogL[6]; uniform vec3 uFogC[6];
@@ -96,11 +97,16 @@ void main(){
         col = mix(col + G * 0.7, FL, dens);
       }
     }
+  } else if (uHorizon.w > 0.0) {
+    vec2 q = (vUv - vec2(.33, .62)) * vec2(1.24, 1.6);
+    float horizon = max(0.0, 1.0 - dot(q, q));
+    col += uHorizon.rgb * horizon * horizon;
   }
   gl_FragColor = vec4(col, 1.0);
 }`, {
     tColor: { value: null }, tDepth: { value: null }, uInvVP: { value: new THREE.Matrix4() }, uCamDir: { value: new THREE.Vector3() }, uPx: { value: new THREE.Vector2() }, uTime: SH.uTime,
     uLightPos: { value: R.lightPos }, uLightCol: { value: R.lightCol }, uMistAmb: { value: new THREE.Vector3(0.05, 0.08, 0.14) }, uMist: { value: new THREE.Vector4(-0.3, 0.42, 0.75, 0.1) },
+    uHorizon: { value: new THREE.Vector4() },
     uAO: { value: new THREE.Vector3(1.0, 18, 0.7) }, uDither: { value: R.ditherOfs }, uWind: { value: new THREE.Vector2() },
     tFog: { value: null }, uFogMap: { value: new THREE.Vector4(0, 0, 1, 1) }, uFogCol: { value: new THREE.Vector4(0, 0, 0, 0) },   // sương (59-suong)
     uFogL: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 1)) }, uFogC: { value: Array.from({ length: 6 }, () => new THREE.Vector3()) },
@@ -205,7 +211,10 @@ function resizeRenderer() {
   R.dw = dw; R.dh = dh; R.dpr = dpr; R.cssW = dw / dpr; R.cssH = dh / dpr;
   { const el = document.getElementById('safe'), cs = el ? getComputedStyle(el) : null, v = k => cs ? Math.round((parseFloat(cs[k]) || 0) * dpr) : 0; R.safe = [v('paddingLeft'), v('paddingTop'), v('paddingRight'), v('paddingBottom')]; }
   // Gán lại width / height là xoá trắng canvas (nháy màn): chỉ đổi khi cỡ thật sự khác.
-  const cv = R.renderer.domElement; if (cv.width !== dw || cv.height !== dh) R.renderer.setSize(dw, dh, false);
+  // Máy chậm: giảm cả lượt phóng ảnh cuối. HUD và tọa độ chạm vẫn theo DPR gốc.
+  const scale = R.quality < .8 ? Math.min(1, (R.quality <= .55 ? 1.5 : 2) / dpr) : 1;
+  const ow = Math.round(dw * scale), oh = Math.round(dh * scale);
+  const cv = R.renderer.domElement; if (cv.width !== ow || cv.height !== oh) R.renderer.setSize(ow, oh, false);
   const texel = Math.max(2, Math.sqrt(dw * dh / R.maxPix), Math.min(dw, dh) / R.maxIH);
   let ih = Math.round(dh / texel * R.quality);
   ih = Math.max(ih, Math.min(dh, 240));
@@ -266,6 +275,6 @@ function renderFrame() {
   u = M.comp.uniforms; u.tColor.value = T.dof.texture; u.tBloomA.value = T.bA.texture; u.tBloomB.value = T.bB.texture;
   u.uGrade.value.x = R.exposure; u.uGrade.value.w = R.fade; u.uRes.value.set(R.iw, R.ih);
   fsPass(M.comp, T.final);
-  u = M.up.uniforms; u.tColor.value = T.final.texture; u.uTex.value.set(R.iw, R.ih); u.uOut.value.set(R.dw, R.dh); u.uSeed.value = (SH.uTime.value * 60 % 1000) * 7.13;
+  u = M.up.uniforms; u.tColor.value = T.final.texture; u.uTex.value.set(R.iw, R.ih); u.uOut.value.set(R.canvas.width, R.canvas.height); u.uSeed.value = (SH.uTime.value * 60 % 1000) * 7.13;
   fsPass(M.up, null);
 }

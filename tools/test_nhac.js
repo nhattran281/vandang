@@ -72,14 +72,14 @@ t('logic (34–39) không gọi âm thanh; cảnh âm thanh ở 90-main không �
 t('i18n: khóa Nhạc có ở vi + en, có {v}', () => {
   for (const l of ['vi', 'en']) { const d = JSON.parse(src(`data/i18n/${l}.json`)); assert.ok(/\{v\}/.test(d['settings.music']), l); assert.ok(/N /.test(d['settings.keys']), l); }
 });
-t('bảng Cài đặt: nút Nhạc, ≥ 44 px, không chồng nhau, trong màn (dọc, nhỏ, ngang)', () => {
+t('bảng Cài đặt: có Nhạc và Xem đường đi, ≥ 44 px, không chồng nhau, trong màn', () => {
   const R = { dpr: 1, dw: 390, dh: 844, safe: [0, 0, 0, 0] };
   const ctx = { R, G: { shakeOn: true, soundOn: true, musicOn: false }, T: k => k, Icons: { has: () => false }, Core: {}, Play: {}, Anim: {}, DATA: {}, HASH: {}, THREE: {}, document: {}, Txt: {}, PX: {} };
-  const HUD = vm.runInNewContext(src('src/72-hud.js') + '\nHUD', ctx);
+  const HUD = vm.runInNewContext(src('src/72-hud.js') + '\n' + src('src/76-hud-ngang.js') + '\nHUD', ctx);
   const c = { fillRect() {}, strokeRect() {}, fillText() {}, measureText: s => ({ width: String(s).length * 8 }) };
-  for (const [W, H] of [[390, 844], [360, 640], [844, 390], [640, 360]]) {
-    R.dw = W; R.dh = H; HUD.settings(c, W, H, 1);
-    const b = HUD.btns; assert.strictEqual(b.map(x => x.act).sort().join(), 'dong_caidat,huongtran,ngonngu,nhac,rung,tieng,tuhetluot', `${W}x${H}`);
+  for (const [W, H] of [[390, 844], [360, 640], [844, 390], [640, 360], [667, 280]]) {
+    R.dw = W; R.dh = H; R.cssH = H; HUD.settings(c, W, H, 1);
+    const b = HUD.btns; assert.strictEqual(b.map(x => x.act).sort().join(), 'dong_caidat,huongtran,ngonngu,nhac,rung,tieng,tuhetluot,xemduongdi', `${W}x${H}`);
     for (const x of b) { assert.ok(x.w >= 44 && x.h >= 44, `${W}x${H} ${x.act} nhỏ`); assert.ok(x.x >= 0 && x.y >= 0 && x.x + x.w <= W && x.y + x.h <= H, `${W}x${H} ${x.act} ra ngoài`); }
     for (let i = 0; i < b.length; i++) for (let j = i + 1; j < b.length; j++) { const p = b[i], q = b[j]; assert.ok(p.x + p.w + 6 <= q.x || q.x + q.w + 6 <= p.x || p.y + p.h + 6 <= q.y || q.y + q.h + 6 <= p.y, `${W}x${H} ${p.act}/${q.act} chồng`); }
   }

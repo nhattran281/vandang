@@ -168,15 +168,16 @@ const Play = (() => {
 
   // Dùng cùng công thức xem tầm một địch, nhưng bỏ mọi quân khuất khỏi bàn tính
   // để đoạn viền bị khuyết cũng không tiết lộ vị trí của chúng.
-  function dangerTiles(P) {
+  function dangerTiles(P) { return new Set(dangerCounts(P).keys()); }
+  function dangerCounts(P) {
     const { S, data } = P;
-    if (!P.danger || S.phase !== 'ta' || P.over || P.anim || P.battle || P.cast || !Core.threatTiles) return new Set();
+    if (!P.danger || S.phase !== 'ta' || P.over || P.anim || P.battle || P.cast || !Core.threatTiles) return new Map();
     const grid = fogOn(S) ? Core.visionGrid(S, 'ta', data) : null;
     const units = S.units.filter(u => u.side !== 'dich' || (u.hp > 0 && (Core.seenBy ? Core.seenBy(S, 'ta', u, data, grid) : !grid)));
     const knownBoard = { ...S, units };
-    const range = new Set();
+    const range = new Map();
     for (const u of units) if (u.side === 'dich') {
-      for (const i of Core.threatTiles(knownBoard, u, data)) range.add(i);
+      for (const i of Core.threatTiles(knownBoard, u, data)) range.set(i, (range.get(i) || 0) + 1);
     }
     return range;
   }
@@ -249,7 +250,7 @@ const Play = (() => {
   }
 
   // Xử lý một lần chạm vào ô (x,y); (x,y) = null nghĩa là chạm ra ngoài bàn cờ.
-  // Trả về: 'chon' · 'di' (ra lệnh đi) · 'dich' (sương: đặt ô đích, chạm lại mới đi) · 'quaduoc' (ô chỉ đi qua) · 'huy' · 'xem' · 'ban' (đang bận)
+  // Trả về: 'chon' · 'di' (ra lệnh đi) · 'dich' (xem đường đi, chạm lại ô đích mới đi) · 'quaduoc' (ô chỉ đi qua) · 'huy' · 'xem' · 'ban' (đang bận)
   //   'didanh' (đi tới ô đánh được + dự báo) · 'ngoaitam' (địch ngoài tầm, giữ quân đang chọn)
   //   Khi chọn mục tiêu: 'dubao' (hiện bảng dự báo) · 'danh' (chạm lại mục tiêu đang xem = xác nhận) · 'bodubao' · 'menu' (quay lại menu)
   function tap(P, x, y) {
@@ -292,10 +293,24 @@ const Play = (() => {
       if (u && u !== P.unit && ready(P, u)) { select(P, u); return P.mode === 'menu' ? 'menu' : 'chon'; }
       // Chạm địch khi đang chọn quân: tự đi tới ô đánh được gần nhất (ưu tiên đứng yên) rồi mở dự báo; chạm lại địch / Đánh để xác nhận.
       // Địch ngoài tầm: giữ quân đang chọn, xem tầm của nó. Địch khuất trong sương thì coi như ô trống.
-      if (u && hostile(P.unit, u) && visible(P, u)) { if (goStrike(P, u)) return 'didanh'; viewThreat(P, u); return 'ngoaitam'; }
+      if (u && hostile(P.unit, u) && visible(P, u)) {
+        if (goStrike(P, u)) return 'didanh';
+        P.target = null; P.path = null;
+        viewThreat(P, u);
+        return 'ngoaitam';
+      }
       // Chạm lại chính quân đang chọn = đứng tại chỗ → vào menu ngay (đánh / kỹ năng không cần đi)
       if (x === P.unit.x && y === P.unit.y && Core.canStopAt(P.R, x, y)) { go(P, x, y); return 'di'; }
-      if (Core.canStopAt(P.R, x, y)) { go(P, x, y); return 'di'; }
+      if (Core.canStopAt(P.R, x, y)) {
+        if (P.previewMove && !(P.target && P.target.x === x && P.target.y === y)) {
+          P.target = { x, y };
+          P.path = Core.pathTo(P.R, x, y);
+          P.ver++;
+          return 'dich';
+        }
+        go(P, x, y);
+        return 'di';
+      }
       if (P.R.cost.has(y * P.R.w + x)) { P.target = null; P.path = null; P.ver++; return 'quaduoc'; }
       cancel(P); return 'huy';
     }
@@ -816,5 +831,5 @@ const Play = (() => {
   // Quân đang mang trạng thái (cho phần vẽ / bảng thông tin): [{ id, turns, amount? }].
   const statusesOf = u => (u && u.statuses || []).map(s => ({ id: s.id, turns: s.turns, amount: s.amount }));
 
-  return { useTrial, canFlute, playFlute, markFoes, skillOnFoe, itemFromFoe, foeSkills, bagOk, dots, allMoved, endPrompt, freshLeft, fresh, threatTiles, toggleDanger, dangerTiles, attackersOf, engage, rootsOf, cutRoots, canItem, itemList, itemMenu, pickItem, aimItem, confirmItem, towerOf, light, skipCut, CUT_TIME, create, chestsOf, openChest, talksOf, talk, nextTalk, TALK_LINE, statusesOf, PULL_TIME, SFX_TIME, machine, canSkill, skillList, skillMenu, pickSkill, aimSkill, confirmSkill, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, beats, castBeats, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
+  return { useTrial, canFlute, playFlute, markFoes, skillOnFoe, itemFromFoe, foeSkills, bagOk, dots, allMoved, endPrompt, freshLeft, fresh, threatTiles, toggleDanger, dangerCounts, dangerTiles, attackersOf, engage, rootsOf, cutRoots, canItem, itemList, itemMenu, pickItem, aimItem, confirmItem, towerOf, light, skipCut, CUT_TIME, create, chestsOf, openChest, talksOf, talk, nextTalk, TALK_LINE, statusesOf, PULL_TIME, SFX_TIME, machine, canSkill, skillList, skillMenu, pickSkill, aimSkill, confirmSkill, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, beats, castBeats, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
 })();

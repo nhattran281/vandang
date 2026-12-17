@@ -167,6 +167,7 @@ function rigHuman(kit, sp, e) {
   // Màu theo bộ phận (tuần 7): áo = tint, da (đầu, cẳng tay) = tintSkin, quần (chân) = tintLeg; thiếu thì dùng tint như cũ.
   const tS = e.tintSkin === undefined ? tint : e.tintSkin, tL = e.tintLeg === undefined ? tint : e.tintLeg;
   const sw = Math.sin(ph) * sp.stride * mv, cw = Math.cos(ph);
+  let brace = 0;
   let twist = Math.sin(ph) * .12 * mv, lean = sp.lean * mv + sp.stoop, lunge = 0, dip = 0;
   let shR = .25 * sw - .15, elR = -.35, bladeA = .55, shL = -.7 * sw - .1, elL = -.3, rzR = -.1, rzL = .1;
   if (e.shamble) { shR = -1.0 + .12 * Math.sin(ph); elR = -.7; shL = -.75 + .2 * Math.sin(ph + 1); elL = -.5; bladeA = .2; }
@@ -183,11 +184,34 @@ function rigHuman(kit, sp, e) {
   if (e.bow || e.xbow) {
     const d = e.draw || 0; shL = -HPI + (e.pitch || 0); elL = -.05; rzL = .05; shR = -HPI + (e.pitch || 0) + .1; elR = -.2 - d * 1.9; twist = .2 + d * .25; atk = -1;
   }
+  if (e.dang && e.lanternCast && atk >= 0) {
+    // Thế phát đèn: tay trái mở về mục tiêu, tay phải giữ cán vũ khí.
+    const gather = easeInOut(clamp(atk / .38, 0, 1));
+    const release = atk < .52 ? easeIn(clamp((atk - .38) / .14, 0, 1)) : 1;
+    const hold = 1 - easeOut(clamp((atk - .52) / .48, 0, 1));
+    shL = lerp(shL, lerp(-1.45, -2.18, release), gather * hold);
+    elL = lerp(elL, lerp(-1.45, -.17, release), gather * hold);
+    shR = lerp(shR, -.46, gather * hold);
+    bladeA = lerp(bladeA, .4, gather * hold);
+    twist = lerp(twist, -.22 + .35 * release, gather * hold);
+    atk = -1;
+  }
   if (atk >= 0) {
     const t = atk;
     if (t < .38) { const u = easeInOut(t / .38); shR = lerp(shR, -3.35, u); elR = lerp(elR, -.95, u); bladeA = lerp(bladeA, -2.95, u); twist = lerp(twist, -.42, u); lean = lerp(lean, -.12, u); }
     else if (t < .52) { const u = easeIn((t - .38) / .14); shR = lerp(-3.35, -.85, u); elR = lerp(-.95, -.12, u); bladeA = lerp(-2.95, 1.75, u); twist = lerp(-.42, .42, u); lean = lerp(-.12, .26, u); lunge = .14 * u; dip = .05 * u; }
     else { const u = easeOut((t - .52) / .48); shR = lerp(-.85, shR, u); elR = lerp(-.12, elR, u); bladeA = lerp(1.75, bladeA, u); twist = lerp(.42, twist, u); lean = lerp(.26, lean, u); lunge = .14 * (1 - u); dip = .05 * (1 - u); }
+  }
+  // Đăng hạ trọng tâm, tay trái ghìm đà trước khi thu đao.
+  if (e.dang && atk >= 0) {
+    const load = atk < .38 ? easeInOut(atk / .38) : 1 - easeIn(clamp((atk - .38) / .14, 0, 1));
+    const strike = atk < .38 ? 0 : atk < .52 ? easeIn((atk - .38) / .14) : 1 - easeOut(clamp((atk - .52) / .48, 0, 1));
+    brace = .58 * load + .32 * strike;
+    shL -= .68 * load + .4 * strike;
+    elL -= .96 * load + .42 * strike;
+    rzL += .27 * load + .23 * strike;
+    dip += .12 * load + .045 * strike;
+    lunge += -.08 * load + .04 * strike;
   }
   const bob = -sp.uLeg * (1 - Math.cos(sw)) - dip + (e.heavy ? Math.abs(Math.sin(ph)) * .035 * mv : Math.abs(Math.sin(ph)) * .02 * mv);
   const M0 = xf(_M[0], null, e.x, e.y, e.z, 0, e.yaw, 0, s, s, s);
@@ -211,9 +235,9 @@ function rigHuman(kit, sp, e) {
   if (e.plate) I.plate.put(M2, fl, e.dim || null);
   if (e.hood) I.hood.put(M3, fl, e.dim || null); if (e.robe) I.robe.put(M2, fl, e.dim || null); if (e.drum) I.drum.put(M2, fl, e.dim || null); if (e.standard) I.standard.put(M2, 0, e.dim || null);
   if (e.keg) I.keg.put(M2, fl, e.dim || null); if (e.wraps) { I.wraps.put(M2, fl, e.dim || null); I.wrapHead.put(M3, fl, e.dim || null); } if (e.crown) I.crown.put(M3, fl, e.dim || null);
-  const kL = Math.max(0, cw) * 1.0 * mv, kR = Math.max(0, -cw) * 1.0 * mv;
-  const M10 = xf(_M[10], M1, sp.hipX, 0, 0, -sw - kL * .25, 0, 0), M11 = xf(_M[11], M10, 0, -sp.uLeg, 0, kL, 0, 0);
-  const M12 = xf(_M[12], M1, -sp.hipX, 0, 0, sw - kR * .25, 0, 0), M13 = xf(_M[13], M12, 0, -sp.uLeg, 0, kR, 0, 0);
+  const kL = Math.max(0, cw) * mv + brace, kR = Math.max(0, -cw) * mv + brace;
+  const M10 = xf(_M[10], M1, sp.hipX, 0, 0, -sw - kL * .25 - brace * .24, 0, 0), M11 = xf(_M[11], M10, 0, -sp.uLeg, 0, kL, 0, 0);
+  const M12 = xf(_M[12], M1, -sp.hipX, 0, 0, sw - kR * .25 - brace * .24, 0, 0), M13 = xf(_M[13], M12, 0, -sp.uLeg, 0, kR, 0, 0);
   kit.uLeg.put(M10, fl, tL); kit.lLeg.put(M11, fl, tL); kit.uLeg.put(M12, fl, tL); kit.lLeg.put(M13, fl, tL);
   return M3;
 }

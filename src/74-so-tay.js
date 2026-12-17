@@ -118,7 +118,7 @@ Object.assign(HUD, {
     this.loreIndex(c, { W, H, d, sl, sr, pad, top: st + pad, bottom: H - sb - pad, state: Q }, G.title.C, [[T('btn.back'), 'nghi_back']]);
   },
   loreIndex(c, A, C, back) {
-    const rows = Save.loreList(C, DATA).map(o => ({ label: o.seen ? T('lore.' + o.id + '.title') : T('nghi.lore.new', { name: T('lore.' + o.id + '.title') }), act: 'nghi_c:' + o.id }));
+    const rows = Save.loreList(C, DATA).map(o => ({ label: T('lore.' + o.id + '.title'), sub: T('nghi.lore.kind.' + o.kind), icon: o.kind === 'quai' ? 'wtype.am_khi' : o.kind === 'le' ? 'map.lantern' : o.kind === 'tuc' ? 'map.village' : 'camp.book', main: !o.seen, act: 'nghi_c:' + o.id }));
     const count = T('nghi.lore.count', { n: rows.length, m: Object.keys(DATA.nghi_chan.cards).length });
     return this.list(c, A, T('nghi.lore.title'), rows.length ? count : count + '\n' + T('nghi.lore.empty'), rows, back, 2);
   },

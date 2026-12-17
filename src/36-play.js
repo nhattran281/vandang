@@ -47,7 +47,7 @@
 //   P.threat = uid địch đang xem tầm đánh; P.pick = { foe, units } đang chờ chọn quân sẽ đánh (nút Đánh ở bảng địch).
 const Play = (() => {
   const STEP_TIME = .16;   // giây mỗi ô khi đi (nhịp hiển thị; logic chốt ngay khi ra lệnh)
-  const BANNER_TIME = 1.1; // băng chữ đầu mỗi phe
+  const BANNER_TIME = 0.66; // băng chữ đầu mỗi phe
   const GAP_TIME = .18;    // nghỉ giữa hai quân máy
   const LEVEL_TIME = 6;    // bảng Lên cấp tự đóng sau (giây)
   const ORDER = ['ta', 'dich', 'npc'];

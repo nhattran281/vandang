@@ -374,7 +374,14 @@ function promoAction(act) {
 
 // Tốc độ tua lượt địch là thói quen của người chơi: nhớ qua các trận (localStorage). Công cụ chụp/quay (#manual) luôn bắt đầu x1.
 const FF_KEY = 'vandang.ff';
-function loadSpeed() { if (HASH.manual) return 1; try { const v = +localStorage.getItem(FF_KEY); return Play.SPEEDS.includes(v) && localStorage.getItem(FF_KEY) !== null ? v : 1; } catch (e) { return 1; } }
+function loadSpeed() {
+  if (HASH.manual) return 1;
+  try {
+    const saved = localStorage.getItem(FF_KEY);
+    if (saved === null) return 2;
+    return Play.SPEEDS.includes(+saved) ? +saved : 1;
+  } catch (e) { return 1; }
+}
 function saveSpeed(v) { if (HASH.manual) return; try { localStorage.setItem(FF_KEY, String(v)); } catch (e) {} }
 // Cài đặt (tuần 6): rung camera (GDD 1.1, cho người nhạy cảm) và âm thanh. Nhớ qua các lần chơi như tốc độ tua;
 // #manual luôn mặc định (bật cả hai) và không ghi localStorage. G.settings = bảng Cài đặt đang mở.

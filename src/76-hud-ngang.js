@@ -155,7 +155,9 @@ Object.assign(HUD, {
           let s = 0;
           for (const q of this.btns) if (this.hitsBtn(x, y, ww, h, q, 6 * d)) s += 1e7;
           F.forEach((f, i) => { if (this.hides(f, x, y, ww, b)) s += i === F.length - 1 ? 1e5 : 1e3; });
-          if (y < (this.textTop || 0) && x < x0 + (this.barW || 0)) s += 1;
+          // T13-1: đè thanh mục tiêu là chồng chữ — nặng hơn che quân; đè dòng gợi ý dưới thanh nặng hơn che quân phụ
+          if (y < (this.barBot || 0) + 4 * d && x < x0 + (this.barW || 0)) s += 1e6;
+          else if (y < (this.textTop || 0) && x < x0 + (this.barW || 0)) s += 1e4;
           if (s < best) { best = s; pos = { x, b, w: ww, h }; }
           if (!s) break;
         }
@@ -189,7 +191,8 @@ Object.assign(HUD, {
     else if (m === 'muctieu_kn') this.ring(c, P.sfc ? [[T('btn.use'), 'dungkn']] : [], back);
     else if (m === 'muctieu') this.ring(c, P.fc ? this.foeActs(P).reverse().concat([[T('btn.attack'), 'xacnhan']]) : [], back);   // vòng nút: Đánh (◀ ▶ ở thanh vũ khí) · Kỹ năng · Vật phẩm
     const list = Math.min(340 * d, W - sl - sr - 200 * d);
-    if (m === 'kynang') this.placeWide(c, (cc, b, x, w) => this.skillMenu(cc, P, W, b, d, x, pad, w), list, [P.unit], '', P.skills);   // khóa chỗ: bảng không nhảy khi camera trượt
+    const kw = P.skills && P.skills.length > 2 ? Math.min(560 * d, W - sl - sr - 200 * d) : list;   // T13-1: đủ rộng cho 2 cột khi thiếu chiều cao
+    if (m === 'kynang') this.placeWide(c, (cc, b, x, w) => this.skillMenu(cc, P, W, b, d, x, pad, w), kw, [P.unit], '', P.skills);   // khóa chỗ: bảng không nhảy khi camera trượt
     if (m === 'vatpham') this.placeWide(c, (cc, b, x, w) => this.itemMenu(cc, P, W, b, d, x, pad, w), list, [P.unit]);
     const fw = 300 * d;
     if (m === 'muctieu_vp' && P.ifc) this.placeWide(c, (cc, b, x, w) => this.itemForecast(cc, P, x, b, w, d), fw, [P.unit, P.iAim]);

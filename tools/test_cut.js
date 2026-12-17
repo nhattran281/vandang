@@ -58,4 +58,11 @@ t('HUD.labelSlot: nhãn trùng ô (kể cả của quân khác) dời lên; khô
   const a = H.labelSlot(100, 200, 80, 17), b = H.labelSlot(130, 205, 80, 17), c = H.labelSlot(400, 200, 50, 17);
   assert.strictEqual(a, 200); assert.ok(b <= 200 - 17 + 5 && b < 190, 'nhãn thứ hai dời lên: ' + b); assert.strictEqual(c, 200);
 });
+t('T13-1: HUD.labelSlot không đẩy nhãn lên đè thanh mục tiêu / gợi ý (textTop); chạm trần thì dời xuống, vẫn không chồng nhau', () => {
+  const m = src('72-hud.js').match(/  labelSlot\(x, y, w, h\) \{[\s\S]*?\n  \},/)[0].replace(/^  labelSlot/, 'function labelSlot').replace(/\},$/, '}');
+  const H = vm.runInNewContext(m + '\n({ labelSlot, _lab: [], textTop: 150 })');
+  const a = H.labelSlot(100, 120, 80, 17), b = H.labelSlot(110, 120, 80, 17);
+  assert.ok(a - 17 / 2 >= 150, 'nhãn dưới mép thanh: ' + a); assert.ok(b - 17 / 2 >= 150 && Math.abs(b - a) >= 17, 'nhãn thứ hai không chồng: ' + b);
+  assert.strictEqual(H.labelSlot(400, 300, 50, 17), 300, 'nhãn thấp hơn thanh giữ nguyên');
+});
 console.log(n + ' bài kiểm thử đạt');

@@ -283,6 +283,67 @@ t('tháp cuối: thời gian thắp = 4 lượt, cứ 3 đèn lồng bớt 1 (t�
   assert.ok(ev.some(e => e.kind === 'thapLit' && e.cutscene === 'thap_cuoi')); eq(Core.outcome(S), { win: true, type: 'light' });
   assert.ok(Core.litAt(S, 0, 0) && Core.litAt(S, 11, 15), 'tháp cuối xua sương cả map');
 });
+t('Sóng dập lửa (T13-5): Ngư tinh còn sống, không lặn, cách tháp đang thắp ≤ 3 → đầu lượt ta tiến độ −1 (về 0 = mất chuỗi), trước khi xét tháp sáng; báo trước (dousePlan); xa hơn / tháp chưa thắp / đã sáng thì không', () => {
+  const { S } = r2({ record: [] }); only(S, ['dang', 'linh', 'ngu_tinh']); eq(S.towers[0].need, 4);
+  const L = at(byTpl(S, 'linh'), 5, 9), F = at(byTpl(S, 'ngu_tinh'), 9, 9), T = S.towers[0];
+  eq(Core.traitOf(F, 'dap_lua'), { type: 'dap_lua', radius: 3, amount: 1 });
+  const step = () => { Core.statusPhaseEnd(S, 'ta'); S.turn++; L.done = false; return Core.envPhaseStart(S, 'ta', DATA); };
+  eq(Core.dousePlan(S), [], 'cách 4: không báo');
+  Core.lightTower(S, L); let ev = step(); assert.ok(!ev.some(e => e.kind === 'douse')); Core.lightTower(S, L); eq(T.prog, 2, 'cách 4: không dập');
+  at(F, 8, 9); eq(Core.dousePlan(S), [{ uid: F.uid, x: 5, y: 9, r: 3 }], 'cách 3: báo trước');
+  ev = step(); eq(ev.filter(e => e.kind === 'douse').map(e => [e.uid, e.x, e.y, e.prog, e.need]), [[F.uid, 5, 9, 1, 4]]); eq([T.prog, T.by], [1, L.uid]);
+  Core.lightTower(S, L); eq(T.prog, 2, 'vẫn giữ chuỗi khi còn tiến độ');
+  T.prog = 1; ev = step(); eq([T.prog, T.by, (S.lights || []).some(l => l.kind === 'thapDo')], [0, null, false], 'về 0: mất chuỗi, tắt le lói');
+  eq(Core.lightTower(S, L).prog, 1, 'thắp lại từ 1');
+  // dập trước khi xét sáng: đủ tiến độ mà Ngư tinh trong tầm → chưa sáng, phải thắp thêm
+  T.prog = 4; T.last = S.turn; T.hp = L.hp; ev = step(); assert.ok(!ev.some(e => e.kind === 'thapLit')); eq(T.prog, 3); eq(Core.outcome(S), null);
+  Core.lightTower(S, L); at(F, 9, 9); ev = step(); assert.ok(ev.some(e => e.kind === 'thapLit')); eq(Core.dousePlan(S), [], 'tháp đã sáng: hết dập');
+  // Ngư tinh ngã: không dập; hiệp 1 không có
+  const { S: B } = r2({ record: [] }); only(B, ['linh', 'ngu_tinh']); at(byTpl(B, 'linh'), 5, 9); at(byTpl(B, 'ngu_tinh'), 8, 9); Core.lightTower(B, byTpl(B, 'linh')); byTpl(B, 'ngu_tinh').hp = 0;
+  eq(Core.dousePlan(B), []); Core.statusPhaseEnd(B, 'ta'); B.turn++; assert.ok(!Core.envPhaseStart(B, 'ta', DATA).some(e => e.kind === 'douse'));
+});
+t('Lặn lùi (T13-5): bị đánh mất HP xuống ≤ 50% → về ô nước sâu gốc xa tháp nhất trong tầm đi, 2 lượt không dập lửa / không hành động; tối đa 2 lần; trên 50% / đang lặn thì không', () => {
+  const { S } = r2(); only(S, ['dang', 'linh', 'ngu_tinh']); turnTo(S, 3);
+  const L = at(byTpl(S, 'linh'), 5, 9), D = at(byTpl(S, 'dang'), 7, 9), F = at(byTpl(S, 'ngu_tinh'), 8, 9), half = Math.floor(F.stats.hp / 2);
+  const hit = (dmg) => Core.afterFight(S, D, F, [{ from: D.uid, to: F.uid, hit: true, damage: dmg }], DATA, { phase: S.phase });
+  F.hp = half; eq(hit(0).retreat, undefined, 'không mất HP');
+  F.hp = half + 2; eq(hit(1).retreat, undefined, 'còn trên 50%');
+  F.hp = half; const r = hit(1).retreat; assert.ok(r, 'lặn lùi');
+  eq([r.uid, r.from, r.until, r.n, F.retreat, F.retreatN], [F.uid, [8, 9], S.turn + 2, 1, S.turn + 2, 1]);
+  const R = Core.reachable(Object.assign({}, S, { units: S.units.map(u => u === F ? Object.assign({}, F, { x: 8, y: 9 }) : u) }), Object.assign({}, F, { x: 8, y: 9 }), DATA);
+  const dT = (x, y) => Math.abs(x - 5) + Math.abs(y - 9), cand = R.stops.map(i => [i % S.w, (i / S.w) | 0]).filter(([x, y]) => Core.tile(S, x, y).c === 'W' && !Core.tideDepth(S, x, y));
+  eq(Core.tile(S, F.x, F.y).c, 'W'); eq(Core.tideDepth(S, F.x, F.y), 0, 'nước sâu gốc'); eq(dT(F.x, F.y), Math.max(...cand.map(([x, y]) => dT(x, y))), 'xa tháp nhất');
+  eq([Core.retreating(S, F), Core.retreating(S, F, S.turn + 2), Core.retreating(S, F, S.turn + 3)], [true, true, false]);
+  const p = Core.planTurn(S, F, DATA); eq([p.behavior, p.action, p.x, p.y], ['lan_lui', null, F.x, F.y], 'đang lặn: đứng yên, không đánh');
+  // đang lặn: không dập dù đứng sát tháp; bị đánh tiếp không lặn thêm
+  at(F, 8, 9); Core.lightTower(S, L); eq(Core.dousePlan(S), [], 'lặn tới hết lượt sau: không báo');
+  F.hp = half - 1; eq(hit(1).retreat, undefined); eq(F.retreatN, 1);
+  Core.statusPhaseEnd(S, 'ta'); S.turn++; assert.ok(!Core.envPhaseStart(S, 'ta', DATA).some(e => e.kind === 'douse'), 'lượt +1: không dập');
+  S.turn = F.retreat + 1; at(F, 8, 9); eq(Core.retreating(S, F), false, 'hết lặn');
+  F.hp = half - 2; assert.ok(hit(1).retreat, 'lần 2'); eq(F.retreatN, 2);
+  S.turn = F.retreat + 1; at(F, 8, 9); F.hp = half - 4; eq(hit(1).retreat, undefined, 'tối đa 2 lần'); eq(Core.dousePlan(S).length, 1, 'hết lặn: lại dập');
+  // trận thật (Core.fight có S): kết quả mang retreat
+  let got = null;
+  for (let sd = 1; sd <= 40 && !got; sd++) { const { S: X } = r2(); only(X, ['dang', 'ngu_tinh']); turnTo(X, 3); const d = at(byTpl(X, 'dang'), 7, 9), f = at(byTpl(X, 'ngu_tinh'), 8, 9); f.hp = Math.floor(f.stats.hp / 2) + 2;
+    const res = Core.fight(d, f, { phase: 'ta', data: DATA, S: X, rng: Core.rng(sd), distance: 1, atkTerrain: Core.terrainOf(X, 7, 9, DATA), defTerrain: Core.terrainOf(X, 8, 9, DATA), atkH: Core.heightAt(X, 7, 9), defH: Core.heightAt(X, 8, 9) });
+    if (f.hp > 0 && f.hp <= Math.floor(f.stats.hp / 2)) { got = res; eq([res.retreat && res.retreat.uid, f.retreatN], [f.uid, 1]); } }
+  assert.ok(got, 'có seed đánh trúng mà Ngư tinh còn sống');
+});
+t('AI Ngư tinh (T13-5): Lao vào nhưng ưu tiên ô cách tháp ≤ 3 (nước lên thì bơi sát đồi); phe ta đang lặn của nó không bị coi là đe dọa', () => {
+  const { S } = r2(); only(S, ['dang', 'linh', 'ngu_tinh']); turnTo(S, 3); eq(S.tide.level, 2);
+  at(byTpl(S, 'linh'), 5, 9); at(byTpl(S, 'dang'), 4, 13); const F = at(byTpl(S, 'ngu_tinh'), 9, 8); S.phase = 'dich';
+  const p = Core.planTurn(S, F, DATA); assert.ok(Math.abs(p.x - 5) + Math.abs(p.y - 9) <= 3, `Ngư tinh đứng (${p.x},${p.y})`);
+  F.retreat = S.turn; const q = Core.planTurn(S, F, DATA); eq([q.behavior, q.action], ['lan_lui', null]);
+});
+t('lưu tạm (T13-5): giữ lặn lùi (u.retreat, retreatN) + tiến độ đã bị dập; nạp lại chạy tiếp cùng kết quả', () => {
+  const { C, S } = r2(); const L = at(byTpl(S, 'linh'), 5, 9), F = at(byTpl(S, 'ngu_tinh'), 8, 9); Core.lightTower(S, L);
+  F.retreat = S.turn; F.retreatN = 1;   // lặn tới hết lượt này → đầu lượt ta kế dập
+  const env = JSON.parse(JSON.stringify(Save.envSuspend(C, { S, rng: Core.rng(5) }, 1)));
+  const b = Save.begin(Save.parse(JSON.stringify(env), 'suspend', DATA).data, DATA); const G = byTpl(b.S, 'ngu_tinh');
+  eq([G.retreat, G.retreatN, b.S.towers], [F.retreat, 1, S.towers]);
+  const go = X => { const out = []; for (let k = 0; k < 4; k++) { Core.statusPhaseEnd(X, 'ta'); X.turn++; X.phase = 'ta'; out.push(...Core.envPhaseStart(X, 'ta', DATA).map(e => e.kind + (e.prog != null ? e.prog : ''))); } return [out, X.towers]; };
+  const a = go(b.S), c = go(S); eq(a, c); assert.ok(c[0].includes('douse0'), 'hết lặn thì dập');
+});
 t('kết chiến dịch: thắng hiệp 2 = thắng Ch.8 → done, không còn "còn tiếp", thưởng 300 (hiệp 1) + 500 (hiệp 2), ghi lượt tổng; outro hiệp 2 (Cuội: chuyện phét hóa thật) vi + en', () => {
   const { C, S } = r2(); S.towers[0].lit = true; eq(Core.outcome(S).win, true);
   const N = Save.finishChapter(C, S, DATA);

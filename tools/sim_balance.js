@@ -11,7 +11,8 @@ const count = (table, key, n = 1) => { table[key] = (table[key] || 0) + n; };
 function summarize(chapter, seeds, team, lanterns) {
   const game = loadGame();
   const totals = { thắng: 0, thua: 0, hòa: 0 }, losses = {}, units = {}, skills = {}, rounds = [];
-  const turns = [], waiting = [];
+  const turns = [], waiting = [], events = {};
+  const douser = { wins: 0, winsHit2: 0, hits: 0 };   // T13-5: quân dap_lua (Ngư tinh) bị đánh trúng trong các trận thắng
   for (let seed = 1; seed <= seeds; seed++) {
     const match = simulate(game, chapter, seed, team, lanterns);
     lanterns = match.lanterns;
@@ -19,6 +20,12 @@ function summarize(chapter, seeds, team, lanterns) {
     count(totals, match.result);
     turns.push(match.turns);
     if (match.cause) count(losses, match.cause);
+    for (const [k, n] of Object.entries(match.events || {})) count(events, k, n);
+    const dl = Object.entries(match.units).filter(([key]) => (game.data.units.templates[key.split('/')[1]]?.traits || []).some(t => t.type === 'dap_lua'));
+    if (dl.length && match.result === 'thắng') {
+      const h = dl.reduce((a, [, u]) => a + u.hits, 0);
+      douser.wins++; douser.hits += h; if (h >= 2) douser.winsHit2++;
+    }
     for (const [skill, n] of Object.entries(match.skills)) count(skills, skill, n);
     for (const [key, u] of Object.entries(match.units)) {
       const type = key.split('/').slice(0, 2).join('/');
@@ -44,7 +51,8 @@ function summarize(chapter, seeds, team, lanterns) {
   for (const row of rounds) row.meanTurns = round(row.turns / row.reached);
   return { chapter, team, lanterns, seeds, totals, winPct: round(100 * totals.thắng / seeds), losses,
     turns: { mean: round(turns.reduce((sum, n) => sum + n, 0) / seeds), min: turns.reduce((a,b) => Math.min(a,b)), max: turns.reduce((a,b) => Math.max(a,b)) },
-    units, skills, rounds, waiting };
+    units, skills, rounds, waiting, events,
+    douser: douser.wins ? { wins: douser.wins, hit2Pct: round(100 * douser.winsHit2 / douser.wins), meanHits: round(douser.hits / douser.wins) } : null };
 }
 
 function save(file, content) {
@@ -68,6 +76,7 @@ function writeTable() {
   for (const r of reports) {
     lines.push('', `## ${r.chapter} · ${r.team} · ${r.lanterns} đèn`, '', 'Kỹ năng: ' + list(r.skills), '');
     r.rounds.forEach((v,i) => lines.push(`- Hiệp ${i+1}: tới ${v.reached}, thắng/thua/hòa ${v.wins}/${v.losses}/${v.draws}, TB ${v.meanTurns} lượt.`));
+    if (r.douser) lines.push(`- Ngư tinh (dap_lua): trận thắng bị đánh trúng ≥ 2 lần ${r.douser.hit2Pct}%, TB ${r.douser.meanHits} đòn trúng · dập lửa ${r.events?.douse || 0} · lặn lùi ${r.events?.retreat || 0}.`);
     lines.push('', '| Phe / mẫu quân | Số quân | Ngã % | ST gây TB | ST nhận TB |', '|---|---:|---:|---:|---:|');
     for (const [key,u] of Object.entries(r.units)) lines.push(`| ${key} | ${u.appearances} | ${u.fallenPct} | ${u.meanDealt} | ${u.meanReceived} |`);
     if (r.waiting.length) {

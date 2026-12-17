@@ -26,6 +26,8 @@ if (!/^\d+[x,]\d+$/.test(size) || ![VW, VH].every(n => Number.isSafeInteger(n) &
 }
 fs.mkdirSync(OUT, { recursive: true });
 const ONLY = process.env.BOT_CH || '', CHAPTERS = ONLY ? 1 : +(process.env.BOT_CHAPTERS || 3), MAX_RETRY = 3, SOFTLOCK_S = 45;
+const SPEED = Number(process.env.BOT_SPEED || 1);
+if (!Number.isSafeInteger(SPEED) || SPEED < 1) throw new Error('BOT_SPEED phải là số nguyên dương');
 // Đội (T12-10): 'mau' = đội của map; 'chuan' = đội chuẩn của tools/sim_lib.js (cấp, thăng class, số đèn). Mặc định chuan cho ch5–ch8.
 const TEAM = process.env.BOT_TEAM || (/^ch[5-8]$/.test(ONLY) ? 'chuan' : 'mau');
 if (!['mau', 'chuan'].includes(TEAM) || (TEAM === 'chuan' && !/^ch[1-8]$/.test(ONLY))) throw new Error('BOT_TEAM nhận mau hoặc chuan; đội chuẩn cần BOT_CH=ch1…ch8');
@@ -150,16 +152,17 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
     M.chapters.push({ ch: s && s.ch, win: false, reason: 'treo', turn: s && s.turn, units: u });
     finish('treo', `quá ${MAX_RUN_MS / 1000}s ở ${s ? s.ch + ' lượt ' + s.turn : 'không đọc được trạng thái'}`);
   }, MAX_RUN_MS).unref();
-  const M = { seed: SEED, team: TEAM, viewport: [VW, VH], taps: 0, missTaps: 0, drags: 0, reloads: 0, chapters: [], softlocks: [], errors: [], reviewErrors: [], desync: [], perf: [] };
+  const M = { seed: SEED, team: TEAM, speed: SPEED, viewport: [VW, VH], taps: 0, missTaps: 0, drags: 0, reloads: 0, chapters: [], softlocks: [], errors: [], reviewErrors: [], desync: [], perf: [] };
   page.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && !/GL Driver Message .*GPU stall due to ReadPixels/.test(m.text())) M.errors.push(m.type() + ': ' + m.text()); });
   page.on('pageerror', e => M.errors.push('pageerror: ' + e.message));
   page.on('load', () => M.reloads++);
   const D = m => { M.desync.push(m); log(m); };
   const ev = (fn, arg) => page.evaluate(fn, arg).catch(e => { if (/context was destroyed|navigation/i.test(e.message)) return null; throw e; });   // tải lại trang giữa chừng (Chơi mới / Chương sau)
   const state = () => ev(() => { const V = window.__vd; if (!V || !V.G.play) return null; const G = V.G, P = G.play, S = P.S;
+    const animation = P.battle || P.anim || P.cast || P.banner;
     return { title: !!G.title, intro: !!G.intro, settings: !!G.settings, outro: !!(G.outro && G.outro.i < G.outro.lines.length), over: P.over, levelUp: !!P.levelUp, talk: !!P.talk, cut: !!P.cut,
       busy: V.Play.busy(P), mode: P.mode, phase: S.phase, turn: S.turn, ch: S.chapter || null, ff: P.ff, frame: Math.round(G.t * 30), done: !!(G.campaign && G.campaign.done),
-      round: S.round | 0, cs: !!G.cs, ending: G.ending || null, next: !!(P.over && P.over.saved && P.over.saved.round), rest: G.rest ? G.rest.view : null }; });   // hiệp, cutscene, màn Hết chiến dịch (tuần 10 mục 3b-2)
+      animationTime: animation ? animation.t : null, round: S.round | 0, cs: !!G.cs, ending: G.ending || null, next: !!(P.over && P.over.saved && P.over.saved.round), rest: G.rest ? G.rest.view : null }; });   // hiệp, cutscene, màn Hết chiến dịch (tuần 10 mục 3b-2)
   // Toạ độ CSS của nút HUD theo tên hành động (null nếu không có trên màn hình).
   const btn = act => ev(a => { const V = window.__vd, k = V.R.cssW / V.R.dw; V.HUD.draw(); const b = V.HUD.btns.find(b => b.act === a); return b ? [(b.x + b.w / 2) * k, (b.y + b.h / 2) * k] : null; }, act);
   const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((p, i) => ({ x: p[0], y: p[1], id: i })) });
@@ -207,7 +210,7 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
     const t0 = Date.now(); let last = '', since = Date.now();
     while (Date.now() - t0 < limit * 1000) {
       const s = await state(); if (s && cond(s)) return s;
-      const sig = s ? JSON.stringify([s.mode, s.phase, s.turn, s.busy, s.levelUp, !!s.over, s.title, s.intro, s.outro]) : 'null';
+      const sig = s ? JSON.stringify([s.mode, s.phase, s.turn, s.busy, s.animationTime, s.levelUp, !!s.over, s.title, s.intro, s.outro]) : 'null';
       if (sig !== last) { last = sig; since = Date.now(); } else if (Date.now() - since > SOFTLOCK_S * 1000) { M.softlocks.push({ label, state: s }); log('kẹt: ' + label); return null; }
       if (s && (s.levelUp || s.talk || s.cut)) await tapXY(VW / 2, VH / 2);   // bảng Lên cấp / hội thoại chiêu mộ (tuần 9) / khoảnh khắc tháp sáng (Ch.5): chạm bất kỳ đâu
       await sleep(250);
@@ -235,8 +238,13 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
         if (best && dz(...best) < dz(p.x, p.y)) p = { x: best[0], y: best[1], action: null }; }
       const a = p.action, w = a && a.type === 'attack' ? (a.slot >= 0 && u.inventory ? u.inventory[a.slot] : u.weapon) : null;
       window.__botW = w; return { x: u.x, y: u.y, tx: p.x, ty: p.y, a: a ? { type: a.type, target: a.target, skill: a.skill, sx: a.tx, sy: a.ty } : null, tg: a && a.target ? (o => o && [o.x, o.y])(S.units.find(o => o.uid === a.target)) : null }; }, uid);
-    if (!await tapTile(plan.x, plan.y)) return false;
-    let s = await state(); if (s.mode !== 'chon') { D(`chọn quân ${uid}: mode ${s.mode}`); return false; }
+    let s;
+    for (let i = 0; i < 3; i++) {
+      if (!await tapTile(plan.x, plan.y)) return false;
+      s = await state();
+      if (s.mode !== 'cho') break;   // camera còn trượt có thể làm chạm trượt quân
+    }
+    if (s.mode !== 'chon') { D(`chọn quân ${uid}: mode ${s.mode}`); return false; }
     await tapTile(plan.tx, plan.ty);   // chạm ô là đi (B1d); đứng tại chỗ: chạm lại quân
     if ((await state()).mode === 'chon') await tapTile(plan.tx, plan.ty);   // màn sương: chạm lại mới đi
     s = await until(s => s.mode === 'menu' && !s.busy, 'đi tới ô đích', 30); if (!s) return false;
@@ -264,7 +272,7 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
     } else if (a && a.type === 'light' && await tapBtn('thap', false)) {   // Linh Thắp tháp (tuần 9 mục 4, Ch.5)
     } else if (a && a.type === 'cut' && await tapBtn('chatre', false)) {   // Chặt rễ Mộc tinh (tuần 10 mục 1, Ch.6)
     } else await tapBtn('cho');
-    s = await until(s => s.over || (s.mode !== 'menu' && s.mode !== 'muctieu' && s.mode !== 'danh' && !s.busy) || s.phase !== 'ta', 'sau hành động', 60);
+    s = await until(s => s.over || (s.mode !== 'menu' && s.mode !== 'muctieu' && s.mode !== 'danh' && !s.busy) || s.phase !== 'ta', 'sau hành động', 120);
     if (!s) D('kẹt sau ' + JSON.stringify(plan.a) + ' · ' + JSON.stringify(await ev(() => { const V = window.__vd, P = V.G.play; return { mode: P.mode, unit: P.unit && [P.unit.tpl, P.unit.x, P.unit.y], acts: V.HUD.btns.map(b => b.act), tg: V.Play.targets(P).map(o => [o.tpl, o.x, o.y]) }; })));   // tuần 10 mục 2: ghi lý do kẹt
     return !!s;
   }
@@ -297,7 +305,11 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
   if (http) await ctx.route(baseURL, route => route.fulfill({ path: html, contentType: 'text/html' }));
   const URL = baseURL + (ONLY ? `#ch=${ONLY}&seed=${SEED}` : '');
   // Đội chuẩn: ghi chiến dịch vào kho tạm của #ch= (sessionStorage, không đụng bản lưu thật) khi còn ở màn mở chương, rồi tải lại với cont=1.
-  const waitGame = () => page.waitForFunction(() => window.__vd && window.__vd.G.play, null, { timeout: 60000 });
+  async function waitGame() {
+    await page.waitForFunction(() => window.__vd && window.__vd.G.play, null, { timeout: 60000 });
+    // Máy vẽ bằng CPU có thể chạy nhiều bước game mỗi khung. Lịch chụp vẫn dùng đồng hồ Node.
+    if (SPEED !== 1) await ev(speed => { window.__vd.G.speed = speed; }, SPEED);
+  }
   let preset, lanterns;
   if (TEAM === 'chuan') { const { loadGame, buildCampaign } = require('./sim_lib'), game = loadGame(); preset = buildCampaign(game, ONLY, SEED, TEAM); lanterns = game.Save.lanterns(preset); }
   async function loadPreset() {
@@ -321,7 +333,7 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
   let retries = 0, guard = 0;
   const wins = () => M.chapters.filter(c => c.win && !c.round).length;   // thắng hiệp chưa cuối (chương nhiều hiệp, Ch.8) không tính là thắng chương
   while (wins() < CHAPTERS && guard++ < 40) {
-    await page.waitForFunction(() => window.__vd && window.__vd.G.play, null, { timeout: 60000 }).catch(() => {});
+    await waitGame().catch(() => {});
     await sleep(800);
     let s = await state(); if (!s) { M.softlocks.push({ label: 'không nạp được trang' }); break; }
     if (s.rest) { if (!await doRest()) break; s = await state(); }
@@ -364,7 +376,7 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
       // Hết chiến dịch (tuần 10 mục 3b-2): cutscene rước đèn → xem ~3 s rồi chạm Bỏ qua → màn Hết chiến dịch có nút Màn chính.
       const se = await until(s => s.cs || s.ending || !s.done, 'chờ cutscene kết', 20);
       if (se && se.cs) { M.cutscene = true; await sleep(3000); await tapBtn('bo_cs'); const e = await until(s => s.ending, 'chờ màn Hết chiến dịch', 20); M.ending = e && e.ending; await sleep(500); await capture('hết chiến dịch'); if (!await btn('manchinh')) D('màn Hết chiến dịch thiếu nút Màn chính'); }
-      if (wins() >= CHAPTERS) { if (!ONLY && !s.done) { await pauseReview(); if (await tapBtn('chuongsau', false)) { await sleep(1500); await page.waitForFunction(() => window.__vd && window.__vd.G.play, null, { timeout: 60000 }).catch(() => {}); await sleep(800); if ((await state()).rest) await doRest(); } } break; }   // lần nghỉ sau chương cuối của lượt chạy
+      if (wins() >= CHAPTERS) { if (!ONLY && !s.done) { await pauseReview(); if (await tapBtn('chuongsau', false)) { await sleep(1500); await waitGame().catch(() => {}); await sleep(800); if ((await state()).rest) await doRest(); } } break; }   // lần nghỉ sau chương cuối của lượt chạy
       if (!s.next) await pauseReview();
       await tapBtn('chuongsau'); }
     else { if (++retries > MAX_RETRY) break; if (preset) await loadPreset(); else if (ONLY) { await page.goto(URL + '&r=' + retries); await page.reload(); } else await tapBtn('choilai'); }

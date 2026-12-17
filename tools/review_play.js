@@ -67,7 +67,8 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
 
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: (process.env.BOT_GPU === '1' ? [] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']).concat('--ignore-gpu-blocklist') });   // BOT_GPU=1 (máy chủ dự án): không ép vẽ bằng CPU
-  const ctx = await browser.newContext({ viewport: { width: VW, height: VH }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  // Dựng hình đúng kích thước JPEG để giảm tải khi Chromium vẽ bằng CPU.
+  const ctx = await browser.newContext({ viewport: { width: VW, height: VH }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
   await ctx.addInitScript(INIT);
   await ctx.addInitScript({ path: path.join(__dirname, "bot_route.js") });
   const page = await ctx.newPage(), cdp = await ctx.newCDPSession(page);

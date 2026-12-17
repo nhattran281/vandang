@@ -302,7 +302,7 @@ t('Sóng dập lửa (T13-5): Ngư tinh còn sống, không lặn, cách tháp �
   const { S: B } = r2({ record: [] }); only(B, ['linh', 'ngu_tinh']); at(byTpl(B, 'linh'), 5, 9); at(byTpl(B, 'ngu_tinh'), 8, 9); Core.lightTower(B, byTpl(B, 'linh')); byTpl(B, 'ngu_tinh').hp = 0;
   eq(Core.dousePlan(B), []); Core.statusPhaseEnd(B, 'ta'); B.turn++; assert.ok(!Core.envPhaseStart(B, 'ta', DATA).some(e => e.kind === 'douse'));
 });
-t('Lặn lùi (T13-5): bị đánh mất HP xuống ≤ 50% → về ô nước sâu gốc xa tháp nhất trong tầm đi, 2 lượt không dập lửa / không hành động; tối đa 2 lần; trên 50% / đang lặn thì không', () => {
+t('Lặn lùi (T13-5): bị đánh mất HP xuống ≤ 50% → về ô nước sâu gốc xa tháp nhất trong tầm đi, 2 lượt không dập lửa / không hành động; tối đa max lần (1); trên 50% / đang lặn thì không', () => {
   const { S } = r2(); only(S, ['dang', 'linh', 'ngu_tinh']); turnTo(S, 3);
   const L = at(byTpl(S, 'linh'), 5, 9), D = at(byTpl(S, 'dang'), 7, 9), F = at(byTpl(S, 'ngu_tinh'), 8, 9), half = Math.floor(F.stats.hp / 2);
   const hit = (dmg) => Core.afterFight(S, D, F, [{ from: D.uid, to: F.uid, hit: true, damage: dmg }], DATA, { phase: S.phase });
@@ -320,8 +320,9 @@ t('Lặn lùi (T13-5): bị đánh mất HP xuống ≤ 50% → về ô nước 
   F.hp = half - 1; eq(hit(1).retreat, undefined); eq(F.retreatN, 1);
   Core.statusPhaseEnd(S, 'ta'); S.turn++; assert.ok(!Core.envPhaseStart(S, 'ta', DATA).some(e => e.kind === 'douse'), 'lượt +1: không dập');
   S.turn = F.retreat + 1; at(F, 8, 9); eq(Core.retreating(S, F), false, 'hết lặn');
-  F.hp = half - 2; assert.ok(hit(1).retreat, 'lần 2'); eq(F.retreatN, 2);
-  S.turn = F.retreat + 1; at(F, 8, 9); F.hp = half - 4; eq(hit(1).retreat, undefined, 'tối đa 2 lần'); eq(Core.dousePlan(S).length, 1, 'hết lặn: lại dập');
+  const MX = Core.traitOf(F, 'lan_lui').max; eq(MX, 1);
+  for (let k = 2; k <= MX; k++) { F.hp = half - 2 * k; assert.ok(hit(1).retreat, 'lần ' + k); eq(F.retreatN, k); S.turn = F.retreat + 1; at(F, 8, 9); }
+  F.hp = half - 9; eq(hit(1).retreat, undefined, `tối đa ${MX} lần`); eq(F.retreatN, MX); eq(Core.dousePlan(S).length, 1, 'hết lặn: lại dập');
   // trận thật (Core.fight có S): kết quả mang retreat
   let got = null;
   for (let sd = 1; sd <= 40 && !got; sd++) { const { S: X } = r2(); only(X, ['dang', 'ngu_tinh']); turnTo(X, 3); const d = at(byTpl(X, 'dang'), 7, 9), f = at(byTpl(X, 'ngu_tinh'), 8, 9); f.hp = Math.floor(f.stats.hp / 2) + 2;

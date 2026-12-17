@@ -168,6 +168,7 @@
 - **Nước có độ sâu** (`lang_chai`, `ben_do`): màu chuyển từ nông (thấy đáy) sang sâu (tối, xanh lục) theo độ sâu ô (dùng chiều cao ô sẵn có), viền mờ dần ở bờ, tối hơn dưới cầu/bến. **Tự viết** theo công thức hấp thụ Beer–Lambert (kiến thức chung), không chép shader của bài.
 - **Lạnh–ấm:** nền chung là sương lạnh, chỉ đèn lồng, đuốc, nhà cháy, ô mục tiêu và quân được chọn mang ánh sáng ấm. Gắn với cơ chế đèn/đuốc và sương mù (fog of war) — ánh sáng ấm cũng là chỉ dẫn lối chơi.
 - **Hiệu năng:** đo FPS trên điện thoại thật sau mỗi thay đổi; mọi hiệu ứng mới phải tắt được ở **chế độ đồ họa nhẹ** (mục D).
+- **Kiểm tra độ đọc được:** mỗi lần sửa hình, chạy `tools/qa_docduoc.js` để kiểm tra ở 844×390 và 390×844 bằng ba bản ảnh: gốc, thu nhỏ ×0,35 và đen trắng theo độ sáng.
 
 ### H.4 Không áp dụng
 - Quy trình vẽ concept tư thế chữ A để dựng model 3D: nhân vật Vân Đăng dựng bằng code (`look.rig`). Chỉ có thể dùng cho ảnh quảng bá (mục G.1).

@@ -12,6 +12,7 @@ if [[ ${1:-nhanh} == day_du ]]; then
   exec node tools/qa_summary.js day_du
 fi
 
+timeout 240 node tools/qa_touch.js || [[ $? -eq 3 ]] # Vi phạm vùng chạm chỉ báo cáo trong QA nhanh.
 if [[ ${QA_WEB:-0} == 1 ]]; then
   export QA_FAST=1
   unset CH8_ONLY

@@ -13,7 +13,8 @@ function applyCamera() {
   R.ditherOfs.set(((Math.round(us / R.px) % 8) + 8) % 8, ((Math.round(vs / R.px) % 8) + 8) % 8);
   _ct.addScaledVector(_cr, us - u).addScaledVector(_cu, vs - v);
   cam.left = -vh * aspect / 2; cam.right = vh * aspect / 2; cam.top = vh / 2; cam.bottom = -vh / 2; cam.near = 1; cam.far = 210;
-  if (CAM.punch > 1) { const k = Math.min(1, (CAM.punch - 1) / (KILL_ZOOM - 1)) * .6; _ct.x += (G.kill.x - _ct.x) * k; _ct.z += (G.kill.z - _ct.z) * k; }   // khoảnh khắc hạ gục: tâm nhích về chỗ ngã
+  if (CAM.kp > 1 && G.kill) { const k = Math.min(1, (CAM.kp - 1) / (KILL_ZOOM - 1)) * .6; _ct.x += (G.kill.x - _ct.x) * k; _ct.z += (G.kill.z - _ct.z) * k; }   // khoảnh khắc hạ gục: tâm nhích về chỗ ngã
+  if (CAM.hk > 0) { const k = Math.min(1, CAM.hk) * .6; _ct.x += (CAM.hx - _ct.x) * k; _ct.z += (CAM.hz - _ct.z) * k; }   // T13-9: zoom chốt hạ, tâm nhích về giữa hai bên
   cam.position.copy(_ct).addScaledVector(_cd, CAM.dist); cam.up.set(0, 1, 0); cam.lookAt(_ct);
   cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
   R.focusZ = CAM.dist;
@@ -76,7 +77,7 @@ function updateCamera(dt) {
   if (S && S[ek] === undefined) S[ek] = camElevNeed(S, CAM.yaw, e0);
   const eT = S ? S[ek] : e0; CAM.elev = CAM.elevT === undefined || Math.abs(CAM.yawTo - CAM.yawOff) < .002 && !CAM.twist ? eT : damp(CAM.elev, eT, 8, dt); CAM.elevT = eT;
   const lk = window.__vd && window.__vd.lock; if (lk) { CAM.x = lk[0]; CAM.z = lk[1]; CAM.zoom = lk[2] || 1; }
-  killMoment(dt);
+  killMoment(dt); hitZoom();
   if (G.rest) restCamera();   // Nghỉ chân: camera đứng (59-nghi)
   if (G.cs) cutCamera();   // cutscene (58-cut): camera theo Timeline
 }
@@ -84,7 +85,7 @@ function updateCamera(dt) {
 // Lần hạ gục đầu tiên của chương (view.killCam): camera nhích vào ~0,4 s rồi lùi ra, HUD hiện nhãn "Hạ gục!". Chỉ phần vẽ.
 const KILL_ZOOM = 1.35;
 function killMoment(dt) {
-  CAM.punch = 1;
+  CAM.punch = CAM.kp = 1;
   const P = G.play; if (!P || typeof chView !== 'function' || !chView(G.map).killCam) return;
   if (!G.kill) {
     const bv = Anim.battle(P), o = bv && bv.ko && [bv.a, bv.d].find(u => u.uid === bv.ko.uid);
@@ -92,7 +93,23 @@ function killMoment(dt) {
     const w = tileWorld(G.map, o.x, o.y); G.kill = { t: 0, x: w.x, z: w.z, at: { x: o.x, y: o.y } };
   }
   const t = (G.kill.t += dt);
-  if (t < 1) CAM.punch = 1 + (KILL_ZOOM - 1) * (t < .4 ? smooth(0, .4, t) : 1 - smooth(.6, 1, t));
+  if (t < 1) CAM.punch = CAM.kp = 1 + (KILL_ZOOM - 1) * (t < .4 ? smooth(0, .4, t) : 1 - smooth(.6, 1, t));
+}
+
+// T13-9: zoom ngắn vào giữa hai bên khi đòn chí mạng / hạ gục (Timeline trận, Anim.zoom, theo đồng hồ trận). Tắt cùng nút Rung camera; Bỏ qua không có. Chỉ phần vẽ.
+const _hv = { a: null, d: null };
+function hitZoom() {
+  CAM.hk = 0; const P = G.play, z = P && Anim.zoom(P, G.shakeOn); if (!z) return;
+  _hv.a = _hv.d = null; for (const v of UNITS.views) { if (v.u.uid === z.a) _hv.a = v; else if (v.u.uid === z.d) _hv.d = v; }
+  if (!_hv.a || !_hv.d) return;
+  CAM.punch *= z.k; CAM.hk = (z.k - 1) / .25; CAM.hx = (_hv.a.x + _hv.d.x) / 2; CAM.hz = (_hv.a.z + _hv.d.z) / 2;
+}
+// Hướng đòn trên màn hình (vector đơn vị theo trục phải / lên của camera) từ quân from tới quân to, cho rung theo hướng đòn. Không thấy hai bên → null.
+function hitDir(from, to) {
+  let a = null, b = null; for (const v of UNITS.views) { if (v.u.uid === from) a = v; else if (v.u.uid === to) b = v; }
+  if (!a || !b) return null;
+  const dx = b.x - a.x, dz = b.z - a.z, sy = Math.sin(CAM.yaw), cy = Math.cos(CAM.yaw), se = Math.sin(CAM.elev), x = dx * cy - dz * sy, y = -se * (dx * sy + dz * cy), L = Math.hypot(x, y);
+  return L > 1e-6 ? [x / L, y / L] : null;
 }
 
 // Lúc thoại mở chương: camera vào giữa đội ta. Hết thoại thì tự lùi ra như thường (zoom damp về 1). Chỉ phần vẽ.
@@ -542,7 +559,7 @@ function step(dt) {
   if (!HASH.manual) { const w = TuLuu.turnStart(G, Play); if (w && !w.ok) toast(T('save.err.write')); }   // tự lưu đầu lượt ta (B1b)
   cutSync(G.play);                // khoảnh khắc tháp sáng → cutscene theo P.cut (58-cut)
   Anim.sync(G.play, placeOf);   // tua Timeline GSAP tới đồng hồ của Play (54-anim)
-  if (G.play.over && !G.ended) { G.ended = true; onBattleEnd(G.play.over); if (G.map.trial && G.play.over.win && G.map.trial.found) trialRecord(G.map); }
+  if (G.play.over && !G.ended) { G.ended = true; G.endT = G.t; onBattleEnd(G.play.over); if (G.map.trial && G.play.over.win && G.map.trial.found) trialRecord(G.map); }
   // Hết chiến dịch (tuần 10 mục 3b-2): xong hội thoại kết → cutscene kết game (chapters.json → ending) → màn Hết chiến dịch.
   { const O = G.play.over; if (O && O.saved && O.saved.done && !O.saved.more && !G.cs && !G.csDone && !G.play.levelUp && !(G.outro && G.outro.i < G.outro.lines.length)) cutStart((DATA.chapters && DATA.chapters.ending) || 'ruoc_den'); }
   if (G.cs) cutStep(dt);
@@ -553,7 +570,7 @@ function step(dt) {
   battleFX(G.map, G.play);       // vệt chém / chớp / tia lửa / tiếng trúng ở mốc trúng (55-units)
   skillFX(G.map, G.play, G.t);   // hiệu ứng kỹ năng, đèn lồng của Đăng, đom đóm quanh Linh (57-skillfx)
   fogDraw(dt, G.play, G.t);      // sương tan / dày dần, đèn trong sương, đuốc của map (59-suong)
-  { const sk = Anim.shake(G.play, G.t, G.shakeOn); FX.shakeX += sk[0]; FX.shakeY += sk[1]; }   // rung camera chốt hạ (Timeline trận); tắt rung → 0
+  { const sk = Anim.shake(G.play, G.t, G.shakeOn, hitDir); FX.shakeX += sk[0]; FX.shakeY += sk[1]; R.flash = Anim.flash(G.play, G.shakeOn); }   // rung camera chốt hạ theo hướng đòn + đảo sáng (Timeline trận); tắt rung → 0
   updateOverlay(G.play, G.t);
   const c = G.cursor; if (G.sel) { const w = tileWorld(G.map, G.sel.x, G.sel.y); c.visible = true; c.position.set(w.x, standY(G.map, G.sel.x, G.sel.y) + .04, w.z); c.material.opacity = .6 + .3 * Math.sin(G.t * 5); } else c.visible = false;
   updateBiomeLook(dt);

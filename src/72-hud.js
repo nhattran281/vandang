@@ -508,10 +508,15 @@ const HUD = {
     if (Q.step === 'confirm') acts.push([T('btn.promoteDo'), 'pc_ok']);
     this.row(c, acts, bottom, sl, sr, W, pad, d);
   },
+  FIN_DELAY: 1.4, FIN_FADE: 1.2,   // T13-13: bảng cuối game hiện sau 1,4 s, mờ dần 1,2 s
   // Kết quả trận: Thắng/Thua, lý do, số lượt, quân ta đã ngã, đã lưu; thắng thì hội thoại kết; rồi nút.
   result(c, O, W, H, d, sl, sr, sb, pad) {
     c.fillStyle = 'rgba(2,3,8,.5)'; c.fillRect(0, 0, W, H);
-    const S = G.map, fs = 15 * d, w = Math.min(W - sl - sr - pad * 2, 460 * d), x = (W - w) / 2;
+    // T13-13: thắng hiệp cuối của chiến dịch (không còn chương / hiệp sau) → bảng riêng "Đèn đã sáng": rộng hơn, tiêu đề lớn có đèn lồng + quầng ấm,
+    // hiện chậm (FIN_DELAY rồi mờ dần FIN_FADE theo G.t - G.endT, chỉ phần vẽ). Chương khác giữ bảng cũ.
+    const fin = !!(O.win && G.campaign && O.saved && O.saved.done && !O.saved.more && !O.saved.round), short = this.short;
+    const kF = fin ? smooth(0, 1, clamp(((G.t || 0) - (G.endT || 0) - this.FIN_DELAY) / this.FIN_FADE, 0, 1)) : 1;
+    const S = G.map, fs = 15 * d, w = Math.min(W - sl - sr - pad * 2, (fin ? 560 : 460) * d), x = (W - w) / 2;
     const fell = S.units.filter(u => u.side === 'ta' && u.hp <= 0 && !u.escaped);
     const n = O.turns || S.turn, list = fell.map(u => u.dead ? T('result.deadMark', { who: Txt.unit(u) }) : Txt.unit(u)).join(T('join.list'));
     const info = [Txt.outcome(O, S), S.chapter ? T('result.chapterTurns', { ch: Txt.chapter(S.chapter), n }) : T('result.turns', { n }),
@@ -533,19 +538,34 @@ const HUD = {
     let lines = info.flatMap(l => this.wrap(c, l, w - pad * 2));
     const lh = (this.short ? 18 : 22) * d, safeTop = (R.safe ? R.safe[1] : 0) + pad, bottom = H - sb - pad, Q = G.outro, talking = Q && Q.i < Q.lines.length;
     // T13-1: đang thoại kết → bảng nằm gọn giữa thanh trên và hộp thoại (không bị hộp thoại đè); thiếu chỗ thì chỉ giữ các dòng đầu, đủ bảng hiện khi hết thoại.
+    let lant = fin && !short, head = (lant ? 100 : fin ? 44 : 40) * d;   // phần tiêu đề của bảng (bảng cuối game: tiêu đề lớn + đèn lồng; thiếu chỗ thì bỏ đèn lồng)
     let lim = H - sb - 66 * d, top = safeTop;
     if (talking) {
       const tb = bottom - 50 * d - pad * 2, tl = { who: Q.lines[Q.i].who, text: Txt.line(Q.ch, Q.kind || 'outro', Q.i) };
       lim = tb - this.talkH(c, tl, W, d, sl, sr, pad) - 8 * d; top = Math.max(safeTop, this.textTop || 0);
-      const room = Math.floor((lim - top - pad * 2 - 40 * d) / lh); if (room < lines.length) lines = lines.slice(0, Math.max(0, room));
+      if (lant && lim - top - pad * 2 < head) { lant = false; head = 44 * d; }   // đang thoại mà không đủ chỗ cho đèn lồng + tiêu đề lớn → gọn lại
+      const room = Math.floor((lim - top - pad * 2 - head) / lh); if (room < lines.length) lines = lines.slice(0, Math.max(0, room));
     }
-    const h = pad * 2 + 40 * d + lines.length * lh;
+    const h = pad * 2 + head + lines.length * lh;
     const y = Math.max(top, Math.min(Math.max(safeTop + 92 * d, H * .16), lim - h));
-    this.panel(c, x, y, w, h);
-    c.font = `800 ${28 * d}px system-ui, sans-serif`; c.fillStyle = O.win ? '#8fc4ff' : '#ff8f74'; c.textAlign = 'center';
-    c.fillText(T(O.win ? 'result.win' : 'result.lose'), W / 2, y + pad);
+    if (fin) {   // quầng ánh đèn ấm sau bảng (mờ dần cùng bảng)
+      c.save(); c.globalAlpha = kF; const g = c.createRadialGradient(W / 2, y + h * .35, h * .1, W / 2, y + h * .35, Math.max(w, h) * .95);
+      g.addColorStop(0, 'rgba(255,176,72,.42)'); g.addColorStop(.5, 'rgba(226,100,44,.16)'); g.addColorStop(1, 'rgba(226,100,44,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H); c.restore();
+    }
+    c.save(); c.globalAlpha = kF;
+    if (fin) { if (c === this.ctx) this.box(x, y, w, h); c.fillStyle = 'rgba(34,18,10,.8)'; c.fillRect(x, y, w, h); c.strokeStyle = 'rgba(244,190,92,.8)'; c.lineWidth = Math.max(1.5, 1.5 * R.dpr); c.strokeRect(x + .5, y + .5, w - 1, h - 1); }
+    else this.panel(c, x, y, w, h);
+    c.textAlign = 'center';
+    if (fin) {
+      if (lant) this.lanternGlyph(c, W / 2, y + pad + 26 * d, 15 * d, .75 + .25 * Math.sin((G.t || 0) * 2.1));
+      c.font = `800 ${(lant ? 38 : 32) * d}px Georgia, 'Times New Roman', serif`; c.fillStyle = '#ffd27a'; c.textBaseline = 'top';
+      c.save(); c.shadowColor = 'rgba(255,170,60,.7)'; c.shadowBlur = 16 * d; this.fitText(c, T('result.winFinal'), W / 2, y + pad + (lant ? 52 * d : 0), w - pad * 2); c.restore();
+    } else {
+      c.font = `800 ${28 * d}px system-ui, sans-serif`; c.fillStyle = O.win ? '#8fc4ff' : '#ff8f74';
+      c.fillText(T(O.win ? 'result.win' : 'result.lose'), W / 2, y + pad);
+    }
     c.font = `400 ${fs}px system-ui, sans-serif`; c.fillStyle = '#f2e6cc';
-    lines.forEach((l, i) => this.fitText(c, l, W / 2, y + pad + 40 * d + i * lh, w - pad * 2)); c.textAlign = 'left';
+    lines.forEach((l, i) => this.fitText(c, l, W / 2, y + pad + head + i * lh, w - pad * 2)); c.textAlign = 'left'; c.restore();
     if (talking) {
       this.row(c, [[T('btn.skip'), 'boqua_ket'], [T('btn.next'), 'tiep_ket']], bottom, sl, sr, W, pad, d);
       this.talk(c, { who: Q.lines[Q.i].who, text: Txt.line(Q.ch, Q.kind || 'outro', Q.i) }, bottom - 50 * d - pad * 2, W, d, sl, sr, pad);

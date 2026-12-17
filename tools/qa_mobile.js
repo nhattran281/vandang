@@ -152,6 +152,10 @@ const SETUP = {
     V.HUD.draw(); return { ok: !!V.G.outro && V.G.outro.i < V.G.outro.lines.length && V.HUD.btns.some(b => b.act === 'tiep_ket') }; })()`,
   thangcuoi: `(() => { const V = __vd, P = V.G.play; V.hudAction('vaotran'); P.banner = null; P.over = { win: true, type: P.S.goal.type || 'light', turns: 9 }; V.step(1 / 30);
     V.HUD.draw(); return { ok: !!P.over && !!V.G.outro && V.G.outro.i < V.G.outro.lines.length }; })()`,
+  // T13-13: bảng thắng riêng của hiệp cuối chiến dịch (O.saved.done, không còn chương sau): đợi qua FIN_DELAY + FIN_FADE rồi mới soát chồng chữ
+  dencuoi: `(() => { const V = __vd, P = V.G.play; V.hudAction('vaotran'); P.banner = null; P.over = { win: true, type: P.S.goal.type || 'light', turns: 9 }; V.step(1 / 30);
+    P.over.saved = { ok: true, done: true, more: null, lanterns: 3, next: null, money: { gain: 60, total: 150 } };   // onBattleEnd vừa ghi saved của chương thường; ép thành hết chiến dịch để vẽ bảng cuối game
+    for (let i = 0; i < 90; i++) V.step(1 / 30); V.HUD.draw(); return { ok: !!P.over && !!V.G.outro && V.G.outro.i < V.G.outro.lines.length && V.G.t - V.G.endT > V.HUD.FIN_DELAY + V.HUD.FIN_FADE }; })()`,
   kynang8: `(() => { const V = __vd, P = V.G.play; V.hudAction('vaotran'); P.banner = null; const u = P.S.units.find(o => o.tpl === 'dang');
     V.tapTile(u); V.tapTile(u); V.tapTile(u); for (let i = 0; i < 60 && P.anim; i++) V.step(1 / 30); V.hudAction('kynang'); V.HUD.draw(); return { ok: P.mode === 'kynang', focus: [[u.x, u.y]] }; })()`,
   nhantren: `(() => { const V = __vd, P = V.G.play, S = P.S; V.hudAction('vaotran'); P.banner = null;
@@ -170,7 +174,7 @@ const SETUP = {
     P.ver++; V.selectTile({ x: u.x, y: u.y }); V.HUD.draw(); return { ok: ids.length >= 3, focus: [[u.x, u.y]] }; })()`,
   ketqua: `(() => { const V = __vd, P = V.G.play; V.hudAction('vaotran'); P.banner = null; P.over = { win: true, type: 'rout', turns: 7 }; V.G.ended = true; return { ok: true }; })()`,
 };
-const PAGES = { nghics: 'nghi=ch1', nghi: 'nghi=ch1', nghicho: 'nghi=ch2', nghitalk: 'nghi=ch1', nghichon: 'nghi=ch1', nghidoi: 'nghi=ch7', nghitui: 'nghi=ch4', nghimua: 'nghi=ch4', nghimuacho: 'nghi=ch2', nghiban: 'nghi=ch2', nghiso: 'nghi=ch3', nghidai: 'nghi=ch3', nghiquai: 'nghi=ch3', nghithang: 'nghi=ch4', nghilang: 'nghi=ch7', nghi6: 'nghi=ch6', title: '', intro: 'ch=ch1', introthoai: 'ch=ch1', didoicho: 'ch=ch1', bangdich: 'ch=ch1', xongluot: 'ch=ch1', chon: 'ch=ch1', menu: 'ch=ch1', dubao: 'ch=ch1', kynang: 'ch=ch2', tran: 'ch=ch1', noichuyen: 'ch=ch4', thoai: 'ch=ch4', thap: 'map=thu_thap', thapsang: 'map=thu_thap', kynang5: 'ch=ch5', dubao5: 'ch=ch5', kynang6: 'ch=ch6', chatre6: 'ch=ch6', giaicuu7: 'ch=ch7', daubay7: 'ch=ch7', intro8: 'ch=ch8&den=6', trieu8: 'ch=ch8&den=6', hiep2: 'ch=ch8&round=2&den=6', chuyenhiep: 'ch=ch8&den=6', cutscene: 'ch=ch8&round=2&den=6', hetchiendich: 'ch=ch8&round=2&den=6', vatpham: 'ch=ch1', dubaovp: 'ch=ch1', menuchinh: 'ch=ch1', chitiet: 'ch=ch1', caidat: 'ch=ch1', ketqua: 'ch=ch1', xoaynhac: 'ch=ch1', vongnut: 'ch=ch2', cachchoi: 'ch=ch1', thangthoai: 'ch=ch8&den=6', thangcuoi: 'ch=ch8&round=2&den=6', kynang8: 'ch=ch8&den=6', nhantren: 'ch=ch8&den=6', muctieu5: 'ch=ch5', muctieu7: 'ch=ch7', muctieu8: 'ch=ch8&den=6', trangthai8: 'ch=ch8&den=6' };
+const PAGES = { nghics: 'nghi=ch1', nghi: 'nghi=ch1', nghicho: 'nghi=ch2', nghitalk: 'nghi=ch1', nghichon: 'nghi=ch1', nghidoi: 'nghi=ch7', nghitui: 'nghi=ch4', nghimua: 'nghi=ch4', nghimuacho: 'nghi=ch2', nghiban: 'nghi=ch2', nghiso: 'nghi=ch3', nghidai: 'nghi=ch3', nghiquai: 'nghi=ch3', nghithang: 'nghi=ch4', nghilang: 'nghi=ch7', nghi6: 'nghi=ch6', title: '', intro: 'ch=ch1', introthoai: 'ch=ch1', didoicho: 'ch=ch1', bangdich: 'ch=ch1', xongluot: 'ch=ch1', chon: 'ch=ch1', menu: 'ch=ch1', dubao: 'ch=ch1', kynang: 'ch=ch2', tran: 'ch=ch1', noichuyen: 'ch=ch4', thoai: 'ch=ch4', thap: 'map=thu_thap', thapsang: 'map=thu_thap', kynang5: 'ch=ch5', dubao5: 'ch=ch5', kynang6: 'ch=ch6', chatre6: 'ch=ch6', giaicuu7: 'ch=ch7', daubay7: 'ch=ch7', intro8: 'ch=ch8&den=6', dencuoi: 'ch=ch8&den=6', trieu8: 'ch=ch8&den=6', hiep2: 'ch=ch8&round=2&den=6', chuyenhiep: 'ch=ch8&den=6', cutscene: 'ch=ch8&round=2&den=6', hetchiendich: 'ch=ch8&round=2&den=6', vatpham: 'ch=ch1', dubaovp: 'ch=ch1', menuchinh: 'ch=ch1', chitiet: 'ch=ch1', caidat: 'ch=ch1', ketqua: 'ch=ch1', xoaynhac: 'ch=ch1', vongnut: 'ch=ch2', cachchoi: 'ch=ch1', thangthoai: 'ch=ch8&den=6', thangcuoi: 'ch=ch8&round=2&den=6', kynang8: 'ch=ch8&den=6', nhantren: 'ch=ch8&den=6', muctieu5: 'ch=ch5', muctieu7: 'ch=ch7', muctieu8: 'ch=ch8&den=6', trangthai8: 'ch=ch8&den=6' };
 
 // Ghi lại mọi cỡ chữ vẽ lên #hud trong một khung hình.
 const INIT = `(() => { const d = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'font');
@@ -179,7 +183,7 @@ const INIT = `(() => { const d = Object.getOwnPropertyDescriptor(CanvasRendering
 
 const CHECK_SQUEEZE = process.env.QA_SQUEEZE === '1';
 // T13-1: cảnh kiểm "hai hộp chữ không chồng nhau" — chữ không chồng chữ khác, không bị bảng / nút vẽ sau đè, không bị cắt "…".
-const OVERLAP = ['intro8', 'thangthoai', 'thangcuoi', 'chuyenhiep', 'kynang', 'kynang5', 'kynang6', 'kynang8', 'nhantren', 'muctieu5', 'muctieu7', 'muctieu8', 'trieu8'];
+const OVERLAP = ['intro8', 'thangthoai', 'thangcuoi', 'dencuoi', 'chuyenhiep', 'kynang', 'kynang5', 'kynang6', 'kynang8', 'nhantren', 'muctieu5', 'muctieu7', 'muctieu8', 'trieu8'];
 // QA_ONLY=tiles chạy riêng phần chạm ô khi chia nhóm để giữ timeout.
 const TILES_ONLY = process.env.QA_ONLY === 'tiles';
 const MEASURE = `(() => { const V = __vd, R = V.R, HUD = V.HUD, k = R.cssW / R.dw;

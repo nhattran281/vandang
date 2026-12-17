@@ -1,6 +1,6 @@
 # VÂN ĐĂNG — Tài liệu Thiết kế Game (GDD)
 
-> Phiên bản 0.43 · 17/12/2026 · Tài liệu sống: sửa dần theo từng tuần.
+> Phiên bản 0.44 · 17/12/2026 · Tài liệu sống: sửa dần theo từng tuần.
 > Tên dự án tạm: **Vân Đăng** (có thể đổi).
 
 ---
@@ -536,7 +536,7 @@ Ngàn năm trước, Lạc Long Quân trấn yểm ba yêu tinh (**Hồ tinh, M�
 - *(04/12, tuần 10 mục 3b-1, `main` `2e49cdf`)* **Ngư tinh và Thuồng luồng đã làm** (hình ở mục 7):
   - **Ngư tinh** (`ngu_tinh`, boss cuối): Yêu, Thủy, class **Yêu Ngư**, lv16, đi loại **Thủy** (biển, lạch, ô triều đang ngập), vũ khí bẩm sinh **Sóng dữ** (âm khí — phép, Uy lực 7, trúng 85, chí mạng 5, **tầm 1–3**), AI Lao vào. Trait **`trieu_cuong`** `{ every: 3, add: 1, max: 3 }` (`src/35-trieu.js`): còn sống thì lượt t > lượt bắt đầu hiệp có (t − from) chia hết cho 3 → mức nước lượt đó = min(3, cycle + 1) (không thấp hơn cycle); **báo trước suốt lượt trước** (ô lam, gợi ý "Ngư tinh dâng triều cường lượt sau"); nhãn "Triều cường!". Ngư tinh ngã → nước theo cycle gốc.
   - **Thuồng luồng** (`thuong_luong`, boss phụ): Yêu, Thủy, class **Yêu Luồng**, lv14, loại di chuyển **`song`** (mục 3.1), vũ khí **Đuôi quật** (nanh vuốt, Uy lực 7, trúng 80, tầm 1–2), AI **`pha_cau`**. Trait **`sap_cau`** `{ range: 1, water: uot, waterTurns: 2 }`: **đầu lượt ta** đứng cách cầu còn nguyên ≤ 1 → **báo** cầu đó (`S.bridgeWarn`; ô lam đậm, gợi ý, "Cầu sắp sập"); **đầu lượt địch kế** còn sống + còn trong tầm → **cầu sập** thành nước sâu `W` (`S.bridgesDown`, tới hết trận), quân trên cầu bị hất lên ô gần nhất đứng được + Ướt 2 lượt (bay / Thủy không sao), nhãn "Cầu sập!". Ngã hoặc bị đẩy ra xa trước đó → huỷ báo.
-- *(17/12, T13-5, nhánh `claude/t13-5-ngu-tinh`)* **Ngư tinh hiệp 2 buộc phải đối mặt** (chủ dự án duyệt 17/12):
+- *(17/12, T13-5, PR #88, nhánh `claude/t13-5-ngu-tinh`)* **Ngư tinh hiệp 2 buộc phải đối mặt** (chủ dự án duyệt 17/12):
   - **Sóng dập lửa** — trait `dap_lua { radius: 4, amount: 1 }`: **đầu lượt ta** (trước khi xét tháp sáng), Ngư tinh còn sống, không đang lặn, cách tháp **đang thắp dở** ≤ 4 (gồm lạch (9,8)–(9,10)) → tiến độ thắp −1 (về 0 = mất chuỗi, tắt le lói). Không ngẫu nhiên. **Báo trước** `Core.dousePlan`: tô lục lam các ô quanh tháp bán kính 4 suốt lượt địch và lượt ta trước khi dập, gợi ý HUD "Ngư tinh sắp dập lửa tháp", nhãn nổi **"Sóng dập lửa!"** + thanh tiến độ trên đỉnh tháp (ô vừa mất chớp lam).
   - **Lặn lùi** — trait `lan_lui { pct: 50, turns: 2, max: 1, khongChet: true }`: bị mất HP xuống ≤ 50% → lặn về **ô nước sâu gốc** (không phải ô triều, không phải cầu sập) xa tháp nhất trong tầm đi, 2 lượt không đánh, không dập lửa; tối đa **1 lần** theo mốc 50%. Nhãn **"Lặn lùi!"**, quân trượt từ ô bị đánh xuống nước như bị Ma da kéo; bảng thông tin "Đang lặn (còn N lượt)".
   - **Không chết ở hiệp 2** (`khongChet`): đòn đủ hạ chỉ còn 1 HP rồi **luôn lặn lùi** (bỏ qua `max`, không tính lần; đang lặn thì giữ chỗ, lặn lại từ đầu) — nhãn **"Ngư tinh lặn sâu!"**. Vì vậy triều cường + dập lửa chạy tới hết hiệp. Ngư tinh lv 19 giữ nguyên, không cộng HP (quân unique không tăng chỉ số theo cấp).

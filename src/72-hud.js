@@ -157,6 +157,7 @@ const HUD = {
     if (planning && P.target && !Play.busy(P)) this.moveCostMark(c, P, d);
     if (S.trial && !P.over && !P.battle) this.trialMarks(c, P, d);
     if (S.flute && !P.over && !P.battle) this.fluteMarks(c, P, d);
+    if (S.towers && !P.over) this.towerBars(c, P, d);   // thanh tiến độ tháp đang thắp dở (T13-5: Sóng dập lửa trừ thì ô mất chớp lam)
     this.foeMarks(c, P, d); this.statusMarks(c, P, d); this.auraMarks(c, P, d); this.lootMarks(c, P, d); this.statusFx(c, P, d); c.restore();   // + số tiếp sức (tuần 8 mục 3)   // icon trạng thái trên đầu quân + nhãn gắn/hết (tuần 8 mục 1)
     this.skillText(c, P, d);   // chữ / nốt nhạc của hiệu ứng kỹ năng (tuần 7 mục 2; hình 3D ở 57-skillfx)
     if (P.levelUp) this.levelUp(c, P.levelUp, W, H, d);
@@ -993,8 +994,8 @@ const HUD = {
       const QK = { pull: 'status.pull', dive: 'status.dive', surface: 'status.surface', ambush: 'status.ambush', spot: 'status.spot',   // cơ chế quái (tuần 8 mục 3): bị kéo, lặn, nổi lên; sương (mục 4): bị chặn, lộ địch
         open: 'status.open', escape: 'status.escape', loot: 'status.loot', reinforce: 'status.reinforce', rblock: 'status.rblock', recruit: 'status.recruit', rescue: 'status.rescue',
         thap: 'status.thap', thapBreak: 'status.thapBreak', thapLit: 'status.thapLit', promote: 'status.promoteStory',
-        tidePush: 'status.tidePush', bridgeDown: 'status.bridgeDown', surge: 'status.surge', cut: 'status.cut', rise: 'status.rise', item: 'status.item', heal: 'status.heal', torch: 'status.torch', drop: 'status.drop', chain: 'status.chain', chainMiss: 'status.chainMiss' };   // Sét Ướt lan (tuần 9 mục 4)   // vật phẩm (tuần 9 mục 3)   // Thắp tháp + thăng theo cốt truyện (tuần 9 mục 2)   // + chiêu mộ (tuần 9)   // đạo tặc, viện binh (mục 5)
-      const QC = { tidePush: '#7fc8ff', bridgeDown: '#7fc8ff', surge: '#7fc8ff', cut: '#b8e08a', rise: '#c8b0ff', chain: '#9fd8ff', chainMiss: 'rgba(220,210,190,.9)', drop: '#9fe08a', item: '#ffd27a', heal: '#9fe08a', torch: '#ffb070', ambush: '#ffcf6a', spot: '#ffcf6a', open: '#ffd86a', escape: '#ff8f74', loot: '#9fe08a', reinforce: '#d79bff', rblock: '#9fe08a', recruit: '#8fc4ff', thap: '#ffd27a', thapBreak: '#ff8f74', thapLit: '#ffe08a', promote: '#ffe08a' };
+        tidePush: 'status.tidePush', bridgeDown: 'status.bridgeDown', surge: 'status.surge', douse: 'status.douse', retreat: 'status.retreat', retreatDeep: 'status.retreatDeep', cut: 'status.cut', rise: 'status.rise', item: 'status.item', heal: 'status.heal', torch: 'status.torch', drop: 'status.drop', chain: 'status.chain', chainMiss: 'status.chainMiss' };   // Sét Ướt lan (tuần 9 mục 4)   // vật phẩm (tuần 9 mục 3)   // Thắp tháp + thăng theo cốt truyện (tuần 9 mục 2)   // + chiêu mộ (tuần 9)   // đạo tặc, viện binh (mục 5)
+      const QC = { tidePush: '#7fc8ff', bridgeDown: '#7fc8ff', surge: '#7fc8ff', douse: '#5fd8f0', retreat: '#7fc8ff', retreatDeep: '#7fc8ff', cut: '#b8e08a', rise: '#c8b0ff', chain: '#9fd8ff', chainMiss: 'rgba(220,210,190,.9)', drop: '#9fe08a', item: '#ffd27a', heal: '#9fe08a', torch: '#ffb070', ambush: '#ffcf6a', spot: '#ffcf6a', open: '#ffd86a', escape: '#ff8f74', loot: '#9fe08a', reinforce: '#d79bff', rblock: '#9fe08a', recruit: '#8fc4ff', thap: '#ffd27a', thapBreak: '#ff8f74', thapLit: '#ffe08a', promote: '#ffe08a' };
       if (QK[e.kind]) { this.floatLabel(c, u, T(QK[e.kind], { item: e.item ? Txt.item(e.item) : '', n: e.amount, m: e.need, cls: e.cls ? Txt.cls(e.cls) : '' }), QC[e.kind] || '#7fc8ff', e.t / TT, per[e.uid] = (per[e.uid] || 0) + 1, d); continue; }
       const k = per[e.uid] = (per[e.uid] || 0) + 1, D = this.stDef(e.id), name = e.kind === 'bump' || e.kind === 'again' ? '' : Txt.status(e.id);
       // tuần 8 mục 2: 'bump' = va khi bị đẩy vào vật cản, 'again' = Hát Xẩm cho hành động thêm
@@ -1008,6 +1009,25 @@ const HUD = {
       if (has) { if (e.kind === 'off') c.globalAlpha *= .6; Icons.drawOutlined(c, D.icon, x0, y - is / 2, is, col); c.globalAlpha = Math.max(0, Math.min(1, a)); }
       const tx = x0 + (has ? is + 4 * d : 0); c.strokeText(text, tx, y); c.fillStyle = col; c.fillText(text, tx, y);
       c.globalAlpha = 1; c.textBaseline = 'top';
+    }
+  },
+  // Thanh tiến độ tháp (T13-5): tháp chưa sáng, đang thắp dở → need ô nhỏ trên đỉnh tháp, prog ô vàng. Vừa bị Sóng dập lửa (P.sfx kind 'douse'
+  // ở ô tháp) → ô vừa mất chớp lam rồi tắt dần trong SFX_TIME. Chỉ đọc S.towers / P.sfx.
+  towerBars(c, P, d) {
+    const S = P.S, TT = Play.SFX_TIME || 1.4, v = this._v || (this._v = new THREE.Vector3());
+    for (const tw of S.towers) {
+      if (tw.lit) continue;
+      const hit = (P.sfx || []).filter(e => e.kind === 'douse' && e.x === tw.x && e.y === tw.y), lost = hit.length ? Math.max(...hit.map(e => 1 - e.t / TT)) : 0;
+      if (!(tw.prog > 0) && !lost) continue;
+      const w = tileWorld(S, tw.x, tw.y); v.set(w.x, standY(S, tw.x, tw.y) + 3.9, w.z).project(R.cam);
+      const cx = (v.x + 1) / 2 * R.dw, cy = (1 - v.y) / 2 * R.dh, n = tw.need | 0, s = 9 * d, g = 3 * d, bw = n * s + (n - 1) * g, x0 = cx - bw / 2;
+      c.fillStyle = 'rgba(10,8,4,.78)'; c.fillRect(x0 - 3 * d, cy - 3 * d, bw + 6 * d, s + 6 * d);
+      for (let i = 0; i < n; i++) {
+        const x = x0 + i * (s + g), on = i < (tw.prog | 0);
+        c.fillStyle = on ? '#ffd27a' : 'rgba(120,110,90,.45)'; c.fillRect(x, cy, s, s);
+        if (lost > 0 && i === (tw.prog | 0)) {   // ô vừa bị dập (amount 1)
+          c.globalAlpha = lost; c.fillStyle = '#5fd8f0'; c.fillRect(x - d, cy - d, s + 2 * d, s + 2 * d); c.globalAlpha = 1; }
+      }
     }
   },
   // (16/12) Chấm xanh trên đầu đã bỏ: quân còn việc (Play.dots) giờ sáng ô dưới chân (actTiles, 55-units). workDots giữ lại không gọi.
@@ -1369,7 +1389,8 @@ const HUD = {
     const rt = P.S.roots && P.S.turn <= 2 && Core.rootOwners && Core.rootOwners(P.S).length ? ' · ' + T('hint.roots') : '';   // rễ Mộc tinh (tuần 10 mục 1): nhắc 2 lượt đầu
     const tp = P.S.tide && Core.tidePlan ? Core.tidePlan(P.S) : [], tw = tp.filter(c => !c.bridge);
     const th = (tw.length ? T(tw.some(c => c.to === 'sau') ? 'hint.tideDeep' : 'hint.tide') : '')   // nước lên lượt sau (tuần 10 mục 3a)
-      + (Core.surgeNext && Core.surgeNext(P.S) ? T('hint.surge') : '') + (tp.some(c => c.bridge) ? T('hint.bridge') : '');   // triều cường, cầu sắp sập (tuần 10 mục 3b)
+      + (Core.surgeNext && Core.surgeNext(P.S) ? T('hint.surge') : '') + (tp.some(c => c.bridge) ? T('hint.bridge') : '')
+      + (Core.dousePlan && P.S.towers && Core.dousePlan(P.S).length ? T('hint.douse') : '');   // Ngư tinh sắp dập lửa tháp (T13-5)   // triều cường, cầu sắp sập (tuần 10 mục 3b)
     const fl = Play.freshLeft(P), allMoved = Play.allMoved(P);
     return (fl ? T('hint.idle', { k: fl }) : allMoved ? T(Play.dots(P).length ? 'hint.moreToDo' : 'hint.allMoved') : T(P.holdTurn ? 'hint.allDoneHold' : 'hint.allDone')) + (rw ? T((typeof chView === 'function' && chView(P.S).reinfHint) || 'hint.reinf') : '') + rt + th;
   },

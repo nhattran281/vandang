@@ -126,13 +126,14 @@ function simulate(game, chapter, seed, team, lanterns) {
   const start = Save.startChapter(campaign, data);
   let S = start.S;
   const rng = Core.rng(start.seed), growth = Core.rng(seed);
-  const units = {}, skills = {}, rounds = [], boosted = new Set(), waits = [];
+  const units = {}, skills = {}, rounds = [], boosted = new Set(), waits = [], events = {};
+  const count = (t, k) => { t[k] = (t[k] || 0) + 1; };
   const trace = chapter === 'ch8' && team === 'mau' && Save.lanterns(campaign) === 4;
   const unitKey = u => [u.side, u.tpl, u.uid].join('/');
   function observe() {
     for (const u of S.units) {
       const key = unitKey(u);
-      const row = units[key] ||= { fallen: false, boss: false, dealt: 0, received: 0 };
+      const row = units[key] ||= { fallen: false, boss: false, dealt: 0, received: 0, hits: 0 };
       row.fallen ||= u.hp <= 0 && !u.escaped;
       row.boss ||= !!u.boss;
       if (u.side === 'ta' && team === 'manh' && !boosted.has(u.tpl)) {
@@ -146,7 +147,9 @@ function simulate(game, chapter, seed, team, lanterns) {
       const from = S.units.find(u => u.uid === hit.from), to = S.units.find(u => u.uid === hit.to);
       units[unitKey(from)].dealt += hit.damage;
       units[unitKey(to)].received += hit.damage;
+      if (hit.hit && hit.damage > 0) units[unitKey(to)].hits++;
     }
+    if (combat?.retreat) count(events, 'retreat');
   }
   const sides = ['ta', 'dich', 'npc'];
   let phase = 0, fresh = true, firstTurn = S.turn, outcome;
@@ -157,7 +160,7 @@ function simulate(game, chapter, seed, team, lanterns) {
     if (fresh) {
       S.phase = side;
       for (const u of S.units) if (u.side === side) u.done = false;
-      Core.envPhaseStart(S, side, data);
+      for (const e of Core.envPhaseStart(S, side, data)) if (e.kind === 'douse') count(events, 'douse');
       Core.statusPhaseStart(S, side);
       Core.fogExplore(S, data);
     }
@@ -211,6 +214,6 @@ function simulate(game, chapter, seed, team, lanterns) {
   if (!outcome) rounds.push({ result: 'hòa', turns: maxTurns - firstTurn + 1 });
   return { result: outcome ? (outcome.win ? 'thắng' : 'thua') : 'hòa', turns: Math.min(S.turn, maxTurns),
     cause: outcome && !outcome.win ? S.units.find(u => u.uid === outcome.uid)?.tpl || outcome.type : null, units, rounds, skills,
-    lanterns: Save.lanterns(campaign), waits: rounds[0].result === 'hòa' ? waits : [] };
+    events, lanterns: Save.lanterns(campaign), waits: rounds[0].result === 'hòa' ? waits : [] };
 }
 module.exports = { phaseQueue, plannedMoves, act, loadGame, buildCampaign, simulate };

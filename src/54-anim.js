@@ -84,7 +84,8 @@ const Anim = (() => {
     tl.set(V, on({ cur: -1, imp: 0, exp: 1 }), tKO);
     if (o) { tl.set(V, on({ koOn: 1 }), tKO); tl.fromTo(V, { ko: 0 }, on({ ko: 1, duration: KO_TIME, ease: 'power1.in' }), tKO); }
     // Ma da kéo xuống nước (tuần 8 mục 3): V.pull 0 → 1 từ B.tPull (sau đòn cuối) trong ~PULL_TIME; quân bị kéo trượt từ ô cũ xuống ô nước.
-    if (b.res.pull && B.tPull != null) { V.pull = 0; tl.fromTo(V, { pull: 0 }, on({ pull: 1, duration: T().PULL_TIME * .8, ease: 'power2.inOut' }), B.tPull); }
+    // Lặn lùi (Ngư tinh, T13-5): cùng nhịp — trượt từ ô bị đánh xuống ô nước sâu (Play.slideOf).
+    if (B.tPull != null) { V.pull = 0; tl.fromTo(V, { pull: 0 }, on({ pull: 1, duration: T().PULL_TIME * .8, ease: 'power2.inOut' }), B.tPull); }
     if (b.skill) skillOnBattle(tl, V, b, B);
     tl.set(V, on({ end: 1 }), b.dur);   // ghim độ dài Timeline = b.dur (Play kết thúc trận đúng lúc này)
     return { tl, V, B };
@@ -235,7 +236,7 @@ const Anim = (() => {
       cur: V.cur >= 0 ? { i: V.cur, s: st[V.cur], impact: V.imp === 1, stop: V.stop === 1 } : null, shake: V.shake,
       pops: V.pops.filter(p => p.on === 1).map(p => ({ uid: p.uid, hit: p.hit, crit: p.crit, damage: p.damage, broke: p.broke, from: p.from, age: p.age })),
       ko: o && V.koOn === 1 ? { uid: o.uid, result: o.result, k: V.ko } : null,
-      pull: b.res.pull ? { uid: b.res.pull.uid, by: b.res.pull.by, from: b.res.pull.from, to: b.res.pull.to, k: V.pull || 0 } : null,   // tuần 8 mục 3
+      pull: Play.slideOf(b.res) ? (q => ({ uid: q.uid, by: q.by != null ? q.by : null, from: q.from, to: q.to, k: V.pull || 0, retreat: !b.res.pull }))(Play.slideOf(b.res)) : null,   // tuần 8 mục 3 · lặn lùi T13-5
       exp: V.cur < 0 && V.exp === 1 && b.growth ? b.growth.exp : null,
     };
   }

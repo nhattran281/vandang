@@ -361,6 +361,54 @@ t('lưu tạm (T13-5): giữ lặn lùi (u.retreat, retreatN) + tiến độ đ�
   const go = X => { const out = []; for (let k = 0; k < 4; k++) { Core.statusPhaseEnd(X, 'ta'); X.turn++; X.phase = 'ta'; out.push(...Core.envPhaseStart(X, 'ta', DATA).map(e => e.kind + (e.prog != null ? e.prog : ''))); } return [out, X.towers]; };
   const a = go(b.S), c = go(S); eq(a, c); assert.ok(c[0].includes('douse0'), 'hết lặn thì dập');
 });
+// ---------- Play (T13-5 chat 2): nhãn Sóng dập lửa / Lặn lùi, trượt quân như kéo ----------
+// Chạy Play từ lượt ta → hết lượt địch → đầu lượt ta kế; gom mọi kind trong P.sfx (nhãn nổi) theo uid.
+const playRound = (S, seed) => {
+  S.phase = 'ta'; const P = Play.create(S, DATA, seed || 1); P.banner = null; Play.update(P, 5);
+  if (S.phase === 'ta') assert.ok(Play.endTurn(P), 'hết lượt');   // mọi quân ta đã xong thì Play tự sang lượt địch
+  const seen = [];
+  for (let i = 0; i < 6000 && !(S.phase === 'ta' && !Play.busy(P)); i++) { if (P.levelUp) Play.dismissLevel(P); if (P.cut) Play.skipCut(P); if (P.talk) Play.nextTalk(P); Play.update(P, 1 / 30); for (const e of P.sfx) if (!seen.some(q => q.e === e)) seen.push({ e }); }
+  return { P, ev: seen.map(q => q.e) };
+};
+t('Play (T13-5): Play.beats — lặn lùi đổi ô thì trượt như kéo (tPull = hết đòn, + PULL_TIME); lặn sâu tại chỗ (from = to) thì không trượt; Play.slideOf chọn pull trước', () => {
+  const st = [{ from: 1, to: 2, hit: true, damage: 3, crit: false, targetHp: 5 }], T0 = Play.TIMING;
+  const base = Play.beats({ strikes: st }), mv = Play.beats({ strikes: st, retreat: { uid: 2, from: [8, 9], to: [11, 6], deep: false } }), stay = Play.beats({ strikes: st, retreat: { uid: 2, from: [8, 9], to: [8, 9], deep: true } });
+  eq([base.tPull, stay.tPull, stay.dur], [null, null, base.dur]); eq(mv.tPull, base.tKO); assert.ok(Math.abs(mv.dur - (base.dur + T0.PULL_TIME)) < 1e-9);
+  const pl = { uid: 3, by: 4, from: [1, 1], to: [1, 2] }; eq(Play.slideOf({ strikes: st, pull: pl }), pl); eq(Play.slideOf({ strikes: st, retreat: { uid: 2, from: [1, 1], to: [1, 1] } }), null);
+});
+t('Play (T13-5): đầu lượt ta Ngư tinh trong tầm tháp đang thắp → nhãn nổi "Sóng dập lửa!" (kind douse, uid Ngư tinh, ô tháp, prog mới) + tiến độ tháp giảm; chữ vi + en ≤ 140 ký tự', () => {
+  const { S } = r2(); only(S, ['linh', 'ngu_tinh']); turnTo(S, 3);
+  const L = at(byTpl(S, 'linh'), 5, 9), F = at(byTpl(S, 'ngu_tinh'), 8, 9); L.hp = L.stats.hp = 99; Core.lightTower(S, L); L.done = true;
+  F.retreat = S.turn;   // lặn tới hết lượt này (không đánh, không đi) → đầu lượt ta kế hết lặn → dập
+  eq(Core.dousePlan(S).map(p => [p.uid, p.x, p.y]), [[F.uid, 5, 9]], 'báo trước suốt lượt địch');
+  const { ev } = playRound(S, 4), d = ev.filter(e => e.kind === 'douse');
+  eq(d.map(e => [e.uid, e.x, e.y, e.prog, e.need]), [[F.uid, 5, 9, 0, S.towers[0].need]]); eq(S.towers[0].prog, 0);
+  for (const L2 of ['vi', 'en']) for (const k of ['status.douse', 'status.retreat', 'status.retreatDeep', 'hint.douse', 'info.retreat', 'info.retreatLast']) { const v = DATA.i18n[L2][k]; assert.ok(typeof v === 'string' && v.length && v.length <= 140, L2 + ' ' + k); }
+});
+t('Play (T13-5): Đăng đánh Ngư tinh qua Play (engage → confirm) xuống ≤ 50% → kết quả trận có retreat, nhãn "Lặn lùi!" (kind retreat), quân trượt from → to (beats.tPull), sau trận đứng ô nước sâu gốc; đòn chí tử → "Ngư tinh lặn sâu!" (retreatDeep)', () => {
+  const got = { retreat: 0, retreatDeep: 0 };
+  for (let seed = 1; seed <= 60 && !(got.retreat && got.retreatDeep); seed++) for (const deep of [false, true]) {
+    const { S } = r2(); only(S, ['dang', 'ngu_tinh']); turnTo(S, 3); S.phase = 'ta';
+    const D = at(byTpl(S, 'dang'), 6, 9), F = at(byTpl(S, 'ngu_tinh'), 7, 9); D.hp = D.stats.hp = 99; F.hp = deep ? 1 : Math.floor(F.stats.hp / 2) + 1;
+    const P = Play.create(S, DATA, seed); P.banner = null; Play.update(P, 5);
+    assert.ok(Play.engage(P, F), 'đánh được');
+    for (let i = 0; i < 600 && P.mode !== 'muctieu'; i++) Play.update(P, 1 / 30);
+    if (P.foe !== F) Play.aim(P, F);
+    assert.ok(Play.confirm(P), 'xác nhận đánh');
+    const B = Play.beats(P.battle.res), res = P.battle.res, ev = [];
+    for (let i = 0; i < 900 && P.battle; i++) { Play.update(P, 1 / 30); for (const e of P.sfx) if (!ev.includes(e)) ev.push(e); }
+    if (P.levelUp) Play.dismissLevel(P);
+    if (!res.retreat) continue;
+    const k = ev.filter(e => e.uid === F.uid && /^retreat/.test(e.kind)).map(e => e.kind);
+    eq(k, [deep ? 'retreatDeep' : 'retreat'], 'nhãn lặn lùi seed ' + seed); eq(res.retreat.deep, deep);
+    const moved = res.retreat.from.join() !== res.retreat.to.join();
+    eq(B.tPull != null, moved, 'trượt khi đổi ô'); eq([F.x, F.y], res.retreat.to); eq(res.retreat.from, [7, 9]);
+    if (moved) { eq(Core.tile(S, F.x, F.y).c, 'W'); eq(Core.tideDepth(S, F.x, F.y), 0); }
+    assert.ok(F.hp >= 1 && Core.retreating(S, F)); got[k[0]]++;
+    P.threat = F.uid; eq(Play.threatTiles(P), [], 'đang lặn: không tô tầm đánh'); P.danger = true; assert.ok(!Play.dangerCounts(P).size, 'vùng nguy hiểm không tính Ngư tinh đang lặn'); P.danger = false; P.threat = null;
+  }
+  assert.ok(got.retreat && got.retreatDeep, 'có seed cho cả lặn lùi và lặn sâu ' + JSON.stringify(got));
+});
 t('kết chiến dịch: thắng hiệp 2 = thắng Ch.8 → done, không còn "còn tiếp", thưởng 300 (hiệp 1) + 500 (hiệp 2), ghi lượt tổng; outro hiệp 2 (Cuội: chuyện phét hóa thật) vi + en', () => {
   const { C, S } = r2(); S.towers[0].lit = true; eq(Core.outcome(S).win, true);
   const N = Save.finishChapter(C, S, DATA);

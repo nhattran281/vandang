@@ -132,6 +132,7 @@ Object.assign(HUD, {
     // Việc cần biết ngay khi nhắm quân này (còn lại nằm ở Chi tiết).
     if (u.side === 'npc' && S.recruit && S.recruit.some(r => r.tpl === u.tpl)) out.push(T(Core.isHeld && Core.isHeld(u) ? 'info.held' : 'info.recruit'));
     if (Core.isHidden(S, u)) out.push({ segs: [['status.uot', T('info.hidden')]] });
+    if (Core.retreating && Core.retreating(S, u)) { const n = u.retreat - S.turn; out.push({ segs: [['status.uot', n > 0 ? T('info.retreat', { n }) : T('info.retreatLast')]] }); }   // Ngư tinh lặn lùi (T13-5)
     const ch = Core.channelOf && Core.channelOf(S, u); if (ch) out.push({ segs: [['map.lantern', T('info.channel', { a: ch.prog, b: ch.need })]] });
   },
   hpLine(u) { const max = u.stats.hp; return { t: T('info.hp', { a: u.hp, b: max }), bar: u.hp / max, col: u.side === 'ta' ? '#7fd27a' : '#e0705a' }; },

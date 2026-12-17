@@ -74,10 +74,13 @@ const Play = (() => {
   // Nhịp của một trận từ nhật ký Core.fight: mỗi đòn { t0: bắt đầu, ti: lúc trúng, stop: dừng hình, len: STRIKE_TIME + stop, shake };
   // tKO: hết đòn (bắt đầu rút lui / bị kéo); tPull: lúc bắt đầu kéo (res.pull, tuần 8 mục 3; kéo và ngã không cùng xảy ra);
   // dur: độ dài cả trận. Play (P.battle.dur, battleView) và Timeline (54-anim) cùng đọc hàm này.
+  // Lặn lùi (Ngư tinh, T13-5): res.retreat đổi ô thì trượt như bị kéo (cùng tPull / PULL_TIME; kéo và lặn lùi không cùng một trận).
+  const slideOf = res => res.pull || (res.retreat && (res.retreat.from[0] !== res.retreat.to[0] || res.retreat.from[1] !== res.retreat.to[1]) ? res.retreat : null);
   function beats(res) {
     let t = 0;
     const strikes = res.strikes.map(s => { const stop = hitStop(s), b = { t0: t, ti: t + IMPACT, stop, len: STRIKE_TIME + stop, shake: shakeOf(s) }; t += b.len; return b; });
-    return { strikes, tKO: t, tPull: res.pull ? t : null, dur: t + (res.outcome ? KO_TIME : 0) + (res.pull ? PULL_TIME : 0) + END_TIME };
+    const sl = slideOf(res);
+    return { strikes, tKO: t, tPull: sl ? t : null, dur: t + (res.outcome ? KO_TIME : 0) + (sl ? PULL_TIME : 0) + END_TIME };
   }
   const SFX_TIME = 1.4;    // nhãn trạng thái nổi trên đầu quân (giây)
   const TALK_LINE = 3.2;   // mỗi câu hội thoại chiêu mộ (tuần 9; chạm để sang câu sớm)
@@ -112,15 +115,17 @@ const Play = (() => {
     if (res && res.surfaced != null) out.push({ uid: res.surfaced, id: 'an_nuoc', kind: 'surface' });
     if (res && res.loot) out.push({ uid: res.loot.uid, id: 'loot', kind: 'loot', item: res.loot.items[0] });   // hạ đạo tặc: thu hồi đồ (tuần 8 mục 5)
     if (res && res.drop) out.push({ uid: res.drop.uid, id: 'drop', kind: 'drop', item: res.drop.items[0], n: res.drop.items.length });   // địch rơi vật phẩm (tuần 9 mục 3)
+    if (res && res.retreat) out.push(retreatEvent(res.retreat));   // Ngư tinh lặn lùi / lặn sâu (T13-5)
     for (const e of effects || []) {
       for (const v of e.statuses || []) out.push(v);
       if (e.type === 'push' && e.bump > 0) out.push({ uid: e.target, id: 'bump', kind: 'bump', amount: e.bump });   // va (tuần 8 mục 2)
       if (e.type === 'refresh' && e.applied) out.push({ uid: e.target, id: 'again', kind: 'again' });                // Hát Xẩm: hành động thêm
       for (const h of e.type === 'chain' ? e.hits || [] : []) out.push({ uid: h.target, id: 'chain', kind: h.hit ? 'chain' : 'chainMiss', amount: h.damage });   // Sét Ướt: sét lan (tuần 9 mục 4)
-      for (const h of e.type === 'chain' ? e.hits || [] : []) { const r = h.combat; if (r && r.loot) out.push({ uid: r.loot.uid, id: 'loot', kind: 'loot', item: r.loot.items[0] }); if (r && r.drop) out.push({ uid: r.drop.uid, id: 'drop', kind: 'drop', item: r.drop.items[0], n: r.drop.items.length }); }
+      for (const h of e.type === 'chain' ? e.hits || [] : []) { const r = h.combat; if (r && r.loot) out.push({ uid: r.loot.uid, id: 'loot', kind: 'loot', item: r.loot.items[0] }); if (r && r.drop) out.push({ uid: r.drop.uid, id: 'drop', kind: 'drop', item: r.drop.items[0], n: r.drop.items.length }); if (r && r.retreat) out.push(retreatEvent(r.retreat)); }
     }
     return out;
   }
+  const retreatEvent = r => ({ uid: r.uid, id: 'lan_lui', kind: r.deep ? 'retreatDeep' : 'retreat' });
 
   function clearSel(P) { P.threat = null; P.pick = null; P.mode = 'cho'; P.unit = null; P.R = null; P.target = null; P.path = null; P.undo = null; P.targets = []; P.foe = null; P.fc = null; P.wpns = []; P.wpn = null; clearSkill(P); P.ver++; }
   function clearSkill(P) { P.touch = null; P.skills = []; P.skill = null; P.sTargets = []; P.sAim = null; P.sfc = null; P.bag = []; P.item = null; P.iTargets = []; P.iAim = null; P.ifc = null; }
@@ -156,6 +161,7 @@ const Play = (() => {
   // Ô mà địch đang xem đánh tới được ([] nếu không xem ai / nó đã ngã hoặc khuất trong sương).
   function threatTiles(P) {
     const o = P.threat == null ? null : P.S.units.find(q => q.uid === P.threat);
+    if (o && Core.retreating && Core.retreating(P.S, o)) return [];   // Ngư tinh đang lặn lùi (T13-5): không đánh → không tô tầm đánh
     return o && o.hp > 0 && Core.threatTiles && visible(P, o) ? Core.threatTiles(P.S, o, P.data) : [];
   }
 
@@ -176,7 +182,7 @@ const Play = (() => {
     const units = S.units.filter(u => u.side !== 'dich' || (u.hp > 0 && (Core.seenBy ? Core.seenBy(S, 'ta', u, data, grid) : !grid)));
     const knownBoard = { ...S, units };
     const range = new Map();
-    for (const u of units) if (u.side === 'dich') {
+    for (const u of units) if (u.side === 'dich' && !(Core.retreating && Core.retreating(S, u))) {   // Ngư tinh đang lặn lùi (T13-5): không đánh → không đe dọa
       for (const i of Core.threatTiles(knownBoard, u, data)) range.set(i, (range.get(i) || 0) + 1);
     }
     return range;
@@ -831,5 +837,5 @@ const Play = (() => {
   // Quân đang mang trạng thái (cho phần vẽ / bảng thông tin): [{ id, turns, amount? }].
   const statusesOf = u => (u && u.statuses || []).map(s => ({ id: s.id, turns: s.turns, amount: s.amount }));
 
-  return { useTrial, canFlute, playFlute, markFoes, skillOnFoe, itemFromFoe, foeSkills, bagOk, dots, allMoved, endPrompt, freshLeft, fresh, threatTiles, toggleDanger, dangerCounts, dangerTiles, attackersOf, engage, rootsOf, cutRoots, canItem, itemList, itemMenu, pickItem, aimItem, confirmItem, towerOf, light, skipCut, CUT_TIME, create, chestsOf, openChest, talksOf, talk, nextTalk, TALK_LINE, statusesOf, PULL_TIME, SFX_TIME, machine, canSkill, skillList, skillMenu, pickSkill, aimSkill, confirmSkill, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, beats, castBeats, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
+  return { useTrial, canFlute, playFlute, markFoes, skillOnFoe, itemFromFoe, foeSkills, bagOk, dots, allMoved, endPrompt, freshLeft, fresh, threatTiles, toggleDanger, dangerCounts, dangerTiles, attackersOf, engage, rootsOf, cutRoots, canItem, itemList, itemMenu, pickItem, aimItem, confirmItem, towerOf, light, skipCut, CUT_TIME, create, chestsOf, openChest, talksOf, talk, nextTalk, TALK_LINE, statusesOf, PULL_TIME, SFX_TIME, machine, canSkill, skillList, skillMenu, pickSkill, aimSkill, confirmSkill, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, beats, slideOf, castBeats, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
 })();

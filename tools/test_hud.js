@@ -76,7 +76,7 @@ const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), c
 for (const f of fs.readdirSync(path.join(ROOT, 'data/maps'))) if (f.endsWith('.json')) { const m = rd('data/maps/' + f); DATA.maps[m.id] = m; }
 const R2 = { dpr: 1, dw: 390, dh: 844, safe: [0, 47, 0, 34] }, G2 = {};
 const g2 = { R: R2, G: G2, DATA, HASH: {}, THREE: {}, document: {}, PX: {}, Anim: { battle: () => null, cast: () => null, battleSkill: () => null }, Icons: { has: () => false, draw: () => false, drawOutlined: () => false, segs: () => 0, segsWidth: () => 1e9, fx: () => null } };
-const files = ['05-i18n.js', '34-core.js', '35-status.js', '35-suong.js', '35-thap.js', '36-combat.js', '36-play.js', '37-skills.js', '37-items.js', '38-ai.js', '39-level.js', '39-save.js', '72-hud.js', '75-hud-gon.js', '76-hud-ngang.js'];
+const files = ['05-i18n.js', '34-core.js', '35-status.js', '35-suong.js', '35-thap.js', '35-trieu.js', '36-combat.js', '36-play.js', '37-skills.js', '37-items.js', '38-ai.js', '39-level.js', '39-save.js', '72-hud.js', '75-hud-gon.js', '76-hud-ngang.js'];
 const V = vm.runInNewContext(files.map(f => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8')).join('\n') + '\n({ HUD, I18N, Core, Play, Save, Huong })', g2);
 V.I18N.load(DATA.i18n);
 const texts = [];
@@ -227,6 +227,52 @@ t('Cách chơi: 3 trang, đủ nút ở dọc và ngang, chữ lấy từ i18n',
   for (const [W, H] of [[844, 390], [390, 844]]) for (const lang of ['vi', 'en']) {
     battle(W, H, lang); G2.help = { page: 0 };
     for (let p = 0; p < 3; p++) { G2.help.page = p; draw(); assert.ok(acts().includes('help_dong')); assert.ok(texts.length >= 5); for (const o of texts) assert.ok(o.y < H && !/^help\./.test(o.t), o.t); }
+  }
+});
+// ---------- T13-5 (Ngư tinh hiệp 2): gợi ý "sắp dập lửa", nhãn nổi douse / retreat, thanh tiến độ tháp, dòng "Đang lặn" ----------
+// Dựng trên trận Ch.1: thêm một tháp đang thắp dở + Ngư tinh thật (Core.makeUnit, trait dap_lua / lan_lui từ units.json).
+const eq = (a, b, m) => assert.deepStrictEqual(a, b, m);
+function douseBattle(lang, dist) {
+  const P = battle(390, 844, lang), S = P.S, L = S.units.find(u => u.side === 'ta');
+  S.towers = [{ x: L.x, y: L.y, need: 4, prog: 2, lit: false, by: L.uid, last: S.turn, hp: L.hp }];
+  const F = V.Core.makeUnit('ngu_tinh', DATA, 'dich', L.x, L.y, 900); F.x = L.x + (dist != null ? dist : 2); F.y = L.y; S.units.push(F);
+  return { P, S, F };
+}
+t('T13-5: gợi ý "Ngư tinh sắp dập lửa tháp" khi Core.dousePlan khác rỗng (vi + en); xa ngoài bán kính / đang lặn / tháp sáng thì không', () => {
+  for (const lang of ['vi', 'en']) {
+    const want = DATA.i18n[lang]['hint.douse'];
+    let { P, F } = douseBattle(lang); assert.ok(V.Core.dousePlan(P.S).length); assert.ok(V.HUD.hint().includes(want), lang + ': có gợi ý');
+    ({ P, F } = douseBattle(lang, 9)); assert.ok(!V.HUD.hint().includes(want), 'ngoài bán kính');
+    ({ P, F } = douseBattle(lang)); F.retreat = P.S.turn + 1; assert.ok(!V.HUD.hint().includes(want), 'đang lặn');
+    ({ P, F } = douseBattle(lang)); P.S.towers[0].lit = true; assert.ok(!V.HUD.hint().includes(want), 'tháp đã sáng');
+  }
+});
+t('T13-5: nhãn nổi "Sóng dập lửa!" / "Lặn lùi!" / "Ngư tinh lặn sâu!" (P.sfx kind douse / retreat / retreatDeep) vi + en', () => {
+  for (const lang of ['vi', 'en']) for (const kind of ['douse', 'retreat', 'retreatDeep']) {
+    const { P, F } = douseBattle(lang); P.sfx = [{ uid: F.uid, kind, id: kind, t: .3 }]; texts.length = 0;
+    V.HUD.statusFx(cv, P, 1);
+    const want = DATA.i18n[lang]['status.' + kind]; assert.ok(texts.some(o => o.t === want), lang + ' ' + kind + ': ' + want);
+  }
+});
+t('T13-5: thanh tiến độ tháp = need ô (prog ô vàng); vừa bị dập (sfx douse ở ô tháp) → ô vừa mất chớp lam; tháp sáng / chưa thắp mà không bị dập thì không vẽ', () => {
+  const g = vm.runInContext('this', g2), keep = { THREE: g.THREE, tileWorld: g.tileWorld, standY: g.standY };
+  g.THREE = { Vector3: class { set() { this.x = 0; this.y = 0; return this; } project() { return this; } } }; g.tileWorld = () => ({ x: 0, z: 0 }); g.standY = () => 0;
+  try {
+    const run = P => { const rects = [], c = Object.assign({}, cv, { fillRect(x, y, w, h) { rects.push([this.fillStyle, w, h]); } }); V.HUD._v = null; V.HUD.towerBars(c, P, 1); return rects; };
+    const { P, F } = douseBattle('vi'), T0 = P.S.towers[0];
+    let r = run(P); eq(r.filter(q => q[0] === '#ffd27a').length, 2); eq(r.filter(q => q[1] === 9 && q[2] === 9).length, 4, 'need ô');
+    T0.prog = 1; P.sfx = [{ uid: F.uid, kind: 'douse', x: T0.x, y: T0.y, prog: 1, need: 4, t: .2 }]; r = run(P);
+    eq(r.filter(q => q[0] === '#ffd27a').length, 1); eq(r.filter(q => q[0] === '#5fd8f0').length, 1, 'ô vừa mất chớp lam');
+    T0.prog = 0; P.sfx = []; eq(run(P).length, 0, 'chưa thắp, không bị dập: không vẽ');
+    T0.prog = 3; T0.lit = true; eq(run(P).length, 0, 'tháp sáng: không vẽ');
+  } finally { Object.assign(g, keep); V.HUD._v = null; }
+});
+t('T13-5: bảng thông tin Ngư tinh đang lặn → "Đang lặn (còn N lượt)" (N = u.retreat − lượt), lượt cuối → "nổi lên lượt sau"; không lặn thì không có (vi + en)', () => {
+  for (const lang of ['vi', 'en']) {
+    const { P, F } = douseBattle(lang), S = P.S, TR = V.Core.terrainOf(S, F.x, F.y, DATA), line = () => { const out = []; V.HUD.unitBrief(S, F, TR, out); return out.filter(o => o && o.segs).map(o => o.segs[0][1]); };
+    assert.ok(!line().some(t => t === DATA.i18n[lang]['info.retreatLast'] || t.startsWith(DATA.i18n[lang]['info.retreat'].split('{')[0])), 'không lặn: không có dòng');
+    F.retreat = S.turn + 2; assert.ok(line().includes(DATA.i18n[lang]['info.retreat'].replace('{n}', 2)), lang + ' còn 2');
+    F.retreat = S.turn; assert.ok(line().includes(DATA.i18n[lang]['info.retreatLast']), lang + ' lượt cuối');
   }
 });
 console.log(n + ' bài kiểm thử đạt');

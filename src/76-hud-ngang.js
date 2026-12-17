@@ -42,7 +42,7 @@ Object.assign(HUD, {
 
   speedBtn(c, P, x, y, w, h) {
     const d = R.dpr, n = P.ff === 4 ? 3 : P.ff || 2, tw = 9 * d, x0 = x + w / 2 - (n * tw + (P.ff ? 0 : 4 * d)) / 2, ty = y + 9 * d;
-    this.button(c, '', '', x, y, w, h, false); this.btns[this.btns.length - 1].act = 'tua';
+    this.button(c, '', 'tua', x, y, w, h, false); this.btns.at(-1).label = this.speedLabel(P);
     c.fillStyle = '#ffd27a';
     for (let i = 0; i < n; i++) { c.beginPath(); c.moveTo(x0 + i * tw, ty); c.lineTo(x0 + (i + 1) * tw, ty + 7 * d); c.lineTo(x0 + i * tw, ty + 14 * d); c.closePath(); c.fill(); }
     if (!P.ff) c.fillRect(x0 + n * tw + d, ty, 3 * d, 14 * d);
@@ -56,10 +56,13 @@ Object.assign(HUD, {
     c.fillStyle = main ? 'rgba(232,176,74,.94)' : 'rgba(8,10,16,.82)'; c.fill();
     c.strokeStyle = 'rgba(232,176,74,.9)'; c.lineWidth = 1.5 * d; c.stroke();
     c.font = fnt(600, this.short ? 12 * d : 13 * d); c.fillStyle = main ? '#1a1208' : '#ffd27a'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    const L = this.wrap(c, label, r * 2 - 8 * d).slice(0, 2);
-    L.forEach((l, i) => this.fitText(c, l, cx, cy + (i - (L.length - 1) / 2) * (this.short ? 13 : 15) * d, r * 2 - 6 * d));
+    const icon = this.BTN_ICON[act], L = this.wrap(c, label, r * 2 - 10 * d).slice(0, 2);
+    const iconUp = Icons.has(icon) && L.length === 1;
+    if (iconUp) Icons.draw(c, icon, cx - 9 * d, cy - 17 * d, 18 * d, c.fillStyle, { flat: main });
+    L.forEach((l, i) => this.fitText(c, l, cx,
+      cy + (iconUp ? 11 * d : (i - (L.length - 1) / 2) * (this.short ? 13 : 15) * d), r * 2 - 8 * d));
     c.textAlign = 'left'; c.textBaseline = 'top';
-    this.btns.push({ x: cx - r, y: cy - r, w: r * 2, h: r * 2, act, round: true });
+    this.btns.push({ x: cx - r, y: cy - r, w: r * 2, h: r * 2, act, label, round: true });
   },
   ring(c, acts, center) {
     const d = R.dpr, [, , sr, sb] = this.inset(), r = this.ringD() * d / 2, m = (this.short ? 8 : 12) * d, k = this.short ? .92 : 1, cx = R.dw - sr - m - r, cy = R.dh - sb - m - r;

@@ -143,6 +143,7 @@ function drawUnits(S, t, P) {
     const breath = Math.sin(t * 1.8 + v.seed) * .04;
     const e = {
       x: v.x, y: v.y, z: v.z, yaw: v.yaw + Math.sin(t * .4 + v.seed) * .08, mv: cp ? cp.mv : a ? 1 : picked ? .25 : 0, ph: t * (a || (cp && cp.mv > .5) ? 9 : 4) + v.seed, atk, flinch, flash,
+      lanternCast: bv?.cur?.s?.from === u.uid && bv.cur.s.wtype === 'lua_den' || cv?.u === u && cv.skill === 'soi',
       scale: (look.scale || 1) * 1.8, tint, dim, lseed: v.seed,
       weapon: look.weapon ? I[look.weapon] : null, wScale: look.weapon === 'greatsword' ? .8 : 1,
       shield: look.shield ? I[look.shield] : null,

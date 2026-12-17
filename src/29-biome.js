@@ -148,11 +148,12 @@ const BIOMES = [
     key: 'trung_thu', name: 'Fishing Village (Mid-Autumn night)',
     col: { stone: 0x6a6c78, stoneD: 0x44465a, stoneL: 0x8e90a0, earth: 0x4c4440, earthD: 0x342e2e, grass: 0x34483e, grassD: 0x283a32, moss: 0x34483a, road: 0x6e6658, roadD: 0x4e483e, mud: 0x2e2a2a, bark: 0x3a3028, tuftA: 0x3e5244, tuftB: 0x6a6a52, leaf: 0x203a2c, leafL: 0x30523c, thatch: 0x66563c },
     strata: [0x4c4440, 0x3a3432, 0x5e5450, 0x2e2828, 0x544a46, 0x40383a, 0x665a54, 0x383030],
-    hemi: [0x7c8cc8, 0x2c2430, 1.3], moon: [0xffe0a0, 2.2], fill: [0xff9a50, .38], moonPos: [22, 34, -30],
-    clear: [.008, .01, .026], mistAmb: [.12, .12, .2], mist: [-.3, .4, .5, .28], sky: [.028, .032, .075], lift: [.016, .012, .02], sat: .92, expo: 1.18, sprAmb: [.14, .13, .2],
+    hemi: [0x85b9df, 0x30232b, 1.52], moon: [0xffdfac, 2.45], fill: [0x78b3fa, .45], moonPos: [10, 32, -29],
+    clear: [.002, .007, .017], mistAmb: [.025, .082, .13], mist: [-.22, .55, .36, .32], sky: [.013, .045, .1], lift: [.009, .014, .018], sat: 1.05, expo: 1.13, sprAmb: [.13, .18, .24],
+    horizon: [.013, .053, .082], fogTint: [.011, .035, .064], moonTrail: .34, grain: .012,
     cover: [0, .55, .3, .5], coverCol: [1, 1, 1], coverP: [.7, .6, 0, 0],
-    wat: [0, .7, 1.1, 0], watA: [.006, .02, .045], watB: [.25, .34, .5],
-    depth: { shal: [.05, .12, .2], foam: [.45, .5, .62], k: [1, 1, .6, .4] },   // biển đêm: nông xanh thẫm, bọt bạc ánh trăng
+    wat: [0, .68, 1.28, 0], watA: [.004, .028, .068], watB: [.25, .34, .5],
+    depth: { shal: [.026, .135, .196], foam: [.26, .51, .61], k: [1, .72, .72, .30] },   // biển đêm: nông xanh thẫm, bọt bạc ánh trăng
     fall: [0, 1, 1, 0], fallA: [.016, .03, .05], fallB: [.2, .28, .4], spray: 'water',
     relief: [1.3, .3, .8, .3], puddles: 4, ponds: 1, sway: .8, wind: .8, beacon: 0,
     wx: { n: [.04, 0], velA: [.05, .16, .03], swayA: [1, .6], sizeA: [.02, .04], colA: [1.7, 1.05, .4, 1], alA: [.55, .45, 0], yA: [-.3, 6.5], velB: [0, 0, 0], swayB: [0, 0], sizeB: [.03, .03], colB: [1, 1, 1, 1], alB: [0, 0, 0], yB: [0, 1], amb: [.14, .13, .2] },
@@ -217,13 +218,18 @@ function setBiomeLook(B, instant) {
   SH.uCover.value.fromArray(b.cover); SH.uCoverCol.value.fromArray(b.coverCol); SH.uCoverP.value.fromArray(b.coverP);
   SH.uWat.value.fromArray(b.wat); SH.uWatA.value.fromArray(b.watA); SH.uWatB.value.fromArray(b.watB); SH.uWind.value = b.sway;
   const f = MAT.fall.uniforms; f.uFP.value.fromArray(b.fall); f.uFA.value.fromArray(b.fallA); f.uFB.value.fromArray(b.fallB);
+  const [r, g, blue] = b.horizon || [0, 0, 0];
+  R.mats.atmo.uniforms.uHorizon.value.set(r, g, blue, b.horizon ? 1 : 0);
+  SH.uMoonTrail.value = b.moonTrail || 0;
+  R.mats.up.uniforms.uGrain.value = b.grain ?? .035;
   setWeather(b.wx, instant);
   const m = B.mirrored, p = b.moonPos; LT.moon.position.set(m ? p[2] : p[0], p[1], m ? p[0] : p[2]); LT.moon.target.position.set(0, 0, 0);
   applyLook(LOOK.cur);
+  ensureCanhXa(B);   // cảnh xa sau bàn cờ (31-canh-xa, chỉ Ch.2)
 }
 function updateBiomeLook(dt) {
   if (!LOOK.cur) return;
   const k = 1 - Math.exp(-dt * 1.6), a = LOOK.cur, b = LOOK.to;
   for (const key in a) { const x = a[key], y = b[key]; for (let i = 0; i < x.length; i++) x[i] += (y[i] - x[i]) * k; }
-  applyLook(a); WX.fade = Math.min(1, WX.fade + dt * .5); WX.u.uFade.value = WX.fade;
+  updateCanhXa(); applyLook(a); WX.fade = Math.min(1, WX.fade + dt * .5); WX.u.uFade.value = WX.fade;
 }

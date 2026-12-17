@@ -177,8 +177,13 @@ const INIT = `(() => { let s = ${SEED} >>> 0; Math.random = () => { s = (s + 0x6
     await sleep(2000); if ((await state()).cs) await tapBtn('bo_cs');
     if (!await until(s => !s.cs && s.rest === 'main', 'chờ màn Nghỉ chân', 20)) return false;
     await sleep(600); const before = await campaign(); await page.screenshot({ path: path.join(OUT, `bot-${before.rest}.png`) });
-    await tapBtn('nghi_talk'); const tk = await firstBtn('nghi_t:');
-    if (tk) { await tapBtn(tk); for (let i = 0; i < 8 && await firstBtn('nghi_tiep'); i++) await tapBtn('nghi_tiep'); await tapBtn('nghi_xong'); } await tapBtn('nghi_back');
+    const person = await firstBtn('nghi_npc:');
+    if (person) {
+      await tapBtn(person);
+      const tk = await firstBtn('nghi_t:'); if (tk) await tapBtn(tk);
+      for (let i = 0; i < 8 && await firstBtn('nghi_tiep'); i++) await tapBtn('nghi_tiep');
+      await tapBtn('nghi_xong');
+    }
     if (await firstBtn('nghi_shop')) { await tapBtn('nghi_shop'); const b = await firstBtn('nghi_b:'); if (b) { await tapBtn(b); await tapBtn('nghi_to:convoy'); } await tapBtn('nghi_back'); }
     await tapBtn('nghi_lore'); const cd = await firstBtn('nghi_c:'); if (cd) { await tapBtn(cd); await tapBtn('nghi_back'); } await tapBtn('nghi_back');
     const after = await campaign(); (M.rests = M.rests || []).push({ id: before.rest, before, after }); console.log('nghỉ chân ' + JSON.stringify(M.rests[M.rests.length - 1]));

@@ -115,7 +115,20 @@ function veCast(S, P, t, c, A, SG) {
     A.push(w.x, y0 + 1.6, w.z, 4.2, 5.2, 0, 0, .7 * g, 1.1 * g, 2 * g, .7, 2, 0, 0, 0);
     luaXanh(A, w.x, y0 + .35, w.z, .6, g, 3.3, t);   // đốm lửa xanh trên ô (shader loại 8 như đèn lồng — tuần 8 mục 2)
     if (c.ring > 0 && c.ring < 1) A.push(w.x, y0 + .09, w.z, TS * 5.2, TS * 5.2, 0, 0, 1.1 * f, 1.6 * f, 2.6 * f, 1, 4, 0, c.ring, 1);
-    if (vu) skBeam(SG, vu.x, vu.y + 1.75 * skOf(vu), vu.z, w.x, y0 + .5, w.z, [.4, .75, 1.6], c.flare * .8);   // đèn lồng → ô
+    // Tia đi từ tâm đèn, sau đó tách thành vòng sao ở ô được soi.
+    if (vu) {
+      const lamp = vu.light, x = lamp ? lamp.lx : vu.x, y = lamp ? lamp.ly - .3 : vu.y + 1.75 * skOf(vu);
+      skBeam(SG, x, y, lamp ? lamp.lz : vu.z, w.x, y0 + .5, w.z, [.4, .75, 1.6], c.flare * .8);
+    }
+    if (c.ring > 0 && c.ring < 1) {
+      const spread = easeOut(c.ring), life = Math.sin(PI * c.ring) * f;
+      for (let i = 0; i < 8; i++) {
+        const angle = i * TAU / 8 + spread * .42, r = .25 + spread * TS * 1.22;
+        const x = w.x + Math.sin(angle) * r, z = w.z + Math.cos(angle) * r;
+        const rise = .2 + spread * (.31 + (i % 3) * .13);
+        A.push(x, y0 + rise, z, .2, .32, angle, 0, .55, 1.65, 2.8, life, 5, i, 0, 0);
+      }
+    }
     skLight(w.x, y0 + 1.6, w.z, 16 * g, 0xa8dcff);
   } else if (c.skill === 'tran' && vu && vt) {
     // Sóng đẩy: vòng sáng trên đất loang từ Đăng + bức sóng cong đi qua mục tiêu.

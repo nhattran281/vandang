@@ -1,0 +1,67 @@
+{
+ "tag": "sau",
+ "renderer": "ANGLE (AMD, AMD Radeon RX 9070 XT (0x00007550) Direct3D11 vs_5_0 ps_5_0, D3D11) | Google Inc. (AMD)",
+ "bytes": 2271743,
+ "shots": [
+  {
+   "view": "doc",
+   "moc": "dau",
+   "file": "sau-doc-dau.png",
+   "calls": [
+    63,
+    72
+   ]
+  },
+  {
+   "view": "doc",
+   "moc": "giua",
+   "file": "sau-doc-giua.png",
+   "calls": [
+    62,
+    71
+   ],
+   "turn": 2
+  },
+  {
+   "view": "doc",
+   "moc": "lite",
+   "file": "sau-doc-lite.png",
+   "calls": [
+    58,
+    67
+   ]
+  },
+  {
+   "view": "ngang",
+   "moc": "dau",
+   "file": "sau-ngang-dau.png",
+   "calls": [
+    63,
+    72
+   ]
+  },
+  {
+   "view": "ngang",
+   "moc": "giua",
+   "file": "sau-ngang-giua.png",
+   "calls": [
+    63,
+    72
+   ],
+   "turn": 3
+  },
+  {
+   "view": "ngang",
+   "moc": "lite",
+   "file": "sau-ngang-lite.png",
+   "calls": [
+    59,
+    68
+   ]
+  }
+ ],
+ "errors": [
+  "doc: chờ lượt địch quá lâu",
+  "doc: không hết lượt được"
+ ]
+}

@@ -26,16 +26,34 @@ function buildOverlay(P) {
   const S = P.S, pos = [], col = [];
   const quad = (a, b, c, d, rgba) => { for (const p of [a, b, c, a, c, d]) { pos.push(p[0], p[1], p[2]); col.push(rgba[0], rgba[1], rgba[2], rgba[3]); } };
   const sq = (x, y, c, k) => { const w = tileWorld(S, x, y), yy = ovlY(S, x, y), h = TS / 2 * (k || .9); quad([w.x - h, yy, w.z - h], [w.x - h, yy, w.z + h], [w.x + h, yy, w.z + h], [w.x + h, yy, w.z - h], c); };
+  const diamond = (x, y, z, h, rgba) => quad(
+    [x, y, z - h], [x - h, y, z], [x, y, z + h], [x + h, y, z], rgba);
+  const goalMark = (x, y) => {
+    const w = tileWorld(S, x, y), y0 = ovlY(S, x, y) + .026;
+    const outer = TS * .28, inner = TS * .19;
+    const points = r => [[w.x, y0, w.z - r], [w.x - r, y0, w.z], [w.x, y0, w.z + r], [w.x + r, y0, w.z]];
+    const a = points(outer), b = points(inner);
+    for (let j = 0; j < 4; j++) {
+      const k = (j + 1) % 4;
+      quad(a[j], a[k], b[k], b[j], [1, .8, .32, .88]);
+    }
+  };
   // Vùng nguy hiểm chung nằm dưới lớp chọn quân; viền chỉ chạy quanh mép ngoài.
   if (P.danger) {
-    const danger = Play.dangerTiles(P);
+    const danger = Play.dangerCounts(P);
     const fill = [1, .13, .34, .28], edge = [1, .29, .49, .80], h = TS / 2, inset = TS * .055;
-    for (const i of danger) {
+    for (const [i, count] of danger) {
       const x = i % S.w, y = (i / S.w) | 0, w = tileWorld(S, x, y), yy = ovlY(S, x, y) - .01;
       const rect = (a, b, c, d, rgba) => quad(
         [w.x + a, yy, w.z + b], [w.x + a, yy, w.z + d],
         [w.x + c, yy, w.z + d], [w.x + c, yy, w.z + b], rgba);
-      rect(-h, -h, h, h, fill);
+      rect(-h, -h, h, h, count === 1 ? fill : [1, .055, .12, count === 2 ? .45 : .60]);
+      // Hai vạch ở mép ô: nhiều địch cùng đánh tới, vẫn nhận ra dưới lớp xanh.
+      if (count > 1) {
+        const mark = [1, .8, .55, .95];
+        rect(-.27 * h, .55 * h, -.065 * h, .85 * h, mark);
+        rect(.065 * h, .55 * h, .27 * h, .85 * h, mark);
+      }
       if (!x || !danger.has(i - 1)) rect(-h, -h, -h + inset, h, edge);
       if (x === S.w - 1 || !danger.has(i + 1)) rect(h - inset, -h, h, h, edge);
       if (!y || !danger.has(i - S.w)) rect(-h, -h, h, -h + inset, edge);
@@ -80,7 +98,12 @@ function buildOverlay(P) {
     }
   }
   if (S.goal && !P.over) for (const c of S.goal.win) {
-    if (c.type === 'reach' || (c.type === 'area' && !c.rect)) for (const [x, y] of Core.goalTiles(S, c)) sq(x, y, OVL.COL.goal, .62);
+    if (c.type === 'reach' || (c.type === 'area' && !c.rect)) {
+      for (const [x, y] of Core.goalTiles(S, c)) {
+        sq(x, y, OVL.COL.goal, .62);
+        if (c.type === 'reach') goalMark(x, y);
+      }
+    }
     if (c.type === 'area' && c.rect) for (let y = c.rect[1]; y <= c.rect[3]; y++) for (let x = c.rect[0]; x <= c.rect[2]; x++) sq(x, y, OVL.COL.goal, .62);
   }
   const R0 = P.mode === 'chon' ? P.R : P.mode === 'menu' && !P.anim && P.undo ? P.undo.R : null;   // menu còn Hoàn tác: vẫn tô ô để đổi chỗ
@@ -94,14 +117,24 @@ function buildOverlay(P) {
     }
   }
   if (R0 && P.path && P.path.length > 1) {
-    const c = OVL.COL.path, r = .2, pts = P.path.map(([x, y]) => { const w = tileWorld(S, x, y); return [w.x, ovlY(S, x, y) + .02, w.z]; });
+    const c = OVL.COL.path, r = TS * .11, pts = P.path.map(([x, y]) => { const w = tileWorld(S, x, y); return [w.x, ovlY(S, x, y) + .02, w.z]; });
     for (let i = 0; i < pts.length - 1; i++) {
       const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[2] - a[2], L = Math.hypot(dx, dz), nx = -dz / L * r, nz = dx / L * r;
       // đoạn đường: dải phẳng; đi lên/xuống bậc thì nối theo hai cao độ
       quad([a[0] + nx, a[1], a[2] + nz], [b[0] + nx, b[1], b[2] + nz], [b[0] - nx, b[1], b[2] - nz], [a[0] - nx, a[1], a[2] - nz], c);
       quad([a[0] - r, a[1], a[2] - r], [a[0] - r, a[1], a[2] + r], [a[0] + r, a[1], a[2] + r], [a[0] + r, a[1], a[2] - r], c); // khớp nối
     }
-    // mũi tên ở ô đích
+    for (const [x, y, z] of pts.slice(1, -1)) {
+      diamond(x, y + .014, z, TS * .13, [1, .96, .72, 1]);
+    }
+    // Ô đích vàng nổi trên cả vùng đe dọa và vùng đi.
+    const [x, y, z] = pts[pts.length - 1], h = TS * .41, l0 = TS * .21, edge = TS * .055;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const a = x + sx * h, b = z + sz * h, c0 = a - sx * edge, d = b - sz * edge;
+      quad([a,y,b], [a,y,b - sz*l0], [c0,y,b - sz*l0], [c0,y,b], c);
+      quad([c0,y,b], [c0,y,d], [a - sx*l0,y,d], [a - sx*l0,y,b], c);
+    }
+    // Mũi tên ở ô đích
     const e = pts[pts.length - 1], p = pts[pts.length - 2], dx = e[0] - p[0], dz = e[2] - p[2], L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, s = .55;
     const tip = [e[0] + ux * s, e[1], e[2] + uz * s], l = [e[0] - ux * s * .3 - uz * s, e[1], e[2] - uz * s * .3 + ux * s], rr = [e[0] - ux * s * .3 + uz * s, e[1], e[2] - uz * s * .3 - ux * s];
     for (const q of [tip, l, rr]) { pos.push(q[0], q[1], q[2]); col.push(c[0], c[1], c[2], c[3]); }

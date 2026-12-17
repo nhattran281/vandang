@@ -131,11 +131,9 @@ function buildGridBoard(S, seed) {
           for (const sx of [-1, 1]) land.cone(.06, .2, cx + sx * 1.02, y0 + hh + .64, cz, ngoiD, { n: 4, l: L_SLATE, r: [0, 0, sx * -.5] });
           break;
         }
-        if (S.decor && S.decor.wall === 'nha') {   // nhà tranh (map A làng chài): nền đất, vách gỗ, mái tranh
-          block(cx, cz, g + .12, jc(COL.earth), L_DIRT); const y0 = g + .12;
-          land.box(1.5, .95, 1.3, cx, y0 + .48, cz, jc(COL.wood, .12), { l: L_WOOD });
-          land.box(.34, .55, .06, cx + .25, y0 + .28, cz + .66, COL.woodD, { l: L_WOOD });
-          land.cone(1.35, .95, cx, y0 + 1.42, cz, jc(COL.thatch, .1), { n: 4, l: L_THATCH, r: [0, PI / 4, 0] });
+        if (S.decor && S.decor.wall === 'nha') {
+          block(cx, cz, g + .12, jc(COL.earth), L_DIRT);
+          coastalHut(land, cx, g + .12, cz, ((t.x + 2 * t.y) % 4) * HPI, .91 + .16 * rng());
           break;
         }
         block(cx, cz, g + 1.5, jc(COL.stoneD, .08), L_MASON);
@@ -155,12 +153,8 @@ function buildGridBoard(S, seed) {
   }
   // Thuyền neo ở bến (decor.boats; Ch.1 = ô đích 'chạy tới thuyền'): thân gỗ thuôn hai đầu + cột buồm cói.
   for (const [bx, by] of (S.decor && S.decor.boats) || []) {
-    const { x, z } = tileWorld(S, bx, by), y = standY(S, bx, by) - .2;
-    land.box(1.1, .3, 1.5, x, y + .1, z, COL.woodD, { l: L_WOOD });
-    for (const sz of [-1, 1]) land.box(.7, .26, .4, x, y + .1, z + sz * .9, COL.woodD, { l: L_WOOD, r: [0, PI / 4, 0] });
-    for (const sx of [-1, 1]) land.box(.08, .2, 1.6, x + sx * .55, y + .32, z, COL.wood, { l: L_WOOD });
-    land.cyl(.04, 1.6, x, y + .95, z - .55, COL.woodD, { n: 5, l: L_WOOD });
-    land.box(.05, .9, .7, x, y + 1.15, z - .2, COL.thatch, { l: L_THATCH });
+    const { x, z } = tileWorld(S, bx, by);
+    coastalBoat(land, x, standY(S, bx, by) - .12, z, bx % 2 === 0);
   }
   // Sạp chợ ma (decor.stalls): sạp tre thấp lệch về một góc ô (quân vẫn đứng giữa ô), mái che vải, thúng mủng, hàng hóa vàng mã
   for (const [sx0, sy0] of D.stalls || []) {

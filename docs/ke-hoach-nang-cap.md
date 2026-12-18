@@ -1,7 +1,7 @@
 # Vân Đăng — Kế hoạch nâng cấp sau đánh giá (kiến nghị tổng hợp)
 
-> Bản 2 · 18/12/2026 · Claude tổng hợp, chủ dự án duyệt.
-> Gom các kiến nghị Claude đã viết trong tuần 13–17/12 ở nhiều Google Sheet và một bản soát, để có một chỗ đọc trong repo. Chi tiết, số liệu và nguồn đầy đủ vẫn ở Sheet gốc (mục 11).
+> Bản 3 · 18/12/2026 · Claude tổng hợp, chủ dự án duyệt.
+> Gom các kiến nghị Claude đã viết trong tuần 13–17/12 ở nhiều Google Sheet và một bản soát, để có một chỗ đọc trong repo. Chi tiết, số liệu và nguồn đầy đủ vẫn ở Sheet gốc (mục 12).
 > Căn cứ chung: các bản đánh giá đọc code và tài liệu ở `main` `65bd9ed` hoặc `dc5e0b1` (16–17/12), **chưa chơi trên điện thoại thật**. Điểm số là ước lượng của Claude, không phải số đo.
 
 ## Cách đọc
@@ -270,7 +270,64 @@ Cốt truyện (Q1–Q8) đã chốt ngày 18/12, xem mục 2.
 
 ---
 
-## 11. Nguồn
+## 11. Rà soát thiếu / thừa (18/12)
+
+Rà lại toàn bộ tài liệu này với GDD 0.45, Phụ lục phát hành và `AGENTS.md` trên nhánh này. Đây vẫn là **đề xuất**.
+
+### 11.1 Còn thiếu (xếp theo ưu tiên)
+
+| Mã | Thiếu gì | Vì sao cần | Kiến nghị | Công sức |
+|---|---|---|---|---|
+| TH-1 | **Âm thanh** không có mục nào trong kế hoạch. | Nhạc và tiếng đều tự tổng hợp bằng WebAudio (`src/80-audio.js`). GDD mục 12 (05/12) còn ghi "nghe thử nhạc trên điện thoại thật" chưa làm. Hiệu ứng chiêu mới (mục 5) và nhịp đòn mới cần tiếng đi kèm, nếu không hình đẹp hơn mà nghe vẫn như cũ. | Gộp vào P1: anh nghe trên loa điện thoại khi chơi tay, ghi chỗ chói, nhỏ hoặc lặp. Sau đó một thẻ việc "tiếng cho chiêu mới" đi cùng lô hiệu ứng chiêu. | 0,5–1 phiên |
+| TH-2 | **Ngân sách hiệu năng** cho các việc đồ họa. | Viền nét, LUT, giấy dó, độ phân giải cao hơn, lỗ sương đều chồng thêm bước hậu kỳ. Từng việc qua +50 KB, nhưng cộng lại có thể làm điện thoại tầm trung tụt dưới 30 FPS. P2 chỉ đo một lần. | Đo P2 **trước** Đợt A đồ họa; đặt mức tối thiểu (vd Ch.8 hiệp 2 ≥ 30 FPS) làm điều kiện gộp cho mỗi PR đồ họa/VFX; ghi rõ chế độ nhẹ tắt những gì. | 0,5 phiên + máy thật |
+| TH-3 | **Gói gửi cổng game** (Poki, CrazyGames). | Phụ lục ghi cần icon, ảnh bìa, ảnh chụp, video, mô tả tiếng Anh, chính sách quyền riêng tư và sự kiện phân tích. Kế hoạch chỉ có GE-02 (bìa) và P2 (video). | Một mục riêng "gói gửi cổng", chỉ làm nếu anh chọn đi tiếp tới phát hành (mục 10, câu 7). | 1–1,5 phiên |
+| TH-4 | **Soát cân bằng và tiếng Anh sau khi sửa.** | Cốt truyện đã chốt thêm ~1.000 chữ vi (cần cả en, luật 3) và cảnh mới; Đợt B đổi dáng quân có thể đổi tầm nhìn của người chơi. Chưa có bước chạy lại `tools/sim_balance.js`, `tools/i18n_audit.js` và bot sau mỗi đợt. | Mỗi đợt cốt truyện và đồ họa kết thúc bằng: test đủ, bot 8 chương, `i18n_audit`, đội chuẩn ≤ 95% thắng Ch.8. E1 (người bản ngữ đọc) để **sau** khi xong chữ mới, không đọc hai lần. | Gộp trong từng PR |
+| TH-5 | **Giảm chuyển động** (trợ năng). | T13-9 và VFX-3 thêm zoom, rung khi chí mạng; UX-02 thêm tự phóng to. Người dễ chóng mặt cần tắt được. Chưa có kiểm tra mù màu cho quy ước màu mới (xanh lá hồi máu cạnh đỏ cam tăng chỉ số). | Gộp vào UX-11: một nút "Giảm chuyển động" tắt zoom, rung, tự phóng to; soát quy ước màu mục 5 với mô phỏng mù màu, mỗi loại có thêm hình (mũi tên, khiên), không chỉ màu. | 0,25 phiên |
+
+Đã có chỗ khác nên không tính là thiếu: phân tích (N7), hướng dẫn tân thủ (UX-09/P3 → 1.1), lưu nhiều ô (N5 → 1.1), soát tiếng Anh (E1/P9), người chơi thử (P10).
+
+### 11.2 Thừa hoặc trùng — nên gộp
+
+Ngoài các cặp đã ghi ở mục 9:
+
+| Gộp | Thành một việc |
+|---|---|
+| **B1** (Vô Minh xuất hiện cuối Ch.4) + **N1** (Vô Minh bắt Linh cuối Ch.6) + T13 (1–2 câu cho Vô Minh) | Một "mạch Vô Minh" viết cùng một lần, cùng B2, để lời hắn khớp từ Ch.4 tới Ch.8. |
+| **A3** + **UX-03** (gợi ý ≤ 60 ký tự) + T13 mục 4 (câu kiểu hướng dẫn → gợi ý HUD) | Một việc: chuyển câu giảng luật ra gợi ý màn hình và viết lại câu thoại. Làm theo T13. |
+| **GD-04** (bảng màu dân gian) + **UX-05** (khung UI) + **GE-03** (họa sĩ soát) + quy ước màu chiêu (mục 5) | Một "bộ hướng dẫn phong cách" trong `DESIGN.md`, viết một lần rồi các việc sau theo nó. |
+| **GB-06** / **UX-13** (chân dung từ mô hình) và **D2** (thẻ kết từng nhân vật) | D2 làm bằng chữ trước; khi có chân dung (1.1) thì gắn vào, không làm chân dung riêng cho thẻ kết. |
+| **N3** (đánh bóng hình) | Phần icon và triều đã thuộc T13; phần còn lại (rương, quân bị cuốn, Quỷ nhập tràng) gộp vào lô VFX. |
+
+### 11.3 Ít giá trị so với công sức — nên bỏ hoặc để sau
+
+- **BD-02** (3 bản đồ mới): công lớn nhất trong mảng bản đồ, phải cân bằng lại. BD-01 giải quyết đúng chỗ khó chịu (5 phút đầu). Đề xuất bỏ BD-02, hoặc để 1.1.
+- **GA-06** (tăng độ phân giải): lợi ít, đè thẳng lên FPS. Chỉ làm khi P2 cho thấy còn dư.
+- **GC-04** (bóng mây), **UX-12** (chuyển màn), **UX-07** (màn chính mới): nhỏ, để cuối.
+- **P2 video cine** và **GE-01…03** (hình vẽ tay): chỉ có nghĩa nếu đi tiếp tới phát hành; nếu dừng ở `v1.0` thì bỏ.
+- **N2** (thăng class đổi hình): nếu làm Đợt B (dáng quân mới) thì làm N2 **sau** Đợt B, không thì làm hai lần.
+
+### 11.4 Xung đột với luật và với nhau
+
+- **Luật 5 `AGENTS.md`** (không thêm asset, font ngoài) chặn UX-06, GD-02, VFX-5, GE-01…03. Cần anh cho ngoại lệ trước khi giao thẻ việc.
+- **Luật 4** (không đổi nội dung chương trừ khi thẻ việc nói rõ): mỗi việc cốt truyện đã chốt phải có thẻ việc ghi rõ được sửa thoại chương nào.
+- **Luật 9** (+50 KB mỗi PR): font Be Vietnam Pro và bộ texture vẽ tay có thể vượt (dung lượng chưa xác minh) → thẻ việc phải ghi ngưỡng riêng.
+- **Đóng băng tính năng tới `v1.0`**: hầu hết việc ở đây là sau `v1.0`; cần anh nói việc nào được làm sớm.
+- **Đợt B (dáng quân mới) với UX-13 và N2**: chân dung và hình thăng class phải làm sau Đợt B.
+- **GA-06, GD-01, GA-01 với P2**: thêm bước hậu kỳ ngược với mục tiêu FPS trên máy yếu (xem TH-2).
+
+### 11.5 Thứ tự đề xuất
+
+1. **Anh chốt đi tiếp tới phát hành hay dừng ở `v1.0`** (mục 10, câu 7): quyết định này bỏ hoặc giữ cả nhóm việc (hình vẽ tay, video, gói gửi cổng).
+2. **Xong T13** (đã duyệt) + **cốt truyện Đợt A** (đã chốt, rẻ).
+3. **Anh chơi tay trên điện thoại** (P1) kèm nghe âm thanh (TH-1) và **đo FPS** (P2, TH-2): rẻ, và cho số để quyết các bước sau.
+4. **Cốt truyện B3 + B2 + D4** và mạch Vô Minh (B1 + N1).
+5. **Một chuỗi "nhìn rõ"**: Đồ họa Đợt A + VFX-1…4 + UI/UX Đợt 1 + Giảm chuyển động (TH-5), mỗi PR qua mức FPS.
+6. **3–5 người lạ chơi thử** (P10).
+7. Sau đó mới quyết Đợt B, các việc cần ngoại lệ luật 5, BD-01, và (nếu phát hành) gói gửi cổng + E1.
+
+---
+
+## 12. Nguồn
 
 | Tài liệu | Ngày | Link |
 |---|---|---|

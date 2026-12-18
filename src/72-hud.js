@@ -729,7 +729,7 @@ const HUD = {
     c.fillStyle = '#f0bd58'; this.fitText(c, T('game.title'), W / 2 + fsT * .35, y, W - 24 * d - fsT * 1.4); c.restore();
     c.save(); this.relicLantern(c, lx - fsT * .1, y + fsT * .62, fsT * .3, G.t || 0, true); c.restore();   // đèn thiêng nhỏ bên trái tên game (bản mini: không quầng/vòng để khỏi đè chữ)
     y += fsT * 1.08;
-    c.font = `italic 400 ${(low ? 12 : 14) * d}px Georgia, 'Times New Roman', serif`; c.fillStyle = 'rgba(240,215,170,.78)'; this.fitText(c, T('title.sub'), W / 2, y, W - 24 * d);
+    c.font = `italic 400 ${(low ? 12 : 14) * d}px 'Times New Roman', 'Palatino Linotype', Georgia, serif`; c.fillStyle = 'rgba(240,215,170,.78)'; this.fitText(c, T('title.sub'), W / 2, y, W - 24 * d);
     y += (low ? 18 : 30) * d;
     const C = G.campaign, ch = C && Save.chapterOf(C, DATA), info = [];
     if (TI.hasSave && ch) info.push(T('title.saveInfo', { ch: Txt.chapter(ch.id), mode: T(C.mode === 'classic' ? 'mode.classic' : 'mode.casual') }) + (TI.resumed ? T('title.resumed', { n: G.map.turn }) : ''));

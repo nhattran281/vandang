@@ -323,4 +323,24 @@ t('Timeline trận có kéo (res.pull): V.pull = 0 tới tPull, lên 1 trước 
   tl.kill(); x.tl.kill();
 });
 
+// ---------- Hoạt ảnh trận: Chỉ lượt mình / Tắt (T13-23, UX-11) ----------
+// 90-main.playAdvance: Tắt = lượt ta cũng chạy liền Play.update (như nút Bỏ qua của lượt địch). Chỉ đổi nhịp hiển thị.
+t('Hoạt ảnh trận Tắt: trận của quân ta chạy liền cho cùng kết quả (HP, EXP, trạng thái RNG) như phát đầy đủ', () => {
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    const A = fightP(seed), B = fightP(seed), snap = P => JSON.stringify([P.S.units.map(u => [u.uid, u.x, u.y, u.hp, u.lv, u.exp, u.done]), P.rng(), P.over && P.over.win, P.mode, !!P.levelUp]);
+    let f = 0; while (A.battle && f++ < 2e4) { if (A.levelUp) Play.dismissLevel(A); Play.advance(A, 1 / 60); }
+    let n = 0; while ((B.banner || B.anim || B.battle || B.cast) && !B.over && !B.levelUp && n++ < 600) Play.update(B, 1);
+    assert.ok(!A.battle && !B.battle, 'trận xong ' + seed); assert.ok(n < 20, 'chạy liền chỉ vài bước: ' + n);
+    if (A.levelUp) Play.dismissLevel(A); if (B.levelUp) Play.dismissLevel(B);
+    assert.strictEqual(snap(B), snap(A), 'seed ' + seed);
+  }
+});
+t('Hoạt ảnh trận: 90-main chỉ ép P.ff trong lời gọi Huong.advance (không ghi đè tốc độ tua đã lưu), lưu riêng, mặc định Đầy đủ', () => {
+  const m = src('src/90-main.js'), fn = m.slice(m.indexOf('function playAdvance'), m.indexOf('function step(dt)'));
+  assert.ok(/const ff0 = P\.ff;/.test(fn) && /P\.ff = ff0;/.test(fn) && /Huong\.advance\(G, Play, R, dt\)/.test(fn), 'khôi phục P.ff');
+  assert.ok(/animMode !== 'full' && P\.S\.phase !== 'ta'/.test(fn) && /animMode === 'off' && P\.S\.phase === 'ta'/.test(fn), 'Chỉ lượt mình / Tắt');
+  assert.ok(!/Math\.random|Date\.now/.test(fn) && !/rng/i.test(fn), 'không đụng RNG');
+  assert.ok(/G\.animMode = 'full'/.test(m) && /'vandang\.anim'/.test(m) && /if \(HASH\.manual\) return 'full'/.test(m), 'mặc định Đầy đủ, #manual luôn Đầy đủ');
+});
+
 console.log(n + ' test qua');

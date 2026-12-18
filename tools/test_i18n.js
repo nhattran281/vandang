@@ -64,6 +64,14 @@ t('chương: chapters.json hợp lệ cả phần chữ (validateCampaign kiểm
   const errs = Save.validateCampaign(D); assert.strictEqual(errs.length, 2, errs.join('\n'));
   for (const l of LANGS) for (const k of keysOf(l)) if (/^ch\.\w+\.(intro|outro|hint)\./.test(k)) assert.ok(DICT[l][k].length <= 140, `${l} ${k} dài ${DICT[l][k].length}`);
 });
+t('gợi ý hint.* ngắn, mỗi câu một chỉ dẫn (T13-22): ≤ 60 ký tự ở mọi ngôn ngữ, không ghép " · " (trừ hậu tố tốc độ)', () => {
+  const SUFFIX = ['hint.ffX', 'hint.ffSkip'], hk = keysOf('vi').filter(k => /^hint\./.test(k)); assert.ok(hk.length >= 40, hk.length);
+  for (const l of LANGS) for (const k of hk) {
+    const s = DICT[l][k], n = Array.from(s).length;
+    assert.ok(n <= 60, `${l} ${k} dài ${n} > 60: ${s}`);
+    if (!SUFFIX.includes(k)) assert.ok(!s.includes(' · '), `${l} ${k} còn ghép 2 chỉ dẫn bằng " · ": ${s}`);
+  }
+});
 
 // ---------- Không còn chữ cứng ----------
 // Tách chuỗi ('…' "…" `…`) khỏi mã JS, bỏ chú thích. Trả về [{ s, line }]. (Đủ dùng cho mã của dự án: regex trong mã không chứa dấu nháy.)
@@ -150,7 +158,7 @@ t('Txt: mục tiêu, lý do thắng/thua, tên vũ khí/kỹ năng đổi theo n
   I18N.setLang('en'); eq(Txt.goal(S.goal), { win: 'Get Lucian and Ember onto the boat', lose: 'Lucian or Ember falls' });
   const linh = S.units.find(u => u.tpl === 'linh');
   assert.strictEqual(Txt.outcome({ win: false, type: 'lord', uid: linh.uid }, S), 'Ember has fallen');
-  assert.strictEqual(Txt.outcome({ win: false, type: 'turns', limit: 12 }, S), 'More than 12 turns passed');
+  assert.strictEqual(Txt.outcome({ win: false, type: 'turns', limit: 12 }, S), 'Over 12 turns');
   assert.strictEqual(Txt.outcome({ win: true, type: 'area' }, S), 'The whole party made it');
   const dang = S.units.find(u => u.tpl === 'dang');
   eq([Txt.weapon(dang.weapon), Txt.weapon({ skill: 'hoa' }), Txt.skill('hat_xam'), Txt.res('nhip_dan'), Txt.chapter('ch2')], ['Iron Sword', 'Flame', 'Street Ballad', 'Tempo', 'Ch.2 — The Misty Ferry']);

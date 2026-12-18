@@ -1625,39 +1625,53 @@ const HUD = {
     const k = R.dw / R.cssW, x = cssX * k, y = cssY * k;
     const b = this.btns.find(b => b.round ? Math.hypot(x - b.x - b.w / 2, y - b.y - b.h / 2) <= b.w / 2 : x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h); return b ? b.act : null;
   },
-  // Dòng gợi ý theo trạng thái chọn/đi (Play)
+  // Dòng gợi ý theo trạng thái chọn/đi (Play). T13-22: mỗi lúc chỉ hiện MỘT chỉ dẫn (≤ 60 ký tự, tools/test_i18n.js);
+  // khi có nhiều (cảnh báo + việc chính) thì lần lượt đổi câu mỗi HINT_SEC giây, cảnh báo trước. Đồng hồ = G.t (chỉ phần vẽ).
+  HINT_SEC: 4,
   hint() {
-    const P = G.play, n = Play.left(P);
-    if (P.over) return T(G.campaign ? 'hint.over' : 'hint.overReload');
-    if (P.levelUp || P.talk) return T('hint.tapContinue');
-    if (P.cut) return T('cut.skip');
-    if (P.banner) return '';
-    if (P.battle) return T('hint.battle');
-    if (P.mode === 'kynang') return T('hint.skillList');
-    if (P.mode === 'vatpham') return T('hint.itemList');
-    if (P.mode === 'muctieu_vp') return T(P.ifc ? 'hint.itemConfirm' : 'hint.itemPick');
-    if (P.mode === 'muctieu_kn') return T(P.sfc ? 'hint.skillConfirm' : 'hint.skillPick');
-    if (P.mode === 'muctieu') return P.fc ? T(P.wpns.length > 1 ? 'hint.confirmSwap' : 'hint.confirm') : T('hint.pickFoe');
-    if (P.mode === 'may' && P.auto) return T('hint.charmed');
-    if (P.mode === 'may') return T('hint.aiMoving', { side: Txt.side(P.S.phase === 'npc' ? 'npc' : 'dich') }) + (P.ff !== 1 ? (P.ff ? T('hint.ffX', { n: P.ff }) : T('hint.ffSkip')) : '');
-    if (P.mode === 'di') return T('hint.walking');
-    if (P.mode === 'menu') return Play.towerOf && Play.towerOf(P) ? T('hint.light') : T(Play.targets(P).length || Play.canSkill(P) || (Play.canItem && Play.canItem(P)) ? 'hint.menuAct' : 'hint.menuWait') + (P.undo ? T('hint.moveAgain') : '');
+    const L = this.hintParts(); if (L.length < 2) return L[0] || '';
+    const t = G.t || 0, sig = L.join('\n'); if (!this._hp || this._hp.sig !== sig) this._hp = { sig, t0: t };
+    return L[Math.max(0, Math.floor((t - this._hp.t0) / this.HINT_SEC)) % L.length];
+  },
+  hintParts() {
+    const P = G.play, one = k => [T(k)];
+    if (P.over) return one(G.campaign ? 'hint.over' : 'hint.overReload');
+    if (P.levelUp || P.talk) return one('hint.tapContinue');
+    if (P.cut) return one('cut.skip');
+    if (P.banner) return [];
+    if (P.battle) return one('hint.battle');
+    if (P.mode === 'kynang') return one('hint.skillList');
+    if (P.mode === 'vatpham') return one('hint.itemList');
+    if (P.mode === 'muctieu_vp') return one(P.ifc ? 'hint.itemConfirm' : 'hint.itemPick');
+    if (P.mode === 'muctieu_kn') return one(P.sfc ? 'hint.skillConfirm' : 'hint.skillPick');
+    if (P.mode === 'muctieu') return P.fc ? [T('hint.confirm')].concat(P.wpns.length > 1 ? [T('hint.confirmSwap')] : []) : one('hint.pickFoe');
+    if (P.mode === 'may' && P.auto) return one('hint.charmed');
+    if (P.mode === 'may') return [T('hint.aiMoving', { side: Txt.side(P.S.phase === 'npc' ? 'npc' : 'dich') }) + (P.ff !== 1 ? (P.ff ? T('hint.ffX', { n: P.ff }) : T('hint.ffSkip')) : '')];
+    if (P.mode === 'di') return one('hint.walking');
+    if (P.mode === 'menu') {
+      if (Play.towerOf && Play.towerOf(P)) return [T('hint.light'), T('hint.lightHold')];
+      return [T(Play.targets(P).length || Play.canSkill(P) || (Play.canItem && Play.canItem(P)) ? 'hint.menuAct' : 'hint.menuWait')].concat(P.undo ? [T('hint.moveAgain')] : []);
+    }
     if (P.mode === 'chon') {
       if (P.previewMove && P.target && P.R) {
         const { x, y } = P.target;
-        return T('hint.previewConfirm', { n: P.R.cost.get(y * P.R.w + x) });
+        return [T('hint.previewConfirm', { n: P.R.cost.get(y * P.R.w + x) })];
       }
-      return T(G.last === 'quaduoc' ? 'hint.passOnly' : P.previewMove ? 'hint.previewPick' : 'hint.pickTile');
+      return G.last === 'quaduoc' ? one('hint.passOnly') : P.previewMove ? one('hint.previewPick') : [T('hint.pickTile'), T('hint.stay')];
     }
-    if (P.pick) return T('hint.pickAttacker');
+    if (P.pick) return one('hint.pickAttacker');
+    const W = [];   // cảnh báo của lượt này, đứng trước việc chính
     const rw = Core.reinforceDue ? Core.reinforceDue(P.S).filter(w => !w.blocked.length).length : 0;   // viện binh cuối lượt địch này (tuần 8 mục 5)
-    const rt = P.S.roots && P.S.turn <= 2 && Core.rootOwners && Core.rootOwners(P.S).length ? ' · ' + T('hint.roots') : '';   // rễ Mộc tinh (tuần 10 mục 1): nhắc 2 lượt đầu
+    if (rw) W.push(T((typeof chView === 'function' && chView(P.S).reinfHint) || 'hint.reinf'));
+    if (P.S.roots && P.S.turn <= 2 && Core.rootOwners && Core.rootOwners(P.S).length) W.push(T('hint.roots'), T('hint.rootsCut'));   // rễ Mộc tinh (tuần 10 mục 1): nhắc 2 lượt đầu
     const tp = P.S.tide && Core.tidePlan ? Core.tidePlan(P.S) : [], tw = tp.filter(c => !c.bridge);
-    const th = (tw.length ? T(tw.some(c => c.to === 'sau') ? 'hint.tideDeep' : 'hint.tide') : '')   // nước lên lượt sau (tuần 10 mục 3a)
-      + (Core.surgeNext && Core.surgeNext(P.S) ? T('hint.surge') : '') + (tp.some(c => c.bridge) ? T('hint.bridge') : '')
-      + (Core.dousePlan && P.S.towers && Core.dousePlan(P.S).length ? T('hint.douse') : '');   // Ngư tinh sắp dập lửa tháp (T13-5)   // triều cường, cầu sắp sập (tuần 10 mục 3b)
+    if (tw.length) W.push(T(tw.some(c => c.to === 'sau') ? 'hint.tideDeep' : 'hint.tide'));   // nước lên lượt sau (tuần 10 mục 3a)
+    if (Core.surgeNext && Core.surgeNext(P.S)) W.push(T('hint.surge'));   // triều cường (tuần 10 mục 3b)
+    if (tp.some(c => c.bridge)) W.push(T('hint.bridge'), T('hint.bridgePush'));   // cầu sắp sập
+    if (Core.dousePlan && P.S.towers && Core.dousePlan(P.S).length) W.push(T('hint.douse'));   // Ngư tinh sắp dập lửa tháp (T13-5)
     const fl = Play.freshLeft(P), allMoved = Play.allMoved(P);
-    return (fl ? T('hint.idle', { k: fl }) : allMoved ? T(Play.dots(P).length ? 'hint.moreToDo' : 'hint.allMoved') : T(P.holdTurn ? 'hint.allDoneHold' : 'hint.allDone')) + (rw ? T((typeof chView === 'function' && chView(P.S).reinfHint) || 'hint.reinf') : '') + rt + th;
+    const main = fl ? [T('hint.idle', { k: fl })] : allMoved ? (Play.dots(P).length ? [T('hint.moreToDo'), T('hint.allMoved')] : [T('hint.allMoved'), T('hint.undoMove')]) : one(P.holdTurn ? 'hint.allDoneHold' : 'hint.allDone');
+    return W.concat(main);
   },
   // Bảng thông tin gọn (B1b). full = bảng "Chi tiết" của quân ở ô (x,y).
   describe(S, x, y, full) {

@@ -1226,5 +1226,15 @@
  "prep.transferError": "Could not transfer the item.",
  "training.step.13": "Both are at the landing. Choose End Turn to confirm the objective.",
  "result.areaProgress": "Surviving allies in the goal area: {arrived}/{total}.",
- "result.bossAlive": "{who} has yet to fall."
+ "result.bossAlive": "{who} has yet to fall.",
+ "settings.grp.view": "Display",
+ "settings.grp.sound": "Sound",
+ "settings.grp.play": "Battle",
+ "settings.fontSize": "Text size: {v}",
+ "font.normal": "Normal",
+ "font.big": "Large",
+ "settings.animMode": "Battle animations: {v}",
+ "anim.full": "Full",
+ "anim.mine": "Own turn only",
+ "anim.off": "Off"
 }

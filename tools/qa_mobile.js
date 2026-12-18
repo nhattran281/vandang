@@ -6,7 +6,7 @@
 //   · nút hành động chính (menu sau khi đi, Đánh/Quay lại) ở 1/3 dưới màn hình (dọc)
 //   · bảng dự báo / bảng thông tin không che ô mục tiêu và ô quân đang giao tranh
 // Chụp ảnh vào tools/shots/qa-<khung>-<trạng thái>.png. Thoát mã 1 nếu có lỗi console hoặc vi phạm.
-// Chạy: CHROME=/usr/bin/google-chrome node tools/qa_mobile.js [lang]
+// Chạy: CHROME=/usr/bin/google-chrome node tools/qa_mobile.js [lang]   (QA_FONT=lon: cỡ chữ Lớn)
 const path = require('path'), fs = require('fs');
 const { chromium } = require('playwright');
 const ROOT = path.dirname(__dirname), OUT = path.join(__dirname, 'shots'); fs.mkdirSync(OUT, { recursive: true });
@@ -22,6 +22,7 @@ const LOW = [
   { id: 'thap667', w: 667, h: 280, dpr: 2, safe: { top: 0, bottom: 21, left: 47, right: 47 } },
 ];
 if (process.env.QA_VIEW === 'thap') VIEWS.splice(0, VIEWS.length, ...LOW);
+if (process.env.QA_VIEWS) VIEWS.splice(0, VIEWS.length, ...VIEWS.filter(v => process.env.QA_VIEWS.split(',').includes(v.id)));   // QA_VIEWS=ngang,doc: chỉ vài khung (chạy nhanh)
 const MIN_TAP = 44, MIN_GAP = 6, MIN_FONT = 12;
 
 // Dựng từng trạng thái trong trang (chạy trong trình duyệt). Trả về { ok, focus: [[x,y]...] } — ô cần không bị che.
@@ -255,6 +256,7 @@ const MEASURE = `(() => { const V = __vd, R = V.R, HUD = V.HUD, k = R.cssW / R.d
       await page.goto('file://' + ROOT + '/index.html#' + [PAGES[st], 'lang=' + LANG, 'seed=3'].filter(Boolean).join('&'));
       await page.waitForFunction(() => window.__vd && window.__vd.G.play, null, { timeout: 30000 });
       await page.waitForTimeout(400);
+      if (process.env.QA_FONT === 'lon') await page.evaluate(() => { __vd.G.fontBig = true; });   // T13-23: QA_FONT=lon → Cỡ chữ Lớn (×1,15) cho toàn bộ HUD
       if (st !== 'xoaynhac') await page.evaluate(() => { __vd.G.portraitOk = true; });   // B1c: cảnh dọc là dự phòng "Vẫn chơi dọc"
       const s = await page.evaluate(SETUP[st]);
       await page.waitForTimeout(1800);   // chờ camera trượt xong rồi mới đo

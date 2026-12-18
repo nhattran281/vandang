@@ -414,8 +414,8 @@ t('kết chiến dịch: thắng hiệp 2 = thắng Ch.8 → done, không còn "
   const N = Save.finishChapter(C, S, DATA);
   eq([N.chapter, N.done, N.more, N.money, N.record[N.record.length - 1].turns], [8, true, undefined, 800, S.turn]);
   assert.ok(Save.parse(JSON.stringify(Save.envChapter(N, 1)), 'chapter', DATA).ok);
-  const o = Save.outroOf(c8(), 1); eq([o.kind, o.lines.map(l => l.who)], ['r2.outro', [null, 'linh', 'dang', null, 'ngu_tinh', 'cuoi', 'tran']]);   // T13-6: + Ngư tinh
-  assert.ok(/chuyện phét/.test(Txt.line('ch8', o.kind, 5))); I18N.setLang('en'); assert.ok(/tall tale/.test(Txt.line('ch8', o.kind, 5))); I18N.setLang('vi');
+  const o = Save.outroOf(c8(), 1); eq([o.kind, o.lines.map(l => l.who)], ['r2.outro', [null, 'linh', 'dang', 'linh', 'linh', 'dang', null, 'ngu_tinh', 'cuoi', 'tran', null, 'vo_minh']]);   // T13-6: + Ngư tinh; CT-D4: + bài ru của mẹ, Vô Minh thả đèn
+  assert.ok(/chuyện phét/.test(Txt.line('ch8', o.kind, 8))); I18N.setLang('en'); assert.ok(/tall tale/.test(Txt.line('ch8', o.kind, 8))); I18N.setLang('vi');
   // màn chính sau khi xong: Tiếp tục báo đã xong (begin → done)
   const b = Save.begin(Save.envChapter(N, 1), DATA); eq([b.ok, b.done], [true, true]);
 });

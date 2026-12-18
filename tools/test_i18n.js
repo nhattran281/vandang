@@ -160,7 +160,7 @@ t('dịch tiếng Anh Ch.1–5 đủ hội thoại mở/kết và gợi ý, khô
   let lines = 0;
   for (const ch of Save.chapters(DATA)) for (const kind of ['intro', 'outro']) (ch[kind] || []).forEach((l, i) => { const s = DICT.en[`ch.${ch.id}.${kind}.${i}`]; assert.ok(s && !isWord(s.replace(/[…—’]/g, '')), s); lines++; });
   for (const ch of Save.chapters(DATA)) for (const r of ch.rounds || []) for (const kind of ['intro', 'outro']) (r[kind] || []).forEach((l, i) => { const s = DICT.en[`ch.${ch.id}.${r.id}.${kind}.${i}`]; assert.ok(s && !isWord(s.replace(/[…—’]/g, '')), s); lines++; });   // câu riêng của hiệp (tuần 10 mục 3b)
-  assert.strictEqual(lines, 94);   // Ch.1–3: 24 câu (Ch.1 đêm còn 3 mở + 3 kết) · Ch.4 (tuần 9): +10 · Ch.5 (tuần 9 mục 4): +11 · Ch.6 (tuần 10 mục 1): +15 · Ch.7 (tuần 10 mục 2): +12 · Ch.8 hiệp 1 (tuần 10 mục 3a): +10 · Ch.8 hiệp 2 kết game (mục 3b): +6 · T13-6/7/8: +6 (Ch.4 Mèo chặn lời Cuội +1, Ch.7 cảnh Linh – Đăng +2, Ch.8 Vô Minh / Đăng +2, Ngư tinh +1)
+  assert.strictEqual(lines, 99);   // Ch.1–3: 24 câu (Ch.1 đêm còn 3 mở + 3 kết) · Ch.4 (tuần 9): +10 · Ch.5 (tuần 9 mục 4): +11 · Ch.6 (tuần 10 mục 1): +15 · Ch.7 (tuần 10 mục 2): +12 · Ch.8 hiệp 1 (tuần 10 mục 3a): +10 · Ch.8 hiệp 2 kết game (mục 3b): +6 · T13-6/7/8: +6 (Ch.4 Mèo chặn lời Cuội +1, Ch.7 cảnh Linh – Đăng +2, Ch.8 Vô Minh / Đăng +2, Ngư tinh +1) · CT-D4: +5 (bài ru của mẹ Linh +3, Vô Minh thả đèn +2)
   for (const k of keysOf('en')) if (!/^game\./.test(k) && !/^boot\./.test(k)) assert.ok(!isWord(DICT.en[k].replace(/[…—’×→▶◀▲·⚠–−]/g, '')), `en ${k} còn chữ có dấu: ${DICT.en[k]}`);
 });
 t('logic không ghép chữ: đơn vị/vũ khí không có name; outcome không có reason', () => {

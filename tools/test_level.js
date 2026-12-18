@@ -23,7 +23,7 @@ const fightOf = (S, a, d, seed = 1) => Core.fight(a, d, { distance: Math.abs(a.x
 t('classes.json + units.json hợp lệ (class, base, growth, lv, roster lv)', () => eq(Core.validateClasses(DATA), []));
 t('chuyển sang bảng class: chỉ số mọi mẫu giữ nguyên như tuần 4', () => {
   const OLD = {   // units.json tuần 4 (commit d04ccc3), cấp ghi trong mẫu
-    dang: [20, 6, 3, 7, 8, 5, 5, 3, 8, 5], linh: [14, 1, 4, 3, 6, 7, 2, 5, 4, 5], tran: [28, 6, 0, 9, 7, 4, 9, 4, 12, 4],   // T11-3a: Trấn Sức 10 → 6, Thủ 11 → 9 (cân bằng Ch.1)
+    dang: [20, 6, 3, 7, 8, 5, 5, 3, 8, 5], linh: [14, 1, 4, 3, 6, 7, 2, 5, 4, 5], tran: [28, 5, 0, 9, 5, 4, 9, 4, 12, 4],   // T11-3a: Trấn Sức 10 → 6, Thủ 11 → 9 (cân bằng Ch.1); T13-4: Sức 6 → 5, Tốc 7 → 5
     vien_kiem: [17, 5, 0, 4, 5, 1, 4, 0, 7, 5], vien_giao: [19, 6, 0, 3, 3, 1, 6, 0, 9, 4], vien_tac: [15, 3, 0, 6, 9, 4, 2, 0, 5, 6],
     vien_y: [14, 0, 4, 3, 4, 3, 1, 5, 5, 5], dan_lang: [12, 1, 0, 1, 3, 3, 1, 0, 5, 4],
   };
@@ -114,7 +114,7 @@ t('địch không nhận EXP; quân ta phản đòn trúng thì nhận; quân ta
   const res = fightOf(S, e, a), g = Core.awardCombat(e, a, res, DATA, Core.rng(1));
   assert.strictEqual(e.exp, 0); assert.strictEqual(e.lv, 1); assert.ok(!e.wexp.kiem || e.wexp.kiem === 0);
   assert.ok(res.strikes.some(s => s.who === 'D' && s.hit));
-  assert.strictEqual(a.exp, Core.hitExp(a, e)); eq(g.exp.map(x => x.uid), [a.uid]);
+  assert.strictEqual(a.exp, Core.earnedExp(a, Core.hitExp(a, e), DATA)); eq(g.exp.map(x => x.uid), [a.uid]);   // Trấn: expRate 0,5 (T13-4)
   const S2 = mk(['...']), e2 = sure(put(S2, 'tran', 'dich', 0, 0)), l = put(S2, 'linh', 'ta', 1, 0, { hp: 1 });
   Core.awardCombat(e2, l, fightOf(S2, e2, l), DATA, Core.rng(1));
   assert.strictEqual(l.hp, 0); assert.strictEqual(l.exp, 0);
@@ -196,5 +196,30 @@ t('Play: trận không lên cấp thì không mở bảng; battleView báo +EXP 
   Play.tap(P, 0, 0); Play.tap(P, 0, 0); Play.tap(P, 0, 0); Play.update(P, 1); Play.attack(P); Play.tap(P, 1, 0); Play.tap(P, 1, 0);
   let seen = null; while (P.battle) { const bv = Play.battleView(P); if (bv.exp) seen = bv.exp; Play.update(P, .1); }
   assert.ok(seen && seen[0].gained > 0); assert.ok(!P.levelUp);
+});
+// ---------- T13-4: kiềm Trấn (Tốc −2, Sức −1, expRate 0,5) ----------
+t('T13-4: Trấn gốc Tốc −2, Sức −1; expRate 0,5 chỉ ở Trấn, mẫu khác mặc định 1', () => {
+  const tr = Core.makeUnit('tran', DATA, 'ta', 0, 0, 1), d = Core.makeUnit('dang', DATA, 'ta', 0, 0, 2);
+  eq([tr.stats.str, tr.stats.spd], [5, 5]);
+  eq([Core.expRate(tr, DATA), Core.expRate(d, DATA)], [0.5, 1]);
+  eq(Object.keys(DATA.units.templates).filter(id => DATA.units.templates[id].expRate != null), ['tran']);
+});
+t('T13-4: EXP kiếm được × expRate, làm tròn xuống, tối thiểu 1 khi có EXP; 0 vẫn là 0', () => {
+  const tr = Core.makeUnit('tran', DATA, 'ta', 0, 0, 1);
+  eq([21, 20, 3, 2, 1, 0].map(a => Core.earnedExp(tr, a, DATA)), [10, 10, 1, 1, 1, 0]);
+  const D = clone(DATA); D.units.templates.tran.expRate = 0;
+  assert.strictEqual(Core.earnedExp(tr, 30, D), 1);   // hệ số 0 vẫn được tối thiểu 1 khi có EXP
+});
+t('T13-4: awardCombat: Trấn nhận nửa EXP đánh trúng / hạ gục; gainExp trực tiếp không bị giảm', () => {
+  const S = mk(['...']);
+  const tr = sure(put(S, 'tran', 'ta', 0, 0)), foe = put(S, 'vien_kiem', 'dich', 1, 0, { stats: { def: 99, spd: 0 } });
+  const g = Core.awardCombat(tr, foe, fightOf(S, tr, foe), DATA, Core.rng(1));
+  assert.strictEqual(g.exp[0].gained, Math.max(1, Math.floor(Core.hitExp(tr, foe) / 2)));
+  const S2 = mk(['...']);
+  const t2 = sure(put(S2, 'tran', 'ta', 0, 0)), f2 = put(S2, 'vien_kiem', 'dich', 1, 0, { hp: 1 });
+  const g2 = Core.awardCombat(t2, f2, fightOf(S2, t2, f2), DATA, Core.rng(1));
+  assert.strictEqual(g2.exp[0].gained, Math.floor(Core.killExp(t2, f2) / 2));
+  const t3 = Core.makeUnit('tran', DATA, 'ta', 0, 0, 9), g3 = Core.gainExp(t3, 30, DATA, Core.rng(1));
+  assert.strictEqual(g3.exp[0].gained, 30);
 });
 console.log(n + ' bài kiểm thử đạt');

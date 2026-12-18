@@ -1,6 +1,6 @@
 # VÂN ĐĂNG — Tài liệu Thiết kế Game (GDD)
 
-> Phiên bản 0.44 · 17/12/2026 · Tài liệu sống: sửa dần theo từng tuần.
+> Phiên bản 0.45 · 18/12/2026 · Tài liệu sống: sửa dần theo từng tuần.
 > Tên dự án tạm: **Vân Đăng** (có thể đổi).
 
 ---
@@ -980,6 +980,14 @@ Giữa các trận căng thẳng có một màn **Nghỉ chân** (học cơ ch�
 | Mộc tinh · Miêu quỷ · Quỷ nhập tràng *(tuần 10 mục 1)* | Wood Spirit · Cat Fiend · Hollow Corpse |
 | Hộ Đăng *(tuần 10 mục 3a)* | Lampwarden |
 | Ngư tinh · Thuồng luồng *(tuần 10 mục 3b-1)* | Fish Spirit · River Serpent |
+
+## 12.2 Kế hoạch nâng cấp sau đánh giá (đề xuất, 18/12)
+
+Các kiến nghị Claude viết trong tuần 13–17/12 (bản đồ, cốt truyện, đồ họa, UI/UX, VFX, tính năng đặc trưng, hoàn thiện và phát hành) được gom ở **`docs/ke-hoach-nang-cap.md`**, mỗi việc có mã, ưu tiên, công sức, trạng thái và link Sheet nguồn.
+
+- Đó là **đề xuất**, không phải quyết định thiết kế. Chỉ những việc ghi "Anh đã chọn", "Trùng T13" (đã duyệt 17/12, mục 12) hoặc "Để 1.1" là đã có quyết định.
+- Đóng băng tính năng tới `v1.0` vẫn giữ; mỗi việc được duyệt làm thành một thẻ việc và một PR riêng.
+- Mục 10 của tài liệu đó liệt kê các quyết định đang chờ chủ dự án.
 
 ---
 

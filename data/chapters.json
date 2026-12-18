@@ -227,7 +227,8 @@
         { "who": "dang" },
         { "who": "meo" },
         { "who": "linh" },
-        { "who": "cuoi" }
+        { "who": "cuoi" },
+        { "who": "meo" }
       ],
       "outro": [
         { "who": "dang" },
@@ -265,7 +266,8 @@
         { "who": "lam_thuy" },
         { "who": "dang" },
         { "who": "su_khong" }
-      ]
+      ],
+      "tutorial": { "turns": 1, "hints": ["cho"] }
     },
     {
       "id": "ch6",
@@ -347,7 +349,8 @@
         { "who": "vo_minh" },
         { "who": "son_nhan" },
         { "who": "lam_thuy" }
-      ]
+      ],
+      "tutorial": { "turns": 1, "hints": ["cho"] }
     },
     {
       "id": "ch7",
@@ -434,10 +437,13 @@
         { "who": null },
         { "who": "linh" },
         { "who": "dang" },
+        { "who": "linh" },
+        { "who": "dang" },
         { "who": "su_khong" },
         { "who": "son_nhan" },
         { "who": "linh" }
-      ]
+      ],
+      "tutorial": { "turns": 1, "hints": ["cho"] }
     },
     {
       "id": "ch8",
@@ -520,6 +526,7 @@
         { "who": "cuoi" },
         { "who": "tran" }
       ],
+      "tutorial": { "turns": 1, "hints": ["cho"] },
       "rounds": [
         {
           "id": "r1",
@@ -562,6 +569,8 @@
           "outro": [
             { "who": null },
             { "who": "vo_minh" },
+            { "who": "dang" },
+            { "who": "vo_minh" },
             { "who": null },
             { "who": "linh" }
           ]
@@ -603,6 +612,7 @@
             { "who": "linh" },
             { "who": "dang" },
             { "who": null },
+            { "who": "ngu_tinh" },
             { "who": "cuoi" },
             { "who": "tran" }
           ]

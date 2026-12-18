@@ -50,21 +50,66 @@ function camFrame() {
   CAM._ff = { s: S, x0, x1, y0, y1, W, H, yaw: CAM.yaw, elev: CAM.elev, sf: R.safe, r };
   return r;
 }
+// T13-21 (UX-02): chọn quân ta → camera zoom sao cho cạnh ngắn của ô ≥ SEL_TILE_PX CSS px (chuẩn chạm 36 px, tools/qa_touch.js) và căn quanh vùng đi (nếu vừa khung) hoặc quanh quân.
+// Chạy trên cùng đường camFrame (fr → damp trong updateCamera), không thêm cơ chế zoom thứ hai; đang kéo / thu phóng tay (CAM.man) thì không tự zoom. Chỉ phần vẽ.
+const SEL_TILE_PX = 37, _uv = { u0: 0, u1: 0, v0: 0, v1: 0 };
+function camUV(S, x0, y0, x1, y1) {   // hộp ô → khoảng (u, v) trên màn hình theo yaw / elev hiện tại (cùng công thức camFrame); thân quân cao ~2, nửa ô lề
+  const sy = Math.sin(CAM.yaw), cy = Math.cos(CAM.yaw), se = Math.sin(CAM.elev), ce = Math.cos(CAM.elev);
+  let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
+  for (let i = 0; i < 4; i++) { const w = tileWorld(S, i & 1 ? x1 : x0, i & 2 ? y1 : y0), u = w.x * cy - w.z * sy, v = -se * (w.x * sy + w.z * cy); u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+  _uv.u0 = u0 - .7; _uv.u1 = u1 + .7; _uv.v0 = v0 - .7; _uv.v1 = v1 + 2 * ce; return _uv;
+}
+function camMargins() {   // lề HUD (CSS px): trái, phải, trên, dưới — giống camFrame; màn dọc chừa khối nút + bảng dưới
+  const k = 1 / R.dpr, sf = R.safe || [0, 0, 0, 0], port = R.dw < R.dh;
+  return [sf[0] * k + 10, sf[2] * k + (port ? 10 : 100), sf[1] * k + 76, sf[3] * k + (port ? 130 : R.cssH >= HUD.SHORT_H ? 96 : 50)];
+}
+function camToView(u0, u1, v0, v1, zoom, m) {   // tâm hộp (u, v) → tâm camera thế giới, trừ lề HUD
+  const sy = Math.sin(CAM.yaw), cy = Math.cos(CAM.yaw), se = Math.sin(CAM.elev), ce = Math.cos(CAM.elev), upp = CAM.base / zoom / R.cssH;
+  const cu = (u0 + u1) / 2 - (m[0] - m[1]) / 2 * upp, cv = (v0 + v1) / 2 + (m[2] - m[3]) / 2 * upp, w = (ce * CAM.y - cv) / se;
+  return { x: cy * cu + sy * w, z: -sy * cu + cy * w, zoom };
+}
+function camSelFrame(f0) {
+  const P = G.play, S = G.map, u = P && P.unit;
+  if (!u || u.side !== 'ta' || u.hp <= 0 || (P.mode !== 'chon' && P.mode !== 'menu') || !S || !R.cssH) return null;
+  const c = CAM._sf, z0 = f0 ? f0.zoom : 1;
+  if (c && c.S === S && c.u === u && c.ver === P.ver && c.mode === P.mode && c.ux === u.x && c.uy === u.y && c.W === R.cssW && c.H === R.cssH && c.yaw === CAM.yaw && c.elev === CAM.elev && c.sf === R.safe && c.z0 === z0) return c.r;
+  const sy = Math.sin(CAM.yaw), cy = Math.cos(CAM.yaw), se = Math.sin(CAM.elev);
+  const tl = TS * Math.min(Math.hypot(cy, se * sy), Math.hypot(sy, se * cy));   // cạnh ngắn của ô sau chiếu (đơn vị thế giới)
+  const zoom = clamp(Math.max(SEL_TILE_PX * CAM.base / (R.cssH * tl), z0), camZoomMin(), 3), m = camMargins(), pxu = R.cssH * zoom / CAM.base;
+  let x0 = u.x, x1 = u.x, y0 = u.y, y1 = u.y;
+  if (P.mode === 'chon' && P.R) for (const i of P.R.stops) { const x = i % P.R.w, y = (i / P.R.w) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  let b = camUV(S, x0, y0, x1, y1);
+  if ((b.u1 - b.u0) * pxu > R.cssW - m[0] - m[1] || (b.v1 - b.v0) * pxu > R.cssH - m[2] - m[3]) b = camUV(S, u.x, u.y, u.x, u.y);   // vùng đi không vừa ở cỡ này: căn quanh quân (ô vẫn ≥ chuẩn)
+  const r = camToView(b.u0, b.u1, b.v0, b.v1, zoom, m);
+  CAM._sf = { S, u, ver: P.ver, mode: P.mode, ux: u.x, uy: u.y, W: R.cssW, H: R.cssH, yaw: CAM.yaw, elev: CAM.elev, sf: R.safe, z0, r };
+  return r;
+}
+// Nút "Toàn cảnh" (☰ Menu): xem cả bàn cờ ở chế độ tay (CAM.man), zoom bằng camZoomTo; bấm lại (hoặc Góc gốc / phím F) để về khung tự căn.
+function camIsOverview() { const o = CAM.ov; return !!(CAM.man && o && Math.abs(Math.log(CAM.mzoom / o.zoom)) < .03 && Math.hypot(CAM.mx - o.x, CAM.mz - o.z) < .6); }
+function camOverview() {
+  const S = G.map; if (!S || !R.cssH) return false;
+  const b = camUV(S, 0, 0, S.w - 1, S.h - 1), m = camMargins(), zw = CAM.base * (R.cssW - m[0] - m[1]) / (R.cssH * (b.u1 - b.u0)), zh = CAM.base * (R.cssH - m[2] - m[3]) / (R.cssH * (b.v1 - b.v0));
+  const zoom = clamp(Math.min(zw, zh), camZoomMin(), 3), r = camToView(b.u0, b.u1, b.v0, b.v1, zoom, m);
+  camGrab(); CAM.ovT = { x: r.x, z: r.z }; CAM.ov = { x: r.x, z: r.z, zoom }; camZoomTo(zoom, undefined, undefined, 6); return true;
+}
 function updateCamera(dt) {
   // Camera tự nhìn vào giữa bàn cờ (hoặc ô đang chọn) cho tới khi người chơi kéo/thu phóng.
   // C1: sau resize / xoay (đổi cỡ ≥ 24 CSS px) bỏ chỗ kéo tay để camera căn lại — chờ người chơi nhả tay (CAM.touching) rồi mới căn, không giật giữa lúc kéo.
   if (CAM.dim && (Math.abs(CAM.dim[0] - R.cssW) > 24 || Math.abs(CAM.dim[1] - R.cssH) > 24)) CAM.refit = true;
   CAM.dim = [R.cssW, R.cssH];
   if (CAM.refit && !CAM.touching) { CAM.refit = false; if (CAM.man) camReset(); }
-  const fr = !G.title && !G.intro && !G.rest && !G.cs && !CAM.man ? camFrame() : null, fk = (G.map ? G.map.id : '') + ':' + R.cssW + 'x' + R.cssH + (fr ? 'f' : '');
+  const gate = !G.title && !G.intro && !G.rest && !G.cs && !CAM.man, f0 = gate ? camFrame() : null, fs = gate ? camSelFrame(f0) : null, fr = fs || f0, fk = (G.map ? G.map.id : '') + ':' + R.cssW + 'x' + R.cssH + (f0 ? 'f' : '');
+  CAM.back = fs ? 1.6 : Math.max(0, (CAM.back || 0) - dt); const qk = fr || CAM.back > 0;   // T13-21: bỏ chọn → trả về khung cũ nhanh (không trượt chậm .7)
   if (CAM.frameKey !== fk) { CAM.frameKey = fk; if (fr) { CAM.fx = CAM.sx = fr.x; CAM.fz = CAM.sz = fr.z; CAM.zoom = fr.zoom; } }   // đổi cỡ / vào màn thấp: căn ngay, không trượt
   const sel = G.sel, tw = sel ? tileWorld(G.map, sel.x, sel.y) : { x: 0, z: 0 }, k = sel ? .2 : 0;
-  CAM.fx = damp(CAM.fx, fr ? fr.x : tw.x * k, fr ? 3 : .9, dt); CAM.fz = damp(CAM.fz, fr ? fr.z : tw.z * k, fr ? 3 : .9, dt);
-  CAM.sx = damp(CAM.sx, CAM.fx, fr ? 6 : .8, dt); CAM.sz = damp(CAM.sz, CAM.fz, fr ? 6 : .8, dt);
+  CAM.fx = damp(CAM.fx, fr ? fr.x : tw.x * k, qk ? 3 : .9, dt); CAM.fz = damp(CAM.fz, fr ? fr.z : tw.z * k, qk ? 3 : .9, dt);
+  CAM.sx = damp(CAM.sx, CAM.fx, qk ? 6 : .8, dt); CAM.sz = damp(CAM.sz, CAM.fz, qk ? 6 : .8, dt);
   if (CAM.za) { const a = CAM.za, z0 = CAM.man ? CAM.mzoom : CAM.zoom, r = a.to / z0; camZoomAt(Math.pow(r, 1 - Math.exp(-dt * (a.rate || 9))), a.px, a.py); if (Math.abs(Math.log(a.to / CAM.mzoom)) < .012 || Math.abs(CAM.mzoom - z0) < 1e-5) CAM.za = null; }
+  if (CAM.ovT) { const o = CAM.ovT; CAM.mx = damp(CAM.mx, o.x, 7, dt); CAM.mz = damp(CAM.mz, o.z, 7, dt); if (CAM.touching) CAM.ovT = null; else if (Math.hypot(CAM.mx - o.x, CAM.mz - o.z) < .02) { CAM.mx = o.x; CAM.mz = o.z; CAM.ovT = null; } }   // Toàn cảnh: tâm trượt về giữa bàn cờ; kéo tay thì thôi
   if (CAM.man) { CAM.x = CAM.sx = CAM.mx; CAM.z = CAM.sz = CAM.mz; CAM.zoom = CAM.mzoom; }
-  else { CAM.x = CAM.sx; CAM.z = CAM.sz; CAM.zoom = damp(CAM.zoom, fr ? fr.zoom : 1, fr ? 3 : .7, dt); }
+  else { CAM.x = CAM.sx; CAM.z = CAM.sz; CAM.zoom = damp(CAM.zoom, fr ? fr.zoom : 1, qk ? 3 : .7, dt); }
   CAM.y = damp(CAM.y, .4, 1, dt);
+  G.ov = camIsOverview();   // nhãn nút Toàn cảnh / Về khung quân trong ☰ Menu
   if (G.intro && G.intro.talk && !CAM.man) introCamera(dt);   // thoại mở chương: nhích vào đội ta
   // Màn hình dọc: xoay gần thẳng để chiều dài map (16 ô) chạy theo chiều dọc; màn hình ngang: góc isometric 45° như Cinderwatch.
   // Tuần 7 mục 4: nếu ở góc mặc định có ô bị sườn cao che kín (không chạm được) thì ngẩng camera thêm vừa đủ (camElevNeed, 35-board; tính một lần mỗi map).
@@ -152,7 +197,7 @@ function camZoomAt(f, px, py) {
   const a = (px - R.dw / 2) * upp * k, b = -(py - R.dh / 2) * upp * k / Math.sin(CAM.elev), sy = Math.sin(CAM.yaw), cy = Math.cos(CAM.yaw);
   CAM.mx = clamp(CAM.mx + cy * a - sy * b, -17, 17); CAM.mz = clamp(CAM.mz - sy * a - cy * b, -17, 17); CAM.mzoom = z1;
 }
-function camReset() { CAM.man = false; CAM.za = null; }
+function camReset() { CAM.man = false; CAM.za = null; CAM.ov = CAM.ovT = null; }
 function camZoomTo(z, px, py, rate) { CAM.za = { to: clamp(z, camZoomMin(), 3), px: px === undefined ? R.dw / 2 : px, py: py === undefined ? R.dh / 2 : py, rate }; }
 function camZoomNow() { return CAM.za ? CAM.za.to : CAM.man ? CAM.mzoom : CAM.zoom; }
 function camZoomBy(f) { camZoomTo(camZoomNow() * f); }
@@ -293,6 +338,7 @@ function hudAction(act) {
   }
   if (act === 'tuhetluot') { setAutoEnd(!G.autoEndOn); G.last = act; return true; }
   if (act === 'caidat') { G.menu = null; G.settings = true; G.last = act; return true; }
+  if (act === 'toancanh') { if (!canRotate()) return false; if (camIsOverview()) camReset(); else if (!camOverview()) return false; G.menu = null; G.last = act; return true; }   // T13-21: Toàn cảnh ↔ khung tự căn
   if (act === 'xoay_trai' || act === 'xoay_phai' || act === 'xoay_goc') { if (!canRotate()) return false; if (act === 'xoay_goc') camRotateReset(); else camRotate(act === 'xoay_phai' ? HPI : -HPI); G.menu = null; G.last = act; return true; }   // xoay camera (tuần 12)
   if (act === 'ngonngu') { setLang(nextLang()); G.last = act; return true; }   // màn chính / bảng Cài đặt / phím L
   if (G.settings) { if (act === 'dong_caidat') { G.settings = false; ok = true; } G.last = act; return ok; }

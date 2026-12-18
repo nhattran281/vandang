@@ -51,6 +51,8 @@
  "btn.endTurn": "End Turn",
  "btn.settings": "Settings",
  "btn.camReset": "Reset view",
+ "btn.overview": "Overview",
+ "btn.overviewBack": "Follow squad",
  "btn.undo": "Undo",
  "btn.wait": "Wait",
  "btn.attack": "Attack",

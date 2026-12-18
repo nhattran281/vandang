@@ -1,6 +1,6 @@
 # Vân Đăng — Kế hoạch nâng cấp sau đánh giá (kiến nghị tổng hợp)
 
-> Bản 1 · 18/12/2026 · Claude tổng hợp, chủ dự án duyệt.
+> Bản 2 · 18/12/2026 · Claude tổng hợp, chủ dự án duyệt.
 > Gom các kiến nghị Claude đã viết trong tuần 13–17/12 ở nhiều Google Sheet và một bản soát, để có một chỗ đọc trong repo. Chi tiết, số liệu và nguồn đầy đủ vẫn ở Sheet gốc (mục 11).
 > Căn cứ chung: các bản đánh giá đọc code và tài liệu ở `main` `65bd9ed` hoặc `dc5e0b1` (16–17/12), **chưa chơi trên điện thoại thật**. Điểm số là ước lượng của Claude, không phải số đo.
 
@@ -11,7 +11,7 @@
 | Nhãn | Nghĩa |
 |---|---|
 | **Đề xuất** | Claude kiến nghị, chủ dự án **chưa** quyết. Không phải quyết định thiết kế. |
-| **Anh đã chọn** | Chủ dự án đã chọn hướng này (ghi ngày và chỗ ghi). |
+| **Anh đã chọn** | Chủ dự án đã chọn hướng này (ghi ngày và chỗ ghi). Cốt truyện: 18/12, chủ dự án nhắn "Cốt truyện làm theo bạn đề xuất" → toàn bộ mục 2 và Q1–Q8 theo đề xuất. |
 | **Trùng T13** | Đã nằm trong kế hoạch T13 chủ dự án duyệt 17/12 (GDD mục 12). Làm theo T13, không làm hai lần. |
 | **Đã có** | Đã gộp vào `main` (ghi PR hoặc commit). |
 | **Để 1.1** | Đã quyết dời sang sau `v1.0`. |
@@ -36,7 +36,7 @@ Năm điểm chính:
 1. **Game mới được kiểm bằng bot, chưa được kiểm bằng người.** Việc rẻ và quan trọng nhất là chủ dự án chơi tay trên điện thoại, đo FPS trên máy thật và cho 3–5 người chưa chơi thử (mục 7).
 2. **Đồ họa là mảng thấp điểm nhất.** Quân và quái là khối hộp không mặt, chỉ 15–25 px trên màn dọc, lại chìm trong sương. Đợt A (độ rõ) rẻ; Đợt B (làm lại quân) là bước nhảy lớn nhất (mục 3).
 3. **Chỉ bằng code, đồ họa khoảng 8/10 là trần.** Lên 9 cần hình vẽ tay (họa sĩ hoặc ảnh AI), tức là cần ngoại lệ luật 5 của `AGENTS.md` (mục 3, 5).
-4. **Cốt truyện lên ~8,9 gần như chỉ sửa dữ liệu chữ** (`vi.json`, `en.json`, `chapters.json`), không thêm chương. Ba cảnh cảm xúc lớn: thú nhận Ch.7, kết cục Vô Minh, bài ru của mẹ Linh (mục 2).
+4. **Cốt truyện (chủ dự án đã chọn làm theo đề xuất, 18/12) lên ~8,9 gần như chỉ sửa dữ liệu chữ** (`vi.json`, `en.json`, `chapters.json`), không thêm chương. Ba cảnh cảm xúc lớn: thú nhận Ch.7, kết cục Vô Minh, bài ru của mẹ Linh (mục 2).
 5. **Bản đồ lặp nước:** màn tập luyện, Ch.1 và Ch.2 đều là bến nước. Cách rẻ nhất là chuyển màn tập luyện và Ch.2 sang nơi không có nước (mục 1).
 
 ---
@@ -60,36 +60,36 @@ Nguồn: Sheet "VĐ – Nâng cấp cốt truyện" (đọc `dc5e0b1`, 17/12). C
 
 | Mã | Đợt | Kiến nghị | File chính | Tác động (1–5) | Công sức | Cần quyết | Trạng thái |
 |---|---|---|---|---|---|---|---|
-| A1 | A · Sửa nhanh | Sửa xưng hô sai (`talk.linh.3` "em" → "con"; `ch.ch8.intro.4` Cuội "Ta" → "Tôi"); thêm test dò xưng hô Linh theo chương. | `vi.json`, `en.json`, `tools/test_xung_ho.js` (mới) | 3 | 0,3 | — | Đề xuất |
-| A2 | A | Trả móc tiếng mõ Ch.1: 1–2 câu ở `ch.ch2.intro` cho biết ai đáp mõ (đề xuất: Cuội). | `chapters.json`, i18n | 2 | 0,2 | Q3 | Đề xuất |
-| A3 | A | Viết lại 4 câu giảng luật trong miệng nhân vật (`ch.ch2.intro.2`, `ch.ch6.intro.3`, `ch.ch7.intro.4`, `ch.ch8.intro.5`) thành lời tự nhiên; luật chính xác để ở gợi ý màn hình. | i18n | 2 | 0,3 | — | **Trùng T13** (mục 4 của T13: câu kiểu hướng dẫn → gợi ý HUD) |
-| B1 | B · Phản diện | Vô Minh xuất hiện sớm: cảnh 3–4 câu cuối Ch.4 (nhận tin từ đạo tặc). | `chapters.json` (ch4 outro), i18n | 4 | 0,5 | — | Đề xuất (T13 chỉ thêm 1–2 câu cho Vô Minh / Ngư tinh) |
-| B2 | B | Viết lại outro hiệp 1 Ch.8: Vô Minh nói rõ phép tính "một đứa đổi một làng", Đăng đáp, hắn có kết cục. | `chapters.json` (ch8 `rounds[0].outro`), i18n | 5 | 0,4 | Q4 | Đề xuất |
-| B3 | B | Viết lại outro Ch.7: lời thú nhận có chỗ thở, Linh không chạy lại ôm, đổi sang xưng "cháu" ngay trong cảnh. | `chapters.json` (ch7 outro), i18n | 5 | 0,4 | — | **Trùng T13** một phần (cảnh Linh – Đăng sau Ch.7, "Cha" → "chú") |
-| C1 | C · Nhân vật phụ | 5 cuộc nói chuyện mới ở Nghỉ chân (Hùng Nỏ–Mèo, Mèo–Sư Không, Trấn–Cuội, Lam Thủy–Đăng, Sơn Nhạn–Linh), dùng khung `talk` có sẵn; bản "Support nhẹ", không cơ chế. | `nghi_chan.json`, i18n | 4 | 1 | Q5 | Đề xuất |
-| C2 | C | Trả móc lẫy nỏ thần của Hùng Nỏ: 2 câu ở outro hiệp 2 Ch.8 + 1 trang Kỷ vật. Chỉ là chuyện, không thêm sức mạnh. | `chapters.json`, i18n, `items.json` | 3 | 0,4 | — | Đề xuất |
-| C3 | C | Cho Mèo một lý do (em gái ốm ở nhờ chùa Sư Không): 3 câu nghỉ Ch.4 + 1 câu ở kết. Chi tiết do Claude đặt ra. | `nghi_chan.json`, i18n | 2 | 0,3 | Q8 | Đề xuất |
-| D1 | D · Kết và lore | Câu cuối cảnh rước đèn có 3 bản theo số đèn (0 / 1–4 / 5+). Không đổi cân bằng. | `cutscenes.json`, `chapters.json`, `src/58-cut.js`, i18n | 4 | 0,5 | Q2 | Đề xuất |
-| D2 | D | Thẻ kết từng nhân vật (9 người, 1 câu "sau đêm ấy…"), thêm câu tưởng niệm khi quân đã ngã ở Classic. | `chapters.json`, màn Hết chiến dịch, i18n | 4 | 0,8 | — | Đề xuất |
-| D3 | D | 4 trang Sổ tay mới: Đăng Viện, Đèn Trấn, Hồn lửa, Bảy cái tên (mở dần Ch.5–8); thêm 1 dòng cho trang Ngư tinh. | i18n (`lore.*`) | 3 | 0,5 | — | Đề xuất |
-| D4 | D | Trả móc bài ru của mẹ Linh ở outro hiệp 2 Ch.8; Đăng nhận ra mình hát sai lời bấy lâu. | `chapters.json`, `cutscenes.json`, i18n | 5 | 0,3 | Q8 | Đề xuất |
-| E1 | E · Tiếng Anh | Người bản ngữ soát toàn bộ chữ cốt truyện en (~4.000 chữ) + quyết tên phương Tây. | `en.json`, `docs/codex/glossary-en.md` | 4 | 0,5 | Q6, Q7 | Đề xuất |
-| E2 | E | 3–5 người chơi mới chấm theo 9 tiêu chí, kể lại cốt truyện trong 3 câu. | — | 3 | 0 | — | Đề xuất (trùng P10, T13-14) |
+| A1 | A · Sửa nhanh | Sửa xưng hô sai (`talk.linh.3` "em" → "con"; `ch.ch8.intro.4` Cuội "Ta" → "Tôi"); thêm test dò xưng hô Linh theo chương. | `vi.json`, `en.json`, `tools/test_xung_ho.js` (mới) | 3 | 0,3 | — | **Anh đã chọn** (18/12) |
+| A2 | A | Trả móc tiếng mõ Ch.1: 1–2 câu ở `ch.ch2.intro` cho biết ai đáp mõ (đề xuất: Cuội). | `chapters.json`, i18n | 2 | 0,2 | Q3 | **Anh đã chọn** (18/12) |
+| A3 | A | Viết lại 4 câu giảng luật trong miệng nhân vật (`ch.ch2.intro.2`, `ch.ch6.intro.3`, `ch.ch7.intro.4`, `ch.ch8.intro.5`) thành lời tự nhiên; luật chính xác để ở gợi ý màn hình. | i18n | 2 | 0,3 | — | **Anh đã chọn** (18/12); trùng T13 mục 4 (câu kiểu hướng dẫn → gợi ý HUD), làm theo T13 |
+| B1 | B · Phản diện | Vô Minh xuất hiện sớm: cảnh 3–4 câu cuối Ch.4 (nhận tin từ đạo tặc). | `chapters.json` (ch4 outro), i18n | 4 | 0,5 | — | **Anh đã chọn** (18/12) (T13 chỉ thêm 1–2 câu cho Vô Minh / Ngư tinh; B1 làm thêm cảnh cuối Ch.4) |
+| B2 | B | Viết lại outro hiệp 1 Ch.8: Vô Minh nói rõ phép tính "một đứa đổi một làng", Đăng đáp, hắn có kết cục. | `chapters.json` (ch8 `rounds[0].outro`), i18n | 5 | 0,4 | Q4 | **Anh đã chọn** (18/12) |
+| B3 | B | Viết lại outro Ch.7: lời thú nhận có chỗ thở, Linh không chạy lại ôm, đổi sang xưng "cháu" ngay trong cảnh. | `chapters.json` (ch7 outro), i18n | 5 | 0,4 | — | **Anh đã chọn** (18/12); trùng T13 một phần (cảnh Linh – Đăng sau Ch.7, "Cha" → "chú") |
+| C1 | C · Nhân vật phụ | 5 cuộc nói chuyện mới ở Nghỉ chân (Hùng Nỏ–Mèo, Mèo–Sư Không, Trấn–Cuội, Lam Thủy–Đăng, Sơn Nhạn–Linh), dùng khung `talk` có sẵn; bản "Support nhẹ", không cơ chế. | `nghi_chan.json`, i18n | 4 | 1 | Q5 | **Anh đã chọn** (18/12) |
+| C2 | C | Trả móc lẫy nỏ thần của Hùng Nỏ: 2 câu ở outro hiệp 2 Ch.8 + 1 trang Kỷ vật. Chỉ là chuyện, không thêm sức mạnh. | `chapters.json`, i18n, `items.json` | 3 | 0,4 | — | **Anh đã chọn** (18/12) |
+| C3 | C | Cho Mèo một lý do (em gái ốm ở nhờ chùa Sư Không): 3 câu nghỉ Ch.4 + 1 câu ở kết. Chi tiết do Claude đặt ra. | `nghi_chan.json`, i18n | 2 | 0,3 | Q8 | **Anh đã chọn** (18/12) |
+| D1 | D · Kết và lore | Câu cuối cảnh rước đèn có 3 bản theo số đèn (0 / 1–4 / 5+). Không đổi cân bằng. | `cutscenes.json`, `chapters.json`, `src/58-cut.js`, i18n | 4 | 0,5 | Q2 | **Anh đã chọn** (18/12) |
+| D2 | D | Thẻ kết từng nhân vật (9 người, 1 câu "sau đêm ấy…"), thêm câu tưởng niệm khi quân đã ngã ở Classic. | `chapters.json`, màn Hết chiến dịch, i18n | 4 | 0,8 | — | **Anh đã chọn** (18/12) |
+| D3 | D | 4 trang Sổ tay mới: Đăng Viện, Đèn Trấn, Hồn lửa, Bảy cái tên (mở dần Ch.5–8); thêm 1 dòng cho trang Ngư tinh. | i18n (`lore.*`) | 3 | 0,5 | — | **Anh đã chọn** (18/12) |
+| D4 | D | Trả móc bài ru của mẹ Linh ở outro hiệp 2 Ch.8; Đăng nhận ra mình hát sai lời bấy lâu. | `chapters.json`, `cutscenes.json`, i18n | 5 | 0,3 | Q8 | **Anh đã chọn** (18/12) |
+| E1 | E · Tiếng Anh | Người bản ngữ soát toàn bộ chữ cốt truyện en (~4.000 chữ) + quyết tên phương Tây. | `en.json`, `docs/codex/glossary-en.md` | 4 | 0,5 | Q6, Q7 | **Anh đã chọn** (18/12) |
+| E2 | E | 3–5 người chơi mới chấm theo 9 tiêu chí, kể lại cốt truyện trong 3 câu. | — | 3 | 0 | — | **Anh đã chọn** (18/12) (trùng P10, T13-14) |
 
-Thứ tự Claude đề xuất: Đợt A trước (~0,8 phiên), rồi B3 + B2 + D4 (~1,1 phiên). Mỗi đợt một PR nháp.
+Thứ tự làm: Đợt A trước (~0,8 phiên), rồi B3 + B2 + D4 (~1,1 phiên). Mỗi đợt một PR nháp. Làm trước hay sau `v1.0` chưa chốt.
 
-**Câu hỏi chờ chủ dự án** (tab "Cần anh quyết"; cột cuối là đề xuất của Claude, chưa phải quyết định):
+**Câu hỏi đã chốt** (tab "Cần anh quyết"; chủ dự án chọn theo đề xuất, 18/12):
 
-| Mã | Câu hỏi | Claude đề xuất |
+| Mã | Câu hỏi | Đã chốt |
 |---|---|---|
-| Q1 | Thêm chương mới hay giữ 8 chương, chỉ thêm thoại? | Giữ 8 chương (+~1.000 chữ) |
+| Q1 | Thêm chương mới hay giữ 8 chương, chỉ thêm thoại? | Giữ 8 chương, chỉ thêm thoại (+~1.000 chữ) |
 | Q2 | Kết có đổi theo số đèn lồng không? | Có, 3 mức |
 | Q3 | Ai đáp tiếng mõ Ch.1? | Cuội |
 | Q4 | Số phận Vô Minh? | Sống, thả đèn của hắn vào dòng rước |
 | Q5 | Có gợi tình cảm Đăng với Lam Thủy / Sơn Nhạn? | Không |
-| Q6 | Có nhờ người bản ngữ đọc bản tiếng Anh? | Có, nếu bản tiếng Anh là bản bán chính |
-| Q7 | Tên tiếng Anh kiểu phương Tây hay tên Việt? | Anh quyết theo thị trường; Claude nghiêng về lai (tên Việt + biệt danh) |
-| Q8 | Dùng chi tiết mới do Claude đặt (em gái Mèo, "mười năm" trong bài ru)? | Dùng nếu GDD không ghi gì trái |
+| Q6 | Có nhờ người bản ngữ đọc bản tiếng Anh? | Có (bản tiếng Anh là bản bán chính) |
+| Q7 | Tên tiếng Anh kiểu phương Tây hay tên Việt? | Lai: tên Việt + biệt danh tiếng Anh |
+| Q8 | Dùng chi tiết mới do Claude đặt (em gái Mèo, "mười năm" trong bài ru)? | Dùng (GDD không ghi gì trái) |
 
 ---
 
@@ -257,15 +257,16 @@ Dòng đề xuất sửa Phụ lục phát hành: độc quyền web của Poki 
 
 ## 10. Những quyết định đang chờ chủ dự án
 
+Cốt truyện (Q1–Q8) đã chốt ngày 18/12, xem mục 2.
+
 1. **Bản đồ:** BD-01 (chuyển tập luyện + Ch.2 khỏi nước), BD-02 (thêm 3 bản đồ) hay giữ nguyên.
-2. **Cốt truyện:** Q1–Q8 (mục 2).
-3. **Luật 5 `AGENTS.md`:** có cho ngoại lệ với hình tự vẽ / họa sĩ (GD-02, VFX-5, GE-01…03) và font Be Vietnam Pro (UX-06) không.
-4. **Hình vẽ tay:** thuê họa sĩ hay dùng ảnh AI cho chân dung và bìa (GE-01, GE-02); chi phí chưa ước.
-5. **Đồ họa Đợt B:** chạy brief B1 và duyệt ảnh mẫu Đăng.
-6. **VFX:** cho làm 3 bản thử không; làm hiệu ứng 13 chiêu cả lô hay lô đầu 7 chiêu.
-7. **UI/UX:** bắt đầu Đợt 1 trong PR nháp, cả 3 đợt, hay chưa.
-8. **Đường đi của game:** đi tiếp tới phát hành (Poki / web) hay dừng ở `v1.0` để dồn sức cho dự án khác — quyết định có làm P8, N2, Đợt D–E đồ họa hay không.
-9. **Người chơi thử:** tìm 3–5 người chưa chơi (P10).
+2. **Luật 5 `AGENTS.md`:** có cho ngoại lệ với hình tự vẽ / họa sĩ (GD-02, VFX-5, GE-01…03) và font Be Vietnam Pro (UX-06) không.
+3. **Hình vẽ tay:** thuê họa sĩ hay dùng ảnh AI cho chân dung và bìa (GE-01, GE-02); chi phí chưa ước.
+4. **Đồ họa Đợt B:** chạy brief B1 và duyệt ảnh mẫu Đăng.
+5. **VFX:** cho làm 3 bản thử không; làm hiệu ứng 13 chiêu cả lô hay lô đầu 7 chiêu.
+6. **UI/UX:** bắt đầu Đợt 1 trong PR nháp, cả 3 đợt, hay chưa.
+7. **Đường đi của game:** đi tiếp tới phát hành (Poki / web) hay dừng ở `v1.0` để dồn sức cho dự án khác — quyết định có làm P8, N2, Đợt D–E đồ họa hay không.
+8. **Người chơi thử:** tìm 3–5 người chưa chơi (P10).
 
 ---
 

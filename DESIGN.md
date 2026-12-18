@@ -78,6 +78,22 @@ Mã tham chiếu [HUD trận](src/72-hud.js), [thanh mục tiêu](src/75-hud-gon
 
 Mã tham chiếu [HUD trại](src/73-hud-nghi.js), [thao tác tương tác](src/89-nghi.js) và [Sổ tay](src/74-so-tay.js).
 
+## Bảng màu tranh dân gian (GD-04)
+
+Bốn màu điểm nhấn lấy từ tranh dân gian Đông Hồ. Chúng chỉ là **điểm nhấn** trong LUT màu của từng biome: nền cảnh vẫn tối theo GDD mục 9.1, không tô cả màn bằng các màu này. LUT tự sinh bằng code (`bakeLut` trong [hậu kỳ](src/20-post.js), thông số từng biome trong [biome](src/29-biome.js)), không dùng ảnh LUT ngoài.
+
+| Tên | Mã | Dùng ở đâu |
+|---|---|---|
+| Trắng điệp | `#F1EBD8` | Sương sông và ánh sáng nhạt: Ch.2 (bến đò), Ch.1 và Ch.8 (trăng, giấy). Cường độ 0,25 – 0,3. |
+| Đỏ son | `#C7402E` | Nắng sớm hồng Ch.2, đèn lồng và ngói Ch.4, 7, nhang Ch.7, hoa sen Ch.5, đèn lồng Ch.8. Cường độ 0,2 – 0,6. |
+| Chàm | `#1F3B5E` | Bóng tối: chuyển cổng âm Ch.7 bớt một màu tím; nghiêng bóng chàm ở Ch.2, Ch.8. Cường độ 0,25. |
+| Vàng hòe | `#E0B03B` | Nắng lọt tán Ch.3, 6; đèn cúng Ch.7; đèn lồng, trăng vàng Ch.8; tia nắng Ch.2. Cường độ 0,25 – 0,6. |
+
+- Cách tính: điểm ảnh có sắc gần hướng của một điểm nhấn thì được kéo về màu đó ở cùng độ sáng (không làm sáng thêm). Mỗi biome tối đa 3 điểm nhấn, kèm tông vào bóng tối / vùng sáng, tương phản và vibrance nhỏ.
+- Chương tối (Ch.5, Ch.7) giữ độ sáng trung bình; điểm ấm ở Ch.7 còn có đèn cúng vàng và ba nén nhang đỏ cạnh mỗi cổng âm (chỉ vẽ, không xua sương).
+- Tắt ở đồ họa nhẹ. Thêm `#nolut=1` vào URL để so bản không LUT.
+- Kiểm: `tools/test_trieu_mau.js` (LUT bật, đồng nhất khi thông số 0, khác bản `?nolut`, tất định) và bảng ảnh `tools/qa_docduoc.js` (so trước / sau, bản thu nhỏ và đen trắng).
+
 ## Thao tác và kiểm tra
 
 - Chừa vùng an toàn cho tai thỏ và thanh hệ thống. Kiểm tra màn dọc nhỏ và màn ngang thấp với tên tiếng Việt và tiếng Anh thực tế.

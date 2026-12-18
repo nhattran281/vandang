@@ -1,5 +1,12 @@
 
 const COL0 = Object.assign({}, COL);
+// T13-11 (GD-04): màu điểm nhấn lấy từ tranh dân gian Đông Hồ — chỉ làm điểm nhấn trong LUT (20-post: bakeLut), nền vẫn tối theo GDD 9.1.
+// Giá trị là màu hiển thị (sRGB 0–1). Bảng mã màu + chỗ dùng: DESIGN.md mục "Bảng màu tranh dân gian (GD-04)".
+const FOLK = { dieu: [.945, .922, .847], son: [.78, .25, .18], cham: [.12, .23, .37], hoe: [.88, .69, .23] };   // trắng điệp · đỏ son · chàm · vàng hòe
+// LUT theo biome: sh / hi = tông vào bóng tối / vùng sáng [r, g, b]; con = tương phản (S-curve); vib = vibrance; acc = [[màu FOLK, độ mạnh], ...] tối đa 3.
+const lutP = (sh, hi, con, vib, acc) => { const o = [...sh, ...hi, con, vib]; for (let i = 0; i < 3; i++) { const a = acc && acc[i]; o.push(...(a ? [...a[0], a[1]] : [0, 0, 0, 0])); } return o; };
+const LUT0 = lutP([0, 0, 0], [0, 0, 0], 0, 0, null);
+const lutOf = b => (b.lut || LUT0).slice();
 const BIOMES = [
   {
     key: 'ashen', name: 'Ashen Pass', col: {},
@@ -69,6 +76,7 @@ const BIOMES = [
   // moon = mặt trời (đèn hướng có bóng), beacon 0 = không có quầng lửa cam giữa map. mobs/early/boss/tints giữ cho đủ khóa Cinderwatch.
   {
     key: 'lang_chai', name: 'Fishing Village (day)',   // Ch.1: nắng ấm, biển xanh, đất cát pha cỏ (không còn tông sa mạc)
+    lut: lutP([0, 0, .012], [.04, .026, -.01], .14, .12, [[FOLK.hoe, .35], [FOLK.son, .2]]),
     col: { stone: 0x9a968a, stoneD: 0x6a675e, stoneL: 0xbcb6a6, earth: 0x8c7654, earthD: 0x64543c, grass: 0x74844a, grassD: 0x56683a, moss: 0x5e743a, road: 0xa8987a, roadD: 0x88785c, mud: 0x5c4c38, bark: 0x5e4c38, tuftA: 0x7a9040, tuftB: 0xb4a464, leaf: 0x3f7434, leafL: 0x6a9a40, thatch: 0xa48a52 },
     strata: [0x8c7654, 0x6c5a42, 0xa48c66, 0x5e4e3a, 0x947c58, 0x74624a, 0xb09a74, 0x605040],
     hemi: [0x8aa8cc, 0x5a4a36, 1.15], moon: [0xffd6a0, 2.5], fill: [0x5f90b8, .3], moonPos: [24, 40, 20],
@@ -84,6 +92,7 @@ const BIOMES = [
   },
   {
     key: 'ben_do', name: 'Ferry Landing (misty dawn)',   // Ch.2: bình minh, nắng xiên hồng, sương trắng là là mặt sông
+    lut: lutP([-.004, 0, .028], [.05, .028, -.012], .3, .22, [[FOLK.hoe, .45], [FOLK.son, .35], [FOLK.dieu, .3]]),   // Ch.2: bóng chàm lạnh, nắng sớm hồng vàng → hết xám bệt
     col: { stone: 0x7c8078, stoneD: 0x585c54, stoneL: 0xa0a298, earth: 0x6c5c46, earthD: 0x4a3e30, grass: 0x667f48, grassD: 0x4c6438, moss: 0x55703a, road: 0x9a8c70, roadD: 0x6e624e, mud: 0x463a2c, bark: 0x4a3e30, tuftA: 0x6a8442, tuftB: 0x9a9a62, leaf: 0x3a6232, leafL: 0x5e8a3e, thatch: 0x8c7a52 },
     strata: [0x6c5c46, 0x52463a, 0x84745a, 0x4a3e32, 0x7a6a50, 0x5e5040, 0x948468, 0x4e4236],
     hemi: [0xb0bcd4, 0x4c5040, 1.15], moon: [0xffc49a, 2.0], fill: [0x8898bc, .32], moonPos: [34, 20, -6],
@@ -99,6 +108,7 @@ const BIOMES = [
   },
   {
     key: 'rung_co_thu', name: 'Old-growth Forest (shade)',   // Ch.3: bóng râm xanh mát, nắng lọt tán vàng nhạt, rêu trên đá
+    lut: lutP([-.004, .006, .014], [.035, .03, -.008], .16, .12, [[FOLK.hoe, .3]]),
     col: { stone: 0x767c6c, stoneD: 0x50564a, stoneL: 0x989e8a, earth: 0x5a4a34, earthD: 0x3e3426, grass: 0x4e6c36, grassD: 0x3c5a2c, moss: 0x4a6a30, road: 0x8a7a58, roadD: 0x645844, mud: 0x3a3226, bark: 0x4a3c2e, tuftA: 0x547838, tuftB: 0x7a8a48, leaf: 0x2f5a2a, leafL: 0x4f7e34 },
     strata: [0x5a4a34, 0x44392a, 0x6e5e44, 0x3a3226, 0x625238, 0x4c4030, 0x7a6a4e, 0x40362a],
     hemi: [0x86a894, 0x26321f, .9], moon: [0xffeab8, 1.7], fill: [0x5c8c74, .3], moonPos: [-14, 44, 22],
@@ -114,6 +124,7 @@ const BIOMES = [
   // tường vôi vàng đất cũ, mái ngói nâu đỏ; ánh ấm chỉ đến từ đèn lồng giấy đỏ (emissive, 35-board), đuốc và lửa miếu. Hạt bay: tàn vàng mã đỏ cam bay lên chậm.
   {
     key: 'cho_ma', name: 'Ghost Market (midnight)',
+    lut: lutP([.004, -.004, .02], [.02, 0, -.01], .14, .1, [[FOLK.son, .45], [FOLK.hoe, .3]]),
     col: { stone: 0x6e6a70, stoneD: 0x48444c, stoneL: 0x8e8890, earth: 0x4a3e38, earthD: 0x342a26, grass: 0x3c4638, grassD: 0x2e3a2c, moss: 0x3a4a34, road: 0x6a6660, roadD: 0x4c4844, mud: 0x2e2824, bark: 0x3a2e26, tuftA: 0x445038, tuftB: 0x6a6a50, leaf: 0x263a26, leafL: 0x385234, thatch: 0x6a5a3e },
     strata: [0x4a3e38, 0x3a302c, 0x5c4e46, 0x302824, 0x544640, 0x40342e, 0x66564c, 0x382e2a],
     hemi: [0x7080b8, 0x2c2432, 1.35], moon: [0xb8c6ff, 1.75], fill: [0x7a5a96, .36], moonPos: [-18, 40, -30],
@@ -130,6 +141,7 @@ const BIOMES = [
   // hạt bay: tàn giấy vàng mã cháy dở đỏ cam bay lên chậm. Chương ghi đè biome của map (chapters.json → biome).
   {
     key: 'ram_thang_bay', name: 'Ghost Market (7th-month full moon)',
+    lut: lutP([0, -.004, .012], [.03, .01, -.012], .12, .1, [[FOLK.hoe, .6], [FOLK.son, .6], [FOLK.cham, .25]]),   // Ch.7: thêm điểm ấm (đèn cúng vàng, nhang đỏ) mà vẫn tối
     col: { stone: 0x666270, stoneD: 0x403c4a, stoneL: 0x8a8698, earth: 0x423a3e, earthD: 0x2c2628, grass: 0x34403a, grassD: 0x28342e, moss: 0x344438, road: 0x625e68, roadD: 0x44404a, mud: 0x2a2428, bark: 0x34282a, tuftA: 0x3c4a40, tuftB: 0x5e6056, leaf: 0x22342a, leafL: 0x324a3a, thatch: 0x5e5244 },
     strata: [0x423a3e, 0x342c30, 0x544a50, 0x2c2428, 0x4c4248, 0x3a3034, 0x5e5258, 0x342a2e],
     hemi: [0x8a98d0, 0x281e30, 1.3], moon: [0xe4ecff, 2.0], fill: [0x8a4aa8, .4], moonPos: [-10, 52, -24],
@@ -146,6 +158,7 @@ const BIOMES = [
   // (rules.fog 'nhe'). Hạt bay: đốm lửa đèn lồng vàng cam bay lên chậm. Chương ghi đè biome của map (chapters.json → biome).
   {
     key: 'trung_thu', name: 'Fishing Village (Mid-Autumn night)',
+    lut: lutP([-.004, 0, .02], [.04, .02, -.01], .14, .1, [[FOLK.hoe, .4], [FOLK.son, .35], [FOLK.dieu, .25]]),
     col: { stone: 0x6a6c78, stoneD: 0x44465a, stoneL: 0x8e90a0, earth: 0x4c4440, earthD: 0x342e2e, grass: 0x34483e, grassD: 0x283a32, moss: 0x34483a, road: 0x6e6658, roadD: 0x4e483e, mud: 0x2e2a2a, bark: 0x3a3028, tuftA: 0x3e5244, tuftB: 0x6a6a52, leaf: 0x203a2c, leafL: 0x30523c, thatch: 0x66563c },
     strata: [0x4c4440, 0x3a3432, 0x5e5450, 0x2e2828, 0x544a46, 0x40383a, 0x665a54, 0x383030],
     hemi: [0x85b9df, 0x30232b, 1.52], moon: [0xffdfac, 2.45], fill: [0x78b3fa, .45], moonPos: [10, 32, -29],
@@ -164,6 +177,7 @@ const BIOMES = [
   // ấm nhờ đống lửa (đèn điểm của 59-nghi) + đom đóm. Không hạt bay (đom đóm vẽ riêng), nước ruộng phản trăng.
   {
     key: 'dem_que', name: 'Countryside night (rest camp)',
+    lut: lutP([0, 0, .014], [.03, .012, 0], .12, .08, [[FOLK.hoe, .3]]),
     col: { stone: 0x62666e, stoneD: 0x42464e, stoneL: 0x868a94, earth: 0x4a4038, earthD: 0x322c28, grass: 0x2e4430, grassD: 0x233628, moss: 0x2e4232, road: 0x5c5444, roadD: 0x443e34, mud: 0x2a2622, bark: 0x382e26, tuftA: 0x3a5038, tuftB: 0x5e6248, leaf: 0x1c3426, leafL: 0x2a4a32, thatch: 0x6e5c3e, coThu: 0x3a6a36, coThuL: 0x5a8e44, reCo: 0x6a5642 },
     strata: [0x4a4038, 0x383230, 0x5a5048, 0x2c2626, 0x50463e, 0x3e3634, 0x625650, 0x342c2c],
     hemi: [0x6e7ca8, 0x262220, 1.35], moon: [0xc8d4f4, 1.9], fill: [0xff9a50, .42], moonPos: [-20, 34, -26],
@@ -180,6 +194,7 @@ const BIOMES = [
   // bùn nâu tím, lau sậy vàng úa, sen hồng điểm xuyết — u ám nhưng ấm nhờ ánh hoàng hôn cam nhạt xiên thấp. Hạt bay: đom đóm lục nhạt lơ lửng thấp.
   {
     key: 'dam_ho', name: 'Fox Spirit Marsh (wet dusk)',
+    lut: lutP([0, .004, .01], [.04, .022, 0], .16, .12, [[FOLK.hoe, .25], [FOLK.son, .3]]),
     col: { stone: 0x6c7068, stoneD: 0x4c504a, stoneL: 0x8c9086, earth: 0x584a3c, earthD: 0x3c3229, grass: 0x4c6234, grassD: 0x3a4e2a, moss: 0x48602e, road: 0x7a6a50, roadD: 0x5a4e3c, mud: 0x3a3028, bark: 0x403428, tuftA: 0x6a7a3a, tuftB: 0xa09a5a, leaf: 0x2e5028, leafL: 0x4a7232, thatch: 0x7a6a46 },
     strata: [0x584a3c, 0x44382e, 0x6a5a48, 0x3a3028, 0x5e4e3e, 0x4a3e32, 0x726252, 0x40362c],
     hemi: [0x98a8a8, 0x2c3024, 1.05], moon: [0xffb888, 1.45], fill: [0x6a7aa0, .34], moonPos: [30, 16, 18],
@@ -200,7 +215,7 @@ function applyBiomePalette(b) { Object.assign(COL, COL0); for (const k in b.col)
 
 const LOOK = { cur: null, to: null, bio: null };
 function lookOf(b) {
-  return { hs: C(b.hemi[0]), hg: C(b.hemi[1]), hi: [b.hemi[2]], mc: C(b.moon[0]), mi: [b.moon[1]], fc: C(b.fill[0]), fi: [b.fill[1]], clear: b.clear.slice(), mAmb: b.mistAmb.slice(), mist: b.mist.slice(), sky: b.sky.slice(), lift: b.lift.slice(), grade: [b.sat, b.expo], amb: b.sprAmb.slice(), wamb: b.wx.amb.slice() };
+  return { hs: C(b.hemi[0]), hg: C(b.hemi[1]), hi: [b.hemi[2]], mc: C(b.moon[0]), mi: [b.moon[1]], fc: C(b.fill[0]), fi: [b.fill[1]], clear: b.clear.slice(), mAmb: b.mistAmb.slice(), mist: b.mist.slice(), sky: b.sky.slice(), lift: b.lift.slice(), grade: [b.sat, b.expo], amb: b.sprAmb.slice(), wamb: b.wx.amb.slice(), lut: lutOf(b) };
 }
 const _lc = new THREE.Color();
 function applyLook(L) {
@@ -210,6 +225,7 @@ function applyLook(L) {
   const a = R.mats.atmo.uniforms, c = R.mats.comp.uniforms;
   a.uMistAmb.value.set(L.mAmb[0], L.mAmb[1], L.mAmb[2]); a.uMist.value.set(L.mist[0], L.mist[1], L.mist[2], L.mist[3]);
   SH.uSky.value.setRGB(L.sky[0], L.sky[1], L.sky[2]); c.uLift.value.set(L.lift[0], L.lift[1], L.lift[2]); c.uGrade.value.y = L.grade[0]; R.exposure = L.grade[1];
+  setLut(L.lut);   // T13-11: LUT màu theo biome (20-post)
   FX.alpha.mesh.material.uniforms.uAmb.value.set(L.amb[0], L.amb[1], L.amb[2]); WX.u.uAmb.value.set(L.wamb[0], L.wamb[1], L.wamb[2]);
 }
 function setBiomeLook(B, instant) {

@@ -291,4 +291,124 @@ t('T13-5: bảng thông tin Ngư tinh đang lặn → "Đang lặn (còn N lư�
     F.retreat = S.turn; assert.ok(line().includes(DATA.i18n[lang]['info.retreatLast']), lang + ' lượt cuối');
   }
 });
+// ---------- T13-20 (UX-01 thanh máu · UX-04 máu trước → sau · UX-16 cảnh báo cuối lượt) ----------
+// Chỉ phủ chính (đúng / không bật nhầm); test chi tiết hơn ở T13-20b.
+const fcOf = (A, D) => ({ distance: 1, attacker: Object.assign({ canAttack: true, dmg: 0, hit: 100, strikes: 1, absorb: 0 }, A), defender: Object.assign({ canCounter: true, dmg: 0, hit: 100, strikes: 1, absorb: 0 }, D) });
+t('T13-20 thanh máu: mọi quân sống đang hiện có thanh; tỉ lệ HP + dấu hình theo phe; quân ngã / rút lui / ẩn thì không', () => {
+  const P = battle(844, 390, 'vi'), S = P.S, H = V.HUD, alive = S.units.filter(u => u.hp > 0 && V.Core.inside(S, u.x, u.y));
+  eq(Array.from(H.hpList(P, null).map(o => o.u.uid)).sort(), Array.from(alive.map(u => u.uid)).sort(), 'đủ ta / địch / NPC');
+  const shapes = { ta: 'diamond', dich: 'tri', npc: 'dot' }, cols = new Set();
+  for (const { u, info } of H.hpList(P, null)) { eq(info.shape, shapes[u.side] || 'dot', u.side); assert.ok(Math.abs(info.k - u.hp / u.stats.hp) < 1e-9); cols.add(u.side + info.col); }
+  const [a, e] = [alive.find(u => u.side === 'ta'), alive.find(u => u.side === 'dich')];
+  a.hp = Math.ceil(a.stats.hp / 2); assert.ok(Math.abs(H.hpInfo(a).k - a.hp / a.stats.hp) < 1e-9);
+  assert.notStrictEqual(H.hpInfo(a).shape, H.hpInfo(e).shape, 'phe khác dấu khác (không chỉ màu)');
+  const before = H.hpList(P, null).length; e.hp = 0; eq(H.hpList(P, null).length, before - 1, 'quân ngã');
+  e.hp = 5; e.retreated = true; eq(H.hpList(P, null).length, before - 1, 'đã rút lui'); delete e.retreated;
+  g2.fogShow = u => u !== a; try { assert.ok(!H.hpList(P, null).some(o => o.u === a), 'khuất trong sương'); } finally { delete g2.fogShow; }
+  const bv = { a, d: e, hp: { [a.uid]: 3, [e.uid]: 0 } }; e.hp = 0; assert.ok(H.hpList(P, bv).some(o => o.u === e && o.info.k === 0), 'trận đang phát: quân vừa ngã vẫn có thanh tới hết đòn');
+  assert.strictEqual(H.hpList(P, bv).find(o => o.u === a).info.hp, 3, 'trận đang phát lấy HP của Timeline');
+});
+t('T13-20 thanh máu: vẽ đúng độ dài theo HP; không vẽ ở màn chính / hội thoại chương', () => {
+  const P = battle(844, 390, 'vi'), S = P.S, rects = [], c = Object.assign({}, cv, { fillRect(x, y, w, h) { rects.push({ col: this.fillStyle, w, h }); } });
+  const a = S.units.find(u => u.side === 'ta'); a.hp = Math.round(a.stats.hp * .5);
+  V.HUD.hpMarks(c, P, 1);
+  const alive = S.units.filter(u => u.hp > 0 && V.Core.inside(S, u.x, u.y)).length, full = rects.filter(r => r.col === 'rgba(60,60,64,.9)');
+  eq(full.length, alive, 'một thanh mỗi quân'); const w0 = full[0].w;
+  assert.ok(rects.some(r => r.col === V.HUD.HP_COL.ta && r.w === Math.round(w0 * a.hp / a.stats.hp)), 'phần đầy = HP / tối đa');
+  let called = 0; const keep = { hpMarks: V.HUD.hpMarks, title: V.HUD.title, intro: V.HUD.intro }; V.HUD.hpMarks = () => { called++; }; V.HUD.title = V.HUD.intro = () => {};   // màn chính / mở chương: chỉ cần biết có gọi thanh máu không
+  try { draw(); assert.ok(called === 1, 'trong trận có vẽ'); called = 0; G2.title = { hasSave: false }; draw(); G2.title = null; G2.intro = { ch: G2.chapter, i: 0 }; draw(); G2.intro = null; eq(called, 0, 'màn chính / mở chương không vẽ'); }
+  finally { Object.assign(V.HUD, keep); G2.title = null; G2.intro = null; }
+});
+t('T13-20 dự báo: máu sau đòn nếu trúng hết — thứ tự đánh / phản / đánh đôi, dừng khi có bên về 0, khiên hút, quân "không chết"', () => {
+  const H = V.HUD, A = { hp: 20, side: 'ta' }, B = { hp: 12, side: 'dich' };
+  let o = H.fcOutcome(A, B, fcOf({ dmg: 5 }, { dmg: 3 })); eq([o.a, o.b, o.aFall, o.bFall], [17, 7, false, false]);
+  o = H.fcOutcome(A, B, fcOf({ dmg: 5, strikes: 2 }, { dmg: 3, strikes: 2 })); eq([o.a, o.b], [14, 2], 'đánh đôi cả hai');
+  o = H.fcOutcome(A, B, fcOf({ dmg: 12 }, { dmg: 9 })); eq([o.a, o.b, o.bFall], [20, 0, true], 'hạ trước thì không bị phản');
+  o = H.fcOutcome(A, B, fcOf({ dmg: 5, strikes: 2 }, { dmg: 20 })); eq([o.a, o.b, o.aFall], [0, 7, true], 'bị phản về 0 thì không đánh đôi');
+  o = H.fcOutcome(A, B, fcOf({ dmg: 5 }, { canCounter: false, dmg: 9 })); eq([o.a, o.b], [20, 7], 'không phản đòn');
+  o = H.fcOutcome(A, B, fcOf({ canAttack: false, dmg: 5 }, { dmg: 5 })); eq([o.a, o.b], [20, 12], 'không đánh được');
+  o = H.fcOutcome(A, B, fcOf({ dmg: 5, absorb: 3 }, { dmg: 0 })); eq(o.b, 10, 'khiên của bên bị đánh hút 3');
+  o = H.fcOutcome(A, B, fcOf({ dmg: 8, strikes: 2, absorb: 6 }, {})); eq([o.b, o.bFall], [2, false], 'khiên hút tổng cộng 6, không mỗi đòn');
+  const ghost = { hp: 4, side: 'dich', traits: [{ type: 'lan_lui', khongChet: true }] };
+  o = H.fcOutcome(A, ghost, fcOf({ dmg: 30 }, {})); eq([o.b, o.bFall], [1, false], 'Ngư tinh hiệp 2 giữ lại 1 HP');
+  o = H.fcOutcome(A, B, fcOf({ dmg: 5 }, { dmg: 3 }), 7, 6); eq([o.a, o.b], [4, 1], 'đổi HP đầu vào (ví dụ trận phát lại)');
+});
+t('T13-20 dự báo: nhãn Hạ gục chỉ khi CHẮC hạ (mọi đòn 100%); Có thể ngã khi quân ta về 0; không nhãn khi không về 0', () => {
+  const H = V.HUD, A = { hp: 20, side: 'ta' }, B = { hp: 12, side: 'dich' }, ofs = (x, y) => { const oc = H.fcOutcome(A, B, fcOf(x, y)); return Array.from(H.fcTags(A, B, oc)); };
+  eq(ofs({ dmg: 12 }, {}).map(g => g && g.text), [null, 'Hạ gục'], 'đòn 100%, hạ');
+  eq(ofs({ dmg: 12, hit: 90 }, {}).map(g => g && g.text), [null, null], 'có thể trượt → không "Hạ gục"');
+  eq(ofs({ dmg: 6, strikes: 2, hit: 100 }, {}).map(g => g && g.text), [null, 'Hạ gục'], 'đánh đôi đủ hạ');
+  eq(ofs({ dmg: 6, strikes: 2, hit: 95 }, {}).map(g => g && g.text), [null, null]);
+  eq(ofs({ dmg: 5 }, { dmg: 20, hit: 40 }).map(g => g && g.text), ['Có thể ngã', null], 'quân ta về 0 dù phản chỉ 40%');
+  eq(ofs({ dmg: 5 }, { dmg: 19 }).map(g => g && g.text), [null, null], 'ta còn 1 HP');
+  V.I18N.setLang('en'); eq(ofs({ dmg: 12 }, {}).map(g => g && g.text), [null, DATA.i18n.en['fc.kill']]); V.I18N.setLang('vi');
+  const real = P => { const [u, f] = [P.S.units.find(q => q.side === 'ta'), P.S.units.find(q => q.side === 'dich')], fc = V.Core.forecast(u, f, { distance: 1 }); return { u, f, fc, oc: V.HUD.fcOutcome(u, f, fc) }; };
+  const r = real(battle(390, 844, 'vi')); assert.ok(r.oc.a <= r.u.hp && r.oc.b <= r.f.hp && r.oc.a >= 0 && r.oc.b >= 0, 'dữ liệu thật: HP không tăng, không âm');
+});
+t('T13-20 bảng dự báo: ghi HP* + chú thích "nếu trúng hết" + HP trước → sau cho cả hai bên + nhãn (vi + en); trận phát lại giữ máu thật', () => {
+  for (const lang of ['vi', 'en']) {
+    const P = battle(390, 844, lang), S = P.S, a = S.units.find(u => u.side === 'ta'), f = S.units.find(u => u.side === 'dich'), c = Object.assign({}, cv);
+    const fc = V.Core.forecast(a, f, { distance: 1 }); f.hp = 1; fc.attacker.hit = 100; fc.attacker.dmg = Math.max(1, fc.attacker.dmg); fc.attacker.canAttack = true; fc.attacker.strikes = Math.max(1, fc.attacker.strikes);
+    texts.length = 0; V.HUD.forecast(c, a, f, fc, 12, 700, 366, 1, false);
+    const T0 = DATA.i18n[lang], has = s => texts.some(o => o.t === s);
+    assert.ok(has(T0['fc.hpAll']) && has('HP*'), lang + ' nhãn hàng + chú thích'); assert.ok(has(a.hp + ' → ' + V.HUD.fcOutcome(a, f, fc).a), 'bên đánh trước → sau'); assert.ok(has('1 → 0'), 'bên bị đánh 1 → 0');
+    assert.ok(has(T0['fc.kill']), lang + ' Hạ gục'); assert.ok(!texts.some(o => o.t === a.hp + '/' + a.stats.hp), 'không còn dạng cũ');
+    texts.length = 0; V.HUD.forecast(c, a, f, fc, 12, 700, 366, 1, { a, d: f, fc, hp: { [a.uid]: a.hp, [f.uid]: 1 }, cur: null, ko: null, pops: [] });
+    assert.ok(texts.some(o => o.t === a.hp + '/' + a.stats.hp), 'trận đang phát: máu thật'); assert.ok(!texts.some(o => o.t === T0['fc.hpAll']));
+  }
+});
+// Cảnh báo cuối lượt: dựng trên Ch.1, Linh / Đăng + một địch mạnh đặt cạnh.
+function riskBattle() {
+  const P = battle(844, 390, 'vi'), S = P.S, lord = S.units.find(u => u.side === 'ta' && V.Core.isLord(u));
+  for (const u of S.units) if (u.side === 'dich') { u.x = 0; u.y = 0; u.hp = 0; }   // dọn địch sẵn có
+  const F = V.Core.makeUnit(S.units.find(u => u.side === 'dich').tpl, DATA, 'dich', lord.x + 1, lord.y, 900);
+  S.units = S.units.filter(u => u.side !== 'dich' || u.hp > 0); S.units.push(F); F.hp = F.stats.hp = 40; F.weapon = F.weapon || lord.weapon;
+  return { P, S, lord, F };
+}
+t('T13-20 cảnh báo: địch đang hiện với tới và cùng trúng hết đủ hạ Linh / Đăng → có cảnh báo; đủ máu / địch xa / địch khuất / địch Choáng thì không', () => {
+  const { P, S, lord, F } = riskBattle(); S.phase = 'ta'; assert.ok(V.Core.threatTiles(S, F, DATA).includes(lord.y * S.w + lord.x), 'địch với tới ô Linh');
+  const need = V.Core.forecast(F, lord, { distance: 1, noCounter: true }).attacker, per = need.dmg * need.strikes; assert.ok(per > 0, 'địch gây được sát thương');
+  lord.hp = per; let r = V.HUD.endRisk(P); eq(r.length, 1); eq(r[0].u, lord);
+  lord.hp = per + 1; eq(V.HUD.endRisk(P).length, 0, 'còn sống sau ca xấu: không báo');
+  lord.hp = per; F.x = S.w - 1; F.y = S.h - 1; assert.ok(!V.Core.threatTiles(S, F, DATA).includes(lord.y * S.w + lord.x)); eq(V.HUD.endRisk(P).length, 0, 'địch xa không với tới');
+  F.x = lord.x + 1; F.y = lord.y; eq(V.HUD.endRisk(P).length, 1);
+  g2.fogShow = u => u !== F; try { eq(V.HUD.endRisk(P).length, 0, 'địch khuất trong sương: không báo (không lộ)'); } finally { delete g2.fogShow; }
+  F.statuses = [{ id: 'ngu', turns: 2, noAct: true }]; eq(V.HUD.endRisk(P).length, 0, 'địch không hành động được'); F.statuses = [];
+  S.phase = 'dich'; eq(V.HUD.endRisk(P).length, 0, 'không phải lượt ta'); S.phase = 'ta'; P.over = { win: true }; eq(V.HUD.endRisk(P).length, 0, 'hết trận'); P.over = null;
+  const other = S.units.find(u => u.side === 'ta' && !V.Core.isLord(u)); if (other) { other.hp = 1; other.x = lord.x; other.y = lord.y + 1; lord.hp = per + 50; eq(V.HUD.endRisk(P).length, 0, 'chỉ báo Đăng / Linh, không báo quân thường'); }
+  F.hp = 0; lord.hp = 1; eq(V.HUD.endRisk(P).length, 0, 'địch đã ngã');
+});
+t('T13-20 cảnh báo: bấm Hết lượt → hộp; Quay lại giữ lượt; Vẫn hết lượt mới hết; không ca xấu / tắt cài đặt / công cụ thì không hỏi', () => {
+  const { P, S, lord, F } = riskBattle(); S.phase = 'ta'; P.mode = 'cho'; lord.hp = 1; const H = V.HUD; let ended = 0; const base = act => { if (act === 'hetluot') ended++; return true; };
+  assert.ok(H.guardOn() && H.endRisk(P).length === 1);
+  eq(H.actGuard(base, 'hetluot'), true); eq(ended, 0, 'chưa hết lượt'); assert.ok(G2.endWarn && G2.endWarn.uids.includes(lord.uid));
+  eq(H.actGuard(base, 'cho'), false, 'hộp mở: nút khác không tác dụng'); eq(ended, 0);
+  H.actGuard(base, 'hetluot_quay'); eq(G2.endWarn, null); eq(ended, 0, 'Quay lại: giữ lượt');
+  H.actGuard(base, 'hetluot'); H.actGuard(base, 'hetluot_van'); eq(G2.endWarn, null); eq(ended, 1, 'Vẫn hết lượt: hết thật, một lần');
+  lord.hp = lord.stats.hp = 200; eq(H.endRisk(P).length, 0); H.actGuard(base, 'hetluot'); eq(ended, 2, 'không ca xấu: hết thẳng, không hộp'); eq(G2.endWarn || null, null);
+  lord.hp = 1; G2.warnEndOn = false; H.actGuard(base, 'hetluot'); eq(ended, 3, 'tắt trong Cài đặt: không hỏi'); G2.warnEndOn = true;
+  g2.HASH.ch = 'ch1'; H.actGuard(base, 'hetluot'); eq(ended, 4, 'công cụ / bot (#ch=): không hỏi'); g2.HASH.canhbao = '1'; H.actGuard(base, 'hetluot'); eq(ended, 4, '#canhbao=1 ép bật'); H.actGuard(base, 'hetluot_quay'); delete g2.HASH.ch; delete g2.HASH.canhbao;
+  P.mode = 'kynang'; H.actGuard(base, 'hetluot'); eq(ended, 5, 'đang ở menu khác: để logic cũ từ chối'); P.mode = 'cho';
+  G2.settings = true; H.actGuard(base, 'canhbao'); eq(G2.warnEndOn, false, 'nút Cài đặt đổi bật / tắt'); H.actGuard(base, 'canhbao'); eq(G2.warnEndOn, true); G2.settings = false;
+  H.actGuard(base, 'canhbao'); eq(G2.warnEndOn, true, 'ngoài Cài đặt: nút không có tác dụng riêng');
+});
+t('T13-20 cảnh báo: có ca xấu thì giữ lượt (không tự hết lượt qua mặt cảnh báo); hết ca xấu thì trả theo Cài đặt', () => {
+  const { P, S, lord } = riskBattle(); S.phase = 'ta'; G2.autoEndOn = true; P.holdTurn = false; lord.hp = 1;
+  V.HUD.endGuardSync(P); eq(P.holdTurn, true, 'ca xấu → giữ lượt'); lord.hp = lord.stats.hp = 200; V.HUD.endGuardSync(P); eq(P.holdTurn, false, 'hết ca xấu → tự hết lượt lại');
+  G2.autoEndOn = false; V.HUD.endGuardSync(P); eq(P.holdTurn, true, 'Cài đặt Tự hết lượt: Tắt vẫn được tôn trọng');
+  G2.autoEndOn = true; lord.hp = 1; G2.warnEndOn = false; V.HUD.endGuardSync(P); eq(P.holdTurn, false, 'tắt cảnh báo → không giữ lượt');
+  G2.warnEndOn = true; S.phase = 'dich'; G2.endWarn = { names: 'x', uids: [] }; V.HUD.endGuardSync(P); eq(G2.endWarn, null, 'sang lượt địch thì đóng hộp'); S.phase = 'ta';
+});
+t('T13-20 hộp cảnh báo: chữ vi + en, hai nút ≥ 44 px trong màn, nút phủ kín cuối cùng; Cài đặt có hàng Cảnh báo cuối lượt', () => {
+  for (const [W, H] of [[844, 390], [390, 844], [844, 280]]) for (const lang of ['vi', 'en']) {
+    const { P, S, lord } = riskBattle(); V.I18N.setLang(lang); R2.dw = W; R2.dh = H; S.phase = 'ta'; P.mode = 'cho'; lord.hp = 1; G2.endWarn = { names: V.Txt ? '' : 'Linh · Đăng', uids: [lord.uid] };
+    G2.endWarn.names = 'Linh · Đăng'; const bt = draw(), T0 = DATA.i18n[lang];
+    assert.ok(texts.some(o => o.t === T0['warn.endTitle']) && texts.some(o => /Linh · Đăng/.test(o.t)), lang + ' ' + W + 'x' + H + ': tiêu đề + tên');
+    const van = bt.find(b => b.act === 'hetluot_van'), quay = bt.find(b => b.act === 'hetluot_quay'); assert.ok(van && quay);
+    for (const b of [van, quay]) { assert.ok(b.h >= 44 && b.x >= 0 && b.y >= 0 && b.x + b.w <= W && b.y + b.h <= H, 'nút trong màn ≥ 44'); }
+    assert.ok(!(van.x < quay.x + quay.w && quay.x < van.x + van.w), 'hai nút không chồng nhau'); eq(bt[bt.length - 1].act, 'canhbao_nen', 'nút phủ kín cuối');
+    eq(bt.filter(b => b.act !== 'canhbao_nen' && b.act !== 'hetluot_van' && b.act !== 'hetluot_quay').length, 0, 'modal: không còn nút nào khác');
+    G2.endWarn = null; G2.settings = true; draw(); assert.ok(acts().includes('canhbao'), 'Cài đặt có nút'); assert.ok(texts.some(o => o.t === T0['settings.warnEnd'].replace('{v}', T0['ui.on'])), lang + ' hàng Cài đặt'); G2.settings = false;
+  }
+});
 console.log(n + ' bài kiểm thử đạt');

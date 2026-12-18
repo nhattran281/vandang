@@ -1226,5 +1226,15 @@
  "prep.transferError": "Chưa chuyển được vật phẩm.",
  "training.step.13": "Cả hai đã ở bến. Bấm Hết lượt để xác nhận mục tiêu.",
  "result.areaProgress": "Quân còn sống đã đến vùng đích: {arrived}/{total}.",
- "result.bossAlive": "Chưa hạ {who}."
+ "result.bossAlive": "Chưa hạ {who}.",
+ "settings.grp.view": "Hình",
+ "settings.grp.sound": "Tiếng",
+ "settings.grp.play": "Trận",
+ "settings.fontSize": "Cỡ chữ: {v}",
+ "font.normal": "Thường",
+ "font.big": "Lớn",
+ "settings.animMode": "Hoạt ảnh trận: {v}",
+ "anim.full": "Đầy đủ",
+ "anim.mine": "Chỉ lượt mình",
+ "anim.off": "Tắt"
 }

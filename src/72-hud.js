@@ -7,7 +7,17 @@
 // Tuần 6 mục 2: mọi chữ lấy từ data/i18n qua T / Txt (05-i18n) — không viết chữ cứng ở đây. Menu Kỹ năng + dự báo kỹ năng, tài nguyên kỹ năng ở bảng thông tin quân.
 const HUD = {
   ctx: null, btns: [],
-  init() { this.ctx = document.getElementById('hud').getContext('2d'); },
+  init() { this.ctx = document.getElementById('hud').getContext('2d'); this.scaleFont(this.ctx); },
+  FONT_BIG: 1.15,
+  // Cỡ chữ Lớn (T13-23, UX-10): setter nhân cỡ px với 1,15 khi G.fontBig, getter chia lại → mã vẽ (fitText, đo chữ) vẫn làm việc với cỡ gốc,
+  // và c.save() / c.restore() không làm lệch (getter đọc từ font thật). Chỉ áp cho ngữ cảnh #hud.
+  scaleFont(ctx) {
+    const pd = typeof CanvasRenderingContext2D !== 'undefined' && Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'font'); if (!pd) return;
+    const re = /(\d+(?:\.\d+)?)px/, k = () => G.fontBig ? this.FONT_BIG : 1;
+    Object.defineProperty(ctx, 'font', { configurable: true,
+      get() { const v = pd.get.call(this), s = k(); return s === 1 ? v : v.replace(re, (m, n) => +(n / s).toFixed(3) + 'px'); },
+      set(v) { const s = k(); pd.set.call(this, s === 1 ? v : String(v).replace(re, (m, n) => +(n * s).toFixed(3) + 'px')); } });
+  },
   // boxes: vùng HUD đã vẽ trong khung này — dấu trên bản đồ không được vẽ đè (clipHud).
   box(x, y, w, h) { if (this.boxes) this.boxes.push([x, y, w, h]); },
   panel(c, x, y, w, h) { if (c === this.ctx) this.box(x, y, w, h); c.fillStyle = 'rgba(8,10,16,.72)'; c.fillRect(x, y, w, h); c.strokeStyle = 'rgba(232,176,74,.55)'; c.lineWidth = Math.max(1, R.dpr); c.strokeRect(x + .5, y + .5, w - 1, h - 1); },
@@ -22,31 +32,65 @@ const HUD = {
     this.syncKeys?.();
   },
   // Bảng Cài đặt (tuần 6): phủ lên mọi thứ (màn chính lẫn trong trận); khi mở chỉ các nút của bảng bấm được.
-  // Tuần 11: thêm Nhạc. Màn thấp (ngang) không đủ 5 hàng thì xếp 2 cột, nút Đóng dưới cùng.
+  // T13-23 (UX-11): 3 nhóm Hình · Tiếng · Trận; mỗi hàng là một nút lớn (≥ 44 px): hàng bật/tắt có nút gạt, hàng nhiều lựa chọn
+  // (Cỡ chữ, Hướng trận, Ngôn ngữ, Hoạt ảnh trận) hiện giá trị hiện tại và chạm để đổi vòng. Ngang: mỗi nhóm một cột, nút Đóng ở đáy cột Tiếng; dọc: một cột, nút Đóng ở hàng tiêu đề.
+  // Chỉ dùng fillRect / strokeRect / fillText (test_nhac chạy hàm này với ngữ cảnh vẽ giả).
   settings(c, W, H, d) {
     this.btns = [];
     c.fillStyle = 'rgba(2,3,8,.6)'; c.fillRect(0, 0, W, H);
-    const onOff = v => T(v ? 'ui.on' : 'ui.off');
-    const rows = [[T('settings.shake', { v: onOff(G.shakeOn) }), 'rung'], [T('settings.sound', { v: onOff(G.soundOn) }), 'tieng'],
-      [T('settings.music', { v: onOff(G.musicOn) }), 'nhac'], [T('settings.autoEnd', { v: onOff(G.autoEndOn) }), 'tuhetluot'], [T('settings.warnEnd', { v: onOff(G.warnEndOn !== false) }), 'canhbao'], [T('settings.orient', { v: T(G.orient === 'may' || G.portraitOk ? 'orient.auto' : 'orient.land') }), 'huongtran'], [T('ui.lang', { v: T('lang.name') }), 'ngonngu'], [T('settings.previewMove', { v: onOff(G.play?.previewMove) }), 'xemduongdi']];
-    const low = W > H && R.cssH < this.SHORT_H;   // màn ngang rất thấp (~280 pt): 3 cột, nút 40 px (T12-13: nút Đóng ra ngoài vùng an toàn)
-    const bh = (low ? 44 : 52) * d, gap = (low ? 6 : 12) * d, top = (low ? 28 : 56) * d, foot = (low ? 2 : 34) * d;
-    const two = !low && top + (rows.length + 1) * (bh + gap) + foot > H - 16 * d && W > H, cols = low ? 3 : two ? 2 : 1;
-    const bw = cols > 1 ? Math.min((W - (R.safe ? R.safe[0] + R.safe[2] : 0) - 16 * d - 32 * d - gap * (cols - 1)) / cols, 260 * d) : Math.min(W - 48 * d, 300 * d), pw = bw * cols + gap * (cols - 1) + 32 * d;
-    const n = Math.ceil(rows.length / cols) + 1, ph = top + n * (bh + gap) + foot, x = (W - pw) / 2, [, sT, , sB] = R.safe || [0, 0, 0, 0], y = low ? sT + (H - sT - sB - ph) / 2 : (H - ph) / 2;
+    const lab = k => T(k, { v: '' }).replace(/[\s:·]+$/, ''), onOff = v => T(v ? 'ui.on' : 'ui.off');
+    const sw = (key, act, on) => ({ kind: 'sw', label: lab(key), act, on: !!on, full: T(key, { v: onOff(on) }) });
+    const val = (key, act, v) => ({ kind: 'val', label: lab(key), act, v, full: T(key, { v }) });
+    const groups = [
+      [T('settings.grp.view'), [sw('settings.shake', 'rung', G.shakeOn), val('settings.fontSize', 'chuco', T(G.fontBig ? 'font.big' : 'font.normal')),
+        val('settings.orient', 'huongtran', T(G.orient === 'may' || G.portraitOk ? 'orient.auto' : 'orient.land')), val('ui.lang', 'ngonngu', T('lang.name'))]],
+      [T('settings.grp.sound'), [sw('settings.sound', 'tieng', G.soundOn), sw('settings.music', 'nhac', G.musicOn)]],
+      [T('settings.grp.play'), [val('settings.animMode', 'hoatanh', T('anim.' + (G.animMode || 'full'))), sw('settings.autoEnd', 'tuhetluot', G.autoEndOn),
+        sw('settings.warnEnd', 'canhbao', G.warnEndOn !== false), sw('settings.previewMove', 'xemduongdi', G.play?.previewMove)]],
+    ];
+    const wide = W > H, low = wide && R.cssH < this.SHORT_H, [sl, sT, sr, sB] = R.safe || [0, 0, 0, 0];
+    const bh = 44 * d, gap = 6 * d, hh = (wide && !low ? 22 : 18) * d, pad = 14 * d, titleH = (wide ? (low ? 26 : 34) : 58) * d;
+    const cw = wide ? Math.min((W - sl - sr - 16 * d - pad * 2 - gap * 2) / 3, 260 * d) : Math.min(W - sl - sr - 16 * d - pad * 2, 320 * d);
+    const pw = wide ? cw * 3 + gap * 2 + pad * 2 : cw + pad * 2;
+    const colH = g => hh + g[1].length * (bh + gap) - gap;
+    const ph = (wide ? titleH + Math.max(...groups.map(colH)) : titleH + groups.reduce((s, g) => s + colH(g) + 2 * d, 0) - 2 * d) + (wide ? pad : 8 * d);
+    const x = sl + (W - sl - sr - pw) / 2, y = Math.max(sT, sT + (H - sT - sB - ph) / 2);
     c.fillStyle = '#0b0d14'; c.fillRect(x, y, pw, ph); this.panel(c, x, y, pw, ph);
-    c.textAlign = 'center'; c.textBaseline = 'top'; c.font = `700 ${(low ? 18 : 22) * d}px system-ui, sans-serif`; c.fillStyle = '#e8b04a';
-    c.fillText(T('settings.title'), W / 2, y + (low ? 8 : 16) * d); c.textAlign = 'left';
-    let yy = y + top;
-    rows.forEach((r, i) => {
-      const cx = x + 16 * d + (i % cols) * (bw + gap);
-      this.button(c, r[0], r[1], cx, yy, bw, bh, false);
-      if (i % cols === cols - 1 || i === rows.length - 1) yy += bh + gap;
+    c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = `700 ${(low ? 18 : 22) * d}px system-ui, sans-serif`; c.fillStyle = '#e8b04a';
+    c.fillText(T('settings.title'), x + pad, y + (wide ? titleH / 2 + 2 * d : 8 * d + bh / 2));
+    let yy = y + titleH;
+    groups.forEach((g, gi) => {
+      const gx = wide ? x + pad + gi * (cw + gap) : x + pad, gy = wide ? y + titleH : yy;
+      c.font = `700 ${13 * d}px system-ui, sans-serif`; c.fillStyle = 'rgba(232,176,74,.95)'; c.textAlign = 'left'; c.textBaseline = 'middle';
+      c.fillText(String(g[0]).toUpperCase(), gx + 2 * d, gy + hh / 2); c.fillRect(gx, gy + hh - d, cw, d);   // chữ nhóm + đường kẻ chân
+      g[1].forEach((it, i) => this.settingRow(c, it, gx, gy + hh + i * (bh + gap), cw, bh));
+      if (!wide) yy += colH(g) + 2 * d;
     });
-    const cw = bw * cols + gap * (cols - 1);
-    this.button(c, T('btn.close'), 'dong_caidat', x + 16 * d, yy, cw, bh, true); yy += bh + 10 * d;
-    c.font = `400 ${12 * d}px system-ui, sans-serif`; c.fillStyle = 'rgba(200,190,170,.75)'; c.textAlign = 'center';
-    if (!low) this.fitText(c, T('settings.keys'), W / 2, yy, cw); c.textAlign = 'left';
+    // Nút Đóng: ngang → hàng dưới cùng của cột Tiếng (cột này chỉ có 2 hàng); dọc → góc phải hàng tiêu đề.
+    if (wide) this.button(c, T('btn.close'), 'dong_caidat', x + pad + (cw + gap), y + titleH + hh + 3 * (bh + gap), cw, bh, true);
+    else this.button(c, T('btn.close'), 'dong_caidat', x + pw - pad - Math.min(120 * d, cw * .4), y + 8 * d, Math.min(120 * d, cw * .4), bh, true);
+    c.textAlign = 'center'; c.textBaseline = 'top'; c.font = `400 ${13 * d}px system-ui, sans-serif`; c.fillStyle = 'rgba(214,204,184,.92)';
+    if (y + ph + 26 * d < H - sB) { c.fillStyle = 'rgba(2,3,8,.94)'; c.fillRect(x, y + ph + 2 * d, pw, 24 * d); c.fillStyle = 'rgba(214,204,184,.92)'; this.fitText(c, T('settings.keys'), W / 2, y + ph + 7 * d, pw - 8 * d); }   // nền riêng để không đè lên chữ phía sau (ghi chú màn chính)
+    c.textAlign = 'left';
+  },
+  // Một hàng Cài đặt: it = { kind: 'sw' (nút gạt) | 'val' (giá trị, chạm đổi vòng), label, act, on, v, full }.
+  settingRow(c, it, x, y, w, h) {
+    const d = R.dpr; this.button(c, '', it.act, x, y, w, h, false); this.btns.at(-1).label = it.full;   // nhãn đầy đủ (kèm trạng thái) cho tên truy cập
+    c.textAlign = 'left';
+    if (it.kind === 'sw') {
+      const sw = 44 * d, sh = 24 * d, sx = x + w - 10 * d - sw, sy = y + (h - sh) / 2, kn = 16 * d;
+      c.textBaseline = 'middle'; c.font = `600 ${15 * d}px system-ui, sans-serif`; c.fillStyle = '#ffd27a';
+      this.fitText(c, it.label, x + 12 * d, y + h / 2 + d, w - 12 * d - sw - 22 * d);
+      c.fillStyle = it.on ? '#e8b04a' : '#232834'; c.fillRect(sx, sy, sw, sh);
+      c.strokeStyle = it.on ? '#ffe3a0' : 'rgba(214,204,184,.8)'; c.lineWidth = Math.max(1, d); c.strokeRect(sx + .5, sy + .5, sw - 1, sh - 1);
+      c.fillStyle = it.on ? '#1a1208' : 'rgba(214,204,184,.9)'; c.fillRect(it.on ? sx + sw - kn - 4 * d : sx + 4 * d, sy + (sh - kn) / 2, kn, kn);   // vị trí núm + sáng/tối: không chỉ phân biệt bằng màu
+    } else {
+      c.textBaseline = 'top'; c.font = `500 ${13 * d}px system-ui, sans-serif`; c.fillStyle = 'rgba(214,204,184,.92)';
+      this.fitText(c, it.label, x + 12 * d, y + 5 * d, w - 40 * d);
+      c.font = `700 ${15 * d}px system-ui, sans-serif`; c.fillStyle = '#ffd27a'; this.fitText(c, it.v, x + 12 * d, y + 22 * d, w - 40 * d);
+      c.textBaseline = 'middle'; c.font = `700 ${20 * d}px system-ui, sans-serif`; c.fillStyle = 'rgba(232,176,74,.95)'; c.textAlign = 'right'; c.fillText('›', x + w - 12 * d, y + h / 2);
+    }
+    c.textAlign = 'left'; c.textBaseline = 'top';
   },
   drawMain() {
     const c = this.ctx; if (!c) return;
@@ -76,7 +120,7 @@ const HUD = {
     const hw = battle && W > H ? this.barW : W - sl - sr - pad * 2;
     const planning = battle && P.previewMove && P.mode === 'chon';
     const tut = battle && (planning ? this.hint() : this.tutorial());
-    const ha = planning && P.target ? 1 : battle ? this.hintAlpha(tut || this.hint(), tut ? 7 : 4.5) : 1;   // màn thấp: gợi ý chỉ hiện vài giây rồi ẩn (hintAlpha, 76-hud-ngang)
+    const ha = G.endWarn ? 0 : planning && P.target ? 1 : battle ? this.hintAlpha(tut || this.hint(), tut ? 7 : 4.5) : 1;   // hộp cảnh báo cuối lượt (T13-20) phủ lên: không vẽ gợi ý bên dưới (qa_mobile thap667 báo chữ bị đè)   // màn thấp: gợi ý chỉ hiện vài giây rồi ẩn (hintAlpha, 76-hud-ngang)
     if (tut) {   // chương hướng dẫn (tuần 5 mục 4): gợi ý đi → đánh → chờ trong ô nổi bật, xuống dòng nếu dài
      if (ha > 0) {
       c.globalAlpha = ha;
@@ -406,7 +450,7 @@ const HUD = {
       const li = Math.min(I.i, lines.length - 1);
       this.row(c, li >= lines.length - 1 ? [[T('btn.enter'), 'vaotran']] : [[T('btn.skip'), 'vaotran'], [T('btn.next'), 'tiep']], bottom, sl, sr, W, pad, d);
       const ty = this.talk(c, { who: lines[li].who, text: Txt.line(ch.id, 'intro', li) }, bottom - 50 * d - pad * 2, W, d, sl, sr, pad);
-      c.font = `400 ${12 * d}px system-ui, sans-serif`; c.fillStyle = 'rgba(200,190,170,.6)'; c.textAlign = 'center';
+      c.font = `400 ${12 * d}px system-ui, sans-serif`; c.fillStyle = 'rgba(214,204,184,.85)'; c.textAlign = 'center';
       this.talkTop = (ty - 18 * d) / H;   // mép trên phần thoại (tính theo cả màn): introCamera canh đội ta vào giữa phần còn lại
       c.fillText(T('intro.progress', { i: li + 1, n: lines.length }), W / 2, ty - 18 * d); c.textAlign = 'left';
       return;
@@ -488,7 +532,7 @@ const HUD = {
       text(T('promo.pick'), 'rgba(200,190,170,.85)');
       for (const o of L) {
         const label = `${Txt.unit(o.tpl)} · ${Txt.cls(o.cls)} · ${T('promo.lv', { lv: o.lv })}`;
-        if (o.ok) items.push({ kind: 'btn', t: label, act: 'pc:' + o.tpl }); else text(label + ' — ' + this.promoWhy(o), 'rgba(200,190,170,.6)');
+        if (o.ok) items.push({ kind: 'btn', t: label, act: 'pc:' + o.tpl }); else text(label + ' — ' + this.promoWhy(o), 'rgba(214,204,184,.8)');
       }
     } else if (Q.step === 'branch' && e) {
       text(T('promo.branch', { who: Txt.unit(e.tpl) }), 'rgba(200,190,170,.85)');
@@ -699,21 +743,22 @@ const HUD = {
     for (const [m, label] of [['casual', T('btn.newCasual')], ['classic', T('btn.newClassic')]]) btns.push([TI.confirm === m ? T('btn.confirmWipe') : label, 'moi_' + m, !TI.hasSave && m === 'casual']);
     btns.push([T('training.menu'), 'tap_luyen', false]);
     btns.push([T('title.lore', { n: Save.loreList(TI.C, DATA).length, m: Object.keys(DATA.nghi_chan.cards).length }), 'sotay', false]);
-    btns.push([T('ui.lang', { v: T('lang.name') }), 'ngonngu', false]);   // chọn ngôn ngữ ở màn chính (GDD 12.1), nhớ qua các lần chơi
+    // T13-23 (UX-07): Ngôn ngữ chuyển vào Cài đặt (phím L vẫn dùng được ở màn chính); màn chính chỉ còn nút chơi + Sổ tay + Cài đặt.
     btns.push([T('btn.settings'), 'caidat', false]);
-    const [, , , sb] = R.safe || [0, 0, 0, 0], room = H - sb - 40 * d - y;
-    if (btns.length * (bh + gap) > room && W > H) {   // màn ngang thấp: 2 cột (tuần 6 mục 3, nút không ra ngoài vùng an toàn)
-      const cw = Math.min((W - (R.safe ? R.safe[0] + R.safe[2] : 0) - 24 * d - gap) / 2, 300 * d), x0 = (W - cw * 2 - gap) / 2, rows = Math.ceil(btns.length / 2);
+    const [, , , sb] = R.safe || [0, 0, 0, 0], mh = Math.round(bh * (low ? 1.1 : W > H ? 1.12 : 1.3)), room = H - sb - 40 * d - y;   // mh: nút chính (Tiếp tục / Chơi mới) cao hơn và chữ to hơn
+    if (btns.length * (bh + gap) + (mh - bh) > room && W > H) {   // màn ngang thấp: 2 cột (tuần 6 mục 3, nút không ra ngoài vùng an toàn)
+      const cw = Math.min((W - (R.safe ? R.safe[0] + R.safe[2] : 0) - 24 * d - gap) / 2, 300 * d), x0 = (W - cw * 2 - gap) / 2;
+      if (btns[0][2]) { this.button(c, btns[0][0], btns[0][1], x0, y, cw * 2 + gap, mh, true, 19); y += mh + gap; btns.shift(); }   // nút chính (Tiếp tục / Chơi mới) rộng cả hai cột (T13-23, UX-07)
       btns.forEach(([label, act, main], i) => this.button(c, label, act, x0 + (i % 2) * (cw + gap), y + ((i / 2) | 0) * (bh + gap), cw, bh, main));
-      y += rows * (bh + gap);
+      y += Math.ceil(btns.length / 2) * (bh + gap) - gap * .5;
     } else {
-      const pair = btns.length * (bh + gap) > room - 40 * d ? 2 : 0;   // màn dọc thấp: Ngôn ngữ + Cài đặt chung một hàng
-      for (const [label, act, main] of btns.slice(0, btns.length - pair)) { this.button(c, label, act, bx, y, bw, bh, main); y += bh + gap; }
+      const pair = btns.length * (bh + gap) + (mh - bh) > room - 40 * d ? 2 : 0;   // màn dọc thấp: Sổ tay + Cài đặt chung một hàng
+      for (const [label, act, main] of btns.slice(0, btns.length - pair)) { const hh = main ? mh : bh; this.button(c, label, act, bx, y, bw, hh, main, main ? 19 : 16); y += hh + gap; }
       if (pair) { btns.slice(-2).forEach(([label, act, main], i) => this.button(c, label, act, bx + i * (bw + gap) / 2, y, (bw - gap) / 2, bh, main)); y += bh + gap; }
     }
-    c.font = `400 ${12 * d}px system-ui, sans-serif`; c.fillStyle = 'rgba(200,190,170,.7)'; c.textAlign = 'center';
+    c.font = `400 ${14 * d}px system-ui, sans-serif`; c.fillStyle = 'rgba(232,224,206,.92)'; c.textAlign = 'center';   // T13-23: ghi chú Casual / Classic ≥ 14 px, tương phản cao
     this.wrap(c, T('title.modeNote'), W - 24 * d).forEach((line, i) =>
-      this.fitText(c, line, W / 2, y + (4 + 15 * i) * d, W - 24 * d));
+      this.fitText(c, line, W / 2, y + (4 + 18 * i) * d, W - 24 * d));
     if (TI.a2hs && !TI.book) {   // nhắc cài lên Màn hình chính (C2): một dòng nhỏ + nút ✕ (≥ 44 px chạm); ở đáy, trên vùng an toàn, nhưng không đè lên nút
       const hh = 44 * d, ty = Math.max(y + 22 * d, H - sb - hh - 6 * d), tw = Math.min(W - 24 * d - hh, 420 * d);
       c.font = `400 ${12 * d}px system-ui, sans-serif`; c.fillStyle = '#ffd27a'; c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -931,7 +976,7 @@ const HUD = {
         yy += lh;
       }
     }
-    c.font = `400 ${fs * .8}px system-ui, sans-serif`; c.fillStyle = 'rgba(200,190,170,.7)'; c.textAlign = 'center';
+    c.font = `400 ${fs * .8}px system-ui, sans-serif`; c.fillStyle = 'rgba(214,204,184,.85)'; c.textAlign = 'center';
     c.fillText(T('hint.tapContinue'), x + w / 2, yy); c.textAlign = 'left';
   },
   // ----- T13-20 (UX-01 / UX-04 / UX-16): thanh máu trên đầu quân, máu trước → sau trong bảng dự báo, cảnh báo cuối lượt -----
@@ -1344,11 +1389,11 @@ const HUD = {
     c.beginPath(); c.moveTo(px + tx * 6 * d, py + ty * 6 * d); c.lineTo(px + nx * 4.5 * d, py + ny * 4.5 * d); c.lineTo(px - nx * 4.5 * d, py - ny * 4.5 * d); c.closePath(); c.fill();
     c.restore();
   },
-  button(c, label, act, x, y, w, h, main) {
+  button(c, label, act, x, y, w, h, main, fs = 16) {   // fs: cỡ chữ CSS px (nút chính màn chính 19)
     const d = R.dpr;
     c.fillStyle = main ? 'rgba(232,176,74,.92)' : 'rgba(8,10,16,.8)'; c.fillRect(x, y, w, h);
     c.strokeStyle = 'rgba(232,176,74,.85)'; c.lineWidth = Math.max(1, d * 1.2); c.strokeRect(x + .5, y + .5, w - 1, h - 1);
-    c.font = `600 ${16 * d}px system-ui, sans-serif`; c.fillStyle = main ? '#1a1208' : '#ffd27a'; c.textBaseline = 'middle';
+    c.font = `${main && fs > 16 ? 700 : 600} ${fs * d}px system-ui, sans-serif`; c.fillStyle = main ? '#1a1208' : '#ffd27a'; c.textBaseline = 'middle';
     const ic = this.BTN_ICON[act], is = 20 * d, gap = 6 * d;
     if (ic && Icons.has(ic) && c.measureText(label).width + is + gap <= w - 12 * d) {   // icon (tuần 7 mục 6) + chữ, canh giữa cả cụm; hẹp quá thì chỉ chữ
       const tw = Math.min(c.measureText(label).width, w - is - gap - 12 * d), x0 = x + (w - tw - is - gap) / 2;

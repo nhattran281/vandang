@@ -6,6 +6,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), assert = r
 const ROOT = path.dirname(__dirname);
 const R = { dpr: 1, dw: 390, dh: 844, safe: [0, 47, 0, 34] };
 const ctx = { R, G: { map: { w: 12, h: 16 } }, Core: { inside: () => true }, T: k => k, Txt: {}, PX: {}, Play: {}, Anim: {}, DATA: {}, HASH: {}, THREE: {}, document: {}, Icons: { has: () => false, draw: () => false, segs: () => 0, segsWidth: () => 0, fx: () => null } };
+const DATA2 = { vi: JSON.parse(fs.readFileSync(path.join(ROOT, 'data/i18n/vi.json'), 'utf8')), en: JSON.parse(fs.readFileSync(path.join(ROOT, 'data/i18n/en.json'), 'utf8')) };
 const HUD = vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'src/72-hud.js'), 'utf8') + '\nHUD', ctx);
 const real = { font: '', measureText: t => ({ width: String(t).length * 7 }) };
 HUD.ctx = real;
@@ -408,7 +409,44 @@ t('T13-20 hộp cảnh báo: chữ vi + en, hai nút ≥ 44 px trong màn, nút 
     for (const b of [van, quay]) { assert.ok(b.h >= 44 && b.x >= 0 && b.y >= 0 && b.x + b.w <= W && b.y + b.h <= H, 'nút trong màn ≥ 44'); }
     assert.ok(!(van.x < quay.x + quay.w && quay.x < van.x + van.w), 'hai nút không chồng nhau'); eq(bt[bt.length - 1].act, 'canhbao_nen', 'nút phủ kín cuối');
     eq(bt.filter(b => b.act !== 'canhbao_nen' && b.act !== 'hetluot_van' && b.act !== 'hetluot_quay').length, 0, 'modal: không còn nút nào khác');
-    G2.endWarn = null; G2.settings = true; draw(); assert.ok(acts().includes('canhbao'), 'Cài đặt có nút'); assert.ok(texts.some(o => o.t === T0['settings.warnEnd'].replace('{v}', T0['ui.on'])), lang + ' hàng Cài đặt'); G2.settings = false;
+    G2.endWarn = null; G2.settings = true; draw(); assert.ok(acts().includes('canhbao'), 'Cài đặt có nút'); assert.ok(texts.some(o => o.t === T0['settings.warnEnd'].replace(/[\s:·]*\{v\}/, '')), lang + ' hàng Cài đặt (nhãn; T13-23: nút gạt thay chữ Bật/Tắt)'); assert.strictEqual(V.HUD.btns.find(b => b.act === 'canhbao').label, T0['settings.warnEnd'].replace('{v}', T0['ui.on']), lang + ' nhãn truy cập có trạng thái'); G2.settings = false;
   }
 });
+// ---------- T13-23: màn chính, Cài đặt (3 nhóm, nút gạt), Cỡ chữ Lớn, tương phản ----------
+const src72 = fs.readFileSync(path.join(ROOT, 'src/72-hud.js'), 'utf8');
+t('T13-23 Cỡ chữ Lớn: ctx.font nhân 1,15 khi G.fontBig; getter trả cỡ gốc (không cộng dồn qua fitText / save-restore); tắt thì y nguyên', () => {
+  class FakeCtx { constructor() { this._f = '10px sans'; this.stack = []; } get font() { return this._f; } set font(v) { this._f = String(v); } save() { this.stack.push(this._f); } restore() { this._f = this.stack.pop(); } }
+  const G3 = { fontBig: false }, H3 = vm.runInNewContext(src72 + '\nHUD', Object.assign({}, ctx, { G: G3, CanvasRenderingContext2D: FakeCtx })), c = new FakeCtx();
+  H3.scaleFont(c);
+  c.font = `600 20px system-ui, sans-serif`; assert.strictEqual(c.font, '600 20px system-ui, sans-serif', 'Thường: nguyên');
+  G3.fontBig = true; c.font = `600 20px system-ui, sans-serif`;
+  assert.strictEqual(c._f, '600 23px system-ui, sans-serif', 'Lớn: thật = ×1,15'); assert.strictEqual(c.font, '600 20px system-ui, sans-serif', 'Lớn: getter trả cỡ gốc');
+  const f0 = c.font; c.font = f0; c.font = c.font; assert.strictEqual(c._f, '600 23px system-ui, sans-serif', 'đọc rồi ghi lại không cộng dồn');
+  c.save(); c.font = '400 10px x'; c.restore(); assert.strictEqual(c.font, '600 20px system-ui, sans-serif', 'restore không lệch');
+  c.font = '700 13.5px a'; assert.strictEqual(c._f, '700 15.525px a'); assert.strictEqual(c.font, '700 13.5px a');
+  assert.strictEqual(H3.FONT_BIG, 1.15);
+});
+t('T13-23 Cài đặt: 3 nhóm Hình · Tiếng · Trận, hàng Cỡ chữ + Hoạt ảnh trận, nhãn truy cập có trạng thái, giá trị lưu theo G', () => {
+  for (const lang of ['vi', 'en']) for (const [W, H] of [[844, 390], [390, 844], [844, 280]]) {
+    const T0 = DATA2[lang], drawn = [], c = { fillRect() {}, strokeRect() {}, fillText(tx) { drawn.push(String(tx)); }, measureText: s => ({ width: String(s).length * 7 }) };
+    const G3 = { shakeOn: true, soundOn: false, musicOn: true, fontBig: true, animMode: 'mine', autoEndOn: true }, R3 = { dpr: 1, dw: W, dh: H, cssH: H, safe: [0, 0, 0, 0] };
+    const H3 = vm.runInNewContext(src72 + '\n' + fs.readFileSync(path.join(ROOT, 'src/76-hud-ngang.js'), 'utf8') + '\nHUD', Object.assign({}, ctx, { G: G3, R: R3, T: (k, p) => T0[k].replace(/\{(\w+)\}/g, (m, q) => p && p[q] != null ? p[q] : m) }));
+    H3.settings(c, W, H, 1);
+    for (const k of ['settings.grp.view', 'settings.grp.sound', 'settings.grp.play']) assert.ok(drawn.includes(T0[k].toUpperCase()), `${lang} ${W}x${H} nhóm ${k}`);
+    const lbl = a => H3.btns.find(b => b.act === a).label;
+    assert.strictEqual(lbl('chuco'), T0['settings.fontSize'].replace('{v}', T0['font.big'])); assert.strictEqual(lbl('hoatanh'), T0['settings.animMode'].replace('{v}', T0['anim.mine']));
+    assert.strictEqual(lbl('tieng'), T0['settings.sound'].replace('{v}', T0['ui.off']), 'Âm thanh tắt'); assert.ok(!drawn.some(x => /\b(Bật|Tắt|On|Off)\b/.test(x) && /:/.test(x)), 'nút gạt thay chữ Bật/Tắt trong nhãn vẽ');
+  }
+});
+t('T13-23 màn chính: không còn nút Ngôn ngữ (đã vào Cài đặt, phím L vẫn dùng); nút chính cao hơn + chữ to; ghi chú Casual/Classic ≥ 14 px, tương phản cao', () => {
+  const m = src72.slice(src72.indexOf('  title(c, TI, W, H, d) {'), src72.indexOf('  // Một hàng nút canh phải'));
+  assert.ok(!/'ngonngu'/.test(m), 'màn chính không có nút Ngôn ngữ'); assert.ok(/mh = Math\.round\(bh \* /.test(m) && /main \? 19 : 16|mh, true, 19/.test(m), 'nút chính to hơn');
+  assert.ok(/400 \$\{14 \* d\}px[^\n]*rgba\(232,224,206,\.92\)[\s\S]{0,160}title\.modeNote/.test(m), 'ghi chú 14 px, tương phản');
+  assert.ok(fs.readFileSync(path.join(ROOT, 'src/90-main.js'), 'utf8').includes("(G.title || G.settings)) { hudAction('ngonngu')"), 'phím L vẫn đổi ngôn ngữ ở màn chính');
+});
+t('T13-23 tương phản chữ phụ trong 72-hud: chữ dùng rgba(200,190,170,α) không dưới .7 (trừ trạng thái vô hiệu)', () => {
+  const bad = []; src72.split('\n').forEach((l, i) => { for (const mm of l.matchAll(/fillStyle = (?:[^;]*? \? [^;]*? : )?'rgba\(200,190,170,\.(\d+)\)'/g)) if (+('.' + mm[1]) < .7 && !/k\.ok|o\.dim|strokeStyle/.test(l)) bad.push(i + 1 + ': ' + l.trim().slice(0, 80)); });
+  assert.deepStrictEqual(bad, []);
+});
+
 console.log(n + ' bài kiểm thử đạt');

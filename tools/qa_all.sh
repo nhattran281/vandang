@@ -30,6 +30,7 @@ timeout 300 "${QA_PYTHON:-python3}" "$build_dir/tools/build.py"
 export QA_FAST=1 QA_A2HS_HTTP=1 QA_A2HS_HTML="$build_dir/index.html"
 unset CH8_ONLY
 passed=0
+[[ -r tools/test_hud_mau.js ]] || { printf "Thiếu tools/test_hud_mau.js\n" >&2; exit 1; }
 tests=(tools/test_*.js)
 for file in "${tests[@]}"; do
   begin=$SECONDS

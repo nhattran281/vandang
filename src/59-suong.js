@@ -23,6 +23,7 @@ function initFogView(S) {
   FOGV.S = S; FOGV.on = !!Core.fogOn(S);
   const U = R.mats.atmo.uniforms;
   if (!U.tFog) return;
+  U.uHoleN.value = 0;
   for (let i = 0; i < FOGV.NL; i++) { FOGV.L.push(new THREE.Vector4()); FOGV.C.push(new THREE.Vector3()); }
   U.uFogL.value = FOGV.L; U.uFogC.value = FOGV.C;
   if (!FOGV.on) { U.uFogCol.value.w = 0; return; }
@@ -109,4 +110,33 @@ function fogDraw(dt, P, t) {
     L.lx = p.x + .55; L.ly = y0 + 1.6; L.lz = p.z + .55; L.lI = 7 * (.9 + .1 * Math.sin(t * 7 + sd)); UNITS.torch.push(L); k++;
   }
   for (let j = k; j < FOGV.flames.length; j++) FOGV.flames[j].on = 0;
+  // T13-11: Ch.7 điểm màu ấm cạnh mỗi cổng âm (đèn cúng vàng + ba nén nhang đỏ) để đêm rằm không chỉ một màu tím. Chỉ vẽ, không phải nguồn sáng (không xua sương).
+  for (const l of S.lights || []) {
+    if (l.kind !== 'am') continue;
+    const p = tileWorld(S, l.x, l.y), y0 = standY(S, l.x, l.y), sd = l.x * 3.3 + l.y * 1.9, bx = p.x + .55, bz = p.z + .5;
+    const fl = .85 + .15 * Math.sin(t * 6.1 + sd) * Math.sin(t * 2.3 + sd * 1.7);
+    SG.push(bx, y0, bz, .09, bx, y0 + .24, bz, .07, .5, .36, .12, .9);                       // chân đèn
+    A.push(bx, y0 + .34, bz, .95 * fl, .95 * fl, 0, 0, 2.2, 1.45, .42, .95, 2, 0, 0, 0);        // đèn cúng vàng
+    A.push(bx, y0 + .05, bz, TS * 1.4, TS * 1.4, 0, 0, 1.0, .66, .18, .5 * fl, 2, 0, 0, 1);   // quầng vàng trên đất
+    for (let q = -1; q <= 1; q++) {                                                           // nhang đỏ: thân mảnh + đầu hồng cháy lập lòe
+      const x = bx - .34 + q * .08, z = bz - .08 + q * .03, g = .7 + .3 * Math.sin(t * 3.4 + sd + q * 2.1);
+      SG.push(x, y0, z, .012, x, y0 + .42, z, .01, .45, .1, .06, .9);
+      A.push(x, y0 + .44, z, .14, .14, 0, 0, 2.2, .3, .1, .95 * g, 2, 0, 0, 0);
+    }
+  }
+  fogHoles();
+}
+
+// T13-11: lỗ sương quanh quân (lỗ ~1 ô, mép mềm). Chỉ quân đang được vẽ (v.hidden = quân địch trong sương không lộ chỗ đứng), tối đa 12, gần tâm camera trước;
+// ma (v.group 'ma') giữ sương dày hơn người (độ giảm nhỏ hơn). Tắt ở đồ họa nhẹ, trong cutscene và ?nolo. Chỉ phần vẽ, không đọc / ghi RNG.
+const FOG_HOLE = { r: TS * 1.05, rMa: TS * .8, k: .85, kMa: .38, N: 12 };
+function fogHoles() {
+  const U = R.mats.atmo.uniforms, H = U.uHole.value; let n = 0;
+  if (!R.lite && !HASH.nolo && !G.cs) {
+    const list = [];
+    for (const v of UNITS.views) if (v.u.hp > 0 && !v.hidden && !v.u.escaped) list.push(v);
+    list.sort((a, b) => ((a.x - CAM.x) ** 2 + (a.z - CAM.z) ** 2) - ((b.x - CAM.x) ** 2 + (b.z - CAM.z) ** 2));
+    for (const v of list) { if (n >= FOG_HOLE.N) break; const ma = v.group === 'ma'; H[n++].set(v.x, v.z, ma ? FOG_HOLE.rMa : FOG_HOLE.r, ma ? FOG_HOLE.kMa : FOG_HOLE.k); }
+  }
+  U.uHoleN.value = n;
 }

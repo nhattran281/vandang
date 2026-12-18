@@ -231,8 +231,19 @@ const Anim = (() => {
     return out;
   }
   // Tư thế đang đi của u: { x, y, z, yaw, k } (toạ độ thế giới) hoặc null nếu u không đang đi.
+  // T13-12: quân bị nước cuốn / hất khỏi cầu sập (sự kiện tidePush của Core.tidePhaseStart, đã nằm trong P.sfx với from, to) trượt từ ô cũ sang ô mới
+  // trong TIDE_SLIDE giây, tính từ tuổi sự kiện (t tăng theo dt của Play.update = đồng hồ trận). Logic đã chốt ô mới từ trước; đây chỉ là tư thế vẽ.
+  // Bỏ qua (P.ff = 0) hoặc Hoạt ảnh trận Tắt thì sự kiện hết hạn ngay / không áp: không trượt, quân hiện thẳng ở ô mới.
+  const TIDE_SLIDE = .6;
+  function tideSlide(P, u) {
+    if (!P.sfx || !P.sfx.length || !P.S.tide || P.ff === 0 || (typeof G !== 'undefined' && G.animMode === 'off')) return null;
+    const e = P.sfx.find(o => o.kind === 'tidePush' && o.uid === u.uid && o.from && o.to && o.t < TIDE_SLIDE); if (!e) return null;
+    const S = P.S, f = e.t / TIDE_SLIDE, k = f * f * (3 - 2 * f), a = tileWorld(S, e.from[0], e.from[1]), b = tileWorld(S, e.to[0], e.to[1]);
+    const ya = standY(S, e.from[0], e.from[1]), yb = standY(S, e.to[0], e.to[1]), v = typeof UNITS !== 'undefined' ? UNITS.views.find(o => o.u === u) : null;
+    return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, y: ya + (yb - ya) * k - Math.sin(k * PI) * .14, yaw: v ? v.yaw : 0, k };
+  }
   function walk(P, u) {
-    const w = cur.walk; if (!w || !P.anim || cur.wk !== P.anim || P.anim.u !== u) return null;
+    const w = cur.walk; if (!w || !P.anim || cur.wk !== P.anim || P.anim.u !== u) return tideSlide(P, u);
     return { x: w.o.x, y: w.o.base + w.o.hop, z: w.o.z, yaw: w.o.yaw, k: w.o.k };   // chép số, không trả đối tượng GSAP đang giữ
   }
   // Ảnh chụp trận đang phát (cùng dạng với Play.battleView để HUD dùng chung) + U: tư thế từng bên (atk, lunge, flinch, flash, dodge).

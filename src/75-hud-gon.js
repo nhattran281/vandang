@@ -119,6 +119,7 @@ Object.assign(HUD, {
     const n = Play.left(P), armed = !!(G.menu && G.menu.armed && idle && n);
     out.push({ label: armed ? T('menu.endTurnConfirm', { n }) : T('btn.endTurn'), act: 'hetluot_menu', off: !idle, main: armed });
     out.push({ rotate: true });
+    out.push({ label: T(G.ov ? 'btn.overviewBack' : 'btn.overview'), act: 'toancanh' });   // T13-21 (UX-02)
     if (!wide) out.push({ label: this.speedLabel(P), act: 'tua' });
     out.push({ label: T(P.danger ? 'danger.off' : 'danger.on'), act: 'vungnguyhiem', main: !!P.danger });
     out.push({ label: T('menu.help'), act: 'cachchoi' });

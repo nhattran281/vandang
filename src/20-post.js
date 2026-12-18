@@ -56,6 +56,7 @@ uniform vec3 uMistAmb; uniform vec4 uMist; uniform vec4 uHorizon;
 uniform vec3 uAO;
 uniform vec2 uDither; uniform vec2 uWind;
 uniform sampler2D tFog; uniform vec4 uFogMap; uniform vec4 uFogCol; uniform vec4 uFogL[6]; uniform vec3 uFogC[6];
+uniform vec4 uHole[12]; uniform float uHoleN;
 ${GLSL_BAYER}
 vec3 wpos(vec2 uv, float d){ vec4 p = uInvVP * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -82,7 +83,14 @@ void main(){
     col *= ao;
     float n = vn(P.xz * 0.16 + uWind) * 0.65 + vn(P.xz * 0.47 - uWind * 1.7) * 0.35;
     float tau = min(uMist.z * exp(-(max(P.y, -1.0) - uMist.x) / uMist.y), 1.25) * smoothstep(0.34, 0.86, n) * smoothstep(-2.4, -1.1, P.y);
-    float f = 1.0 - exp(-tau);
+    // T13-11: lo suong quanh quan dang hien (uHole: xz, ban kinh, do giam), mem mep; ma co do giam nho hon nen giu suong day hon nguoi.
+    float hole = 0.0;
+    for (int i = 0; i < 12; i++) {
+      if (float(i) >= uHoleN) break;
+      vec2 dh = P.xz - uHole[i].xy; float hh = uHole[i].w * (1.0 - smoothstep(uHole[i].z * 0.3, uHole[i].z, length(dh)));
+      hole = 1.0 - (1.0 - hole) * (1.0 - hh);
+    }
+    float f = (1.0 - exp(-tau)) * (1.0 - hole * 0.6);
     vec3 L = uMistAmb; vec3 Pm = P + vec3(0.0, 0.35, 0.0);
     for (int i = 0; i < ${R.NL}; i++) { vec3 dv = uLightPos[i] - Pm; L += uLightCol[i] / (dot(dv, dv) + 2.0); }
     col = mix(col, L * uMist.w, f);
@@ -90,8 +98,8 @@ void main(){
       float fk = texture2D(tFog, (P.xz - uFogMap.xy) * uFogMap.zw).r;
       {
         float w2 = vn(P.xz * 0.55 - uWind * 2.3);
-        float dens = clamp(fk * (0.7 + 0.42 * n + 0.28 * w2), 0.0, 1.0) * smoothstep(-2.4, -1.0, P.y);
-        vec3 FL = (uFogCol.rgb + uMistAmb * 0.3) * (0.78 + 0.44 * w2);
+        float dens = clamp(fk * (0.7 + 0.42 * n + 0.28 * w2), 0.0, 1.0) * smoothstep(-2.4, -1.0, P.y) * (1.0 - hole);
+        vec3 FL = (uFogCol.rgb + uMistAmb * 0.3) * (0.7 + 0.4 * w2);   // T13-11: fog base ~10% darker
         vec3 G = vec3(0.0);
         for (int i = 0; i < 6; i++) { vec3 dv = uFogL[i].xyz - P; float w = abs(uFogL[i].w), q = w / (dot(dv, dv) + w); vec3 c = uFogC[i] * q * q; FL += c; if (uFogL[i].w > 0.0) G += c; }
         col = mix(col + G * 0.7, FL, dens);
@@ -110,6 +118,7 @@ void main(){
     uAO: { value: new THREE.Vector3(1.0, 18, 0.7) }, uDither: { value: R.ditherOfs }, uWind: { value: new THREE.Vector2() },
     tFog: { value: null }, uFogMap: { value: new THREE.Vector4(0, 0, 1, 1) }, uFogCol: { value: new THREE.Vector4(0, 0, 0, 0) },   // sương (59-suong)
     uFogL: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 1)) }, uFogC: { value: Array.from({ length: 6 }, () => new THREE.Vector3()) },
+    uHole: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) }, uHoleN: { value: 0 },   // lo suong quanh quan (59-suong)
   });
 
   M.dof = fsMat(`
@@ -151,7 +160,7 @@ void main(){
   c *= 0.25; float l = max(c.r, max(c.g, c.b));
   c *= smoothstep(uThr.x, uThr.x + uThr.y, l);
   gl_FragColor = vec4(min(c, vec3(24.0)), 1.0);
-}`, { tColor: { value: null }, uPx: { value: new THREE.Vector2() }, uThr: { value: new THREE.Vector2(1.1, 1.6) } });
+}`, { tColor: { value: null }, uPx: { value: new THREE.Vector2() }, uThr: { value: new THREE.Vector2(1.28, 1.7) } });   // T13-11: ngưỡng bloom nâng (1,1 → 1,28): chỉ quân ta, đèn, ô mục tiêu, đòn chí mạng mới nở sáng
   M.blur = fsMat(`
 precision highp float; varying vec2 vUv; uniform sampler2D tColor; uniform vec2 uDir;
 void main(){
@@ -166,11 +175,18 @@ precision highp float; varying vec2 vUv;
 uniform sampler2D tColor; uniform sampler2D tBloomA; uniform sampler2D tBloomB;
 uniform vec4 uGrade;
 uniform vec3 uBloom;
-uniform vec3 uLift; uniform vec2 uDither; uniform vec2 uRes; uniform float uFlash;
+uniform vec3 uLift; uniform vec2 uDither; uniform vec2 uRes; uniform float uFlash; uniform sampler2D tLut; uniform float uLutK;
 uniform sampler2D tScene; uniform sampler2D tDepthS; uniform vec2 uPxO; uniform vec4 uOl; uniform vec3 uUP[24]; uniform vec3 uUC[24];
 ${GLSL_BAYER}
 // Unit mask lives in scene alpha: unit materials write 0, everything else stays 1 (see 55-units, patchUnitMask).
 float olM(vec2 o){ return 1.0 - step(0.3, texture2D(tScene, vUv + o).a); }
+// T13-11: LUT mau 16x16x16 theo biome (dai 256x16, bake bang code o bakeLut). Lay mau noi suy giua hai lat xanh; tam texel de khong tran sang lat ke.
+vec3 lutAt(vec3 c){
+  c = clamp(c, 0.0, 1.0);
+  float b = c.b * 15.0, s0 = floor(b), s1 = min(s0 + 1.0, 15.0), y = (c.g * 15.0 + 0.5) / 16.0;
+  vec3 a = texture2D(tLut, vec2((s0 * 16.0 + c.r * 15.0 + 0.5) / 256.0, y)).rgb, d = texture2D(tLut, vec2((s1 * 16.0 + c.r * 15.0 + 0.5) / 256.0, y)).rgb;
+  return mix(a, d, b - s0);
+}
 vec3 filmic(vec3 x){ x = max(x, 0.0); return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
 void main(){
   vec3 c = texture2D(tColor, vUv).rgb;
@@ -211,14 +227,16 @@ void main(){
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
   c = mix(vec3(l), c, uGrade.y);
   c += uLift * (1.0 - smoothstep(0.0, 0.3, l)) * mix(0.55, 1.0, vig);
-  c = pow(c, vec3(1.0 / 2.2)) * uGrade.w;
+  c = pow(c, vec3(1.0 / 2.2));
+  c = mix(c, lutAt(c), uLutK);
+  c *= uGrade.w;
   float b = bayer8(gl_FragCoord.xy + uDither);
   c = floor(c * uBloom.z + b) / uBloom.z;
   gl_FragColor = vec4(c, 1.0);
 }`, {
     tColor: { value: null }, tBloomA: { value: null }, tBloomB: { value: null },
     uGrade: { value: new THREE.Vector4(1.0, 0.92, 0.55, 1.0) }, uBloom: { value: new THREE.Vector3(0.35, 0.5, 28) },
-    uLift: { value: new THREE.Vector3(0.010, 0.016, 0.030) }, uDither: { value: R.ditherOfs }, uRes: { value: new THREE.Vector2() }, uFlash: { value: 0 },
+    uLift: { value: new THREE.Vector3(0.010, 0.016, 0.030) }, uDither: { value: R.ditherOfs }, uRes: { value: new THREE.Vector2() }, uFlash: { value: 0 }, tLut: { value: null }, uLutK: { value: 0 },
     tScene: { value: null }, tDepthS: { value: null }, uPxO: { value: new THREE.Vector2() }, uOl: { value: new THREE.Vector4(0, 0.35 / 219, 0.3 / 219, 0.5) },
     uUP: { value: Array.from({ length: 24 }, () => new THREE.Vector3(0, 0, 1)) }, uUC: { value: Array.from({ length: 24 }, () => new THREE.Vector3()) },
   });
@@ -236,6 +254,48 @@ void main(){
   c += g * uGrain * (0.35 + 0.65 * (1.0 - dot(c, vec3(0.333))));
   gl_FragColor = vec4(c, 1.0);
 }`, { tColor: { value: null }, uTex: { value: new THREE.Vector2() }, uOut: { value: new THREE.Vector2() }, uSub: { value: R.sub }, uGrain: { value: 0.035 }, uSeed: { value: 0 } });
+}
+
+// ===== T13-11: LUT màu theo biome, tự sinh bằng code (không asset ngoài) =====
+// p (mảng số, nội suy được khi đổi biome): [0-2] tông vào bóng tối · [3-5] tông vào vùng sáng · [6] tương phản (S-curve) · [7] vibrance ·
+// [8..19] 3 điểm nhấn × [r, g, b, mạnh] — kéo các màu gần hướng đó về màu điểm nhấn ở cùng độ sáng (màu tranh dân gian, DESIGN.md GD-04).
+// Tính trong không gian hiển thị (sau gamma), trước khi nhân độ mờ. LUT 16 × 16 × 16 xếp thành dải 256 × 16 (xanh lam chạy dọc theo x).
+const LUT_N = 20;
+function bakeLut(data, p) {
+  const lum = (r, g, b) => .2126 * r + .7152 * g + .0722 * b, cl = v => v < 0 ? 0 : v > 1 ? 1 : v;
+  let o = 0;
+  const acc = [8, 12, 16].filter(i => p[i + 3] > .001).map(i => { const l = lum(p[i], p[i + 1], p[i + 2]) || .001, r = p[i] - l, g = p[i + 1] - l, b = p[i + 2] - l; return { c: [p[i], p[i + 1], p[i + 2]], l, v: [r, g, b], n: Math.hypot(r, g, b) || 1, k: p[i + 3] }; });
+  for (let y = 0; y < 16; y++) for (let sl = 0; sl < 16; sl++) for (let x = 0; x < 16; x++) {
+    let r = x / 15, g = y / 15, b = sl / 15;
+    const l0 = lum(r, g, b), con = p[6];
+    if (con) { const sm = v => v * v * (3 - 2 * v); r += (sm(r) - r) * con; g += (sm(g) - g) * con; b += (sm(b) - b) * con; }
+    const l = lum(r, g, b), ws = (1 - l) * (1 - l), wh = l * l;
+    r += p[0] * ws + p[3] * wh; g += p[1] * ws + p[4] * wh; b += p[2] * ws + p[5] * wh;
+    if (p[7]) { const chroma = Math.max(r, g, b) - Math.min(r, g, b), l1 = lum(r, g, b), kv = 1 + p[7] * (1 - Math.min(1, chroma * 2.2)); r = l1 + (r - l1) * kv; g = l1 + (g - l1) * kv; b = l1 + (b - l1) * kv; }
+    if (acc.length) {
+      const l2 = lum(r, g, b), cr = r - l2, cg = g - l2, cb = b - l2, cn = Math.hypot(cr, cg, cb), gate = cn < .02 ? 0 : Math.min(1, (cn - .02) / .1);
+      for (const a of acc) {
+        const cs = (cr * a.v[0] + cg * a.v[1] + cb * a.v[2]) / (cn * a.n + 1e-6), w = Math.pow(Math.max(cs, 0), 4) * gate * a.k * .55, sc = l2 / a.l;
+        r += (a.c[0] * sc - r) * w; g += (a.c[1] * sc - g) * w; b += (a.c[2] * sc - b) * w;
+      }
+    }
+    data[o++] = Math.round(cl(r) * 255); data[o++] = Math.round(cl(g) * 255); data[o++] = Math.round(cl(b) * 255); data[o++] = 255;
+  }
+}
+R.lut = { tex: null, data: null, cur: new Array(LUT_N).fill(0), has: false };
+R.bakeLut = bakeLut; R.lutN = LUT_N;   // cho test_trieu_mau
+// Đặt thông số LUT (applyLook gọi mỗi khung); chỉ bake lại khi lệch > 0,002.
+function setLut(p) {
+  const L = R.lut;
+  if (!L.tex) {
+    L.data = new Uint8Array(256 * 16 * 4); const t = L.tex = new THREE.DataTexture(L.data, 256, 16, THREE.RGBAFormat);
+    t.magFilter = t.minFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = false; t.colorSpace = THREE.NoColorSpace;
+    R.mats.comp.uniforms.tLut.value = t;
+  }
+  let d = 0; for (let i = 0; i < LUT_N; i++) d = Math.max(d, Math.abs((p[i] || 0) - L.cur[i]));
+  if (L.has && d < .002) return;
+  for (let i = 0; i < LUT_N; i++) L.cur[i] = p[i] || 0;
+  bakeLut(L.data, L.cur); L.tex.needsUpdate = true; L.has = true;
 }
 
 function resizeRenderer() {
@@ -307,6 +367,7 @@ function renderFrame() {
   u.tColor.value = T.bB2.texture; u.uDir.value.set(0, 1.6 / T.bB.height); fsPass(M.blur, T.bB);
   u = M.comp.uniforms; u.tColor.value = T.dof.texture; u.tBloomA.value = T.bA.texture; u.tBloomB.value = T.bB.texture;
   u.uGrade.value.x = R.exposure; u.uGrade.value.w = R.fade; u.uRes.value.set(R.iw, R.ih); u.uFlash.value = R.flash || 0;
+  u.uLutK.value = R.lite || HASH.nolut || !R.lut.has ? 0 : 1;   // T13-11: LUT theo biome, tắt ở đồ họa nhẹ và khi ?nolut (so trước / sau)
   // T13-25 (GA-01): viền nét quanh quân / quái; tắt ở đồ họa nhẹ và khi ?novien (55-units: outlineUnits)
   u.tScene.value = T.scene.texture; u.tDepthS.value = T.scene.depthTexture; u.uPxO.value.copy(px);
   u.uOl.value.x = R.lite || HASH.novien || typeof outlineUnits !== 'function' ? 0 : outlineUnits(u.uUP.value, u.uUC.value);

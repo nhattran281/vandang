@@ -6,7 +6,9 @@
 //   - Báo nước lên: ô sắp ngập nhấp nháy viền lam (lượt ta, khi rảnh tay) — ô vuông tô màu ở 56-overlay, đây chỉ thêm gợn sóng.
 //   - Đèn lồng của dân: cột tre + đèn ông sao 5 cánh (vàng = soi sương, đỏ = +Sức, lam = +Thủ), quầng ấm chập chờn; đèn soi sương
 //     có đèn điểm (bể đèn đuốc) + vòng sáng trên đất bán kính soi.
-const TRIEU = { B: null, key: '', water: null, lamps: null, lights: [], broke: null, brokeKey: '', seen: {} };
+const TRIEU = { B: null, key: '', water: null, lamps: null, lights: [], broke: null, brokeKey: '', seen: {}, out: null, t0: -9, fk: 1 };
+R.trieu = TRIEU;   // cho test_trieu_mau
+const TRIEU_FADE = .6, TRIEU_SINK = .3;   // T13-12: mặt nước dâng / rút mượt trong ~0,6 s (đồng hồ trận G.t)
 const TRIEU_COL = { sang: [1, .78, .32], suc: [1, .32, .2], thu: [.4, .7, 1] };
 
 // Hai lớp nước (nông / sâu): mặt phẳng màu chàm trong suốt — vật liệu riêng không ánh sáng, vì MAT.water của bàn cờ đọc bản đồ độ sâu dựng
@@ -42,28 +44,55 @@ function trieuLamps(S) {
 }
 function trieuDispose(m) { if (!m) return; if (m.parent) m.parent.remove(m); m.geometry.dispose(); }
 
+// T13-12: mặt nước dâng / rút. Lớp cũ chìm xuống TRIEU_SINK và mờ đi, lớp mới từ dưới nổi lên và hiện dần, cùng một nhịp TRIEU_FADE theo đồng hồ trận t.
+// Tất định: chỉ phụ thuộc t và lúc mức nước đổi; không đổi logic / RNG. Lớp đang chuyển dùng vật liệu nhân bản (userData.clone) để đổi độ mờ riêng.
+function trieuMesh(m) { if (!m) return; if (m.parent) m.parent.remove(m); m.geometry.dispose(); if (m.userData.clone) m.material.dispose(); }
+function trieuFade(t) {
+  const cur = [TRIEU.water, TRIEU.shade].filter(Boolean);
+  if (!TRIEU.out && !cur.some(m => m.userData.fading)) { TRIEU.fk = 1; return; }
+  const f = Math.min(1, Math.max(0, (t - TRIEU.t0) / TRIEU_FADE)), k = f * f * (3 - 2 * f); TRIEU.fk = k;
+  for (const m of TRIEU.out || []) { m.material.opacity = m.userData.from * (1 - k); m.position.y = -TRIEU_SINK * k; }
+  for (const m of cur) if (m.userData.fading) { m.material.opacity = m.userData.base * k; m.position.y = -TRIEU_SINK * (1 - k); }
+  if (f < 1) return;
+  for (const m of TRIEU.out || []) trieuMesh(m);
+  TRIEU.out = null;
+  for (const m of cur) if (m.userData.fading) { m.userData.fading = false; m.material.opacity = m.userData.base; m.position.y = 0; }
+}
+
 function trieuFX(S, P, t, A) {
   if (typeof G === 'undefined' || !G.B || (!S.tide && !S.lanterns)) return;
-  if (TRIEU.B !== G.B) { TRIEU.B = G.B; TRIEU.key = ''; TRIEU.water = TRIEU.shade = null; TRIEU.lamps = null; TRIEU.broke = null; TRIEU.brokeKey = ''; TRIEU.seen = {}; }
+  if (TRIEU.B !== G.B) { TRIEU.B = G.B; TRIEU.key = ''; TRIEU.water = TRIEU.shade = null; TRIEU.out = null; TRIEU.fk = 1; TRIEU.lamps = null; TRIEU.broke = null; TRIEU.brokeKey = ''; TRIEU.seen = {}; }
   if (S.bridgesDown && S.bridgesDown.length) trieuBrokenFX(S, t, A);   // cầu gãy (tuần 10 mục 3b-2)
   // mặt nước triều: dựng lại khi mức nước / ô ngập đổi
   if (S.tide) {
     const key = S.tide.level + ':' + S.tiles.map(q => q.c === '~' || q.c === 'W' ? q.c : '').join('');
     if (key !== TRIEU.key) {
-      TRIEU.key = key; trieuDispose(TRIEU.water); trieuDispose(TRIEU.shade); TRIEU.water = TRIEU.shade = null;
+      // Lần dựng đầu (vào trận, tải lưu, đổi map) hiện ngay. Mức nước đổi giữa trận: lớp cũ chìm + mờ, lớp mới nổi + hiện dần (trieuFade).
+      // Bỏ qua (P.ff = 0) hoặc Hoạt ảnh trận Tắt: thay ngay, không hoạt ảnh.
+      const anim = TRIEU.key !== '' && !!P && P.ff !== 0 && G.animMode !== 'off';
+      TRIEU.key = key;
+      for (const m of TRIEU.out || []) trieuMesh(m);
+      TRIEU.out = null;
+      const old = [TRIEU.water, TRIEU.shade].filter(Boolean);
+      if (anim) { for (const m of old) { if (!m.userData.clone) { m.material = m.material.clone(); m.userData.clone = true; } m.userData.from = m.material.opacity; } TRIEU.out = old; TRIEU.t0 = t; }   // vật liệu chung phải nhân bản trước khi đổi độ mờ
+      else for (const m of old) trieuMesh(m);
+      TRIEU.water = TRIEU.shade = null;
       const w = trieuWater(S);
       for (const k of ['nong', 'sau']) {
         if (!w[k].length) continue;
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(w[k], 3));
-        const m = new THREE.Mesh(g, trieuMat(k)); m.renderOrder = 2; G.B.group.add(m);
+        const m = new THREE.Mesh(g, anim ? trieuMat(k).clone() : trieuMat(k)); m.renderOrder = 2; G.B.group.add(m);
+        m.userData.base = trieuMat(k).opacity; m.userData.clone = anim; m.userData.fading = anim;
+        if (anim) { m.material.opacity = 0; m.position.y = -TRIEU_SINK; }
         if (k === 'nong') TRIEU.water = m; else TRIEU.shade = m;
       }
     }
+    trieuFade(t);
     // gợn sóng trên ô nước triều + ô sắp ngập (lượt ta, rảnh tay)
     for (let y = 0; y < S.h; y++) for (let x = 0; x < S.w; x++) {
       const st = Core.tideAt(S, x, y); if (st !== 'nong' && st !== 'sau') continue;
       const p = tileWorld(S, x, y), top = (Core.tile(S, x, y).h | 0) * HS + (st === 'sau' ? .42 : .16), sd = x * 3.1 + y * 5.7, age = (t * .3 + sd) % 1;
-      A.push(p.x + Math.sin(sd) * .3, top, p.z + Math.cos(sd) * .3, TS * .8, TS * .8, 0, 0, .1, .2, .32, (1 - age) * .6, 4, 0, age, 1);
+      A.push(p.x + Math.sin(sd) * .3, top, p.z + Math.cos(sd) * .3, TS * .8, TS * .8, 0, 0, .1, .2, .32, (1 - age) * .6 * (.4 + .6 * TRIEU.fk), 4, 0, age, 1);
       const tw = Math.max(0, Math.sin(t * 1.7 + sd * 2.3)); if (tw > .6) A.push(p.x + Math.cos(sd * 1.9) * .5, top + .02, p.z + Math.sin(sd * 1.3) * .5, .5, .5, 0, 0, 1.2, 1.05, .7, (tw - .6) * 1.6, 2, 0, 0, 1);   // ánh trăng lấp lánh
     }
     if (S.phase === 'ta' && P && !P.battle && !P.over) for (const c of Core.tidePlan(S)) {

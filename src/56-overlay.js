@@ -9,13 +9,44 @@
 const OVL = {
   COL: { stop: [.24, .55, 1, .42], pass: [.66, .5, .9, .34], dest: [.45, .75, 1, .62], path: [1, .82, .45, .95],
     reach: [1, .3, .2, .2], mark: [1, .2, .12, .55], foe: [1, .28, .18, .55], aim: [1, .45, .3, .85], goal: [1, .78, .3, .38], reinf: [.75, .35, 1, .5], tide: [.3, .62, 1, .42], tideDeep: [.15, .35, 1, .62], douse: [.25, 1, .78, .34], douseTower: [.35, 1, .85, .7], reinfOff: [.6, .6, .6, .3], ally: [.3, .7, 1, .5], skillAim: [.55, .9, 1, .85], skillTile: [1, .9, .55, .3], threat: [1, .16, .3, .5], pick: [1, .85, .25, .8] },
-  mesh: null, ver: -1,
+  mesh: null, stripes: null, passMesh: null, ver: -1,
 };
+
+// Một dải texture dùng chung cho hai hướng, chiếu theo trục ô ở góc camera gốc.
+function overlayStripes() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 48; canvas.height = 1;
+  const ctx = canvas.getContext('2d');
+  for (const x of [8, 24, 40]) {
+    ctx.fillStyle = 'rgba(255,255,255,.65)'; ctx.fillRect(x - 4, 0, 8, 1);
+    ctx.clearRect(x - 3, 0, 6, 1);
+    ctx.fillStyle = 'rgba(0,0,0,.9)'; ctx.fillRect(x - 3, 0, 6, 1);
+  }
+  return new THREE.CanvasTexture(canvas);
+}
 
 function initOverlay() {
   const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  mat.onBeforeCompile = shader => {
+    if (!mat.map) return;
+    // Chồng nét có độ đậm cố định lên màu nền đang thở, trong cùng lượt vẽ.
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', '').replace('#include <color_fragment>', `
+      #include <color_fragment>
+      vec4 stripe = texture2D(map, vMapUv);
+      if (stripe.a > 0.0) {
+        float base = diffuseColor.a * (1.0 - stripe.a);
+        diffuseColor.a = base + stripe.a;
+        diffuseColor.rgb = (diffuseColor.rgb * base + stripe.rgb * stripe.a) / diffuseColor.a;
+      }
+    `);
+  };
   OVL.mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat); OVL.mesh.renderOrder = 3; OVL.mesh.frustumCulled = false; OVL.mesh.visible = false;
   R.scene.add(OVL.mesh);
+  const pass = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false });
+  OVL.passMesh = new THREE.Mesh(new THREE.BufferGeometry(), pass);
+  OVL.passMesh.renderOrder = 3.5; // Nét qua ô nằm trên ô sáng, dưới vòng đế.
+  OVL.passMesh.frustumCulled = false; OVL.passMesh.visible = false;
+  R.scene.add(OVL.passMesh);
 }
 
 // Cao độ đặt lớp tô: trên mặt ô, nhưng không chìm dưới mặt nước.
@@ -24,7 +55,11 @@ function ovlY(S, x, y) { const t = Core.tile(S, x, y); const tt = S.tide && Core
 
 function buildOverlay(P) {
   const S = P.S, pos = [], col = [];
-  const quad = (a, b, c, d, rgba) => { for (const p of [a, b, c, a, c, d]) { pos.push(p[0], p[1], p[2]); col.push(rgba[0], rgba[1], rgba[2], rgba[3]); } };
+  const stripes = [];
+  const quad = (a, b, c, d, rgba, axis, span = 1) => {
+    if (axis !== undefined) stripes.push({ offset: pos.length / 3, axis, span });
+    for (const p of [a, b, c, a, c, d]) { pos.push(p[0], p[1], p[2]); col.push(rgba[0], rgba[1], rgba[2], rgba[3]); }
+  };
   const sq = (x, y, c, k) => { const w = tileWorld(S, x, y), yy = ovlY(S, x, y), h = TS / 2 * (k || .9); quad([w.x - h, yy, w.z - h], [w.x - h, yy, w.z + h], [w.x + h, yy, w.z + h], [w.x + h, yy, w.z - h], c); };
   const diamond = (x, y, z, h, rgba) => quad(
     [x, y, z - h], [x - h, y, z], [x, y, z + h], [x + h, y, z], rgba);
@@ -44,10 +79,10 @@ function buildOverlay(P) {
     const fill = [1, .13, .34, .28], edge = [1, .29, .49, .80], h = TS / 2, inset = TS * .055;
     for (const [i, count] of danger) {
       const x = i % S.w, y = (i / S.w) | 0, w = tileWorld(S, x, y), yy = ovlY(S, x, y) - .01;
-      const rect = (a, b, c, d, rgba) => quad(
+      const rect = (a, b, c, d, rgba, axis) => quad(
         [w.x + a, yy, w.z + b], [w.x + a, yy, w.z + d],
-        [w.x + c, yy, w.z + d], [w.x + c, yy, w.z + b], rgba);
-      rect(-h, -h, h, h, count === 1 ? fill : [1, .055, .12, count === 2 ? .45 : .60]);
+        [w.x + c, yy, w.z + d], [w.x + c, yy, w.z + b], rgba, axis);
+      rect(-h, -h, h, h, count === 1 ? fill : [1, .055, .12, count === 2 ? .45 : .60], 0);
       // Hai vạch ở mép ô: nhiều địch cùng đánh tới, vẫn nhận ra dưới lớp xanh.
       if (count > 1) {
         const mark = [1, .8, .55, .95];
@@ -116,7 +151,7 @@ function buildOverlay(P) {
       const x = i % S.w, y = (i / S.w) | 0, w = tileWorld(S, x, y), yy = ovlY(S, x, y);
       const dest = P.target && P.target.x === x && P.target.y === y;
       const c = dest ? OVL.COL.dest : stops.has(i) ? OVL.COL.stop : OVL.COL.pass;
-      quad([w.x - h, yy, w.z - h], [w.x - h, yy, w.z + h], [w.x + h, yy, w.z + h], [w.x + h, yy, w.z - h], c);
+      quad([w.x - h, yy, w.z - h], [w.x - h, yy, w.z + h], [w.x + h, yy, w.z + h], [w.x + h, yy, w.z - h], c, c === OVL.COL.pass ? 2 : undefined, .9);
     }
   }
   if (R0 && P.path && P.path.length > 1) {
@@ -144,12 +179,34 @@ function buildOverlay(P) {
   }
   // Tầm một địch đang xem (đè lên vùng đi: ô nhỏ hơn, cao hơn một chút) + quân đang chờ chọn để đánh.
   for (const i of Play.threatTiles(P)) { const x = i % S.w, y = (i / S.w) | 0, w = tileWorld(S, x, y), yy = ovlY(S, x, y) + .015, h = TS / 2 * (R0 ? .55 : .86);
-    quad([w.x - h, yy, w.z - h], [w.x - h, yy, w.z + h], [w.x + h, yy, w.z + h], [w.x + h, yy, w.z - h], OVL.COL.threat); }
+    quad([w.x - h, yy, w.z - h], [w.x - h, yy, w.z + h], [w.x + h, yy, w.z + h], [w.x + h, yy, w.z - h], OVL.COL.threat, 0, h * 2 / TS); }
   if (P.pick) for (const o of S.units) if (o.hp > 0 && P.pick.units.includes(o.uid)) sq(o.x, o.y, OVL.COL.pick, .98);
   for (const o of Play.markFoes(P)) sq(o.x, o.y, OVL.COL.mark, .98);   // dấu đỏ mục tiêu (đợt 2): địch quân đang chọn đánh tới được
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+  const mat = OVL.mesh.material;
+  let dangerUV;
+  const passUV = [], passPos = [];
+  for (const { offset, axis, span } of stripes) {
+    const start = pos[offset * 3 + axis];
+    for (let i = offset; i < offset + 6; i++) {
+      const j = i * 3, u = .5 - span / 2 + (pos[j + axis] - start) / TS;
+      if (axis === 0) { dangerUV ||= new Float32Array(pos.length / 3 * 2); dangerUV[i * 2] = u; }
+      else { passUV.push(u, .5); passPos.push(pos[j], pos[j + 1], pos[j + 2]); }
+    }
+  }
+  if (stripes.length) OVL.stripes ||= overlayStripes();
+  if (dangerUV) g.setAttribute('uv', new THREE.BufferAttribute(dangerUV, 2));
+  const map = dangerUV ? OVL.stripes : null;
+  if (mat.map !== map) { mat.map = map; mat.needsUpdate = true; }
   OVL.mesh.geometry.dispose(); OVL.mesh.geometry = g; OVL.mesh.visible = pos.length > 0;
+  const pass = OVL.passMesh; pass.visible = passPos.length > 0;
+  if (pass.visible) {
+    pass.geometry.dispose(); pass.geometry = new THREE.BufferGeometry();
+    if (!pass.material.map) { pass.material.map = OVL.stripes; pass.material.needsUpdate = true; }
+    pass.geometry.setAttribute('position', new THREE.Float32BufferAttribute(passPos, 3));
+    pass.geometry.setAttribute('uv', new THREE.Float32BufferAttribute(passUV, 2));
+  }
 }
 
 function updateOverlay(P, t) {

@@ -166,17 +166,48 @@ precision highp float; varying vec2 vUv;
 uniform sampler2D tColor; uniform sampler2D tBloomA; uniform sampler2D tBloomB;
 uniform vec4 uGrade;
 uniform vec3 uBloom;
-uniform vec3 uLift; uniform vec2 uDither; uniform vec2 uRes;
+uniform vec3 uLift; uniform vec2 uDither; uniform vec2 uRes; uniform float uFlash;
+uniform sampler2D tScene; uniform sampler2D tDepthS; uniform vec2 uPxO; uniform vec4 uOl; uniform vec3 uUP[24]; uniform vec3 uUC[24];
 ${GLSL_BAYER}
+// Unit mask lives in scene alpha: unit materials write 0, everything else stays 1 (see 55-units, patchUnitMask).
+float olM(vec2 o){ return 1.0 - step(0.3, texture2D(tScene, vUv + o).a); }
 vec3 filmic(vec3 x){ x = max(x, 0.0); return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
 void main(){
   vec3 c = texture2D(tColor, vUv).rgb;
   c += texture2D(tBloomA, vUv).rgb * uBloom.x + texture2D(tBloomB, vUv).rgb * uBloom.y;
+  // One-texel outline around units, at render resolution, from the mask + depth jumps. uOl: x = anchors, y = outer depth eps, z = inner depth step, w = inner darkening.
+  if (uOl.x > 0.5) {
+    vec2 ox = vec2(uPxO.x, 0.0), oy = vec2(0.0, uPxO.y);
+    float mc = olM(vec2(0.0));
+    vec4 mn = vec4(olM(ox), olM(-ox), olM(oy), olM(-oy));
+    if (mc + mn.x + mn.y + mn.z + mn.w > 0.5) {
+      float dc = texture2D(tDepthS, vUv).x;
+      vec4 dn = vec4(texture2D(tDepthS, vUv + ox).x, texture2D(tDepthS, vUv - ox).x, texture2D(tDepthS, vUv + oy).x, texture2D(tDepthS, vUv - oy).x);
+      if (mc < 0.5) {
+        float ok = 0.0;
+        for (int i = 0; i < 4; i++) ok = max(ok, mn[i] * step(dn[i] - uOl.y, dc));
+        if (ok > 0.5) {
+          vec2 pp = vUv / uPxO; float best = 1e9; vec3 oc = vec3(0.0);
+          for (int i = 0; i < 24; i++) {
+            if (float(i) >= uOl.x) break;
+            vec2 dv = pp - uUP[i].xy; float sc = dot(dv, dv) / (uUP[i].z * uUP[i].z);
+            if (sc < best) { best = sc; oc = uUC[i]; }
+          }
+          if (best < 6.25) c = oc;
+        }
+      } else {
+        float inner = 0.0;
+        for (int i = 0; i < 4; i++) inner = max(inner, mn[i] * step(uOl.z, dc - dn[i]));
+        c *= 1.0 - inner * uOl.w;
+      }
+    }
+  }
   c *= uGrade.x;
   vec2 q = (vUv - 0.5) * vec2(1.0, 0.92);
   float vig = smoothstep(0.9, 0.3, length(q) * 1.25);
   c *= mix(1.0 - uGrade.z, 1.0, vig);
   c = filmic(c);
+  c = mix(c, vec3(1.0), uFlash * 0.32);   // T13-9: hit flash
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
   c = mix(vec3(l), c, uGrade.y);
   c += uLift * (1.0 - smoothstep(0.0, 0.3, l)) * mix(0.55, 1.0, vig);
@@ -187,7 +218,9 @@ void main(){
 }`, {
     tColor: { value: null }, tBloomA: { value: null }, tBloomB: { value: null },
     uGrade: { value: new THREE.Vector4(1.0, 0.92, 0.55, 1.0) }, uBloom: { value: new THREE.Vector3(0.35, 0.5, 28) },
-    uLift: { value: new THREE.Vector3(0.010, 0.016, 0.030) }, uDither: { value: R.ditherOfs }, uRes: { value: new THREE.Vector2() },
+    uLift: { value: new THREE.Vector3(0.010, 0.016, 0.030) }, uDither: { value: R.ditherOfs }, uRes: { value: new THREE.Vector2() }, uFlash: { value: 0 },
+    tScene: { value: null }, tDepthS: { value: null }, uPxO: { value: new THREE.Vector2() }, uOl: { value: new THREE.Vector4(0, 0.35 / 219, 0.3 / 219, 0.5) },
+    uUP: { value: Array.from({ length: 24 }, () => new THREE.Vector3(0, 0, 1)) }, uUC: { value: Array.from({ length: 24 }, () => new THREE.Vector3()) },
   });
 
   M.up = fsMat(`
@@ -273,7 +306,10 @@ function renderFrame() {
   u.tColor.value = T.bB.texture; u.uDir.value.set(1.6 / T.bB.width, 0); fsPass(M.blur, T.bB2);
   u.tColor.value = T.bB2.texture; u.uDir.value.set(0, 1.6 / T.bB.height); fsPass(M.blur, T.bB);
   u = M.comp.uniforms; u.tColor.value = T.dof.texture; u.tBloomA.value = T.bA.texture; u.tBloomB.value = T.bB.texture;
-  u.uGrade.value.x = R.exposure; u.uGrade.value.w = R.fade; u.uRes.value.set(R.iw, R.ih);
+  u.uGrade.value.x = R.exposure; u.uGrade.value.w = R.fade; u.uRes.value.set(R.iw, R.ih); u.uFlash.value = R.flash || 0;
+  // T13-25 (GA-01): viền nét quanh quân / quái; tắt ở đồ họa nhẹ và khi ?novien (55-units: outlineUnits)
+  u.tScene.value = T.scene.texture; u.tDepthS.value = T.scene.depthTexture; u.uPxO.value.copy(px);
+  u.uOl.value.x = R.lite || HASH.novien || typeof outlineUnits !== 'function' ? 0 : outlineUnits(u.uUP.value, u.uUC.value);
   fsPass(M.comp, T.final);
   u = M.up.uniforms; u.tColor.value = T.final.texture; u.uTex.value.set(R.iw, R.ih); u.uOut.value.set(R.canvas.width, R.canvas.height); u.uSeed.value = (SH.uTime.value * 60 % 1000) * 7.13;
   fsPass(M.up, null);

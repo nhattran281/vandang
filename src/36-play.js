@@ -47,7 +47,7 @@
 //   P.threat = uid địch đang xem tầm đánh; P.pick = { foe, units } đang chờ chọn quân sẽ đánh (nút Đánh ở bảng địch).
 const Play = (() => {
   const STEP_TIME = .16;   // giây mỗi ô khi đi (nhịp hiển thị; logic chốt ngay khi ra lệnh)
-  const BANNER_TIME = 1.1; // băng chữ đầu mỗi phe
+  const BANNER_TIME = 0.66; // băng chữ đầu mỗi phe
   const GAP_TIME = .18;    // nghỉ giữa hai quân máy
   const LEVEL_TIME = 6;    // bảng Lên cấp tự đóng sau (giây)
   const ORDER = ['ta', 'dich', 'npc'];
@@ -61,23 +61,30 @@ const Play = (() => {
   // lùi về. Thời lượng này nằm TRONG đồng hồ trận (P.battle.dur) nên logic và Timeline cùng độ dài; không đổi kết quả hay số lần gọi RNG.
   // SHAKE: biên độ rung camera (0–1, phần vẽ nhân ra toạ độ thế giới), tắt dần trong SHAKE_TIME tính từ lúc hết dừng hình.
   const HITSTOP_CRIT = .08, HITSTOP_KO = .1, SHAKE_CRIT = .6, SHAKE_KO = .8, SHAKE_TIME = .32;
+  // T13-9: zoom ngắn vào giữa hai bên (hệ số ×; chí mạng + hạ gục cùng lúc lấy mức lớn nhất), vào ZOOM_IN giây trước lúc trúng, giữ trong dừng hình, ra ZOOM_OUT giây;
+  // đảo sáng toàn màn FLASH_T giây (~2 khung); nén thân bên đánh WIND_T giây đầu đòn; co giãn thân bên bị đánh SQUASH_T giây. Chỉ phần vẽ: nằm trong đòn đã có, không đổi P.battle.dur.
+  const ZOOM_CRIT = 1.15, ZOOM_KO = 1.2, ZOOM_BOTH = 1.25, ZOOM_IN = .15, ZOOM_OUT = .2, FLASH_T = .034, WIND_T = .1, SQUASH_T = .24;
   const FOES = { ta: ['dich'], dich: ['ta', 'npc'], npc: ['dich'] };   // ai đánh được ai
   // Hiệu ứng kỹ năng không có trận (tuần 7 mục 2, GDD 1.1 luật "sống"): P.cast phát trong CAST[id] giây (thiếu → CAST._), mốc tác động
   // ở CAST_IMPACT. Kỹ năng có sát thương (Hỏa) vẫn phát như trận (P.battle.skill), hiệu ứng vẽ chồng lên Timeline trận, độ dài trận không đổi.
   const CAST = { soi: 1.1, tran: .95, ho: .9, hat_xam: 1.1, noi_phet: 1.1, ve_khich: 1.1, trieu: 1.1, cuon: .95, suong_mat: 1.0, _: .8 }, CAST_IMPACT = .32;   // + Lam Thủy (tuần 9 mục 4)
-  const TIMING = { STEP_TIME, STRIKE_TIME, IMPACT, DRAIN, POPUP, KO_TIME, END_TIME, PULL_TIME, HITSTOP_CRIT, HITSTOP_KO, SHAKE_CRIT, SHAKE_KO, SHAKE_TIME, CAST, CAST_IMPACT };
+  const TIMING = { STEP_TIME, STRIKE_TIME, IMPACT, DRAIN, POPUP, KO_TIME, END_TIME, PULL_TIME, HITSTOP_CRIT, HITSTOP_KO, SHAKE_CRIT, SHAKE_KO, SHAKE_TIME, ZOOM_CRIT, ZOOM_KO, ZOOM_BOTH, ZOOM_IN, ZOOM_OUT, FLASH_T, WIND_T, SQUASH_T, CAST, CAST_IMPACT };
   // Nhịp của một lần dùng kỹ năng không có trận: { ti: lúc tác động, dur }. Play (P.cast.dur) và Timeline (54-anim) cùng đọc hàm này.
   const castBeats = id => ({ ti: CAST_IMPACT, dur: CAST[id] || CAST._ });   // dùng chung với Timeline (54-anim)
   // Đòn nặng = trúng và (chí mạng hoặc đưa mục tiêu về 0 HP). Trả về số giây dừng hình (0 nếu đòn thường / trượt).
   const hitStop = s => !s.hit ? 0 : Math.max(s.crit ? HITSTOP_CRIT : 0, s.targetHp <= 0 ? HITSTOP_KO : 0);
   const shakeOf = s => !s.hit ? 0 : Math.max(s.crit ? SHAKE_CRIT : 0, s.targetHp <= 0 ? SHAKE_KO : 0) + (s.crit && s.targetHp <= 0 ? .2 : 0);
-  // Nhịp của một trận từ nhật ký Core.fight: mỗi đòn { t0: bắt đầu, ti: lúc trúng, stop: dừng hình, len: STRIKE_TIME + stop, shake };
+  const zoomOf = s => !s.hit ? 0 : s.crit && s.targetHp <= 0 ? ZOOM_BOTH : s.targetHp <= 0 ? ZOOM_KO : s.crit ? ZOOM_CRIT : 0;
+  // Nhịp của một trận từ nhật ký Core.fight: mỗi đòn { t0: bắt đầu, ti: lúc trúng, stop: dừng hình, len: STRIKE_TIME + stop, shake, zoom (0 = không zoom) };
   // tKO: hết đòn (bắt đầu rút lui / bị kéo); tPull: lúc bắt đầu kéo (res.pull, tuần 8 mục 3; kéo và ngã không cùng xảy ra);
   // dur: độ dài cả trận. Play (P.battle.dur, battleView) và Timeline (54-anim) cùng đọc hàm này.
+  // Lặn lùi (Ngư tinh, T13-5): res.retreat đổi ô thì trượt như bị kéo (cùng tPull / PULL_TIME; kéo và lặn lùi không cùng một trận).
+  const slideOf = res => res.pull || (res.retreat && (res.retreat.from[0] !== res.retreat.to[0] || res.retreat.from[1] !== res.retreat.to[1]) ? res.retreat : null);
   function beats(res) {
     let t = 0;
-    const strikes = res.strikes.map(s => { const stop = hitStop(s), b = { t0: t, ti: t + IMPACT, stop, len: STRIKE_TIME + stop, shake: shakeOf(s) }; t += b.len; return b; });
-    return { strikes, tKO: t, tPull: res.pull ? t : null, dur: t + (res.outcome ? KO_TIME : 0) + (res.pull ? PULL_TIME : 0) + END_TIME };
+    const strikes = res.strikes.map(s => { const stop = hitStop(s), b = { t0: t, ti: t + IMPACT, stop, len: STRIKE_TIME + stop, shake: shakeOf(s), zoom: zoomOf(s) }; t += b.len; return b; });
+    const sl = slideOf(res);
+    return { strikes, tKO: t, tPull: sl ? t : null, dur: t + (res.outcome ? KO_TIME : 0) + (sl ? PULL_TIME : 0) + END_TIME };
   }
   const SFX_TIME = 1.4;    // nhãn trạng thái nổi trên đầu quân (giây)
   const TALK_LINE = 3.2;   // mỗi câu hội thoại chiêu mộ (tuần 9; chạm để sang câu sớm)
@@ -112,15 +119,17 @@ const Play = (() => {
     if (res && res.surfaced != null) out.push({ uid: res.surfaced, id: 'an_nuoc', kind: 'surface' });
     if (res && res.loot) out.push({ uid: res.loot.uid, id: 'loot', kind: 'loot', item: res.loot.items[0] });   // hạ đạo tặc: thu hồi đồ (tuần 8 mục 5)
     if (res && res.drop) out.push({ uid: res.drop.uid, id: 'drop', kind: 'drop', item: res.drop.items[0], n: res.drop.items.length });   // địch rơi vật phẩm (tuần 9 mục 3)
+    if (res && res.retreat) out.push(retreatEvent(res.retreat));   // Ngư tinh lặn lùi / lặn sâu (T13-5)
     for (const e of effects || []) {
       for (const v of e.statuses || []) out.push(v);
       if (e.type === 'push' && e.bump > 0) out.push({ uid: e.target, id: 'bump', kind: 'bump', amount: e.bump });   // va (tuần 8 mục 2)
       if (e.type === 'refresh' && e.applied) out.push({ uid: e.target, id: 'again', kind: 'again' });                // Hát Xẩm: hành động thêm
       for (const h of e.type === 'chain' ? e.hits || [] : []) out.push({ uid: h.target, id: 'chain', kind: h.hit ? 'chain' : 'chainMiss', amount: h.damage });   // Sét Ướt: sét lan (tuần 9 mục 4)
-      for (const h of e.type === 'chain' ? e.hits || [] : []) { const r = h.combat; if (r && r.loot) out.push({ uid: r.loot.uid, id: 'loot', kind: 'loot', item: r.loot.items[0] }); if (r && r.drop) out.push({ uid: r.drop.uid, id: 'drop', kind: 'drop', item: r.drop.items[0], n: r.drop.items.length }); }
+      for (const h of e.type === 'chain' ? e.hits || [] : []) { const r = h.combat; if (r && r.loot) out.push({ uid: r.loot.uid, id: 'loot', kind: 'loot', item: r.loot.items[0] }); if (r && r.drop) out.push({ uid: r.drop.uid, id: 'drop', kind: 'drop', item: r.drop.items[0], n: r.drop.items.length }); if (r && r.retreat) out.push(retreatEvent(r.retreat)); }
     }
     return out;
   }
+  const retreatEvent = r => ({ uid: r.uid, id: 'lan_lui', kind: r.deep ? 'retreatDeep' : 'retreat' });
 
   function clearSel(P) { P.threat = null; P.pick = null; P.mode = 'cho'; P.unit = null; P.R = null; P.target = null; P.path = null; P.undo = null; P.targets = []; P.foe = null; P.fc = null; P.wpns = []; P.wpn = null; clearSkill(P); P.ver++; }
   function clearSkill(P) { P.touch = null; P.skills = []; P.skill = null; P.sTargets = []; P.sAim = null; P.sfc = null; P.bag = []; P.item = null; P.iTargets = []; P.iAim = null; P.ifc = null; }
@@ -156,6 +165,7 @@ const Play = (() => {
   // Ô mà địch đang xem đánh tới được ([] nếu không xem ai / nó đã ngã hoặc khuất trong sương).
   function threatTiles(P) {
     const o = P.threat == null ? null : P.S.units.find(q => q.uid === P.threat);
+    if (o && Core.retreating && Core.retreating(P.S, o)) return [];   // Ngư tinh đang lặn lùi (T13-5): không đánh → không tô tầm đánh
     return o && o.hp > 0 && Core.threatTiles && visible(P, o) ? Core.threatTiles(P.S, o, P.data) : [];
   }
 
@@ -176,7 +186,7 @@ const Play = (() => {
     const units = S.units.filter(u => u.side !== 'dich' || (u.hp > 0 && (Core.seenBy ? Core.seenBy(S, 'ta', u, data, grid) : !grid)));
     const knownBoard = { ...S, units };
     const range = new Map();
-    for (const u of units) if (u.side === 'dich') {
+    for (const u of units) if (u.side === 'dich' && !(Core.retreating && Core.retreating(S, u))) {   // Ngư tinh đang lặn lùi (T13-5): không đánh → không đe dọa
       for (const i of Core.threatTiles(knownBoard, u, data)) range.set(i, (range.get(i) || 0) + 1);
     }
     return range;
@@ -831,5 +841,5 @@ const Play = (() => {
   // Quân đang mang trạng thái (cho phần vẽ / bảng thông tin): [{ id, turns, amount? }].
   const statusesOf = u => (u && u.statuses || []).map(s => ({ id: s.id, turns: s.turns, amount: s.amount }));
 
-  return { useTrial, canFlute, playFlute, markFoes, skillOnFoe, itemFromFoe, foeSkills, bagOk, dots, allMoved, endPrompt, freshLeft, fresh, threatTiles, toggleDanger, dangerCounts, dangerTiles, attackersOf, engage, rootsOf, cutRoots, canItem, itemList, itemMenu, pickItem, aimItem, confirmItem, towerOf, light, skipCut, CUT_TIME, create, chestsOf, openChest, talksOf, talk, nextTalk, TALK_LINE, statusesOf, PULL_TIME, SFX_TIME, machine, canSkill, skillList, skillMenu, pickSkill, aimSkill, confirmSkill, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, beats, castBeats, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
+  return { useTrial, canFlute, playFlute, markFoes, skillOnFoe, itemFromFoe, foeSkills, bagOk, dots, allMoved, endPrompt, freshLeft, fresh, threatTiles, toggleDanger, dangerCounts, dangerTiles, attackersOf, engage, rootsOf, cutRoots, canItem, itemList, itemMenu, pickItem, aimItem, confirmItem, towerOf, light, skipCut, CUT_TIME, create, chestsOf, openChest, talksOf, talk, nextTalk, TALK_LINE, statusesOf, PULL_TIME, SFX_TIME, machine, canSkill, skillList, skillMenu, pickSkill, aimSkill, confirmSkill, ready, busy, canSuspend, won, checkWin, dismissLevel, LEVEL_TIME, select, cancel, tap, wait, undo, endTurn, update, advance, setSpeed, nextSpeed, ffActive, SPEEDS, animPos, left, targets, targetsOf, usableWeapons, attack, aim, cycleWeapon, back, confirm, battleView, beats, slideOf, castBeats, STEP_TIME, STRIKE_TIME, IMPACT, TIMING };
 })();

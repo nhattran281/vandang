@@ -8,7 +8,7 @@
 //       mục tiêu kỹ năng (tuần 6 mục 2): địch = đỏ · đồng minh = xanh lam · ô = vàng nhạt · ô đang xem = sáng
 const OVL = {
   COL: { stop: [.24, .55, 1, .42], pass: [.66, .5, .9, .34], dest: [.45, .75, 1, .62], path: [1, .82, .45, .95],
-    reach: [1, .3, .2, .2], mark: [1, .2, .12, .55], foe: [1, .28, .18, .55], aim: [1, .45, .3, .85], goal: [1, .78, .3, .38], reinf: [.75, .35, 1, .5], tide: [.3, .62, 1, .42], tideDeep: [.15, .35, 1, .62], reinfOff: [.6, .6, .6, .3], ally: [.3, .7, 1, .5], skillAim: [.55, .9, 1, .85], skillTile: [1, .9, .55, .3], threat: [1, .16, .3, .5], pick: [1, .85, .25, .8] },
+    reach: [1, .3, .2, .2], mark: [1, .2, .12, .55], foe: [1, .28, .18, .55], aim: [1, .45, .3, .85], goal: [1, .78, .3, .38], reinf: [.75, .35, 1, .5], tide: [.3, .62, 1, .42], tideDeep: [.15, .35, 1, .62], douse: [.25, 1, .78, .34], douseTower: [.35, 1, .85, .7], reinfOff: [.6, .6, .6, .3], ally: [.3, .7, 1, .5], skillAim: [.55, .9, 1, .85], skillTile: [1, .9, .55, .3], threat: [1, .16, .3, .5], pick: [1, .85, .25, .8] },
   mesh: null, ver: -1,
 };
 
@@ -84,6 +84,9 @@ function buildOverlay(P) {
   if (Core.reinforceDue && !P.over) for (const w of Core.reinforceDue(S)) for (const [x, y] of w.tiles) sq(x, y, w.blocked.length ? OVL.COL.reinfOff : OVL.COL.reinf, .8);
   // Nước triều lên ở đầu lượt ta kế (tuần 10 mục 3a): ô sắp ngập nông tô lam nhạt, ngập sâu (bị đẩy) tô lam đậm — suốt lượt ta.
   if (S.tide && Core.tidePlan && S.phase === 'ta' && !P.over) for (const c of Core.tidePlan(S)) sq(c.x, c.y, c.to === 'sau' ? OVL.COL.tideDeep : OVL.COL.tide, .8);
+  // Sóng dập lửa (Ngư tinh, T13-5): tháp đang thắp dở trong tầm → tô ô quanh tháp bán kính r (xanh ngọc nhạt — khác lam của nước triều; tháp đậm hơn) suốt lượt địch
+  // và lượt ta trước khi dập (Core.dousePlan: theo vị trí hiện tại của Ngư tinh). Không tô khi đang lặn lùi (dousePlan rỗng).
+  if (S.towers && Core.dousePlan && !P.over) for (const t of douseTiles(S)) sq(t[0], t[1], t[2] ? OVL.COL.douseTower : OVL.COL.douse, .8);
   // Ô đích của chương: reach (tiles hoặc exits) / area (rect hoặc tiles). Vẽ nhỏ hơn để vùng đi được vẫn đọc rõ khi chồng lên.
   if (S.trial && Core.trialAction(P) === 'phai' && !P.over) {
     for (const [x,y] of S.trial.cfg.drain) sq(x,y,[1,.67,.1,.8],.86);
@@ -153,4 +156,15 @@ function updateOverlay(P, t) {
   if (!OVL.mesh) return;
   if (P.ver !== OVL.ver) { OVL.ver = P.ver; buildOverlay(P); }
   OVL.mesh.material.opacity = .85 + .15 * Math.sin(t * 3);
+}
+
+// Ô trong tầm Sóng dập lửa (T13-5): [[x, y, làTháp]] — hợp các vòng bán kính r quanh tháp trong Core.dousePlan(S). Chỉ đọc logic.
+function douseTiles(S) {
+  const plan = Core.dousePlan ? Core.dousePlan(S) : [], seen = new Set(), out = [];
+  for (const p of plan) for (let dy = -p.r; dy <= p.r; dy++) for (let dx = -p.r; dx <= p.r; dx++) {
+    const x = p.x + dx, y = p.y + dy, i = y * S.w + x;
+    if (Math.abs(dx) + Math.abs(dy) > p.r || !Core.inside(S, x, y) || seen.has(i)) continue;
+    seen.add(i); out.push([x, y, !dx && !dy]);
+  }
+  return out;
 }

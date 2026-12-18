@@ -6,7 +6,7 @@
 //   · nút hành động chính (menu sau khi đi, Đánh/Quay lại) ở 1/3 dưới màn hình (dọc)
 //   · bảng dự báo / bảng thông tin không che ô mục tiêu và ô quân đang giao tranh
 // Chụp ảnh vào tools/shots/qa-<khung>-<trạng thái>.png. Thoát mã 1 nếu có lỗi console hoặc vi phạm.
-// Chạy: CHROME=/usr/bin/google-chrome node tools/qa_mobile.js [lang]
+// Chạy: CHROME=/usr/bin/google-chrome node tools/qa_mobile.js [lang]   (QA_FONT=lon: cỡ chữ Lớn)
 const path = require('path'), fs = require('fs');
 const { chromium } = require('playwright');
 const ROOT = path.dirname(__dirname), OUT = path.join(__dirname, 'shots'); fs.mkdirSync(OUT, { recursive: true });
@@ -22,6 +22,7 @@ const LOW = [
   { id: 'thap667', w: 667, h: 280, dpr: 2, safe: { top: 0, bottom: 21, left: 47, right: 47 } },
 ];
 if (process.env.QA_VIEW === 'thap') VIEWS.splice(0, VIEWS.length, ...LOW);
+if (process.env.QA_VIEWS) VIEWS.splice(0, VIEWS.length, ...VIEWS.filter(v => process.env.QA_VIEWS.split(',').includes(v.id)));   // QA_VIEWS=ngang,doc: chỉ vài khung (chạy nhanh)
 const MIN_TAP = 44, MIN_GAP = 6, MIN_FONT = 12;
 
 // Dựng từng trạng thái trong trang (chạy trong trình duyệt). Trả về { ok, focus: [[x,y]...] } — ô cần không bị che.
@@ -57,6 +58,26 @@ const SETUP = {
     V.tapTile(u); V.tapTile(u); V.tapTile(u); for (let i = 0; i < 60 && P.anim; i++) V.step(1 / 30);
     V.hudAction('danh'); V.tapTile(e); V.hudAction('xacnhan'); for (let i = 0; i < 12; i++) V.step(1 / 30);   // đang ở đòn đầu
     return { ok: !!P.battle, focus: [[u.x, u.y], [e.x, e.y]] }; })()`,
+  // T13-20 (UX-01): thanh máu trên đầu mọi quân (ta / địch / NPC) ở Ch.3 và Ch.8; vài quân bị thương để đọc độ dài thanh.
+  mauquan3: `(() => { const V = __vd, P = V.G.play, S = P.S; V.hudAction('vaotran'); P.banner = null; S.units.filter(o => o.hp > 0).forEach((o, i) => { if (i % 2) o.hp = Math.max(1, Math.round(o.stats.hp * (i % 4 === 1 ? .5 : .25))); }); P.ver++; V.HUD.draw();
+    const l = V.HUD.hpList(P, null); return { ok: l.length >= 4 && l.some(o => o.info.shape === 'diamond') && l.some(o => o.info.shape === 'tri'), focus: [] }; })()`,
+  mauquan8: `(() => { const V = __vd, P = V.G.play, S = P.S; V.hudAction('vaotran'); P.banner = null; S.units.filter(o => o.hp > 0).forEach((o, i) => { if (i % 2) o.hp = Math.max(1, Math.round(o.stats.hp * (i % 4 === 1 ? .5 : .25))); }); P.ver++; V.HUD.draw();
+    const l = V.HUD.hpList(P, null); return { ok: l.length >= 4 && l.some(o => o.info.shape === 'diamond') && l.some(o => o.info.shape === 'tri'), focus: [] }; })()`,
+  // T13-20 (UX-04): bảng dự báo có máu trước → sau; "Hạ gục" (địch còn 1 HP) và "Có thể ngã" (quân ta mỏng máu, địch đánh mạnh).
+  dubaoha: `(() => { const V = __vd, P = V.G.play, S = P.S; V.hudAction('vaotran'); P.banner = null;
+    const u = S.units.find(o => o.tpl === 'tran') || S.units.find(o => o.side === 'ta'), e = S.units.find(o => o.side === 'dich');
+    const free = [[0,-1],[1,0],[-1,0],[0,1]].map(([dx,dy]) => [u.x+dx, u.y+dy]).find(([x,y]) => V.Core.inside(S,x,y) && !V.Core.unitAt(S,x,y)); e.x = free[0]; e.y = free[1]; e.hp = 1; P.ver++;
+    V.tapTile(u); V.tapTile(u); V.tapTile(u); for (let i = 0; i < 60 && P.anim; i++) V.step(1 / 30); V.hudAction('danh'); V.tapTile(e); if (P.fc) P.fc.attacker.hit = 100; V.HUD.draw();   // đòn 100% để thấy nhãn Hạ gục
+    return { ok: P.mode === 'muctieu' && !!P.fc && V.HUD.fcTags(u, e, V.HUD.fcOutcome(u, e, P.fc))[1] != null, focus: [[u.x, u.y], [e.x, e.y]] }; })()`,
+  dubaongax: `(() => { const V = __vd, P = V.G.play, S = P.S; V.hudAction('vaotran'); P.banner = null;
+    const u = S.units.find(o => o.tpl === 'tran') || S.units.find(o => o.side === 'ta'), e = S.units.find(o => o.side === 'dich');
+    const free = [[0,-1],[1,0],[-1,0],[0,1]].map(([dx,dy]) => [u.x+dx, u.y+dy]).find(([x,y]) => V.Core.inside(S,x,y) && !V.Core.unitAt(S,x,y)); e.x = free[0]; e.y = free[1]; u.hp = 1; P.ver++;
+    V.tapTile(u); V.tapTile(u); V.tapTile(u); for (let i = 0; i < 60 && P.anim; i++) V.step(1 / 30); V.hudAction('danh'); V.tapTile(e); V.HUD.draw();
+    const oc = P.fc && V.HUD.fcOutcome(u, e, P.fc); return { ok: P.mode === 'muctieu' && !!oc && oc.aFall, focus: [[u.x, u.y], [e.x, e.y]] }; })()`,
+  // T13-20 (UX-16): Đăng đứng cạnh địch với máu thấp, bấm Hết lượt → hộp "có thể ngã lượt sau" (cần #canhbao=1 vì #ch= mặc định không hỏi).
+  canhbao: `(() => { const V = __vd, P = V.G.play, S = P.S; V.hudAction('vaotran'); P.banner = null; const l = S.units.find(o => o.side === 'ta' && V.Core.isLord(o)), e = S.units.find(o => o.side === 'dich');
+    const free = [[0,-1],[1,0],[-1,0],[0,1]].map(([dx,dy]) => [l.x+dx, l.y+dy]).find(([x,y]) => V.Core.inside(S,x,y) && !V.Core.unitAt(S,x,y)); e.x = free[0]; e.y = free[1]; l.hp = 1; P.ver++; V.HUD.draw();
+    const risk = V.HUD.endRisk(P).length; V.hudAction('hetluot'); V.HUD.draw(); return { ok: risk > 0 && !!V.G.endWarn && S.phase === 'ta' && V.HUD.btns.some(b => b.act === 'hetluot_van'), focus: [] }; })()`,
   // Ch.4 (tuần 9): menu có nút Nói chuyện (quân ta kề Sư Không ở miếu) và hộp hội thoại chiêu mộ
   noichuyen: `(() => { const V = __vd, P = V.G.play, S = P.S; V.hudAction('vaotran'); P.banner = null; const u = S.units.find(o => o.tpl === 'linh');
     u.x = 2; u.y = 4; P.ver++; V.tapTile(u); V.tapTile(u); V.tapTile(u); for (let i = 0; i < 60 && P.anim; i++) V.step(1 / 30);
@@ -147,9 +168,34 @@ const SETUP = {
     V.tapTile(u); V.tapTile(u); V.tapTile(u); for (let i = 0; i < 60 && P.anim; i++) V.step(1 / 30); V.HUD.draw();
     return { ok: ['danh', 'kynang', 'vatpham', 'cho', 'hoantac'].every(a => V.HUD.btns.some(b => b.act === a)), focus: [[u.x, u.y]] }; })()`,
   cachchoi: `(() => { const V = __vd; V.hudAction('vaotran'); V.G.play.banner = null; V.HUD.draw(); V.hudAction('menu'); V.hudAction('cachchoi'); V.HUD.draw(); return { ok: !!(V.G.help && V.G.help.shot) && V.HUD.btns.some(b => b.act === 'help_sau') }; })()`,
+  // T13-1: năm chỗ chồng chữ sau đánh giá người chơi (17/12) — kiểm thêm "hai hộp chữ không chồng nhau" (OVERLAP)
+  thangthoai: `(() => { const V = __vd, P = V.G.play; V.hudAction('vaotran'); P.banner = null; P.over = { win: true, type: 'boss', turns: 7 }; V.step(1 / 30);
+    V.HUD.draw(); return { ok: !!V.G.outro && V.G.outro.i < V.G.outro.lines.length && V.HUD.btns.some(b => b.act === 'tiep_ket') }; })()`,
+  thangcuoi: `(() => { const V = __vd, P = V.G.play; V.hudAction('vaotran'); P.banner = null; P.over = { win: true, type: P.S.goal.type || 'light', turns: 9 }; V.step(1 / 30);
+    V.HUD.draw(); return { ok: !!P.over && !!V.G.outro && V.G.outro.i < V.G.outro.lines.length }; })()`,
+  // T13-13: bảng thắng riêng của hiệp cuối chiến dịch (O.saved.done, không còn chương sau): đợi qua FIN_DELAY + FIN_FADE rồi mới soát chồng chữ
+  dencuoi: `(() => { const V = __vd, P = V.G.play; V.hudAction('vaotran'); P.banner = null; P.over = { win: true, type: P.S.goal.type || 'light', turns: 9 }; V.step(1 / 30);
+    P.over.saved = { ok: true, done: true, more: null, lanterns: 3, next: null, money: { gain: 60, total: 150 } };   // onBattleEnd vừa ghi saved của chương thường; ép thành hết chiến dịch để vẽ bảng cuối game
+    for (let i = 0; i < 90; i++) V.step(1 / 30); V.HUD.draw(); return { ok: !!P.over && !!V.G.outro && V.G.outro.i < V.G.outro.lines.length && V.G.t - V.G.endT > V.HUD.FIN_DELAY + V.HUD.FIN_FADE }; })()`,
+  kynang8: `(() => { const V = __vd, P = V.G.play; V.hudAction('vaotran'); P.banner = null; const u = P.S.units.find(o => o.tpl === 'dang');
+    V.tapTile(u); V.tapTile(u); V.tapTile(u); for (let i = 0; i < 60 && P.anim; i++) V.step(1 / 30); V.hudAction('kynang'); V.HUD.draw(); return { ok: P.mode === 'kynang', focus: [[u.x, u.y]] }; })()`,
+  nhantren: `(() => { const V = __vd, P = V.G.play, S = P.S; V.hudAction('vaotran'); P.banner = null;
+    const u = S.units.find(o => o.side === 'ta' && o.hp > 0); let best = null;
+    for (let y = 0; y < S.h; y++) for (let x = 0; x < S.w; x++) { const sy = V.screenOfTile(x, y)[1]; if (sy > 0 && !V.Core.unitAt(S, x, y) && (!best || sy < best[2])) best = [x, y, sy]; }
+    u.x = best[0]; u.y = best[1];
+    P.sfx.push({ uid: u.uid, kind: 'thap', amount: 3, need: 3, t: .3 }, { uid: u.uid, kind: 'thapLit', t: .3 }); P.ver++; V.HUD.draw();
+    return { ok: P.sfx.length >= 2 }; })()`,
+  muctieu5: `(() => { const V = __vd; V.hudAction('vaotran'); V.G.play.banner = null; V.HUD.draw(); return { ok: !!V.G.map.goal }; })()`,
+  muctieu7: `(() => { const V = __vd; V.hudAction('vaotran'); V.G.play.banner = null; V.HUD.draw(); return { ok: !!V.G.map.goal }; })()`,
+  muctieu8: `(() => { const V = __vd; V.hudAction('vaotran'); V.G.play.banner = null; V.HUD.draw(); return { ok: !!V.G.map.goal }; })()`,
+  // T13-3: nhiều trạng thái trên đầu quân (Ch.8 lượt 3): tối đa 2 icon + "+N"; quân đang chọn hiện đủ
+  trangthai8: `(() => { const V = __vd, P = V.G.play, S = P.S; V.hudAction('vaotran'); P.banner = null; const ids = Object.keys(V.DATA.status.statuses).filter(k => V.DATA.status.statuses[k].icon).slice(0, 4);
+    for (const k of [2, 3]) { S.turn = k; V.Core.envPhaseStart(S, 'ta', V.DATA); }
+    const A = S.units.filter(o => o.hp > 0 && V.Core.inside(S, o.x, o.y)), u = A.find(o => o.side === 'ta'), L = A.filter(o => o.side === 'ta'); L.forEach(o => { o.statuses = ids.map(id => ({ id, turns: 2 })); });
+    P.ver++; V.selectTile({ x: u.x, y: u.y }); V.HUD.draw(); return { ok: ids.length >= 3, focus: [[u.x, u.y]] }; })()`,
   ketqua: `(() => { const V = __vd, P = V.G.play; V.hudAction('vaotran'); P.banner = null; P.over = { win: true, type: 'rout', turns: 7 }; V.G.ended = true; return { ok: true }; })()`,
 };
-const PAGES = { nghics: 'nghi=ch1', nghi: 'nghi=ch1', nghicho: 'nghi=ch2', nghitalk: 'nghi=ch1', nghichon: 'nghi=ch1', nghidoi: 'nghi=ch7', nghitui: 'nghi=ch4', nghimua: 'nghi=ch4', nghimuacho: 'nghi=ch2', nghiban: 'nghi=ch2', nghiso: 'nghi=ch3', nghidai: 'nghi=ch3', nghiquai: 'nghi=ch3', nghithang: 'nghi=ch4', nghilang: 'nghi=ch7', nghi6: 'nghi=ch6', title: '', intro: 'ch=ch1', introthoai: 'ch=ch1', didoicho: 'ch=ch1', bangdich: 'ch=ch1', xongluot: 'ch=ch1', chon: 'ch=ch1', menu: 'ch=ch1', dubao: 'ch=ch1', kynang: 'ch=ch2', tran: 'ch=ch1', noichuyen: 'ch=ch4', thoai: 'ch=ch4', thap: 'map=thu_thap', thapsang: 'map=thu_thap', kynang5: 'ch=ch5', dubao5: 'ch=ch5', kynang6: 'ch=ch6', chatre6: 'ch=ch6', giaicuu7: 'ch=ch7', daubay7: 'ch=ch7', intro8: 'ch=ch8&den=6', trieu8: 'ch=ch8&den=6', hiep2: 'ch=ch8&round=2&den=6', chuyenhiep: 'ch=ch8&den=6', cutscene: 'ch=ch8&round=2&den=6', hetchiendich: 'ch=ch8&round=2&den=6', vatpham: 'ch=ch1', dubaovp: 'ch=ch1', menuchinh: 'ch=ch1', chitiet: 'ch=ch1', caidat: 'ch=ch1', ketqua: 'ch=ch1', xoaynhac: 'ch=ch1', vongnut: 'ch=ch2', cachchoi: 'ch=ch1' };
+const PAGES = { mauquan3: 'ch=ch3', mauquan8: 'ch=ch8&den=6', dubaoha: 'ch=ch1', dubaongax: 'ch=ch1', canhbao: 'ch=ch1&canhbao=1', nghics: 'nghi=ch1', nghi: 'nghi=ch1', nghicho: 'nghi=ch2', nghitalk: 'nghi=ch1', nghichon: 'nghi=ch1', nghidoi: 'nghi=ch7', nghitui: 'nghi=ch4', nghimua: 'nghi=ch4', nghimuacho: 'nghi=ch2', nghiban: 'nghi=ch2', nghiso: 'nghi=ch3', nghidai: 'nghi=ch3', nghiquai: 'nghi=ch3', nghithang: 'nghi=ch4', nghilang: 'nghi=ch7', nghi6: 'nghi=ch6', title: '', intro: 'ch=ch1', introthoai: 'ch=ch1', didoicho: 'ch=ch1', bangdich: 'ch=ch1', xongluot: 'ch=ch1', chon: 'ch=ch1', menu: 'ch=ch1', dubao: 'ch=ch1', kynang: 'ch=ch2', tran: 'ch=ch1', noichuyen: 'ch=ch4', thoai: 'ch=ch4', thap: 'map=thu_thap', thapsang: 'map=thu_thap', kynang5: 'ch=ch5', dubao5: 'ch=ch5', kynang6: 'ch=ch6', chatre6: 'ch=ch6', giaicuu7: 'ch=ch7', daubay7: 'ch=ch7', intro8: 'ch=ch8&den=6', dencuoi: 'ch=ch8&den=6', trieu8: 'ch=ch8&den=6', hiep2: 'ch=ch8&round=2&den=6', chuyenhiep: 'ch=ch8&den=6', cutscene: 'ch=ch8&round=2&den=6', hetchiendich: 'ch=ch8&round=2&den=6', vatpham: 'ch=ch1', dubaovp: 'ch=ch1', menuchinh: 'ch=ch1', chitiet: 'ch=ch1', caidat: 'ch=ch1', ketqua: 'ch=ch1', xoaynhac: 'ch=ch1', vongnut: 'ch=ch2', cachchoi: 'ch=ch1', thangthoai: 'ch=ch8&den=6', thangcuoi: 'ch=ch8&round=2&den=6', kynang8: 'ch=ch8&den=6', nhantren: 'ch=ch8&den=6', muctieu5: 'ch=ch5', muctieu7: 'ch=ch7', muctieu8: 'ch=ch8&den=6', trangthai8: 'ch=ch8&den=6' };
 
 // Ghi lại mọi cỡ chữ vẽ lên #hud trong một khung hình.
 const INIT = `(() => { const d = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'font');
@@ -157,6 +203,8 @@ const INIT = `(() => { const d = Object.getOwnPropertyDescriptor(CanvasRendering
     set(v) { if (this.canvas && this.canvas.id === 'hud') { const m = /(\\d+(?:\\.\\d+)?)px/.exec(v); if (m) window.__fonts.push(+m[1] / (window.devicePixelRatio || 1)); } d.set.call(this, v); } }); })()`;
 
 const CHECK_SQUEEZE = process.env.QA_SQUEEZE === '1';
+// T13-1: cảnh kiểm "hai hộp chữ không chồng nhau" — chữ không chồng chữ khác, không bị bảng / nút vẽ sau đè, không bị cắt "…".
+const OVERLAP = ['canhbao', 'dubaoha', 'dubaongax', 'intro8', 'thangthoai', 'thangcuoi', 'dencuoi', 'chuyenhiep', 'kynang', 'kynang5', 'kynang6', 'kynang8', 'nhantren', 'muctieu5', 'muctieu7', 'muctieu8', 'trieu8'];
 // QA_ONLY=tiles chạy riêng phần chạm ô khi chia nhóm để giữ timeout.
 const TILES_ONLY = process.env.QA_ONLY === 'tiles';
 const MEASURE = `(() => { const V = __vd, R = V.R, HUD = V.HUD, k = R.cssW / R.dw;
@@ -169,10 +217,30 @@ const MEASURE = `(() => { const V = __vd, R = V.R, HUD = V.HUD, k = R.cssW / R.d
     }
     return fill.apply(this, arguments);
   };
-  try { HUD.draw(); } finally { HUD.panel = p0; if (${CHECK_SQUEEZE}) ctx.fillText = fill; }
+  // Ghi hộp chữ / bảng / nút theo thứ tự vẽ (CSS px) để kiểm chồng chữ (T13-1).
+  const ops = [], fr = ctx.fillRect, bt = HUD.button, box = (t, x, y, w, h) => ops.push({ t, x: x * k, y: y * k, w: w * k, h: h * k });
+  const fill2 = ctx.fillText; ctx.fillText = function (text, x, y, mw) {
+    if (this.globalAlpha > .05 && String(text).trim()) {
+      const m = /(\d+(?:\.\d+)?)px/.exec(this.font), fs = m ? +m[1] : 12, w = Math.min(this.measureText(text).width, mw > 0 ? mw : 1e9);
+      const al = this.textAlign, bl = this.textBaseline, x0 = al === 'center' ? x - w / 2 : al === 'right' || al === 'end' ? x - w : x;
+      const y0 = bl === 'top' || bl === 'hanging' ? y : bl === 'middle' ? y - fs / 2 : bl === 'bottom' ? y - fs : y - fs * .8;
+      ops.push({ t: 'text', s: String(text), x: x0 * k, y: y0 * k, w: w * k, h: fs * .95 * k });
+    }
+    return fill2.apply(this, arguments);
+  };
+  ctx.fillRect = function (x, y, w, h) { if (w * h > 400 * k && this.globalAlpha > .3) box('rect', x, y, w, h); return fr.apply(this, arguments); };
+  HUD.button = function (c, t, act, x, y, w, h) { if (c === ctx) box('btn', x, y, w, h); return bt.apply(this, arguments); };
+  try { HUD.draw(); } finally { HUD.panel = p0; HUD.button = bt; ctx.fillRect = fr; ctx.fillText = fill2; if (${CHECK_SQUEEZE}) ctx.fillText = fill; }
+  const over = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+  const T = ops.filter(o => o.t === 'text'), gb = HUD.btns.find(b => b.act === 'muctieu_xem') || (HUD.barBot ? { x: 0, y: 0, w: (R.safe[0] + 12 * R.dpr + HUD.barW) , h: HUD.barBot } : null);   // mục tiêu cắt "…" trong thanh mục tiêu (chạm mở đủ; lúc chọn kỹ năng / vật phẩm thì mở lại sau) thì đọc được
+  const inGoal = o => gb && o.x >= gb.x * k - 1 && o.y >= gb.y * k - 1 && o.x + o.w <= (gb.x + gb.w) * k + 1 && o.y + o.h <= (gb.y + gb.h) * k + 1;
+  const clash = [], cut = T.filter(o => /…$/.test(o.s) && !inGoal(o)).map(o => o.s);
+  T.forEach((a, i) => { const ai = ops.indexOf(a);
+    for (const b of T.slice(i + 1)) if (b.s !== a.s && over(a, b) > .2 * Math.min(a.w * a.h, b.w * b.h)) clash.push('"' + a.s + '" × "' + b.s + '"');
+    for (const b of ops.slice(ai + 1)) if (b.t !== 'text' && over(a, b) > .1 * a.w * a.h && b.w * b.h < .5 * R.cssW * R.cssH) clash.push('"' + a.s + '" bị ' + b.t + ' đè'); });
   const safe = R.safe.map(v => v * k);   // [trái, trên, phải, dưới]
-  return { W: R.cssW, H: R.cssH, safe, btns: HUD.btns.filter(b => b.act !== 'lencap').map(b => ({ act: b.act, x: b.x * k, y: b.y * k, w: b.w * k, h: b.h * k, round: !!b.round })),
-    panels: window.__panels, fonts: window.__fonts.slice(), squeeze: [...squeeze] }; })()`;
+  return { W: R.cssW, H: R.cssH, safe, btns: HUD.btns.filter(b => b.act !== 'lencap' && b.act !== 'canhbao_nen').map(b => ({ act: b.act, x: b.x * k, y: b.y * k, w: b.w * k, h: b.h * k, round: !!b.round })),
+    panels: window.__panels, fonts: window.__fonts.slice(), squeeze: [...squeeze], clash: [...new Set(clash)].slice(0, 6), cut }; })()`;
 
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -188,6 +256,7 @@ const MEASURE = `(() => { const V = __vd, R = V.R, HUD = V.HUD, k = R.cssW / R.d
       await page.goto('file://' + ROOT + '/index.html#' + [PAGES[st], 'lang=' + LANG, 'seed=3'].filter(Boolean).join('&'));
       await page.waitForFunction(() => window.__vd && window.__vd.G.play, null, { timeout: 30000 });
       await page.waitForTimeout(400);
+      if (process.env.QA_FONT === 'lon') await page.evaluate(() => { __vd.G.fontBig = true; });   // T13-23: QA_FONT=lon → Cỡ chữ Lớn (×1,15) cho toàn bộ HUD
       if (st !== 'xoaynhac') await page.evaluate(() => { __vd.G.portraitOk = true; });   // B1c: cảnh dọc là dự phòng "Vẫn chơi dọc"
       const s = await page.evaluate(SETUP[st]);
       await page.waitForTimeout(1800);   // chờ camera trượt xong rồi mới đo
@@ -212,15 +281,16 @@ const MEASURE = `(() => { const V = __vd, R = V.R, HUD = V.HUD, k = R.cssW / R.d
         if (gap < MIN_GAP - .5) bad.push(`nút ${a.act} / ${b.act} sát nhau (${gap.toFixed(1)} px)`);
       }
       const fmin = Math.min(...m.fonts); if (m.fonts.length && fmin < MIN_FONT - .05) bad.push(`chữ nhỏ nhất ${fmin.toFixed(1)} px < ${MIN_FONT}`);
+      if (OVERLAP.includes(st)) { for (const x of m.clash) bad.push('chồng chữ: ' + x); if (!st.startsWith('kynang')) for (const x of m.cut) bad.push('chữ bị cắt: ' + x); }   // mô tả kỹ năng tối đa 2–3 dòng có "…" là luật sẵn có (GDD 1.1, T12-1)
       const squeezeMin = Math.min(1, ...m.squeeze.map(([, ratio]) => ratio));
       if (squeezeMin < .85) bad.push(`ép ngang ${(squeezeMin * 100).toFixed(1)}% < 85%`);
       const portrait = m.H > m.W;
-      if (portrait && ['menu', 'dubao', 'chon', 'didoicho', 'noichuyen', 'thap', 'dubaovp', 'chatre6', 'giaicuu7', 'nghi', 'nghicho', 'nghilang', 'nghi6'].includes(st)) for (const b of m.btns.filter(b => !['menu', 'muctieu_xem', 'chitiet', 'vungnguyhiem'].includes(b.act)))   // thanh trên (gồm nút Vùng nguy hiểm ⚠, T12-20) + nút Chi tiết trên bảng (bảng tự dời) không thuộc vùng ngón cái
+      if (portrait && ['menu', 'dubao', 'chon', 'didoicho', 'noichuyen', 'thap', 'dubaovp', 'chatre6', 'giaicuu7', 'nghi', 'nghicho', 'nghilang', 'nghi6'].includes(st)) for (const b of m.btns.filter(b => !['menu', 'muctieu_xem', 'chitiet', 'vungnguyhiem'].includes(b.act) && !b.act.startsWith('nghi_npc:')))   // T13-1: nhãn chạm nhân vật ở Nghỉ chân bám theo người trong cảnh (PR #85), không phải nút hành động   // thanh trên (gồm nút Vùng nguy hiểm ⚠, T12-20) + nút Chi tiết trên bảng (bảng tự dời) không thuộc vùng ngón cái
         if (b.y < m.H * 2 / 3) bad.push(`nút ${b.act} không ở 1/3 dưới (y=${b.y.toFixed(0)})`);
       if (['dubao', 'tran', 'chon', 'didoicho', 'bangdich', 'xongluot', 'menu', 'noichuyen', 'thap', 'thapsang', 'dubaovp', 'dubao5', 'chatre6', 'giaicuu7', 'daubay7', 'trieu8', 'hiep2', 'vongnut'].includes(st)) for   // danh sách kỹ năng / vật phẩm là bảng chọn tạm thời: chỉ ghi nhận, không tính lỗi
          (const [fx, fy] of m.focus) for (const p of m.panels)
         if (fx >= p[0] && fx <= p[0] + p[2] && fy >= p[1] - 8 && fy <= p[1] + p[3]) bad.push(`bảng che ô (${fx},${fy}) bảng [${p.map(v => v.toFixed(0))}]`);
-      if (st !== 'kynang' && st !== 'kynang5' && st !== 'kynang6' && st !== 'vatpham') for (const [fx, fy] of m.focus) for (const b of m.btns) if (b.round ? Math.hypot(fx - b.x - b.w / 2, fy - b.y - b.h / 2) <= b.w / 2 : fx >= b.x && fx <= b.x + b.w && fy >= b.y - 8 && fy <= b.y + b.h) bad.push(`nút ${b.act} che ô (${fx},${fy})`);
+      if (!st.startsWith('kynang') && st !== 'vatpham') for (const [fx, fy] of m.focus) for (const b of m.btns) if (b.round ? Math.hypot(fx - b.x - b.w / 2, fy - b.y - b.h / 2) <= b.w / 2 : fx >= b.x && fx <= b.x + b.w && fy >= b.y - 8 && fy <= b.y + b.h) bad.push(`nút ${b.act} che ô (${fx},${fy})`);
       report.push({ view: V.id, state: st, fontMin: +fmin.toFixed(1), btns: m.btns.length, bad,
         ...(CHECK_SQUEEZE ? { squeezeMin, squeeze: m.squeeze } : {}) });
       console.log(`${bad.length ? 'FAIL' : 'ok  '} ${V.id}/${st}  chữ≥${fmin.toFixed(1)}px  nút ${m.btns.length}${bad.length ? '\n       - ' + [...new Set(bad)].join('\n       - ') : ''}`);

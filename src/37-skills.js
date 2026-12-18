@@ -67,7 +67,9 @@ Object.assign(Core, (() => {
   //   xoá cờ u.refreshed của phe đó; đầu lượt ta: tắt ô cháy / nguồn sáng hết hạn; quân phe side đứng trên ô cháy bị Bỏng (fresh → statusPhaseStart trừ HP luôn).
   // opts: { noStatus }. Trả về sự kiện cho phần vẽ: { kind: 'fireOut' | 'lightOut', x, y } và sự kiện applyStatus.
   function envPhaseStart(S, side, data, opts) {
-    const ev = Core.towerPhaseStart ? Core.towerPhaseStart(S, side, data) : [], noStatus = !!((opts && opts.noStatus) || (S.rules && S.rules.noStatus));   // tháp đèn (tuần 9 mục 2): gián đoạn / sáng — trước Bỏng
+    const ev = Core.dousePhaseStart ? Core.dousePhaseStart(S, side) : [];   // Sóng dập lửa (Ngư tinh, T13-5, 35-trieu): trước khi xét tháp sáng
+    if (Core.towerPhaseStart) ev.push(...Core.towerPhaseStart(S, side, data));
+    const noStatus = !!((opts && opts.noStatus) || (S.rules && S.rules.noStatus));   // tháp đèn (tuần 9 mục 2): gián đoạn / sáng — trước Bỏng
     for (const u of S.units) if (u.side === side && u.refreshed) delete u.refreshed;
     if (side === 'ta' && S.floods) {   // Triều hết hạn (tuần 9 mục 4): trả lại địa hình cũ
       for (const f of S.floods.filter(f => S.turn >= f.until)) { const t = Core.tile(S, f.x, f.y); if (t) t.c = f.was; ev.push({ kind: 'floodOut', x: f.x, y: f.y }); }

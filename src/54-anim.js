@@ -12,6 +12,7 @@
 //       tiếp theo trong nhật ký Core.fight. Hết đòn: bên ngã rút lui (chìm + mờ) trong KO_TIME, rồi +EXP tới hết trận.
 // Chốt hạ (GDD 1.1): đòn chí mạng / hạ gục dừng hình HITSTOP ngay lúc trúng (mọi tư thế đứng yên, số hiện nhưng chưa bay) rồi chạy
 //       tiếp; V.shake bật lúc trúng, tắt dần sau dừng hình. Mốc từng đòn lấy từ Play.beats (cùng độ dài với P.battle.dur).
+// T13-9: + V.zoom (camera vào giữa hai bên, Play.beats .zoom), V.flash (đảo sáng ~2 khung), nén thân bên đánh (crouch), co giãn bên bị đánh (sq), rung theo hướng đòn.
 // Kéo (tuần 8 mục 3): trận có res.pull thì sau đòn cuối (Play.beats → tPull) V.pull 0 → 1: quân bị Ma da kéo trượt xuống ô nước.
 // Chạy được trong Node (tools/test_anim.js): chỉ cần biến toàn cục gsap; vị trí ô do hàm place(x, y) → {x, y, z} truyền vào.
 const Anim = (() => {
@@ -45,13 +46,13 @@ const Anim = (() => {
   // ----- Trận -----
   // b = P.battle { a, d, res: Core.fight, hp0, growth, dur }. Trả về { tl, V }; V là trạng thái hiển thị mà Timeline ghi vào.
   function buildBattle(b) {
-    const { STRIKE_TIME: ST, IMPACT, DRAIN, POPUP, KO_TIME, SHAKE_TIME } = T(), st = b.res.strikes, o = b.res.outcome, B = Play.beats(b.res);
-    const pose = () => ({ atk: -1, lunge: 0, flinch: 0, flash: 0, dodge: 0 });
-    const V = { cur: -1, imp: 0, stop: 0, shake: 0, ko: 0, koOn: 0, exp: 0, end: 0, hp: Object.assign({}, b.hp0), U: { [b.a.uid]: pose(), [b.d.uid]: pose() }, pops: [] };
+    const { STRIKE_TIME: ST, IMPACT, DRAIN, POPUP, KO_TIME, SHAKE_TIME, ZOOM_IN, ZOOM_OUT, FLASH_T, WIND_T, SQUASH_T } = T(), st = b.res.strikes, o = b.res.outcome, B = Play.beats(b.res);
+    const pose = () => ({ atk: -1, lunge: 0, flinch: 0, flash: 0, dodge: 0, crouch: 0, sq: 0 });
+    const V = { cur: -1, imp: 0, stop: 0, shake: 0, zoom: 1, flash: 0, ko: 0, koOn: 0, exp: 0, end: 0, hp: Object.assign({}, b.hp0), U: { [b.a.uid]: pose(), [b.d.uid]: pose() }, pops: [] };
     const tl = GS.timeline({ paused: true });
     st.forEach((s, j) => {
       // Mốc của đòn j (Play.beats): t0 bắt đầu, ti lúc trúng, hs = dừng hình (0 với đòn thường), tr = lúc chạy lại sau dừng hình.
-      const { t0, ti, stop: hs, len, shake } = B.strikes[j], tr = ti + hs, F = V.U[s.from], D = V.U[s.to];
+      const { t0, ti, stop: hs, len, shake, zoom: zm } = B.strikes[j], tr = ti + hs, F = V.U[s.from], D = V.U[s.to];
       tl.set(V, on({ cur: j, imp: 0 }), t0);
       // Lao tới + vung (nhịp vung atk 0 → 1 trong IMPACT/.45 giây, tuyến tính), rồi lùi về chỗ. Dừng hình: mọi thứ đứng yên ở tư thế lúc trúng.
       const aI = .45;   // atk tại lúc trúng
@@ -64,7 +65,19 @@ const Anim = (() => {
       if (hs > 0) { tl.set(V, on({ stop: 1 }), ti); tl.set(V, on({ stop: 0 }), tr); }
       // Rung camera (đòn nặng): bật ở lúc trúng, giữ trong lúc dừng hình, tắt dần trong SHAKE_TIME. Phần vẽ đọc V.shake (rung tắt → bỏ qua).
       if (shake > 0) { tl.set(V, on({ shake }), ti); tl.fromTo(V, { shake }, on({ shake: 0, duration: SHAKE_TIME, ease: 'power2.out' }), tr); }
+      // Nhịp nén (T13-9): bên đánh hạ thấp người ~WIND_T giây đầu đòn rồi nhả vào đà vung.
+      tl.fromTo(F, { crouch: 0 }, on({ crouch: 1, duration: WIND_T, ease: 'power2.out' }), t0);
+      tl.to(F, on({ crouch: 0, duration: IMPACT - WIND_T, ease: 'power1.in' }), t0 + WIND_T);
+      // Zoom chốt hạ + đảo sáng 1–2 khung (chỉ đòn nặng): chạy theo đồng hồ trận như V.shake.
+      if (zm > 1) {
+        tl.fromTo(V, { zoom: 1 }, on({ zoom: zm, duration: ZOOM_IN, ease: 'power2.out' }), ti - ZOOM_IN);
+        tl.to(V, on({ zoom: 1, duration: ZOOM_OUT, ease: 'power2.inOut' }), tr);
+        tl.set(V, on({ flash: 1 }), ti); tl.set(V, on({ flash: 0 }), ti + FLASH_T);
+      }
       if (s.hit) {
+        // Co giãn thân bên bị đánh: bẹp xuống lúc trúng (giữ trong dừng hình), bật lại có nảy.
+        tl.set(D, on({ sq: s.crit ? 1 : .6 }), ti);
+        tl.fromTo(D, { sq: s.crit ? 1 : .6 }, on({ sq: 0, duration: SQUASH_T, ease: 'back.out(3)' }), tr);
         const fl = s.crit ? 1 : .5;
         tl.set(D, on({ flinch: 1, flash: fl }), ti);
         tl.fromTo(D, { flinch: 1, flash: fl }, on({ flinch: 0, flash: 0, duration: .3, ease: 'none' }), tr);
@@ -84,7 +97,8 @@ const Anim = (() => {
     tl.set(V, on({ cur: -1, imp: 0, exp: 1 }), tKO);
     if (o) { tl.set(V, on({ koOn: 1 }), tKO); tl.fromTo(V, { ko: 0 }, on({ ko: 1, duration: KO_TIME, ease: 'power1.in' }), tKO); }
     // Ma da kéo xuống nước (tuần 8 mục 3): V.pull 0 → 1 từ B.tPull (sau đòn cuối) trong ~PULL_TIME; quân bị kéo trượt từ ô cũ xuống ô nước.
-    if (b.res.pull && B.tPull != null) { V.pull = 0; tl.fromTo(V, { pull: 0 }, on({ pull: 1, duration: T().PULL_TIME * .8, ease: 'power2.inOut' }), B.tPull); }
+    // Lặn lùi (Ngư tinh, T13-5): cùng nhịp — trượt từ ô bị đánh xuống ô nước sâu (Play.slideOf).
+    if (B.tPull != null) { V.pull = 0; tl.fromTo(V, { pull: 0 }, on({ pull: 1, duration: T().PULL_TIME * .8, ease: 'power2.inOut' }), B.tPull); }
     if (b.skill) skillOnBattle(tl, V, b, B);
     tl.set(V, on({ end: 1 }), b.dur);   // ghim độ dài Timeline = b.dur (Play kết thúc trận đúng lúc này)
     return { tl, V, B };
@@ -228,14 +242,14 @@ const Anim = (() => {
     const V = B.V, st = b.res.strikes, o = b.res.outcome, hp = {}, U = {};
     for (const u of [b.a, b.d]) {
       hp[u.uid] = Math.round(V.hp[u.uid]);
-      const q = V.U[u.uid]; U[u.uid] = { atk: q.atk, lunge: q.lunge, flinch: q.flinch, flash: q.flash, dodge: q.dodge };
+      const q = V.U[u.uid]; U[u.uid] = { atk: q.atk, lunge: q.lunge, flinch: q.flinch, flash: q.flash, dodge: q.dodge, crouch: q.crouch, sq: q.sq };
     }
     return {
       a: b.a, d: b.d, fc: b.res.forecast, hp, U, t: b.t, dur: b.dur,
       cur: V.cur >= 0 ? { i: V.cur, s: st[V.cur], impact: V.imp === 1, stop: V.stop === 1 } : null, shake: V.shake,
       pops: V.pops.filter(p => p.on === 1).map(p => ({ uid: p.uid, hit: p.hit, crit: p.crit, damage: p.damage, broke: p.broke, from: p.from, age: p.age })),
       ko: o && V.koOn === 1 ? { uid: o.uid, result: o.result, k: V.ko } : null,
-      pull: b.res.pull ? { uid: b.res.pull.uid, by: b.res.pull.by, from: b.res.pull.from, to: b.res.pull.to, k: V.pull || 0 } : null,   // tuần 8 mục 3
+      pull: Play.slideOf(b.res) ? (q => ({ uid: q.uid, by: q.by != null ? q.by : null, from: q.from, to: q.to, k: V.pull || 0, retreat: !b.res.pull }))(Play.slideOf(b.res)) : null,   // tuần 8 mục 3 · lặn lùi T13-5
       exp: V.cur < 0 && V.exp === 1 && b.growth ? b.growth.exp : null,
     };
   }
@@ -250,15 +264,24 @@ const Anim = (() => {
     return out;
   }
   // Rung camera đang phát: độ lệch [x, y] (đơn vị: toạ độ thế giới) theo V.shake của Timeline trận. on = false (người chơi tắt rung) → [0, 0].
-  // Nhiễu tất định theo t (đồng hồ vòng lặp game) → record.js ra cùng khung hình.
+  // T13-9: dirOf(from, to) → [x, y] hướng đòn trên màn hình (vector đơn vị) thì rung dọc hướng đánh (đòn đẩy máy về phía bị đánh) thay cho nhiễu ngẫu nhiên;
+  // không có hướng (hoặc đòn đã xong) thì rơi về nhiễu cũ. Tất định theo t (đồng hồ vòng lặp game) → record.js ra cùng khung hình.
   const SHAKE_AMP = .3;
-  function shake(P, t, on) {
+  function shake(P, t, on, dirOf) {
     const B = cur.battle; if (!on || !B || !P.battle || cur.bk !== P.battle || !(B.V.shake > 0)) return [0, 0];
-    const k = B.V.shake * B.V.shake * SHAKE_AMP;
+    const k = B.V.shake * B.V.shake * SHAKE_AMP, s = B.V.cur >= 0 ? P.battle.res.strikes[B.V.cur] : null, d = dirOf && s ? dirOf(s.from, s.to) : null;
+    if (d) { const w = Math.sin(t * 66) * .8 + Math.sin(t * 41 + 1.1) * .2, n = Math.sin(t * 59.7 + .5) * .25; return [(d[0] * w - d[1] * n) * k, (d[1] * w + d[0] * n) * k]; }
     return [(Math.sin(t * 71.3) * .6 + Math.sin(t * 43.1 + 1.7) * .4) * k, (Math.sin(t * 59.7 + .5) * .6 + Math.sin(t * 37.9 + 2.3) * .4) * k];
   }
+  // Zoom chốt hạ đang phát (T13-9): { k (×, > 1), a, d (uid hai bên) } hoặc null. on = false (tắt Rung camera) → null.
+  function zoom(P, on) {
+    const B = cur.battle; if (!on || !B || !P.battle || cur.bk !== P.battle || !(B.V.zoom > 1.0001)) return null;
+    return { k: B.V.zoom, a: P.battle.a.uid, d: P.battle.d.uid };
+  }
+  // Đảo sáng toàn màn 1–2 khung ở đòn nặng (T13-9): 0 / 1. Tắt cùng nút Rung camera.
+  function flash(P, on) { const B = cur.battle; return on && B && P.battle && cur.bk === P.battle && B.V.flash === 1 ? 1 : 0; }
   // Để test / soi: Timeline đang giữ.
   const timelines = () => ({ walk: cur.walk && cur.walk.tl, battle: cur.battle && cur.battle.tl, cast: cur.cast && cur.cast.tl });
   function reset() { if (cur.walk) cur.walk.tl.kill(); if (cur.battle) cur.battle.tl.kill(); if (cur.cast) cur.cast.tl.kill(); cur.walk = cur.wk = cur.battle = cur.bk = cur.cast = cur.ck = null; cur.fired = 0; cur.ev = 0; cur.bev = 0; }
-  return { ok: !!GS, buildWalk, buildBattle, buildCast, sync, walk, battle, cast, battleSkill, skillEvents, impacts, shake, SHAKE_AMP, timelines, reset };
+  return { ok: !!GS, buildWalk, buildBattle, buildCast, sync, walk, battle, cast, battleSkill, skillEvents, impacts, shake, zoom, flash, SHAKE_AMP, timelines, reset };
 })();

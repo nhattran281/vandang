@@ -35,6 +35,13 @@ Object.assign(HUD, {
       }
       h = Math.max(mb, (sh ? 21 : 28) * d + lines.length * fs * 1.15 + 6 * d);
     }
+    // T13-1: mục tiêu dài khi đóng xuống tối đa 2 dòng (màn thấp: 1 dòng) thay vì cắt "…" ngay; dài hơn nữa thì "…" + mũi tên (chạm mở đủ).
+    let closed = null;
+    if (g && !G.goalOpen && !sh) {
+      c.font = `400 ${fs * .85}px system-ui, sans-serif`;
+      const L = this.wrap(c, g.win, w - 20 * d - 13 * d);
+      if (L.length > 1) { closed = [L[0], L.slice(1).join(' ')]; h = Math.max(mb, 26 * d + fs * 1.15 + fs * .85 + 8 * d); }
+    }
     const label = S.trial ? T(S.trial.cfg.towers ? 'trial.phaiTitle' : 'trial.tich') : S.flute ? T('flute.title') : Txt.map(S.id);
     const phase = T('side.' + S.phase), phaseColor = { ta: '#ace0c6', dich: '#ffc5b2', npc: '#e8d5a8' }[S.phase] || '#f3e8ce';
     c.fillStyle = '#131b20f4'; c.fillRect(x, y, w, h);
@@ -47,15 +54,16 @@ Object.assign(HUD, {
     this.fitText(c, label + ' · ' + T('hud.turn', { n: S.turn }), x + inset, y + 5 * d, inner - badge);
     if (badge) {
       c.textAlign = 'right'; c.fillStyle = phaseColor;
-      c.font = `700 ${11 * d}px system-ui, sans-serif`; c.fillText(shortPhase, x + w - inset, y + 7 * d);
+      c.font = `700 ${12 * d}px system-ui, sans-serif`; c.fillText(shortPhase, x + w - inset, y + 7 * d);
       c.textAlign = 'left';
     }
     if (g) {
       const gf = sh ? 12 * d : fs * .85, gy = (sh ? 21 : 26) * d;
       c.fillStyle = '#eadcc1'; c.font = `400 ${gf}px system-ui, sans-serif`;
       if (G.goalOpen) lines.forEach((l, i) => c.fillText(l, x + inset, y + gy + i * fs * 1.15));
+      else if (closed) { c.fillText(closed[0], x + inset, y + gy); this.fitText(c, closed[1], x + inset, y + gy + fs * 1.15, inner - 13 * d); }
       else this.fitText(c, g.win, x + inset, y + gy, inner - 13 * d);
-      const ax = x + w - inset, ay = y + gy + 6 * d;
+      const ax = x + w - inset, ay = y + gy + 6 * d + (closed ? fs * 1.15 : 0);
       if (!G.goalOpen) {
         c.strokeStyle = '#f3d691'; c.lineWidth = 1.6 * d;
         c.beginPath(); c.moveTo(ax - 8 * d, ay - 2 * d); c.lineTo(ax - 4 * d, ay + 2 * d); c.lineTo(ax, ay - 2 * d); c.stroke();
@@ -132,6 +140,7 @@ Object.assign(HUD, {
     // Việc cần biết ngay khi nhắm quân này (còn lại nằm ở Chi tiết).
     if (u.side === 'npc' && S.recruit && S.recruit.some(r => r.tpl === u.tpl)) out.push(T(Core.isHeld && Core.isHeld(u) ? 'info.held' : 'info.recruit'));
     if (Core.isHidden(S, u)) out.push({ segs: [['status.uot', T('info.hidden')]] });
+    if (Core.retreating && Core.retreating(S, u)) { const n = u.retreat - S.turn; out.push({ segs: [['status.uot', n > 0 ? T('info.retreat', { n }) : T('info.retreatLast')]] }); }   // Ngư tinh lặn lùi (T13-5)
     const ch = Core.channelOf && Core.channelOf(S, u); if (ch) out.push({ segs: [['map.lantern', T('info.channel', { a: ch.prog, b: ch.need })]] });
   },
   hpLine(u) { const max = u.stats.hp; return { t: T('info.hp', { a: u.hp, b: max }), bar: u.hp / max, col: u.side === 'ta' ? '#7fd27a' : '#e0705a' }; },

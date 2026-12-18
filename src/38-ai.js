@@ -25,7 +25,7 @@
 // Tất định: không dùng RNG; duyệt ô theo chỉ số tăng dần, quân theo thứ tự S.units, vũ khí theo thứ tự túi; hòa điểm giữ nước gặp trước.
 Object.assign(Core, (() => {
   const DEF = { weights: { tide: 3, flood: 3, chain: 1, damage: 1, kill: 15, counter: 1, death: 25, tile: .5, skillCost: 2, heal: 1, low: 2, guard: 1, lordTile: 3, lordDeath: 4, wake: 12, dot: .5, push: 1, stun: 4, shield: 1, debuff: 1, charm: 1, buff: 1, extra: 1,
-    pull: 6, keo: 4, tiepSuc: 2, sleep: 6, reveal: 3, scout: .25, lure: 3, lureSeen: 4, lureFar: .25, cure: 8, cohesion: 2, thief: 8 }, minScore: 0 };
+    pull: 6, keo: 4, chanSong: 10, tiepSuc: 2, sleep: 6, reveal: 3, scout: .25, lure: 3, lureSeen: 4, lureFar: .25, cure: 8, cohesion: 2, thief: 8 }, minScore: 0 };
   // Hành vi gắn theo đơn vị (GDD 4) và tham số mặc định; data/ai.json → behaviors ghi đè, u.ai (mẫu / roster) ghi đè tiếp.
   const BEHAVIORS = {
     lao_vao: {},                         // Lao vào: chấm điểm đầy đủ, không có nước đánh thì tiến về địch
@@ -63,7 +63,10 @@ Object.assign(Core, (() => {
   // Trả về { dealt, taken, kill, die, touch }: HP kỳ vọng mất của bên bị đánh / bên đánh, xác suất hạ gục / bị hạ,
   // touch = xác suất bên bị đánh trúng ít nhất 1 đòn mà còn sống (đánh thức quân đang Ngủ vô ích).
   // Khiên (tuần 8): a.absorb / d.absorb = khiên của bên bị đánh / bên đánh, hút dần qua các đòn như Core.fight.
-  function expect(fc, aHp, dHp) {
+  // aMin / dMin: HP thấp nhất mỗi bên có thể về (1 = không chết — lan_lui.khongChet, Ngư tinh T13-5): không tính hạ gục, vẫn tính phản đòn.
+  const floorOf = o => ((o && o.traits) || []).some(t => t.type === 'lan_lui' && t.khongChet) ? 1 : 0;
+  function expect(fc, aHp, dHp, aMin, dMin) {
+    aMin = aMin | 0; dMin = dMin | 0;
     const a = fc.attacker, d = fc.defender, r = { dealt: 0, taken: 0, kill: 0, die: 0, touch: 0 };
     if (!a.canAttack) return r;
     const order = [a];
@@ -79,7 +82,7 @@ Object.assign(Core, (() => {
       }
       const s = order[i], p = s.trueHit / 100, c = s.crit / 100;
       // as / ds: khiên còn lại của bên đánh / bên bị đánh.
-      const hit = dmg => { if (s === a) { const k = Math.min(ds, dmg); return [ah, Math.max(0, dh - dmg + k), as, ds - k, true]; } const k = Math.min(as, dmg); return [Math.max(0, ah - dmg + k), dh, as - k, ds, tch]; };
+      const hit = dmg => { if (s === a) { const k = Math.min(ds, dmg); return [ah, Math.max(dMin, dh - dmg + k), as, ds - k, true]; } const k = Math.min(as, dmg); return [Math.max(aMin, ah - dmg + k), dh, as - k, ds, tch]; };
       go(i + 1, ah, dh, pr * (1 - p), as, ds, tch);
       const h1 = hit(s.dmg), h3 = hit(s.dmg * 3);
       go(i + 1, h1[0], h1[1], pr * p * (1 - c), h1[2], h1[3], h1[4]);
@@ -128,6 +131,7 @@ Object.assign(Core, (() => {
     opts = opts || {};
     const C = config(data), { W, minScore } = C;
     if (Core.isHeld && Core.isHeld(u)) return { uid: u.uid, path: [[u.x, u.y]], x: u.x, y: u.y, action: null, behavior: 'held', score: 0 };   // bị giữ (tuần 10 mục 2): không hành động
+    if (Core.retreating && Core.retreating(S, u)) return { uid: u.uid, path: [[u.x, u.y]], x: u.x, y: u.y, action: null, behavior: 'lan_lui', score: 0 };   // lặn lùi (Ngư tinh, T13-5): không hành động
     let B = behaviorOf(u, C);
     const charm = Core.charmed(u);   // Mê hoặc (tuần 8): như Lao vào, đánh đồng đội gần nhất
     if (charm) B = behaviorOf({ ai: {} }, C);
@@ -146,6 +150,10 @@ Object.assign(Core, (() => {
       const open = Core.towersOpen(S), free = stops.filter(([x, y]) => !open.some(t => t.x === x && t.y === y));
       if (free.length) stops = free;
     }
+    // Sóng dập lửa (Ngư tinh, T13-5): Lao vào nhưng ưu tiên ô cách tháp chưa sáng ≤ radius (tới được thì chỉ xét các ô đó); không thì tiến về đó.
+    const dlTr = !Core.charmed(u) && Core.traitOf(u, 'dap_lua'), dlOpen = dlTr && Core.towersOpen ? Core.towersOpen(S) : [];
+    const douseGoal = dlOpen.length ? ([x, y]) => dlOpen.some(t => dist(x, y, t.x, t.y) <= (dlTr.radius | 0)) : null;
+    if (douseGoal) { const nearT = stops.filter(douseGoal); if (nearT.length) stops = nearT; }
     if (!Core.canAct(u)) return plan(u.x, u.y, null, { score: 0, asleep: true });   // Ngủ: mất lượt (36-play không gọi tới đây; phòng khi bên khác gọi)
 
     if (S.flute && B.type === 'canh_gac' && !charm && !u.awake && u.hp >= u.stats.hp && !alerted(S, u, B, data))
@@ -167,7 +175,7 @@ Object.assign(Core, (() => {
     let foes = S.units.filter(o => o.hp > 0 && o !== u && (charm ? o.side === u.side : hostile(u, o)) && !Core.isHidden(S, o) && !held(o) && known(o));   // ẩn nước: không nhắm (tuần 8 mục 3); sương: chỉ quân thấy (mục 4)
     if (charm && foes.length) { const m = Math.min(...foes.map(o => dist(u.x, u.y, o.x, o.y))); foes = foes.filter(o => dist(u.x, u.y, o.x, o.y) === m); }   // đồng đội gần nhất
     // Quân đang Ngủ mất lượt kế (trạng thái chỉ trừ ở cuối lượt phe nó) → không đe dọa ô đứng. Quân bị Mê hoặc không tính rủi ro.
-    const threats = charm ? [] : S.units.filter(o => o.hp > 0 && o !== u && hostile(o, u) && !held(o) && Core.canAct(o) && usableWeapons(o).length && known(o)).map(o => threatOf(S, o, data));
+    const threats = charm ? [] : S.units.filter(o => o.hp > 0 && o !== u && hostile(o, u) && !held(o) && !(Core.retreating && Core.retreating(S, o)) && Core.canAct(o) && usableWeapons(o).length && known(o)).map(o => threatOf(S, o, data));
     const wpns = usableWeapons(u);
     const skills = charm || (S.rules && S.rules.noSkills) ? [] : (u.skills || []).filter(id => Core.canAfford(u, id, data));   // luật chương noSkills (Ch.1)
     const dmgSkills = skills.filter(id => data.skills.skills[id].effects.some(e => e.type === 'damage'));
@@ -198,7 +206,7 @@ Object.assign(Core, (() => {
     function hurtRaw(t, v, x, y) {   // không dùng cache (AI kỹ năng hỗ trợ: thử mục tiêu ở ô khác / có chỉ số tạm)
       const c = t.cover.get(y * S.w + x); if (!c) return 0;
       const fc = withWeapon(t.o, c[0], () => Core.forecast(t.o, v, { distance: c[1], defTerrain: Core.terrainOf(S, x, y, data), atkH: c[2], defH: Core.heightAt(S, x, y), noCounter: true }));
-      return expect(fc, t.o.hp, v.hp).dealt;
+      return expect(fc, t.o.hp, v.hp, floorOf(t.o), floorOf(v)).dealt;
     }
     function hurt(t, v, x, y) {   // sát thương kỳ vọng t.o gây cho v nếu v đứng ở (x,y) lượt sau (0 nếu ngoài tầm)
       const k = (t.key || t.o.uid) + ':' + v.uid + ':' + (y * S.w + x);
@@ -306,11 +314,14 @@ Object.assign(Core, (() => {
     const caller = !charm && Core.traitOf(u, 'goi_xac') && Core.corpsesOf && Core.corpsesOf(S).length && (u.called | 0) < (Core.traitOf(u, 'goi_xac').max || 99);
     const goiCache = new Map();
     const goi = (x, y) => { if (!caller || (x === u.x && y === u.y)) return 0; const k = y * S.w + x; if (!goiCache.has(k)) goiCache.set(k, (W.goiXac || 0) * Core.corpsesOnPath(S, Core.pathTo(R, x, y))); return goiCache.get(k); };
+    // Chặn sóng (T13-5, phe ta): đánh quân dap_lua (Ngư tinh) không lặn, cách tháp chưa sáng ≤ radius + 2 → + chanSong × xác suất trúng.
+    const openT = u.side === 'ta' && Core.towersOpen ? Core.towersOpen(S) : [];
+    const chanSong = (tg, e) => { const tr = openT.length && Core.traitOf(tg, 'dap_lua'); return tr && !Core.retreating(S, tg) && openT.some(t => dist(tg.x, tg.y, t.x, t.y) <= (tr.radius | 0) + 2) ? (W.chanSong || 0) * e.touch : 0; };
     function score(fc, tg, x, y, extra, wpn) {
-      const e = expect(fc, u.hp, tg.hp), risk = tileRisk(x, y, tg, e.kill, Math.max(0, u.hp - e.taken)) * (1 - e.die);
+      const e = expect(fc, u.hp, tg.hp, floorOf(u), floorOf(tg)), risk = tileRisk(x, y, tg, e.kill, Math.max(0, u.hp - e.taken)) * (1 - e.die);
       const guard = wards.length ? guardOf(tg) * e.kill : 0;
       const wake = Core.canAct(tg) ? 0 : e.touch;   // đánh quân đang Ngủ mà không hạ được → nó tỉnh, lượt sau đánh lại
-      const mon = charm ? 0 : monster(e, tg, x, y, wpn) + (Core.channelOf && Core.channelOf(S, tg) ? W.ngatThap * e.touch : 0) + goi(x, y);   // ngắt người đang thắp tháp (tuần 9 mục 2) · gọi xác (tuần 10 mục 1)
+      const mon = charm ? 0 : monster(e, tg, x, y, wpn) + (Core.channelOf && Core.channelOf(S, tg) ? W.ngatThap * e.touch : 0) + goi(x, y) + chanSong(tg, e);   // ngắt người đang thắp tháp (tuần 9 mục 2) · gọi xác (tuần 10 mục 1)
       const parts = { dealt: e.dealt, kill: e.kill, taken: e.taken, die: e.die, risk, guard, wake, touch: e.touch, monster: mon };
       return { score: W.damage * e.dealt + W.kill * e.kill - W.counter * e.taken - wDeath * e.die - wTile * risk + W.guard * guard - W.wake * wake + mon - (extra || 0), parts };
     }
@@ -509,6 +520,7 @@ Object.assign(Core, (() => {
       else if (wpns.length) fb = lunge(S, u, data, wpns, foes, mov) || here;
     } else if (B.type === 'nhu_den' && !charm) fb = lureTile(B);
     else if (bridgeGoal) fb = settle(bridgeGoal);
+    else if (douseGoal) fb = settle(douseGoal);
     else {
       fb = lunge(S, u, data, wpns, foes, mov) || here;
       // Sương (tuần 8 mục 4): không thấy địch nào → bị ánh sáng phe kia hút tới (đèn giả của Ma trơi nhử quân ta).

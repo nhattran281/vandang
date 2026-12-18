@@ -16,7 +16,43 @@ function lookDraw(look) {
   return BEAST_RIGS[rig] ? e => { if (e.atk >= 0) e.flinch = -Math.sin(e.atk * PI) * .6; BEAST_RIGS[rig](e); } : e => veNguoi(e, look);   // quái cũ: chồm tới thay cho đòn
 }
 // Gọi một lần từ initKits (50-rig). soupRng riêng để thêm bộ phận không đổi hình map (cây, đá dùng chung soupRng).
-function initHinh() { const sv = soupRng; soupRng = makeRng(4207); try { initHinhNguoi(); initHinhMa(); initHinhYeu(); } finally { soupRng = sv; } }
+function initHinh() { const sv = soupRng; soupRng = makeRng(4207); try { initHinhNguoi(); initHinhMa(); initHinhYeu(); patchUnitMask(); } finally { soupRng = sv; } }
+
+// Viền nét quanh quân / quái (T13-25, GA-01). Mặt nạ nằm ở kênh alpha của RT cảnh: vật liệu quân ghi alpha 0, mọi thứ khác giữ 1
+// (đất, cây, nhà, nền trời). Quân chỉ ghi alpha khi qua phép thử độ sâu nên quân bị che không có mặt nạ. 20-post (comp) dò mép mặt nạ +
+// bước nhảy độ sâu ở độ phân giải dựng hình rồi tô viền 1 texel. Chỉ phần vẽ; không đụng logic / RNG.
+function patchUnitMask() {
+  const edit = (m, id, ghost) => {
+    const prev = m.onBeforeCompile;
+    m.customProgramCacheKey = () => 'cw-inst-' + id;
+    m.onBeforeCompile = sh => {
+      prev.call(m, sh);
+      if (!ghost) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a = 0.0;');
+    };
+    if (ghost) {   // ma bán trong suốt: màu vẫn trộn theo alpha, riêng kênh alpha đích về 0
+      m.blending = THREE.CustomBlending; m.blendEquation = THREE.AddEquation;
+      m.blendSrc = THREE.SrcAlphaFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.ZeroFactor;
+    }
+    m.needsUpdate = true;
+  };
+  edit(MAT.inst, 'um', false);
+  if (MAT.ma) edit(MAT.ma, 'umg', true);
+}
+// Điền neo (x, y texel, bán kính texel) + màu viền cho tối đa 24 quân đang hiện; trả số neo. Màu theo phe = BASE_COL (cùng vòng đế);
+// ma / quái lớn tối hơn để không chói; quân hết lượt mờ như vòng đế. Ẩn trong cutscene / Nghỉ chân / màn chính (v.ol do drawUnits đặt).
+const _olV = new THREE.Vector3();
+function outlineUnits(P, C) {
+  if (G.cs || G.rest || G.title) return 0;
+  const cam = R.cam, half = R.ih * .5, ks = cam.projectionMatrix.elements[5] * half * .85; let n = 0;
+  for (const v of UNITS.views) {
+    if (!v.ol || n >= 24) continue;
+    const k = (v.look.scale || 1) * 1.8, big = v.group === 'ma' || (v.look.scale || 1) >= 1.3;
+    _olV.set(v.x, v.y + k * .5, v.z).project(cam);
+    const c = BASE_COL[v.u.side] || BASE_COL.npc, f = v.ol * (big ? .5 : .85);
+    P[n].set((_olV.x * .5 + .5) * R.iw, (_olV.y * .5 + .5) * R.ih, Math.max(3, k * .55 * ks)); C[n].set(c[0] * f, c[1] * f, c[2] * f); n++;
+  }
+  return n;
+}
 // Cờ bộ phận/dáng của rig người lấy thẳng từ look.
 const LOOK_FLAGS = ['helm', 'plate', 'robe', 'hood', 'bow', 'drum', 'wraps', 'crown', 'keg', 'standard', 'shamble', 'claw', 'heavy'];
 
@@ -88,7 +124,7 @@ function drawUnits(S, t, P) {
   AT.material.opacity = .5 * pulse;
   const I = KIT.item, bv = Anim.battle(P), cv = Anim.cast(P);   // I: vũ khí / khiên theo tên trong look; bv: trận đang phát, cv: kỹ năng không trận đang phát (GSAP Timeline, 54-anim)
   for (const v of UNITS.views) {
-    const u = v.u, look = v.look;
+    const u = v.u, look = v.look; v.ol = 0;   // v.ol: độ sáng viền (0 = không viền), đặt lại trước khi vẽ
     // Trong lúc phát lại trận, quân đã về 0 HP vẫn đứng cho tới khi tới đoạn rút lui.
     const inFight = bv && (bv.a === u || bv.d === u), ko = inFight && bv.ko && bv.ko.uid === u.uid ? bv.ko.k : 0;
     if ((u.hp <= 0 && !inFight) || ko >= 1) { if (v.flame) v.flame.on = 0; if (v.light) v.light.alive = false; continue; }
@@ -105,13 +141,13 @@ function drawUnits(S, t, P) {
     v.hx = v.x; v.hy = v.y; v.hz = v.z;   // chỗ đặt nhãn HUD (trước khi lao / chìm)
     // Đánh (Timeline trận, 54-anim): quay mặt vào đối thủ, lao tới + vung vũ khí (rig.atk) rồi lùi về; bên bị trúng giật lùi + chớp,
     // trượt thì né sang bên; rút lui = chìm xuống và mờ dần. Đánh gần lao ~1/3 ô, đánh xa chỉ nhích ~1/8 ô.
-    let atk = -1, flinch = 0, flash = 0;
+    let atk = -1, flinch = 0, flash = 0, crouch = 0, sq = 0;
     if (inFight) {
       const o = bv.a === u ? bv.d : bv.a, q = bv.U[u.uid], [ux, uy] = unitTile(u, bv), [ox, oy] = unitTile(o, bv); v.yaw = Math.atan2(ox - ux, oy - uy);
       const po = unitWorld(S, o, bv), dx = po.x - v.x, dz = po.z - v.z, len = Math.hypot(dx, dz) || 1, n = Math.abs(ox - ux) + Math.abs(oy - uy);
       const reach = q.lunge * (n <= 1 ? .34 : .12) * len / Math.max(1, n), side = q.dodge * .22 * len / Math.max(1, n);
       v.x += dx / len * (reach - side * .4) + dz / len * side; v.z += dz / len * (reach - side * .4) - dx / len * side;
-      atk = q.atk; flinch = q.flinch; flash = q.flash;
+      atk = q.atk; flinch = q.flinch; flash = q.flash; crouch = q.crouch; sq = q.sq;   // T13-9: nén thân bên đánh, co giãn bên bị đánh
       v.y -= ko * 1.6;
       if (bv.pull && bv.pull.uid === u.uid && bv.pull.k > 0 && bv.pull.k < 1) flinch = Math.max(flinch, Math.sin(bv.pull.k * PI) * .9);   // bị kéo: giật ngửa
     }
@@ -142,7 +178,7 @@ function drawUnits(S, t, P) {
     const t0 = look.tint ? (spent ? gray(look.tint) : look.tint) : null, tint = t0 && dim ? t0.map((c, i) => c * dim[i]) : (t0 || dim);
     const breath = Math.sin(t * 1.8 + v.seed) * .04;
     const e = {
-      x: v.x, y: v.y, z: v.z, yaw: v.yaw + Math.sin(t * .4 + v.seed) * .08, mv: cp ? cp.mv : a ? 1 : picked ? .25 : 0, ph: t * (a || (cp && cp.mv > .5) ? 9 : 4) + v.seed, atk, flinch, flash,
+      x: v.x, y: v.y, z: v.z, yaw: v.yaw + Math.sin(t * .4 + v.seed) * .08, mv: cp ? cp.mv : a ? 1 : picked ? .25 : 0, ph: t * (a || (cp && cp.mv > .5) ? 9 : 4) + v.seed, atk, flinch, flash, crouch, sq,
       lanternCast: bv?.cur?.s?.from === u.uid && bv.cur.s.wtype === 'lua_den' || cv?.u === u && cv.skill === 'soi',
       scale: (look.scale || 1) * 1.8, tint, dim, lseed: v.seed,
       weapon: look.weapon ? I[look.weapon] : null, wScale: look.weapon === 'greatsword' ? .8 : 1,
@@ -158,6 +194,7 @@ function drawUnits(S, t, P) {
       const k = Math.min(1.6, (look.scale || 1) * (v.group === 'yeu' ? 1.1 : 1)) * TS * .55, c = busy ? [.55, .95, 1] : BASE_COL[u.side] || BASE_COL.npc, f = spent || (u.side === 'ta' && !busy && P && P.S && P.S.phase === 'ta') ? .45 : 1;
       UNITS._m4.makeScale(k, 1, k).setPosition(v.x, v.y + .045, v.z); RG.setMatrixAt(rn, UNITS._m4); RG.setColorAt(rn, UNITS._c.setRGB(c[0] * f, c[1] * f, c[2] * f)); rn++;
     }
+    if (!cp && !G.cs && !G.rest && !G.title && (v.sink || 0) < .3 && ko < .5) v.ol = spent ? .45 : 1;
     v.draw(e);   // nhóm người / ma / yêu thú (55-hinh-*.js); mỗi hàm đặt RIGOUT.torch = chỗ lửa của quân (đuốc, đèn lồng, ma trơi)
     if (v.flame) {
       const q = RIGOUT.torch, sk = v.sink || 0; v.flame.x = q.x; v.flame.y = q.y; v.flame.z = q.z; v.flame.on = Math.max(0, 1 - sk * 1.6);   // lặn: tắt đốm ma trơi

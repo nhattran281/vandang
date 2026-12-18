@@ -245,6 +245,56 @@ t('rung camera: chỉ ở đòn nặng; tắt rung (on = false) thì luôn [0, 0
   }
   assert.ok(shookHeavy > 0);
 });
+t('T13-9 zoom chốt hạ: chỉ ở đòn nặng, đúng mức theo Play.beats, vào trước lúc trúng, giữ qua dừng hình, ra xong trước đòn sau; tắt Rung camera → không zoom; không đổi độ dài trận', () => {
+  let heavy = 0, both = 0;
+  const sw = (P, x) => { P.battle.t = x; Anim.sync(P, place); };
+  for (let seed = 1; seed <= 80; seed++) {
+    Anim.reset(); const P = fightP(seed), B = Play.beats(P.battle.res), st = P.battle.res.strikes;
+    B.strikes.forEach((q, j) => {
+      const s = st[j], want = !s.hit ? 0 : s.crit && s.targetHp <= 0 ? TM.ZOOM_BOTH : s.targetHp <= 0 ? TM.ZOOM_KO : s.crit ? TM.ZOOM_CRIT : 0;
+      assert.strictEqual(q.zoom, want, 'beats.zoom');
+      assert.strictEqual(q.zoom > 0, q.stop > 0, 'zoom đúng ở đòn có dừng hình');
+      if (!q.zoom) { sw(P, q.ti + .01); assert.strictEqual(Anim.zoom(P, true), null, 'đòn thường không zoom'); return; }
+      heavy++; if (q.zoom === TM.ZOOM_BOTH) both++;
+      sw(P, q.ti - TM.ZOOM_IN - .01); assert.strictEqual(Anim.zoom(P, true), null, 'chưa zoom trước ZOOM_IN');
+      sw(P, q.ti); near(Anim.zoom(P, true).k, q.zoom, 1e-6, 'đạt mức zoom lúc trúng');
+      sw(P, q.ti + q.stop - .001); near(Anim.zoom(P, true).k, q.zoom, 1e-6, 'giữ trong dừng hình');
+      assert.strictEqual(Anim.zoom(P, false), null, 'tắt rung → không zoom');
+      sw(P, q.ti + q.stop + TM.ZOOM_OUT + .01); assert.strictEqual(Anim.zoom(P, true), null, 'ra xong sau ZOOM_OUT');
+      assert.ok(q.ti + q.stop + TM.ZOOM_OUT < q.t0 + q.len, 'zoom ra xong trước hết đòn');
+      assert.ok(Anim.zoom(P, true) === null && P.battle.res.strikes[j] === s);
+    });
+  }
+  assert.ok(heavy >= 3, 'có đòn nặng: ' + heavy);
+});
+t('T13-9 đảo sáng: bật 1 → 0 chỉ quanh lúc trúng của đòn nặng (≤ FLASH_T), tắt Rung → 0; nén thân bên đánh và co giãn bên bị đánh có giá trị', () => {
+  let flashes = 0, crouched = 0, squashed = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    Anim.reset(); const P = fightP(seed), B = Play.beats(P.battle.res), st = P.battle.res.strikes;
+    const sw = x => { P.battle.t = x; Anim.sync(P, place); return Anim.battle(P); };
+    B.strikes.forEach((q, j) => {
+      const s = st[j];
+      let v = sw(q.t0 + TM.WIND_T); if (v.U[s.from].crouch > .5) crouched++;
+      sw(q.ti + .001); assert.strictEqual(Anim.flash(P, true), q.stop > 0 ? 1 : 0, 'đảo sáng đúng ở đòn nặng'); assert.strictEqual(Anim.flash(P, false), 0);
+      sw(q.ti + TM.FLASH_T + .005); assert.strictEqual(Anim.flash(P, true), 0, 'đảo sáng tắt sau FLASH_T');
+      if (q.stop > 0) flashes++;
+      if (s.hit) { v = sw(q.ti + .001); assert.ok(v.U[s.to].sq > .5, 'bẹp lúc trúng'); squashed++; sw(q.ti + q.stop + TM.SQUASH_T + .3); assert.ok(Math.abs(Anim.battle(P).U[s.to].sq) < .05, 'bật lại'); }
+    });
+  }
+  assert.ok(flashes && crouched && squashed);
+});
+t('T13-9 rung theo hướng đòn: có hướng thì lệch dọc hướng đó (không lệch ngang nhiều), tất định, vẫn tắt được; không hướng thì như cũ', () => {
+  let n = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    Anim.reset(); const P = fightP(seed), B = Play.beats(P.battle.res);
+    const j = B.strikes.findIndex(q => q.stop > 0); if (j < 0) continue;
+    const q = B.strikes[j], dir = () => [1, 0], sw = x => { P.battle.t = x; Anim.sync(P, place); };
+    let mx = 0, my = 0; for (let f = 0; f < 12; f++) { sw(q.ti + .002 * f); const a = Anim.shake(P, q.ti + .002 * f, true, dir), b = Anim.shake(P, q.ti + .002 * f, true, dir); eq(a, b, 'tất định'); mx = Math.max(mx, Math.abs(a[0])); my = Math.max(my, Math.abs(a[1])); }
+    assert.ok(mx > .02 && my < mx * .45, `dọc hướng đòn: ${mx} vs ${my}`);
+    sw(q.ti + .01); eq(Anim.shake(P, 1, false, dir), [0, 0]); n++;
+  }
+  assert.ok(n >= 3);
+});
 t('tua lượt địch: x1/x2/x4 cùng các đòn nặng (cùng hit-stop), dừng hình ngắn lại theo tốc độ; bỏ qua thì không có hit-stop, rung, hiệu ứng', () => {
   let tot = 0;
   for (const [ch, seed] of [['ch2', 10], ['ch3', 14], ['ch2', 27], ['ch3', 7]]) {   // seed có quân máy đánh chí mạng / hạ gục (dò sẵn) + 1 seed thường
@@ -271,6 +321,26 @@ t('Timeline trận có kéo (res.pull): V.pull = 0 tới tPull, lên 1 trước 
   const r2 = Object.assign({}, res); delete r2.pull; const x = Anim.buildBattle({ a, d, res: r2, hp0: b.hp0, growth: null, t: 0, dur: Play.beats(r2).dur });
   assert.strictEqual(x.V.pull, undefined); assert.ok(Play.beats(r2).dur < B.dur);
   tl.kill(); x.tl.kill();
+});
+
+// ---------- Hoạt ảnh trận: Chỉ lượt mình / Tắt (T13-23, UX-11) ----------
+// 90-main.playAdvance: Tắt = lượt ta cũng chạy liền Play.update (như nút Bỏ qua của lượt địch). Chỉ đổi nhịp hiển thị.
+t('Hoạt ảnh trận Tắt: trận của quân ta chạy liền cho cùng kết quả (HP, EXP, trạng thái RNG) như phát đầy đủ', () => {
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    const A = fightP(seed), B = fightP(seed), snap = P => JSON.stringify([P.S.units.map(u => [u.uid, u.x, u.y, u.hp, u.lv, u.exp, u.done]), P.rng(), P.over && P.over.win, P.mode, !!P.levelUp]);
+    let f = 0; while (A.battle && f++ < 2e4) { if (A.levelUp) Play.dismissLevel(A); Play.advance(A, 1 / 60); }
+    let n = 0; while ((B.banner || B.anim || B.battle || B.cast) && !B.over && !B.levelUp && n++ < 600) Play.update(B, 1);
+    assert.ok(!A.battle && !B.battle, 'trận xong ' + seed); assert.ok(n < 20, 'chạy liền chỉ vài bước: ' + n);
+    if (A.levelUp) Play.dismissLevel(A); if (B.levelUp) Play.dismissLevel(B);
+    assert.strictEqual(snap(B), snap(A), 'seed ' + seed);
+  }
+});
+t('Hoạt ảnh trận: 90-main chỉ ép P.ff trong lời gọi Huong.advance (không ghi đè tốc độ tua đã lưu), lưu riêng, mặc định Đầy đủ', () => {
+  const m = src('src/90-main.js'), fn = m.slice(m.indexOf('function playAdvance'), m.indexOf('function step(dt)'));
+  assert.ok(/const ff0 = P\.ff;/.test(fn) && /P\.ff = ff0;/.test(fn) && /Huong\.advance\(G, Play, R, dt\)/.test(fn), 'khôi phục P.ff');
+  assert.ok(/animMode !== 'full' && P\.S\.phase !== 'ta'/.test(fn) && /animMode === 'off' && P\.S\.phase === 'ta'/.test(fn), 'Chỉ lượt mình / Tắt');
+  assert.ok(!/Math\.random|Date\.now/.test(fn) && !/rng/i.test(fn), 'không đụng RNG');
+  assert.ok(/G\.animMode = 'full'/.test(m) && /'vandang\.anim'/.test(m) && /if \(HASH\.manual\) return 'full'/.test(m), 'mặc định Đầy đủ, #manual luôn Đầy đủ');
 });
 
 console.log(n + ' test qua');

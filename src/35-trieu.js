@@ -255,6 +255,67 @@ Object.assign(Core, (() => {
     return errs;
   }
 
+  // ----- Sóng dập lửa + Lặn lùi (Ngư tinh, T13-5) -----
+  // dap_lua { radius, amount }: ĐẦU lượt ta (trước towerPhaseStart), chủ còn sống, không đang lặn lùi, cách tháp đang thắp dở (prog > 0) ≤ radius
+  //   → tiến độ thắp − amount (không dưới 0; về 0 = mất chuỗi). Không ngẫu nhiên. Báo trước: Core.dousePlan(S) = tháp chưa sáng trong tầm chủ
+  //   sẽ còn hoạt động ở lượt ta kế (HUD tô ô quanh tháp + gợi ý; AI phe ta ưu tiên đánh chủ).
+  // lan_lui { pct, turns, max }: sau một trận (Core.afterFight) chủ còn sống bị MẤT HP mà HP ≤ pct% tối đa, không đang lặn, số lần < max
+  //   → lặn lùi về ô nước sâu GỐC (không phải ô triều, không phải cầu sập) trong tầm đi, xa tháp nhất (hòa: thứ tự đọc); u.retreat = lượt cuối
+  //   còn lặn (S.turn + turns), u.retreatN đếm số lần. Trong lúc lặn: không dập lửa, không hành động (38-ai), không đe dọa ô đứng.
+//   khongChet: true (T13-5) → đòn đủ hạ chỉ còn 1 HP (36-combat đặt u.spared) và LUÔN lặn lùi (bỏ qua max; đang lặn thì giữ chỗ, lặn lại từ đầu).
+//   Vì vậy chủ không bao giờ ngã: triều cường + dập lửa chạy tới hết hiệp.
+  const retreating = (S, u, turn) => !!(u && u.retreat && (turn != null ? turn : S.turn | 0) <= u.retreat);
+  const douseTowers = (S, u, tr) => (S.towers || []).filter(t => !t.lit && dist(u.x, u.y, t.x, t.y) <= (tr.radius | 0));
+  // Báo trước: [{ uid, x, y, r }] — tháp sẽ bị dập ở đầu lượt ta kế nếu chủ còn đứng trong tầm (lượt ta: theo vị trí hiện tại).
+  function dousePlan(S) {
+    const out = [], next = (S.turn | 0) + 1;
+    for (const u of S.units) {
+      const tr = traitOf(u, 'dap_lua'); if (!tr || u.hp <= 0 || u.escaped || retreating(S, u, next)) continue;
+      for (const t of douseTowers(S, u, tr)) out.push({ uid: u.uid, x: t.x, y: t.y, r: tr.radius | 0 });
+    }
+    return out;
+  }
+  function dousePhaseStart(S, side) {
+    const ev = []; if (side !== 'ta' || !S.towers) return ev;
+    for (const u of S.units) {
+      const tr = traitOf(u, 'dap_lua'); if (!tr || u.hp <= 0 || u.escaped || retreating(S, u)) continue;
+      for (const t of douseTowers(S, u, tr)) {
+        if (!(t.prog > 0)) continue;
+        t.prog = Math.max(0, t.prog - (tr.amount || 1));
+        ev.push({ kind: 'douse', id: 'douse', uid: u.uid, x: t.x, y: t.y, prog: t.prog, need: t.need });   // uid = Ngư tinh → nhãn "Sóng dập lửa!"
+        if (!t.prog) {   // mất chuỗi: như dropChannel (35-thap)
+          t.by = null; t.last = 0; t.hp = 0;
+          if (S.lights) { S.lights = S.lights.filter(l => !(l.kind === 'thapDo' && l.x === t.x && l.y === t.y)); if (!S.lights.length) delete S.lights; }
+        }
+      }
+    }
+    return ev;
+  }
+  // Gọi sau mỗi trận (35-status afterFight). hurt = các quân vừa mất HP. Trả về { uid, from, to, until } hoặc null.
+  function retreatCheck(S, hurt, data) {
+    for (const u of hurt) {
+      const tr = traitOf(u, 'lan_lui'), deep = !!u.spared; delete u.spared;
+      if (!tr || u.hp <= 0 || u.escaped) continue;
+      if (deep && retreating(S, u)) { u.retreat = (S.turn | 0) + (tr.turns || 2); return { uid: u.uid, from: [u.x, u.y], to: [u.x, u.y], until: u.retreat, n: u.retreatN | 0, deep }; }
+      if (!deep && (retreating(S, u) || (u.retreatN | 0) >= (tr.max || 2) || u.hp * 100 > u.stats.hp * (tr.pct || 50))) continue;
+      const towers = S.towers || [], far = (x, y) => towers.length ? Math.min(...towers.map(t => dist(x, y, t.x, t.y))) : 0;
+      const down = new Set((S.bridgesDown || []).map(([x, y]) => y * S.w + x));
+      const R = data ? Core.reachable(S, u, data) : null;
+      let best = null;
+      for (const i of R ? R.stops : []) {
+        const x = i % S.w, y = (i / S.w) | 0;
+        if (Core.tile(S, x, y).c !== 'W' || (S.tide && depthOf(S, x, y)) || down.has(i)) continue;
+        const k = [-far(x, y), y, x];
+        if (!best || lexLess(k, best.k)) best = { x, y, k };
+      }
+      const from = [u.x, u.y];
+      if (best) { u.x = best.x; u.y = best.y; }
+      u.retreat = (S.turn | 0) + (tr.turns || 2); if (!deep) u.retreatN = (u.retreatN | 0) + 1;
+      return { uid: u.uid, from, to: [u.x, u.y], until: u.retreat, n: u.retreatN | 0, deep };
+    }
+    return null;
+  }
+
   const tideDepth = (S, x, y) => S.tide ? depthOf(S, x, y) : 0;
-  return { tideAt, tideDepth, tideLevel, tidePlan, tideNext, tidePhaseStart, tideInit, tideSurgeInit, surgeNext, bridgeWarnAt, bridgesIntact, shoreTile, lanternInit, lanternAt, lanternsOver, lanternBuff, lanternPhaseStart, validateTide };
+  return { retreating, dousePlan, dousePhaseStart, retreatCheck, tideAt, tideDepth, tideLevel, tidePlan, tideNext, tidePhaseStart, tideInit, tideSurgeInit, surgeNext, bridgeWarnAt, bridgesIntact, shoreTile, lanternInit, lanternAt, lanternsOver, lanternBuff, lanternPhaseStart, validateTide };
 })());

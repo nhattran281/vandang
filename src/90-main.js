@@ -13,7 +13,8 @@ function applyCamera() {
   R.ditherOfs.set(((Math.round(us / R.px) % 8) + 8) % 8, ((Math.round(vs / R.px) % 8) + 8) % 8);
   _ct.addScaledVector(_cr, us - u).addScaledVector(_cu, vs - v);
   cam.left = -vh * aspect / 2; cam.right = vh * aspect / 2; cam.top = vh / 2; cam.bottom = -vh / 2; cam.near = 1; cam.far = 210;
-  if (CAM.punch > 1) { const k = Math.min(1, (CAM.punch - 1) / (KILL_ZOOM - 1)) * .6; _ct.x += (G.kill.x - _ct.x) * k; _ct.z += (G.kill.z - _ct.z) * k; }   // khoảnh khắc hạ gục: tâm nhích về chỗ ngã
+  if (CAM.kp > 1 && G.kill) { const k = Math.min(1, (CAM.kp - 1) / (KILL_ZOOM - 1)) * .6; _ct.x += (G.kill.x - _ct.x) * k; _ct.z += (G.kill.z - _ct.z) * k; }   // khoảnh khắc hạ gục: tâm nhích về chỗ ngã
+  if (CAM.hk > 0) { const k = Math.min(1, CAM.hk) * .6; _ct.x += (CAM.hx - _ct.x) * k; _ct.z += (CAM.hz - _ct.z) * k; }   // T13-9: zoom chốt hạ, tâm nhích về giữa hai bên
   cam.position.copy(_ct).addScaledVector(_cd, CAM.dist); cam.up.set(0, 1, 0); cam.lookAt(_ct);
   cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
   R.focusZ = CAM.dist;
@@ -76,7 +77,7 @@ function updateCamera(dt) {
   if (S && S[ek] === undefined) S[ek] = camElevNeed(S, CAM.yaw, e0);
   const eT = S ? S[ek] : e0; CAM.elev = CAM.elevT === undefined || Math.abs(CAM.yawTo - CAM.yawOff) < .002 && !CAM.twist ? eT : damp(CAM.elev, eT, 8, dt); CAM.elevT = eT;
   const lk = window.__vd && window.__vd.lock; if (lk) { CAM.x = lk[0]; CAM.z = lk[1]; CAM.zoom = lk[2] || 1; }
-  killMoment(dt);
+  killMoment(dt); hitZoom();
   if (G.rest) restCamera();   // Nghỉ chân: camera đứng (59-nghi)
   if (G.cs) cutCamera();   // cutscene (58-cut): camera theo Timeline
 }
@@ -84,7 +85,7 @@ function updateCamera(dt) {
 // Lần hạ gục đầu tiên của chương (view.killCam): camera nhích vào ~0,4 s rồi lùi ra, HUD hiện nhãn "Hạ gục!". Chỉ phần vẽ.
 const KILL_ZOOM = 1.35;
 function killMoment(dt) {
-  CAM.punch = 1;
+  CAM.punch = CAM.kp = 1;
   const P = G.play; if (!P || typeof chView !== 'function' || !chView(G.map).killCam) return;
   if (!G.kill) {
     const bv = Anim.battle(P), o = bv && bv.ko && [bv.a, bv.d].find(u => u.uid === bv.ko.uid);
@@ -92,7 +93,23 @@ function killMoment(dt) {
     const w = tileWorld(G.map, o.x, o.y); G.kill = { t: 0, x: w.x, z: w.z, at: { x: o.x, y: o.y } };
   }
   const t = (G.kill.t += dt);
-  if (t < 1) CAM.punch = 1 + (KILL_ZOOM - 1) * (t < .4 ? smooth(0, .4, t) : 1 - smooth(.6, 1, t));
+  if (t < 1) CAM.punch = CAM.kp = 1 + (KILL_ZOOM - 1) * (t < .4 ? smooth(0, .4, t) : 1 - smooth(.6, 1, t));
+}
+
+// T13-9: zoom ngắn vào giữa hai bên khi đòn chí mạng / hạ gục (Timeline trận, Anim.zoom, theo đồng hồ trận). Tắt cùng nút Rung camera; Bỏ qua không có. Chỉ phần vẽ.
+const _hv = { a: null, d: null };
+function hitZoom() {
+  CAM.hk = 0; const P = G.play, z = P && Anim.zoom(P, G.shakeOn); if (!z) return;
+  _hv.a = _hv.d = null; for (const v of UNITS.views) { if (v.u.uid === z.a) _hv.a = v; else if (v.u.uid === z.d) _hv.d = v; }
+  if (!_hv.a || !_hv.d) return;
+  CAM.punch *= z.k; CAM.hk = (z.k - 1) / .25; CAM.hx = (_hv.a.x + _hv.d.x) / 2; CAM.hz = (_hv.a.z + _hv.d.z) / 2;
+}
+// Hướng đòn trên màn hình (vector đơn vị theo trục phải / lên của camera) từ quân from tới quân to, cho rung theo hướng đòn. Không thấy hai bên → null.
+function hitDir(from, to) {
+  let a = null, b = null; for (const v of UNITS.views) { if (v.u.uid === from) a = v; else if (v.u.uid === to) b = v; }
+  if (!a || !b) return null;
+  const dx = b.x - a.x, dz = b.z - a.z, sy = Math.sin(CAM.yaw), cy = Math.cos(CAM.yaw), se = Math.sin(CAM.elev), x = dx * cy - dz * sy, y = -se * (dx * sy + dz * cy), L = Math.hypot(x, y);
+  return L > 1e-6 ? [x / L, y / L] : null;
 }
 
 // Lúc thoại mở chương: camera vào giữa đội ta. Hết thoại thì tự lùi ra như thường (zoom damp về 1). Chỉ phần vẽ.
@@ -145,7 +162,7 @@ function camZoomBy(f) { camZoomTo(camZoomNow() * f); }
 // Trạng thái chạy của ứng dụng (không phải logic trận). 20-post đọc G.phase.
 const G = { t: 0, phase: 'play', paused: false, speed: 1, map: null, B: null, sel: null, cursor: null, play: null, last: '' };
 // G.shakeOn / G.soundOn (tuần 6): rung camera khi chí mạng / hạ gục, âm thanh; tắt được trong bảng Cài đặt (G.settings).
-G.menu = null; G.detail = null; G.help = null; G.brief = null; G.orient = 'ngang'; G.portraitOk = false; G.goalOpen = false; G.autoEndOn = true; G.shakeOn = true; G.soundOn = true; G.musicOn = true; G.settings = false;   // G.musicOn: nhạc nền (tuần 11)
+G.menu = null; G.detail = null; G.help = null; G.brief = null; G.orient = 'ngang'; G.portraitOk = false; G.goalOpen = false; G.autoEndOn = true; G.shakeOn = true; G.soundOn = true; G.musicOn = true; G.settings = false; G.fontBig = false; G.animMode = 'full';   // G.musicOn: nhạc nền (tuần 11)
 // Lưu game (tuần 5, 39-save): G.store = nơi lưu; G.campaign = chiến dịch đang chơi (null khi chạy map thử #map=…).
 // G.title = màn chính (Tiếp tục / Chơi mới) đang mở; G.ended = đã xử lý kết thúc trận; G.toast = thông báo ngắn.
 Object.assign(G, { store: null, campaign: null, title: null, ended: false, toast: null });
@@ -264,6 +281,8 @@ function hudAction(act) {
   if (act === 'rung') { setShake(!G.shakeOn); G.last = act; return true; }
   if (act === 'tieng') { setSound(!G.soundOn); G.last = act; return true; }
   if (act === 'nhac') { setMusic(!G.musicOn); G.last = act; return true; }   // nhạc nền (tuần 11): phím N
+  if (act === 'chuco' && G.settings) { setFontBig(!G.fontBig); G.last = act; return true; }   // Cỡ chữ Thường ↔ Lớn (T13-23)
+  if (act === 'hoatanh' && G.settings) { setAnimMode(ANIM_MODES[(ANIM_MODES.indexOf(G.animMode) + 1) % ANIM_MODES.length]); G.last = act; return true; }   // Đầy đủ → Chỉ lượt mình → Tắt
   if (act === 'huongtran') { setOrient(G.orient === 'may' || G.portraitOk ? 'ngang' : 'may'); G.last = act; return true; }
   if (act === 'xemduongdi' && G.settings) {
     P.previewMove = !P.previewMove;
@@ -384,11 +403,18 @@ function promoAction(act) {
 
 // Tốc độ tua lượt địch là thói quen của người chơi: nhớ qua các trận (localStorage). Công cụ chụp/quay (#manual) luôn bắt đầu x1.
 const FF_KEY = 'vandang.ff';
-function loadSpeed() { if (HASH.manual) return 1; try { const v = +localStorage.getItem(FF_KEY); return Play.SPEEDS.includes(v) && localStorage.getItem(FF_KEY) !== null ? v : 1; } catch (e) { return 1; } }
+function loadSpeed() {
+  if (HASH.manual) return 1;
+  try {
+    const saved = localStorage.getItem(FF_KEY);
+    if (saved === null) return 2;
+    return Play.SPEEDS.includes(+saved) ? +saved : 1;
+  } catch (e) { return 1; }
+}
 function saveSpeed(v) { if (HASH.manual) return; try { localStorage.setItem(FF_KEY, String(v)); } catch (e) {} }
 // Cài đặt (tuần 6): rung camera (GDD 1.1, cho người nhạy cảm) và âm thanh. Nhớ qua các lần chơi như tốc độ tua;
 // #manual luôn mặc định (bật cả hai) và không ghi localStorage. G.settings = bảng Cài đặt đang mở.
-const PREF = { shake: 'vandang.shake', sound: 'vandang.sound', music: 'vandang.music', autoend: 'vandang.autoend', previewMove: 'vandang.previewMove' };
+const PREF = { shake: 'vandang.shake', sound: 'vandang.sound', music: 'vandang.music', autoend: 'vandang.autoend', previewMove: 'vandang.previewMove', fontBig: 'vandang.fontBig' };
 function loadPref(k, fallback = true) {
   if (HASH.manual) return fallback;
   try {
@@ -398,6 +424,13 @@ function loadPref(k, fallback = true) {
 }
 function savePref(k, on) { if (!HASH.manual) try { localStorage.setItem(PREF[k], on ? '1' : '0'); } catch (e) {} }
 function setShake(on, keep = true) { G.shakeOn = !!on; FX.shakeK = G.shakeOn ? 1 : 0; if (!G.shakeOn) FX.shake = 0; if (keep) savePref('shake', G.shakeOn); }
+// Cỡ chữ Lớn (T13-23, UX-10): ×1,15 cho mọi chữ HUD (72-hud scaleFont đọc G.fontBig); nhớ qua các lần chơi, #manual luôn Thường.
+function setFontBig(on, keep = true) { G.fontBig = !!on; if (keep) savePref('fontBig', G.fontBig); }
+// Hoạt ảnh trận (T13-23, UX-11): 'full' = như cũ (nút tua lượt địch vẫn có tác dụng) · 'mine' = lượt địch / NPC bỏ qua như nút Bỏ qua · 'off' = cả lượt ta.
+// Chỉ đổi nhịp hiển thị: cùng thứ tự tính toán, cùng số lần gọi RNG → kết quả y hệt (xem playAdvance, gọi ở step).
+const ANIM_MODES = ['full', 'mine', 'off'], ANIM_KEY = 'vandang.anim';
+function loadAnimMode() { if (HASH.manual) return 'full'; try { const v = localStorage.getItem(ANIM_KEY); return ANIM_MODES.includes(v) ? v : 'full'; } catch (e) { return 'full'; } }
+function setAnimMode(v, keep = true) { G.animMode = ANIM_MODES.includes(v) ? v : 'full'; if (keep && !HASH.manual) try { localStorage.setItem(ANIM_KEY, G.animMode); } catch (e) {} }
 // Tự hết lượt (B1b): tắt → Play giữ lượt ta, HUD hiện nút Hết lượt khi mọi quân đã đi.
 function setAutoEnd(on, keep = true) { G.autoEndOn = !!on; if (G.play) G.play.holdTurn = !G.autoEndOn; if (keep) savePref('autoend', G.autoEndOn); }
 // Hướng trận: 'ngang' | 'may'; "Vẫn chơi dọc" nhớ theo phiên
@@ -477,7 +510,7 @@ function initInput() {
     p.x = e.clientX; p.y = e.clientY;
   });
   // Âm thanh (80-audio): trình duyệt chỉ cho bật sau một thao tác của người chơi. Nhạc + tiếng nền chạy ở AU.update trong frame (tuần 11).
-  const sound = () => { try { AU.unlock(); } catch (e) {} };
+  const sound = () => { try { AU.unlock(); if (HUD.pressAct) AU.play('uiClick'); } catch (e) {} };   // T13-23 (UX-08): mọi nút HUD có tiếng bấm ngắn (theo nút Âm thanh); pressAct đã được pointerdown phía trên đặt
   el.addEventListener('pointerdown', sound); window.addEventListener('keydown', sound);
   const up = e => { const p = pts.get(e.pointerId); if (!p) return; HUD.pressAct = null; pts.delete(e.pointerId); CAM.touching = pts.size; if (pts.size < 2) CAM.twist = false; if (!drag && !pinch && pts.size === 0 && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) <= 8) { const act = HUD.hit(e.clientX, e.clientY); if (act) hudAction(act); else if (Huong.paused(G, R) || G.help || G.settings) {} else if (G.menu) hudAction('dong_menu'); else if (G.detail) hudAction('dong_chitiet'); else if (G.cs && G.cs.moment) hudAction('bo_cut'); else if (G.rest) restTap(e.clientX, e.clientY); else if (G.intro) hudAction('tiep'); else if (G.cs || G.ending) { /* cutscene / Hết chiến dịch: chỉ nút */ } else if (G.outro && G.play.over) hudAction('tiep_ket'); else if (!G.title && !G.settings) tapTile(pickAt(e.clientX, e.clientY)); } if (pts.size === 0) pinch = 0; };
   el.addEventListener('pointerup', up);
@@ -532,17 +565,27 @@ function initInput() {
   });
 }
 
+// Một khung hình của Play (qua Huong.advance: đứng khi mở bảng / chờ xoay) có tính Hoạt ảnh trận. Lượt địch / NPC: ép P.ff = 0 (= nút Bỏ qua) chỉ trong lời gọi này,
+// nên tốc độ tua người chơi đã chọn không bị ghi đè. Tắt: lượt ta cũng chạy liền băng chữ / đi / trận / kỹ năng tới khi xong (cùng cách Bỏ qua; dừng ở bảng Lên cấp, hội thoại, cutscene).
+function playAdvance(P, dt) {
+  const ff0 = P.ff;
+  if (G.animMode !== 'full' && P.S.phase !== 'ta') P.ff = 0;
+  Huong.advance(G, Play, R, dt);
+  P.ff = ff0;
+  if (G.animMode === 'off' && P.S.phase === 'ta' && !G.title && !G.intro && !G.rest && !G.settings && !G.menu && !G.detail && !G.help && !Huong.paused(G, R))
+    for (let i = 0; i < 600 && !P.over && !P.levelUp && !P.talk && !P.cut && P.S.phase === 'ta' && (P.banner || P.anim || P.battle || P.cast || P.mode === 'may'); i++) Play.update(P, 1);
+}
 function step(dt) {
   G.t += dt; SH.uTime.value = G.t;
   if (G.B && G.B.sluice && G.map.trial.open)
     G.B.sluice.position.y = 1.1 * smooth(0, .8, G.t - G.trialAt);
   beginParts();
   updateFX(dt, G.t);
-  Huong.advance(G, Play, R, dt);   // đứng khi mở bảng / chờ xoay
+  playAdvance(G.play, dt);         // đứng khi mở bảng / chờ xoay; Hoạt ảnh trận Chỉ lượt mình / Tắt (T13-23)
   if (!HASH.manual) { const w = TuLuu.turnStart(G, Play); if (w && !w.ok) toast(T('save.err.write')); }   // tự lưu đầu lượt ta (B1b)
   cutSync(G.play);                // khoảnh khắc tháp sáng → cutscene theo P.cut (58-cut)
   Anim.sync(G.play, placeOf);   // tua Timeline GSAP tới đồng hồ của Play (54-anim)
-  if (G.play.over && !G.ended) { G.ended = true; onBattleEnd(G.play.over); if (G.map.trial && G.play.over.win && G.map.trial.found) trialRecord(G.map); }
+  if (G.play.over && !G.ended) { G.ended = true; G.endT = G.t; onBattleEnd(G.play.over); if (G.map.trial && G.play.over.win && G.map.trial.found) trialRecord(G.map); }
   // Hết chiến dịch (tuần 10 mục 3b-2): xong hội thoại kết → cutscene kết game (chapters.json → ending) → màn Hết chiến dịch.
   { const O = G.play.over; if (O && O.saved && O.saved.done && !O.saved.more && !G.cs && !G.csDone && !G.play.levelUp && !(G.outro && G.outro.i < G.outro.lines.length)) cutStart((DATA.chapters && DATA.chapters.ending) || 'ruoc_den'); }
   if (G.cs) cutStep(dt);
@@ -553,7 +596,7 @@ function step(dt) {
   battleFX(G.map, G.play);       // vệt chém / chớp / tia lửa / tiếng trúng ở mốc trúng (55-units)
   skillFX(G.map, G.play, G.t);   // hiệu ứng kỹ năng, đèn lồng của Đăng, đom đóm quanh Linh (57-skillfx)
   fogDraw(dt, G.play, G.t);      // sương tan / dày dần, đèn trong sương, đuốc của map (59-suong)
-  { const sk = Anim.shake(G.play, G.t, G.shakeOn); FX.shakeX += sk[0]; FX.shakeY += sk[1]; }   // rung camera chốt hạ (Timeline trận); tắt rung → 0
+  { const sk = Anim.shake(G.play, G.t, G.shakeOn, hitDir); FX.shakeX += sk[0]; FX.shakeY += sk[1]; R.flash = Anim.flash(G.play, G.shakeOn); }   // rung camera chốt hạ theo hướng đòn + đảo sáng (Timeline trận); tắt rung → 0
   updateOverlay(G.play, G.t);
   const c = G.cursor; if (G.sel) { const w = tileWorld(G.map, G.sel.x, G.sel.y); c.visible = true; c.position.set(w.x, standY(G.map, G.sel.x, G.sel.y) + .04, w.z); c.material.opacity = .6 + .3 * Math.sin(G.t * 5); } else c.visible = false;
   updateBiomeLook(dt);
@@ -657,7 +700,7 @@ function boot() {
   R.scene.add(B.group); activateGridBoard(B);
   G.play = Play.create(S, DATA, seed); Play.setSpeed(G.play, loadSpeed());
   const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  setShake(loadPref('shake', !reduceMotion), false); setSound(loadPref('sound'), false); setMusic(loadPref('music'), false); setAutoEnd(loadPref('autoend'), false); loadOrient();
+  setShake(loadPref('shake', !reduceMotion), false); setSound(loadPref('sound'), false); setMusic(loadPref('music'), false); setAutoEnd(loadPref('autoend'), false); loadOrient(); setFontBig(loadPref('fontBig', false), false); setAnimMode(loadAnimMode(), false);
   G.play.previewMove = loadPref('previewMove', false);
   R.touch = !HASH.manual && matchMedia('(pointer: coarse)').matches;
   if (S.chapter) G.play.banner.chapter = S.chapter;   // băng đầu trận: tên chương · Lượt N (chữ ghép ở HUD.bannerText)

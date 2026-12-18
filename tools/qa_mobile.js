@@ -6,7 +6,7 @@
 //   · nút hành động chính (menu sau khi đi, Đánh/Quay lại) ở 1/3 dưới màn hình (dọc)
 //   · bảng dự báo / bảng thông tin không che ô mục tiêu và ô quân đang giao tranh
 // Chụp ảnh vào tools/shots/qa-<khung>-<trạng thái>.png. Thoát mã 1 nếu có lỗi console hoặc vi phạm.
-// Chạy: CHROME=/usr/bin/google-chrome node tools/qa_mobile.js [lang]
+// Chạy: CHROME=/usr/bin/google-chrome node tools/qa_mobile.js [lang]   (QA_FONT=lon: cỡ chữ Lớn)
 const path = require('path'), fs = require('fs');
 const { chromium } = require('playwright');
 const ROOT = path.dirname(__dirname), OUT = path.join(__dirname, 'shots'); fs.mkdirSync(OUT, { recursive: true });
@@ -22,6 +22,7 @@ const LOW = [
   { id: 'thap667', w: 667, h: 280, dpr: 2, safe: { top: 0, bottom: 21, left: 47, right: 47 } },
 ];
 if (process.env.QA_VIEW === 'thap') VIEWS.splice(0, VIEWS.length, ...LOW);
+if (process.env.QA_VIEWS) VIEWS.splice(0, VIEWS.length, ...VIEWS.filter(v => process.env.QA_VIEWS.split(',').includes(v.id)));   // QA_VIEWS=ngang,doc: chỉ vài khung (chạy nhanh)
 const MIN_TAP = 44, MIN_GAP = 6, MIN_FONT = 12;
 
 // Dựng từng trạng thái trong trang (chạy trong trình duyệt). Trả về { ok, focus: [[x,y]...] } — ô cần không bị che.
@@ -57,6 +58,26 @@ const SETUP = {
     V.tapTile(u); V.tapTile(u); V.tapTile(u); for (let i = 0; i < 60 && P.anim; i++) V.step(1 / 30);
     V.hudAction('danh'); V.tapTile(e); V.hudAction('xacnhan'); for (let i = 0; i < 12; i++) V.step(1 / 30);   // đang ở đòn đầu
     return { ok: !!P.battle, focus: [[u.x, u.y], [e.x, e.y]] }; })()`,
+  // T13-20 (UX-01): thanh máu trên đầu mọi quân (ta / địch / NPC) ở Ch.3 và Ch.8; vài quân bị thương để đọc độ dài thanh.
+  mauquan3: `(() => { const V = __vd, P = V.G.play, S = P.S; V.hudAction('vaotran'); P.banner = null; S.units.filter(o => o.hp > 0).forEach((o, i) => { if (i % 2) o.hp = Math.max(1, Math.round(o.stats.hp * (i % 4 === 1 ? .5 : .25))); }); P.ver++; V.HUD.draw();
+    const l = V.HUD.hpList(P, null); return { ok: l.length >= 4 && l.some(o => o.info.shape === 'diamond') && l.some(o => o.info.shape === 'tri'), focus: [] }; })()`,
+  mauquan8: `(() => { const V = __vd, P = V.G.play, S = P.S; V.hudAction('vaotran'); P.banner = null; S.units.filter(o => o.hp > 0).forEach((o, i) => { if (i % 2) o.hp = Math.max(1, Math.round(o.stats.hp * (i % 4 === 1 ? .5 : .25))); }); P.ver++; V.HUD.draw();
+    const l = V.HUD.hpList(P, null); return { ok: l.length >= 4 && l.some(o => o.info.shape === 'diamond') && l.some(o => o.info.shape === 'tri'), focus: [] }; })()`,
+  // T13-20 (UX-04): bảng dự báo có máu trước → sau; "Hạ gục" (địch còn 1 HP) và "Có thể ngã" (quân ta mỏng máu, địch đánh mạnh).
+  dubaoha: `(() => { const V = __vd, P = V.G.play, S = P.S; V.hudAction('vaotran'); P.banner = null;
+    const u = S.units.find(o => o.tpl === 'tran') || S.units.find(o => o.side === 'ta'), e = S.units.find(o => o.side === 'dich');
+    const free = [[0,-1],[1,0],[-1,0],[0,1]].map(([dx,dy]) => [u.x+dx, u.y+dy]).find(([x,y]) => V.Core.inside(S,x,y) && !V.Core.unitAt(S,x,y)); e.x = free[0]; e.y = free[1]; e.hp = 1; P.ver++;
+    V.tapTile(u); V.tapTile(u); V.tapTile(u); for (let i = 0; i < 60 && P.anim; i++) V.step(1 / 30); V.hudAction('danh'); V.tapTile(e); if (P.fc) P.fc.attacker.hit = 100; V.HUD.draw();   // đòn 100% để thấy nhãn Hạ gục
+    return { ok: P.mode === 'muctieu' && !!P.fc && V.HUD.fcTags(u, e, V.HUD.fcOutcome(u, e, P.fc))[1] != null, focus: [[u.x, u.y], [e.x, e.y]] }; })()`,
+  dubaongax: `(() => { const V = __vd, P = V.G.play, S = P.S; V.hudAction('vaotran'); P.banner = null;
+    const u = S.units.find(o => o.tpl === 'tran') || S.units.find(o => o.side === 'ta'), e = S.units.find(o => o.side === 'dich');
+    const free = [[0,-1],[1,0],[-1,0],[0,1]].map(([dx,dy]) => [u.x+dx, u.y+dy]).find(([x,y]) => V.Core.inside(S,x,y) && !V.Core.unitAt(S,x,y)); e.x = free[0]; e.y = free[1]; u.hp = 1; P.ver++;
+    V.tapTile(u); V.tapTile(u); V.tapTile(u); for (let i = 0; i < 60 && P.anim; i++) V.step(1 / 30); V.hudAction('danh'); V.tapTile(e); V.HUD.draw();
+    const oc = P.fc && V.HUD.fcOutcome(u, e, P.fc); return { ok: P.mode === 'muctieu' && !!oc && oc.aFall, focus: [[u.x, u.y], [e.x, e.y]] }; })()`,
+  // T13-20 (UX-16): Đăng đứng cạnh địch với máu thấp, bấm Hết lượt → hộp "có thể ngã lượt sau" (cần #canhbao=1 vì #ch= mặc định không hỏi).
+  canhbao: `(() => { const V = __vd, P = V.G.play, S = P.S; V.hudAction('vaotran'); P.banner = null; const l = S.units.find(o => o.side === 'ta' && V.Core.isLord(o)), e = S.units.find(o => o.side === 'dich');
+    const free = [[0,-1],[1,0],[-1,0],[0,1]].map(([dx,dy]) => [l.x+dx, l.y+dy]).find(([x,y]) => V.Core.inside(S,x,y) && !V.Core.unitAt(S,x,y)); e.x = free[0]; e.y = free[1]; l.hp = 1; P.ver++; V.HUD.draw();
+    const risk = V.HUD.endRisk(P).length; V.hudAction('hetluot'); V.HUD.draw(); return { ok: risk > 0 && !!V.G.endWarn && S.phase === 'ta' && V.HUD.btns.some(b => b.act === 'hetluot_van'), focus: [] }; })()`,
   // Ch.4 (tuần 9): menu có nút Nói chuyện (quân ta kề Sư Không ở miếu) và hộp hội thoại chiêu mộ
   noichuyen: `(() => { const V = __vd, P = V.G.play, S = P.S; V.hudAction('vaotran'); P.banner = null; const u = S.units.find(o => o.tpl === 'linh');
     u.x = 2; u.y = 4; P.ver++; V.tapTile(u); V.tapTile(u); V.tapTile(u); for (let i = 0; i < 60 && P.anim; i++) V.step(1 / 30);
@@ -174,7 +195,7 @@ const SETUP = {
     P.ver++; V.selectTile({ x: u.x, y: u.y }); V.HUD.draw(); return { ok: ids.length >= 3, focus: [[u.x, u.y]] }; })()`,
   ketqua: `(() => { const V = __vd, P = V.G.play; V.hudAction('vaotran'); P.banner = null; P.over = { win: true, type: 'rout', turns: 7 }; V.G.ended = true; return { ok: true }; })()`,
 };
-const PAGES = { nghics: 'nghi=ch1', nghi: 'nghi=ch1', nghicho: 'nghi=ch2', nghitalk: 'nghi=ch1', nghichon: 'nghi=ch1', nghidoi: 'nghi=ch7', nghitui: 'nghi=ch4', nghimua: 'nghi=ch4', nghimuacho: 'nghi=ch2', nghiban: 'nghi=ch2', nghiso: 'nghi=ch3', nghidai: 'nghi=ch3', nghiquai: 'nghi=ch3', nghithang: 'nghi=ch4', nghilang: 'nghi=ch7', nghi6: 'nghi=ch6', title: '', intro: 'ch=ch1', introthoai: 'ch=ch1', didoicho: 'ch=ch1', bangdich: 'ch=ch1', xongluot: 'ch=ch1', chon: 'ch=ch1', menu: 'ch=ch1', dubao: 'ch=ch1', kynang: 'ch=ch2', tran: 'ch=ch1', noichuyen: 'ch=ch4', thoai: 'ch=ch4', thap: 'map=thu_thap', thapsang: 'map=thu_thap', kynang5: 'ch=ch5', dubao5: 'ch=ch5', kynang6: 'ch=ch6', chatre6: 'ch=ch6', giaicuu7: 'ch=ch7', daubay7: 'ch=ch7', intro8: 'ch=ch8&den=6', dencuoi: 'ch=ch8&den=6', trieu8: 'ch=ch8&den=6', hiep2: 'ch=ch8&round=2&den=6', chuyenhiep: 'ch=ch8&den=6', cutscene: 'ch=ch8&round=2&den=6', hetchiendich: 'ch=ch8&round=2&den=6', vatpham: 'ch=ch1', dubaovp: 'ch=ch1', menuchinh: 'ch=ch1', chitiet: 'ch=ch1', caidat: 'ch=ch1', ketqua: 'ch=ch1', xoaynhac: 'ch=ch1', vongnut: 'ch=ch2', cachchoi: 'ch=ch1', thangthoai: 'ch=ch8&den=6', thangcuoi: 'ch=ch8&round=2&den=6', kynang8: 'ch=ch8&den=6', nhantren: 'ch=ch8&den=6', muctieu5: 'ch=ch5', muctieu7: 'ch=ch7', muctieu8: 'ch=ch8&den=6', trangthai8: 'ch=ch8&den=6' };
+const PAGES = { mauquan3: 'ch=ch3', mauquan8: 'ch=ch8&den=6', dubaoha: 'ch=ch1', dubaongax: 'ch=ch1', canhbao: 'ch=ch1&canhbao=1', nghics: 'nghi=ch1', nghi: 'nghi=ch1', nghicho: 'nghi=ch2', nghitalk: 'nghi=ch1', nghichon: 'nghi=ch1', nghidoi: 'nghi=ch7', nghitui: 'nghi=ch4', nghimua: 'nghi=ch4', nghimuacho: 'nghi=ch2', nghiban: 'nghi=ch2', nghiso: 'nghi=ch3', nghidai: 'nghi=ch3', nghiquai: 'nghi=ch3', nghithang: 'nghi=ch4', nghilang: 'nghi=ch7', nghi6: 'nghi=ch6', title: '', intro: 'ch=ch1', introthoai: 'ch=ch1', didoicho: 'ch=ch1', bangdich: 'ch=ch1', xongluot: 'ch=ch1', chon: 'ch=ch1', menu: 'ch=ch1', dubao: 'ch=ch1', kynang: 'ch=ch2', tran: 'ch=ch1', noichuyen: 'ch=ch4', thoai: 'ch=ch4', thap: 'map=thu_thap', thapsang: 'map=thu_thap', kynang5: 'ch=ch5', dubao5: 'ch=ch5', kynang6: 'ch=ch6', chatre6: 'ch=ch6', giaicuu7: 'ch=ch7', daubay7: 'ch=ch7', intro8: 'ch=ch8&den=6', dencuoi: 'ch=ch8&den=6', trieu8: 'ch=ch8&den=6', hiep2: 'ch=ch8&round=2&den=6', chuyenhiep: 'ch=ch8&den=6', cutscene: 'ch=ch8&round=2&den=6', hetchiendich: 'ch=ch8&round=2&den=6', vatpham: 'ch=ch1', dubaovp: 'ch=ch1', menuchinh: 'ch=ch1', chitiet: 'ch=ch1', caidat: 'ch=ch1', ketqua: 'ch=ch1', xoaynhac: 'ch=ch1', vongnut: 'ch=ch2', cachchoi: 'ch=ch1', thangthoai: 'ch=ch8&den=6', thangcuoi: 'ch=ch8&round=2&den=6', kynang8: 'ch=ch8&den=6', nhantren: 'ch=ch8&den=6', muctieu5: 'ch=ch5', muctieu7: 'ch=ch7', muctieu8: 'ch=ch8&den=6', trangthai8: 'ch=ch8&den=6' };
 
 // Ghi lại mọi cỡ chữ vẽ lên #hud trong một khung hình.
 const INIT = `(() => { const d = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'font');
@@ -183,7 +204,7 @@ const INIT = `(() => { const d = Object.getOwnPropertyDescriptor(CanvasRendering
 
 const CHECK_SQUEEZE = process.env.QA_SQUEEZE === '1';
 // T13-1: cảnh kiểm "hai hộp chữ không chồng nhau" — chữ không chồng chữ khác, không bị bảng / nút vẽ sau đè, không bị cắt "…".
-const OVERLAP = ['intro8', 'thangthoai', 'thangcuoi', 'dencuoi', 'chuyenhiep', 'kynang', 'kynang5', 'kynang6', 'kynang8', 'nhantren', 'muctieu5', 'muctieu7', 'muctieu8', 'trieu8'];
+const OVERLAP = ['canhbao', 'dubaoha', 'dubaongax', 'intro8', 'thangthoai', 'thangcuoi', 'dencuoi', 'chuyenhiep', 'kynang', 'kynang5', 'kynang6', 'kynang8', 'nhantren', 'muctieu5', 'muctieu7', 'muctieu8', 'trieu8'];
 // QA_ONLY=tiles chạy riêng phần chạm ô khi chia nhóm để giữ timeout.
 const TILES_ONLY = process.env.QA_ONLY === 'tiles';
 const MEASURE = `(() => { const V = __vd, R = V.R, HUD = V.HUD, k = R.cssW / R.dw;
@@ -218,7 +239,7 @@ const MEASURE = `(() => { const V = __vd, R = V.R, HUD = V.HUD, k = R.cssW / R.d
     for (const b of T.slice(i + 1)) if (b.s !== a.s && over(a, b) > .2 * Math.min(a.w * a.h, b.w * b.h)) clash.push('"' + a.s + '" × "' + b.s + '"');
     for (const b of ops.slice(ai + 1)) if (b.t !== 'text' && over(a, b) > .1 * a.w * a.h && b.w * b.h < .5 * R.cssW * R.cssH) clash.push('"' + a.s + '" bị ' + b.t + ' đè'); });
   const safe = R.safe.map(v => v * k);   // [trái, trên, phải, dưới]
-  return { W: R.cssW, H: R.cssH, safe, btns: HUD.btns.filter(b => b.act !== 'lencap').map(b => ({ act: b.act, x: b.x * k, y: b.y * k, w: b.w * k, h: b.h * k, round: !!b.round })),
+  return { W: R.cssW, H: R.cssH, safe, btns: HUD.btns.filter(b => b.act !== 'lencap' && b.act !== 'canhbao_nen').map(b => ({ act: b.act, x: b.x * k, y: b.y * k, w: b.w * k, h: b.h * k, round: !!b.round })),
     panels: window.__panels, fonts: window.__fonts.slice(), squeeze: [...squeeze], clash: [...new Set(clash)].slice(0, 6), cut }; })()`;
 
 (async () => {
@@ -235,6 +256,7 @@ const MEASURE = `(() => { const V = __vd, R = V.R, HUD = V.HUD, k = R.cssW / R.d
       await page.goto('file://' + ROOT + '/index.html#' + [PAGES[st], 'lang=' + LANG, 'seed=3'].filter(Boolean).join('&'));
       await page.waitForFunction(() => window.__vd && window.__vd.G.play, null, { timeout: 30000 });
       await page.waitForTimeout(400);
+      if (process.env.QA_FONT === 'lon') await page.evaluate(() => { __vd.G.fontBig = true; });   // T13-23: QA_FONT=lon → Cỡ chữ Lớn (×1,15) cho toàn bộ HUD
       if (st !== 'xoaynhac') await page.evaluate(() => { __vd.G.portraitOk = true; });   // B1c: cảnh dọc là dự phòng "Vẫn chơi dọc"
       const s = await page.evaluate(SETUP[st]);
       await page.waitForTimeout(1800);   // chờ camera trượt xong rồi mới đo

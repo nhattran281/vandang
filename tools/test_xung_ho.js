@@ -51,4 +51,12 @@ t('Linh với Đăng: cha/con → chú/cháu → cha/con đúng mốc', () => {
 t('Cuội xưng "tôi", không xưng "ta" ở đầu câu', () => {
   for (const c of cau) if (c.who === 'cuoi' && /(^|[.!?…]\s*)Ta\s/u.test(VI[c.key])) loi.push(`${c.key}: Cuội xưng "ta" — ${VI[c.key]}`);
 });
+t('câu mới CT-B1-C1-C3 (Vô Minh cuối Ch.4, 6 cuộc trò chuyện) nằm trong phần dò', () => {
+  const keys = new Set(cau.map(c => c.key));
+  const want = ['ch.ch4.outro.7', 'nghi.nghi_ch4.talk.su_meo.2', 'nghi.nghi_ch5.talk.hung_meo.4', 'nghi.nghi_ch5.talk.tran_cuoi.4',
+    'nghi.nghi_ch6.talk.lam_dang.4', 'nghi.nghi_ch6.talk.meo_su.3', 'nghi.nghi_ch7.talk.son_linh.4'];
+  for (const k of want) if (!keys.has(k)) loi.push('thiếu ' + k);
+  // Sư Không tự xưng "bần tăng", không xưng "tôi"
+  for (const c of cau) if (c.who === 'su_khong' && /(^|[^\p{L}])tôi([^\p{L}]|$)/iu.test(VI[c.key])) loi.push(`${c.key}: Sư Không xưng "tôi" — ${VI[c.key]}`);
+});
 console.log(`${n} nhóm kiểm thử xưng hô đạt (${cau.length} câu)`);

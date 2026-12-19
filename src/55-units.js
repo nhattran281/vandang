@@ -223,7 +223,7 @@ function battleFX(S, P) {
     const s = h.s, vt = UNITS.views.find(v => v.u.uid === s.to), vf = UNITS.views.find(v => v.u.uid === s.from);
     if (s.wid === 'sao_truc' && vf) AU.flute(clamp((vf.x - CAM.x) / 14, -1, 1));   // câu sáo của Cuội, trúng hay trượt (80-audio)
     if (!s.hit || !vt || !vf) continue;
-    if (chieuShieldImpact(S, P, s, vt) && !s.damage) continue;
+    if (s.absorbed && typeof chieuShieldImpact === 'function' && chieuShieldImpact(S, P, s, vt) && !s.damage) continue;
     const sc = (vt.look.scale || 1), x = vt.x, y = vt.y + 1.05 * sc, z = vt.z, dx = vt.x - vf.x, dz = vt.z - vf.z;
     const far = Math.abs(vt.u.x - vf.u.x) + Math.abs(vt.u.y - vf.u.y) > 1, len = Math.hypot(dx, dz) || 1, pan = clamp((x - CAM.x) / 14, -1, 1);
     // điểm trúng lệch nhẹ về phía người đánh

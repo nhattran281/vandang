@@ -186,7 +186,7 @@ ${SPR_NOISE}
 void main(){
   float seed = vMisc.y, age = vMisc.z; vec2 p = vUv; float r = length(p);
   int kind = int(vMisc.x + 0.5);
-  // Silhouette opaque trong lô khói sẵn có: ấn, đá, lồng giấy và khiên gỗ.
+  // Opaque silhouettes in the smoke batch: seal, rock, paper lantern and shield.
   if (kind >= 9 && kind <= 12) {
     vec2 q = abs(p);
     float edge; vec3 col = vCol.rgb;

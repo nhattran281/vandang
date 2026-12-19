@@ -423,21 +423,35 @@ const HUD = {
   lanternList(S) { const n = {}; for (const l of S.lanterns || []) n[l.fx] = (n[l.fx] | 0) + 1; return Object.keys(S.lanternCfg.fx).filter(k => n[k]).map(k => n[k] + ' ' + T('lantern.fx.' + k)).join(' · '); },
   speaker(who) { return who ? Txt.unit(who) : null; },
   // Hộp hội thoại ở đáy: tên người nói (hoặc lời kể in nghiêng) + câu. Trả về mép trên.
+  // CC-7 (UX-14, phần chân dung): chân dung vuông của người nói bên trái hộp thoại, dùng ảnh tĩnh dựng từ mô hình 3D (prepPortrait, 79-chuan-bi) —
+  // không thêm file ảnh. Lời kể (who null), mẫu lạ, hộp quá hẹp hoặc chưa dựng được ảnh (không WebGL) → hộp thoại như cũ, chỉ có tên.
+  talkPicSize(who, w, d) { return who && DATA.units.templates[who] && typeof prepPortrait === 'function' && w >= 240 * d ? Math.round(64 * d) : 0; },
+  talkPic(who) {
+    const M = this._talkPics || (this._talkPics = new Map());
+    if (!M.has(who)) { let img = null; try { const src = prepPortrait(who); if (src) { img = new Image(); img.src = src; } } catch (e) { img = null; } M.set(who, img); }
+    return M.get(who);
+  },
   // Chiều cao hộp thoại của talk() (không vẽ) — để bảng khác chừa chỗ.
   talkH(c, line, W, d, sl, sr, pad) {
-    const fs = 16 * d, w = Math.min(W - sl - sr - pad * 2, 460 * d), who = this.speaker(line.who);
+    const fs = 16 * d, w = Math.min(W - sl - sr - pad * 2, 460 * d), who = this.speaker(line.who), ps = this.talkPicSize(line.who, w, d), gx = ps ? ps + pad * .75 : 0;
     c.font = `${who ? 400 : 'italic 400'} ${fs}px system-ui, sans-serif`;
-    return pad * 2 + (who ? fs * 1.5 : 0) + this.wrap(c, line.text, w - pad * 2).length * fs * 1.4;
+    return Math.max(pad * 2 + (who ? fs * 1.5 : 0) + this.wrap(c, line.text, w - pad * 2 - gx).length * fs * 1.4, ps ? pad * 2 + ps : 0);
   },
   talk(c, line, bottom, W, d, sl, sr, pad) {
-    const fs = 16 * d, w = Math.min(W - sl - sr - pad * 2, 460 * d), x = (W - w) / 2, who = this.speaker(line.who);
+    const fs = 16 * d, w = Math.min(W - sl - sr - pad * 2, 460 * d), x = (W - w) / 2, who = this.speaker(line.who), ps = this.talkPicSize(line.who, w, d), gx = ps ? ps + pad * .75 : 0;
     c.font = `${who ? 400 : 'italic 400'} ${fs}px system-ui, sans-serif`;
-    const L = this.wrap(c, line.text, w - pad * 2), lh = fs * 1.4, h = pad * 2 + (who ? fs * 1.5 : 0) + L.length * lh, y = bottom - h;
+    const L = this.wrap(c, line.text, w - pad * 2 - gx), lh = fs * 1.4, h = Math.max(pad * 2 + (who ? fs * 1.5 : 0) + L.length * lh, ps ? pad * 2 + ps : 0), y = bottom - h;
     this.panel(c, x, y, w, h);
-    let yy = y + pad;
-    if (who) { c.font = `700 ${fs}px system-ui, sans-serif`; c.fillStyle = '#8fc4ff'; c.fillText(who, x + pad, yy); yy += fs * 1.5; }
+    if (ps) {   // khung chân dung: nền tối + viền màu phe; ảnh hiện khi đã nạp xong
+      const px = x + pad, py = y + pad, img = this.talkPic(line.who), col = ((DATA.chapters && DATA.chapters.epilogue) || []).includes(line.who) ? '#8fc4ff' : '#d8b878';   // viền: xanh = người trong đội, vàng đồng = người khác
+      c.fillStyle = '#21171a'; c.fillRect(px, py, ps, ps);
+      if (img && img.complete && img.naturalWidth) c.drawImage(img, px, py, ps, ps);
+      c.strokeStyle = col; c.lineWidth = Math.max(1, 1.5 * d); c.strokeRect(px + .5, py + .5, ps - 1, ps - 1);
+    }
+    let yy = y + pad, tx = x + pad + gx;
+    if (who) { c.font = `700 ${fs}px system-ui, sans-serif`; c.fillStyle = '#8fc4ff'; c.fillText(who, tx, yy); yy += fs * 1.5; }
     c.font = `${who ? 400 : 'italic 400'} ${fs}px system-ui, sans-serif`; c.fillStyle = who ? '#f2e6cc' : 'rgba(230,220,200,.85)';
-    L.forEach((l, i) => c.fillText(l, x + pad, yy + i * lh));
+    L.forEach((l, i) => c.fillText(l, tx, yy + i * lh));
     return y;
   },
   // Màn chương: tên chương, mục tiêu, thua khi, luật, gia nhập; rồi hội thoại mở đầu từng câu (chạm để sang câu sau).

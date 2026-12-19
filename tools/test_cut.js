@@ -108,4 +108,31 @@ t('CC-4: màn Hết chiến dịch vẽ một thẻ, ◀ ▶ khi có hơn 1 th�
   assert.ok(/Save\.endCards\(G\.campaign, DATA\)/.test(cut) && /Save\.cutLineKey\(cs\.def/.test(cut));
   assert.ok(/act === 'ket_truoc' \|\| act === 'ket_sau'/.test(main) && /% n/.test(main));
 });
+t('CC-7: hộp thoại có chân dung người nói (ảnh dựng từ mô hình 3D), lời kể / mẫu lạ / không dựng được ảnh thì như cũ', () => {
+  const body = src('72-hud.js'), grab = re => body.match(re)[0].replace(/\},$/, '}');
+  const code = ['talkPicSize\\(who, w, d\\) \\{[^\\n]*\\},', 'talkPic\\(who\\) \\{[\\s\\S]*?\\n  \\},', 'talkH\\(c, line, W, d, sl, sr, pad\\) \\{[\\s\\S]*?\\n  \\},', 'talk\\(c, line, bottom, W, d, sl, sr, pad\\) \\{[\\s\\S]*?\\n  \\},']
+    .map(r => grab(new RegExp('  ' + r)).replace(/^  /, '')).join(',\n');
+  const mk = pp => {
+    const ops = [];
+    const c = { font: '', fillStyle: '', strokeStyle: '', lineWidth: 1, fillRect: (x, y, w, h) => ops.push(['rect', x, y, w, h]), strokeRect: (x, y, w, h) => ops.push(['frame', x, y, w, h]), drawImage: (i, x, y, w, h) => ops.push(['img', x, y, w, h]), fillText: (s, x, y) => ops.push(['text', s, x, y]) };
+    class Image { set src(v) { this.complete = true; this.naturalWidth = 128; } }
+    const H = vm.runInNewContext('({' + code + ', speaker(w) { return w ? w.toUpperCase() : null; }, wrap(c, s, w) { const o = []; for (let i = 0; i < s.length; i += Math.max(1, Math.floor(w / 9))) o.push(s.slice(i, i + Math.floor(w / 9))); return o; }, panel(c, x, y, w, h) { this.box = [x, y, w, h]; } })',
+      Object.assign({ DATA, Image, Math }, pp === undefined ? {} : { prepPortrait: pp }));
+    return { H, c, ops };
+  };
+  const d = 3, pad = 30, W = 390 * d, text = 'Lẫy của nhà tôi. Viện giữ ba đời, về tay tôi được một đêm.';
+  let { H, c, ops } = mk(tpl => 'data:' + tpl);
+  const ps = H.talkPicSize('hung_no', 460 * d, d); assert.ok(ps >= 48 * d, 'ô chân dung ≥ 48 px');
+  const y = H.talk(c, { who: 'hung_no', text }, 2000, W, d, 0, 0, pad);
+  assert.ok(ops.some(o => o[0] === 'img' && o[3] === ps && o[4] === ps), 'vẽ ảnh chân dung vuông');
+  const tx = ops.filter(o => o[0] === 'text').map(o => o[2]); assert.ok(tx.every(x => x >= H.box[0] + pad + ps), 'chữ nằm bên phải chân dung');
+  assert.ok(H.box[3] >= pad * 2 + ps && Math.abs(H.box[3] - H.talkH(c, { who: 'hung_no', text }, W, d, 0, 0, pad)) < 1e-6 && y === 2000 - H.box[3], 'talkH khớp talk');
+  ops.length = 0; H.talk(c, { who: null, text }, 2000, W, d, 0, 0, pad);
+  assert.ok(!ops.some(o => o[0] === 'img' || o[0] === 'frame'), 'lời kể: không chân dung');
+  ops.length = 0; H.talk(c, { who: 'khong_co_mau', text }, 2000, W, d, 0, 0, pad); assert.ok(!ops.some(o => o[0] === 'img'), 'mẫu lạ: không chân dung');
+  ({ H, c, ops } = mk(undefined)); H.talk(c, { who: 'dang', text }, 2000, W, d, 0, 0, pad); assert.ok(!ops.some(o => o[0] === 'img' || o[0] === 'frame'), 'không có prepPortrait: như cũ');
+  ({ H, c, ops } = mk(() => { throw new Error('no webgl'); })); H.talk(c, { who: 'dang', text }, 2000, W, d, 0, 0, pad);
+  assert.ok(!ops.some(o => o[0] === 'img') && ops.some(o => o[0] === 'frame'), 'dựng ảnh lỗi: chỉ khung, không vỡ');
+  ({ H, c, ops } = mk(tpl => 'x')); assert.strictEqual(H.talkPicSize('dang', 200 * d, d), 0, 'hộp hẹp: bỏ chân dung');
+});
 console.log(n + ' bài kiểm thử đạt');

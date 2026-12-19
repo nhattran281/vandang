@@ -185,6 +185,32 @@ precision highp float; varying vec2 vUv; varying vec4 vCol; varying vec4 vMisc; 
 ${SPR_NOISE}
 void main(){
   float seed = vMisc.y, age = vMisc.z; vec2 p = vUv; float r = length(p);
+  int kind = int(vMisc.x + 0.5);
+  // Opaque silhouettes in the smoke batch: seal, rock, paper lantern and shield.
+  if (kind >= 9 && kind <= 12) {
+    vec2 q = abs(p);
+    float edge; vec3 col = vCol.rgb;
+    if (kind == 9) {
+      edge = max(q.x, q.y);
+      float glyph = min(abs(q.x - .30), abs(q.y - .30));
+      float gold = step(.75, edge) + (1.0 - step(.055, glyph)) * step(edge, .55);
+      col = mix(col, vec3(1.0, .68, .19), min(1.0, gold));
+    } else if (kind == 10) {
+      edge = max(q.x * .92 + q.y * .53, q.y * .98 + p.x * .14);
+      col *= .68 + .32 * step(q.x * .55, p.y + .17) + .17 * step(q.y, p.x - .12);
+    } else if (kind == 11) {
+      edge = max(q.x + q.y * .38, q.y * 1.06);
+      float rib = step(.67, abs(cos(p.x * 8.0)));
+      col *= .74 + .22 * (1.0 - rib);
+      col = mix(col, vec3(.43, .19, .065), step(.76, q.y));
+    } else {
+      edge = max(q.x + max(0.0, -p.y) * .46, q.y);
+      col *= .82 + .18 * step(.0, sin(p.x * 22.0));
+      col = mix(col, vec3(.95, .65, .28), max(step(.78, edge), 1.0 - step(.18, r)));
+    }
+    gl_FragColor = vec4(col, (1.0 - smoothstep(.91, .98, edge)) * vCol.a);
+    return;
+  }
   float n = noise(p * 1.7 + seed * 9.0 + vec2(0.0, -age * 0.6)) * 0.65 + noise(p * 3.9 + seed * 5.0) * 0.35;
   float a = smoothstep(1.0, 0.25, r + (n - 0.5) * 0.9);
   a = floor(a * 4.0 + 0.5) / 4.0;

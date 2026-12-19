@@ -155,14 +155,24 @@ function drawUnits(S, t, P) {
     // Trấn (đẩy thật từ tuần 8 mục 2): bị đẩy → trượt sang ô mới; bị chặn → nảy ra ~0,3 ô rồi về ô (va).
     if (cv && !inFight) {
       if (cv.u === u && cv.cast >= 0) { atk = cv.cast; if (cv.x !== u.x || cv.y !== u.y) v.yaw = Math.atan2(cv.x - u.x, cv.y - u.y); }
+      if (cv.u === u && cv.skill === 'che_chan' && cv.t < P.cast.ti) {
+        const target = skView(cv.tg);
+        if (target) {
+          const [nx, nz] = chieuFacing(S, v, target), q = Math.sin(PI * cv.t / P.cast.ti);
+          v.x += nx * q * TS * .5; v.z += nz * q * TS * .5;
+          v.yaw = Math.atan2(nx, nz);
+        }
+      }
       if (cv.tg === u && cv.u !== u) {
         // Tuần 8 mục 2: bị đẩy sang ô mới (logic đã chốt) → trượt từ ô cũ (pushFx.from) tới ô hiện tại theo slide; chưa tới mốc tác động thì đứng ô cũ.
         const pf = cv.pushFx;
-        if (pf && pf.moved && cv.slide < 1) {
-          const k = Math.max(0, cv.slide), a0 = tileWorld(S, pf.from[0], pf.from[1]), y0 = standY(S, pf.from[0], pf.from[1]);
+        const slide = cv.skill === 'tran_hoa' ? chieuPushProgress(cv, P.cast) : cv.slide;
+        if (pf && pf.moved && slide < 1) {
+          const k = Math.max(0, slide), a0 = tileWorld(S, pf.from[0], pf.from[1]), y0 = standY(S, pf.from[0], pf.from[1]);
           v.x = a0.x + (v.x - a0.x) * k; v.z = a0.z + (v.z - a0.z) * k; v.y = y0 + (v.y - y0) * k + Math.sin(k * PI) * .25; flinch = Math.max(flinch, 1 - k);
         }
-        if (cv.push > 0) { const pu = tileWorld(S, cv.ux, cv.uy), dx = v.x - pu.x, dz = v.z - pu.z, L = Math.hypot(dx, dz) || 1; v.x += dx / L * cv.push * .45 * TS; v.z += dz / L * cv.push * .45 * TS; flinch = cv.push; }
+        const push = cv.skill === 'tran_hoa' && pf && !pf.moved && pf.bump ? Math.sin(slide * PI) : cv.push;
+        if (push > 0) { const pu = tileWorld(S, cv.ux, cv.uy), dx = v.x - pu.x, dz = v.z - pu.z, L = Math.hypot(dx, dz) || 1; v.x += dx / L * push * .45 * TS; v.z += dz / L * push * .45 * TS; flinch = push; }
         if (cv.imp) flash = Math.max(flash, (1 - cv.k) * .5);
       }
     }
@@ -213,6 +223,7 @@ function battleFX(S, P) {
     const s = h.s, vt = UNITS.views.find(v => v.u.uid === s.to), vf = UNITS.views.find(v => v.u.uid === s.from);
     if (s.wid === 'sao_truc' && vf) AU.flute(clamp((vf.x - CAM.x) / 14, -1, 1));   // câu sáo của Cuội, trúng hay trượt (80-audio)
     if (!s.hit || !vt || !vf) continue;
+    if (s.absorbed && typeof chieuShieldImpact === 'function' && chieuShieldImpact(S, P, s, vt) && !s.damage) continue;
     const sc = (vt.look.scale || 1), x = vt.x, y = vt.y + 1.05 * sc, z = vt.z, dx = vt.x - vf.x, dz = vt.z - vf.z;
     const far = Math.abs(vt.u.x - vf.u.x) + Math.abs(vt.u.y - vf.u.y) > 1, len = Math.hypot(dx, dz) || 1, pan = clamp((x - CAM.x) / 14, -1, 1);
     // điểm trúng lệch nhẹ về phía người đánh

@@ -34,7 +34,8 @@ function skillFX(S, P, t) {
   for (const ev of Anim.skillEvents(P)) skillBurst(S, P, ev, cv);
   SKFX.light.alive = false;
   if (cv) veCast(S, P, t, cv, A, SG);
-  if (bs) veHoa(S, t, bs, A, SG);
+  veKhienChieu(S, P, t, A, SG);
+  if (bs && !veChieuSatThuong(S, P, t, bs, A, SG)) veHoa(S, t, bs, A, SG);
   veMoiTruong(S, P, t, A);
   quaiFX(S, P, t, A, SG);   // cơ chế quái (tuần 8 mục 3, 57-quai)
   if (typeof thapFX === 'function') thapFX(S, P, t, A, SG);
@@ -79,7 +80,7 @@ function quanSang(S, P, t, cv) {
 // ----- Mốc một lần: âm thanh + hạt bắn ra (rnd của phần vẽ, tất định theo chuỗi khung) -----
 function skillBurst(S, P, ev, cv) {
   const c = ev.battle ? null : cv, pan = x => clamp((x - CAM.x) / 14, -1, 1);
-  if (ev.battle) { const b = P.battle, vf = skView(b && b.a); if (vf) AU.play(b.skill === 'set_uot' ? 'zap' : 'ignite', pan(vf.x), .8); return; }   // Hỏa: tiếng lửa lúc phóng · Sét Ướt: tiếng sét
+  if (ev.battle) { const b = P.battle, vf = skView(b && b.a); if (vf) AU.play(CHIEU_BATTLE[b.skill]?.sound || (b.skill === 'set_uot' ? 'zap' : 'ignite'), pan(vf.x), .8); return; }   // Hỏa: tiếng lửa lúc phóng · Sét Ướt: tiếng sét
   if (!c) return;
   const vu = skView(c.u), vt = skView(c.tg), w = tileWorld(S, c.x, c.y), y0 = standY(S, c.x, c.y), px = vu ? vu.x : w.x;
   if (ev.kind === 'start') {
@@ -97,12 +98,14 @@ function skillBurst(S, P, ev, cv) {
   else if (c.skill === 'cuon' && vt) { fxSparks(vt.x, vt.y + .3, vt.z, 12, 2.4, .45, .85, 1.6, { size: .045, grav: 5 }); }
   else if (c.skill === 'suong_mat' && vt) { fxSparks(vt.x, vt.y + 2.1 * skOf(vt), vt.z, 10, 1.2, .55, .9, 1.5, { size: .04, grav: 4 }); }
   else if (c.skill === 've_khich') { for (const o of skillAllies(S, c)) { const v = skView(o); if (v) fxEmbers(v.x, v.y + .2, v.z, 5, .4, 1.8, .6, .3); } }
-  else if (vt) fxEmbers(vt.x, vt.y + .2, vt.z, 10, .45, .5, 1.6, .7);   // hồi máu: đốm xanh lá
+  else if (!CHIEU_CAST[c.skill] && vt) fxEmbers(vt.x, vt.y + .2, vt.z, 10, .45, .5, 1.6, .7);   // hồi máu: đốm xanh lá
 }
 
 // ----- Kỹ năng không có trận -----
 function veCast(S, P, t, c, A, SG) {
   const vu = skView(c.u), vt = skView(c.tg), f = c.fade, w = tileWorld(S, c.x, c.y), y0 = standY(S, c.x, c.y);
+  const ve = CHIEU_CAST[c.skill];
+  if (ve) { ve(S, P.cast, c, t, A, SG, vu, vt, w, y0); return; }
   if (c.skill === 'soi') {
     // Quầng sáng bán kính 2 (khoảng cách ô): ô giữa sáng nhất, mép mờ dần; vòng sáng loang ra lúc tác động.
     const g = c.glow * f;
@@ -293,7 +296,16 @@ function veMoiTruong(S, P, t, A) {
   }
   // Nguồn sáng Soi: đèn nhỏ lửa xanh trên ô + quầng sáng bán kính (dịu hơn lúc vừa thắp), tắt dần ở lượt cuối.
   for (const l of S.lights || []) {
-    if (l.kind) continue;   // đuốc / tháp của map (tuần 8 mục 4): vẽ ở 59-suong
+    if (l.kind) continue;
+    if (l.r === DATA.skills.skills.den_dan.effects[0].radius) {
+      const d = P.cast;
+      if (d?.skill === 'den_dan' && d.x === l.x && d.y === l.y && d.u.uid === l.uid && d.t < d.ti) continue;
+      const p = tileWorld(S, l.x, l.y), y = standY(S, l.x, l.y);
+      const last = S.turn >= l.until - 1, k = last ? .52 + .32 * Math.sin(t * 18 + l.x) : 1;
+      chieuLantern(A, p.x + .16 * Math.sin(t * 1.9 + l.x), y + 2.3 + .1 * Math.cos(t * 2), p.z, .65, k, t);
+      pool(p.x, y + 1.8, p.z, 9 * k, 0xffbc63, l.uid);
+      continue;
+    }   // đuốc / tháp của map (tuần 8 mục 4): vẽ ở 59-suong
     const p = tileWorld(S, l.x, l.y), y0 = standY(S, l.x, l.y), sd = 31 + l.x * 5.3 + l.y * 2.9, k = (S.turn >= l.until - 1 ? .6 : 1) * (.92 + .08 * Math.sin(t * 2.3 + sd));
     // đèn Soi lơ lửng trên ô (trên tầm tán cây): lửa xanh + lõi sáng + quầng; nhấp nhô nhẹ
     const hy = y0 + 2.3 + .12 * Math.sin(t * 1.6 + sd);
@@ -347,4 +359,259 @@ function skDaze(SG, v, t, k) {
   const sc = skOf(v), y = v.y + 2 * sc, N = 14;
   for (let j = 0; j < N; j++) { const a0 = j / N * TAU * 1.5 + t * 5, a1 = (j + 1) / N * TAU * 1.5 + t * 5, r0 = (.15 + .3 * j / N) * sc, r1 = (.15 + .3 * (j + 1) / N) * sc;
     SG.push(v.x + Math.cos(a0) * r0, y, v.z + Math.sin(a0) * r0, .04, v.x + Math.cos(a1) * r1, y, v.z + Math.sin(a1) * r1, .04, 1.3, .6, 1.8, k * (j / N)); }
+}
+
+// T13-10a · Hình vẽ theo nhịp Play đã có. Tất cả hình dùng lô FX chung, không thêm mesh hay draw call.
+const CHIEU_GOLD = [1.55, .94, .28], CHIEU_BLUE = [.24, .65, 2], CHIEU_RED = [1.65, .38, .12];
+const CHIEU_CAST = { den_dan: veDenDan, tran_hoa: veTranHoa, den_ho_menh: veDenHoMenh, che_chan: veCheChan, yem_ho: veYemHo };
+const CHIEU_BATTLE = { tru_ta: { draw: veTruTa, sound: 'charge' }, da_lo: { draw: veDaLo, sound: 'clash' } };
+const chieuCount = (full, lite) => R.lite ? lite : full;
+const chieuApplied = (action, type) => action.effects?.find(e => e.type === type && e.applied);
+const chieuLine = (SG, a, b, width, color, alpha) => SG.push(...a, width, ...b, width, ...color, alpha);
+
+function chieuShape(kind, x, y, z, w, h, color, alpha, rot = 0) {
+  FX.alpha.push(x, y, z, w, h, rot, 0, ...color, alpha, kind, 0, 0, 0);
+}
+
+function chieuRing(A, x, y, z, size, color, alpha, age) {
+  A.push(x, y, z, size, size, 0, 0, ...color, alpha, 4, 0, age, 1);
+}
+
+function chieuLantern(A, x, y, z, size, alpha, t) {
+  chieuShape(11, x, y, z, size, size * 1.28, [1, .66, .26], alpha, Math.sin(t * 3) * .12);
+  A.push(x, y, z, size * 1.9, size * 1.9, 0, 0, 1.5, .76, .24, alpha * .65, 2, 0, 0, 0);
+  A.push(x, y - size * .13, z, size * .37, size * .5, 0, 0, 2, 1.7, 1.27, alpha, 0, 0, 0, 0);
+}
+
+function veChieuSatThuong(S, P, t, b, A, SG) {
+  const entry = CHIEU_BATTLE[b.skill];
+  if (!entry) return false;
+  const v = skView(b.d), action = P.battle;
+  if (v) {
+    const beat = Play.beats(action.res).strikes[0];
+    const drop = clamp((action.t - beat.t0) / (beat.ti - beat.t0), 0, 1);
+    const age = clamp((action.t - beat.ti - beat.stop) / .65, 0, 1);
+    entry.draw(S, action, b, v, t, A, SG, drop, age, action.t >= beat.ti);
+  }
+  return true;
+}
+
+function veTruTa(S, action, b, v, t, A, SG, drop, age, impact) {
+  const x = v.x, y = v.y, z = v.z;
+  // Ấn hiện trước, vòng nét khép lại, rồi giữ một nhịp trước khi đóng xuống.
+  const trace = clamp(drop / .38, 0, 1);
+  const fall = clamp((drop - .68) / .32, 0, 1);
+  if (!impact && trace > 0) {
+    const n = chieuCount(16, 8), r = .77 - .18 * fall;
+    const h = y + 2.65 - fall * fall * 1.2;
+    for (let i = 0; i < Math.ceil(trace * n); i++) {
+      const a = i * TAU / n + drop, b = a + TAU / n * .79;
+      chieuLine(SG, [x + Math.cos(a) * r, h, z + Math.sin(a) * r],
+        [x + Math.cos(b) * r, h, z + Math.sin(b) * r], .036, CHIEU_GOLD, .8);
+    }
+  }
+  if (!impact || age < .34) {
+    const h = 2.9 - fall * fall * 1.5, show = impact ? 1 - age / .34 : Math.min(1, .35 + drop * 3);
+    chieuShape(9, x, y + h, z, 1.08, 1.08, [.82, .082, .045], show, drop * .12);
+    A.push(x, y + h, z, 1.8, 1.8, 0, 0, 1.3, .15, .05, show * .8, 2, 0, 0, 0);
+  }
+  if (!impact || age >= 1 || !action.res.strikes[0].hit) return;
+  const n = chieuCount(12, 5), f = 1 - age, r = .55 + age * 1.65;
+  chieuRing(A, x, y + .08, z, 4, CHIEU_GOLD, f, age);
+  for (let i = 0; i < n; i++) {
+    const a = i / n * TAU + age * .8, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, h = y + .25 + age * .85;
+    const top = [px, h + .25, pz];
+    chieuLine(SG, [px, h, pz], top, .033, CHIEU_GOLD, f);
+    chieuLine(SG, [px + .15, h + .14, pz], [px - .14, h + .14, pz], .026, CHIEU_GOLD, f);
+  }
+  if (chieuApplied(action, 'status')?.id === 'choang') {
+    skStars(A, v, t, f);
+    for (let i = 0; i < chieuCount(6, 2); i++) {
+      const a = i * 2.39, r = age * (1 + i * .12);
+      FX.alpha.push(x + Math.cos(a) * r, y + 1 + age * 1.5, z + Math.sin(a) * r, .65, .92, a, 0, .06, .045, .07, f * .8, 0, i + 4, age, 0);
+    }
+  }
+}
+
+function veDaLo(S, action, b, v, t, A, SG, drop, age, impact) {
+  const { x, y, z } = v, color = [.65, .54, .43];
+  if (!impact) {
+    const r = .56 + drop * drop * 1.2;
+    FX.alpha.push(x, y + .07, z, r, r, 0, 0, .11, .08, .075, .83, 0, 13, 0, 1);
+    const fall = clamp((drop - .18) / .82, 0, 1);
+    chieuShape(10, x, y + .26 + (1 - fall * fall * fall) * 4.4, z, 1.52, 1.36, color, 1, fall * 1.45);
+    return;
+  }
+  if (age >= 1) return;
+  const wall = chieuApplied(action, 'wall'), dest = wall ? tileWorld(S, wall.x, wall.y) : v;
+  const wallY = wall ? standY(S, wall.x, wall.y) : y;
+  chieuRing(A, x, y + .07, z, 3.4, [.75, .54, .34], (1 - age) * .8, age);
+  for (let i = 0; i < chieuCount(9, 4); i++) {
+    const a = i * 2.39, r = age * (1.2 + i * .07), px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+    FX.alpha.push(px, y + .17 + age * .28, pz, .65 + age, .45 + age * .5, a, 0, .59, .49, .38, (1 - age) * .72, 0, i, age, 0);
+    const q = clamp(age * 1.9 - i * .047, 0, 1), scatter = .32 * Math.cos(a);
+    chieuShape(10, lerp(x, dest.x + scatter, q), lerp(y, wallY + (wall ? i % 3 * .32 : 0), q) + .2 + Math.sin(q * PI) * .75,
+      lerp(z, dest.z + scatter, q), .45, .34, color, 1 - age * age, a + q * 5);
+  }
+}
+
+function veDenDan(S, action, c, t, A, SG, vu, vt, w, y0) {
+  if (vu && !c.imp) {
+    const q = clamp(c.t / action.ti, 0, 1);
+    chieuLantern(A, lerp(vu.x, w.x, q), lerp(vu.y + 1.65, y0 + 2.3, q) + Math.sin(q * PI) * .95, lerp(vu.z, w.z, q), .65, 1, t);
+  }
+  if (c.imp && chieuApplied(action, 'light')) {
+    const q = clamp((c.t - action.ti) / (c.dur - action.ti), 0, 1);
+    chieuRing(A, w.x, y0 + .08, w.z, TS * 7, CHIEU_GOLD, 1.25, q);
+  }
+}
+
+function chieuPushProgress(c, action) {
+  return clamp((c.t - action.ti) / .32, 0, 1);
+}
+
+function veTranHoa(S, action, c, t, A, SG, vu, vt, w, y0) {
+  if (!vu || !vt) return;
+  const dx = w.x - vu.x, dz = w.z - vu.z, len = Math.hypot(dx, dz) || 1, nx = dx / len, nz = dz / len;
+  const q = clamp(c.t / (action.ti + .24), 0, 1), f = c.fade, n = chieuCount(8, 4);
+  for (let i = 0; i <= n; i++) {
+    const u = i / n * 2 - 1, bd = (1 - u * u) * .48, d = len * q * 1.38 + bd;
+    const x = vu.x + nx * d - nz * u, z = vu.z + nz * d + nx * u;
+    luaXanh(A, x, lerp(vu.y, y0, q) + .26, z, .46 + bd * .6, f, 3 + i, t);
+  }
+  if (!c.imp || !c.pushFx) return;
+  const p = chieuPushProgress(c, action);
+  if (c.pushFx.moved) {
+    for (let i = 0; i < n; i++) {
+      const s = i / n * p;
+      luaXanh(A, lerp(w.x, vt.x, s), y0 + .11, lerp(w.z, vt.z, s), .55 * f, f, 7 + i, t);
+    }
+  } else if (c.pushFx.bump) {
+    for (let i = 0; i < n; i++) {
+      const a = i * 2.39, x = vt.x + nx * .5, z = vt.z + nz * .5, y = vt.y + .36 + p * .83;
+      chieuLine(SG, [x, y, z], [x + Math.cos(a) * p, y + .24, z + Math.sin(a) * p], .037, CHIEU_BLUE, (1 - p) * f);
+    }
+  }
+}
+
+function chieuPetals(SG, v, t, opacity, crack, build = 1) {
+  const n = chieuCount(32, 16), r = .94 * skOf(v);
+  function point(a) {
+    const wave = .5 + .5 * Math.cos(a * 5);
+    return [v.x + Math.cos(a) * r, v.y + .22 + wave * r * 1.55 * build, v.z + Math.sin(a) * r];
+  }
+  for (let i = 0; i < n; i++) {
+    if (i >= Math.ceil(n * build) || (crack > 0 && i % 5 === 0)) continue;
+    const a = i / n * TAU + t * .42;
+    chieuLine(SG, point(a), point(a + TAU / n), .035, [1.3, .66, .89], opacity);
+  }
+}
+
+function veDenHoMenh(S, action, c, t, A, SG, vu, vt) {
+  if (!vu || !vt || (c.imp && chieuApplied(action, 'shield'))) return;
+  const q = clamp(c.t / action.ti, 0, 1);
+  chieuLantern(A, lerp(vu.x, vt.x, q), lerp(vu.y, vt.y, q) + 1.8 + Math.sin(q * PI) * .45, lerp(vu.z, vt.z, q), .46, c.fade, t);
+  chieuPetals(SG, vt, t, q * .78, 0, q);
+}
+
+function chieuFacing(S, v, ally) {
+  let foe = null, distance = Infinity;
+  for (const u of S.units) {
+    if (u.hp <= 0 || u.side !== 'dich' || !fogShow(u)) continue;
+    const d = Math.abs(u.x - v.u.x) + Math.abs(u.y - v.u.y);
+    if (d < distance) { distance = d; foe = skView(u); }
+  }
+  const aim = foe || ally, dx = (aim?.x ?? v.x) - v.x, dz = (aim?.z ?? v.z + 1) - v.z;
+  const len = Math.hypot(dx, dz) || 1;
+  return [dx / len, dz / len];
+}
+
+function chieuShieldPos(S, v, ally) {
+  const [nx, nz] = chieuFacing(S, v, ally);
+  return [v.x + nx * .65, v.y + .8 * skOf(v), v.z + nz * .65];
+}
+
+function veCheChan(S, action, c, t, A, SG, vu, vt) {
+  if (!vu || !vt || (c.imp && chieuApplied(action, 'shield'))) return;
+  const p = chieuShieldPos(S, vu, vt);
+  chieuShape(12, p[0], p[1], p[2], 1.02, 1.42, [.58, .33, .12], c.fade, (1 - c.k) * .21);
+  chieuLine(SG, p, [vt.x, vt.y + .48, vt.z], .054, CHIEU_GOLD, c.k * .8);
+}
+
+function veYemHo(S, action, c, t, A, SG, vu, vt) {
+  if (!vu || !vt) return;
+  const q = clamp(c.t / action.ti, 0, 1), f = c.fade, x = lerp(vu.x, vt.x + .42, q), z = lerp(vu.z, vt.z + .35, q);
+  const y = lerp(vu.y + 1.65, vt.y + .18, q) + Math.sin(q * PI) * 1.05;
+  const tip = [x, y, z], tail = [x + .36, y + .47, z + .16];
+  chieuLine(SG, tip, tail, .044, CHIEU_GOLD, f);
+  const ribbon = [tail[0] + .37, tail[1] + .09 * Math.sin(t * 12), tail[2] + .22];
+  chieuLine(SG, tail, ribbon, .085, CHIEU_RED, f);
+  if (!c.imp || !chieuApplied(action, 'buff')) return;
+  A.push(x, y + .17, z, .7, .8, 0, 0, ...CHIEU_RED, f, 2, 0, 0, 0);
+  A.push(vt.x, vt.y + 1.1, vt.z, 2, 2.6, 0, 0, ...CHIEU_RED, .67 * f, 2, 0, 0, 0);
+  const h = vt.y + 2.15 * skOf(vt) + c.k * .48, p = [vt.x, h + .35, vt.z];
+  chieuLine(SG, [vt.x, h - .32, vt.z], p, .059, CHIEU_RED, f);
+  chieuLine(SG, [vt.x - .24, h + .02, vt.z], p, .055, CHIEU_RED, f);
+  chieuLine(SG, [vt.x + .24, h + .02, vt.z], p, .055, CHIEU_RED, f);
+}
+
+// Trạng thái khiên không lưu tên chiêu, nên chỉ nhớ nguồn trong phần vẽ của bàn hiện tại.
+const CHIEU_SHIELDS = new Map();
+let chieuShieldBoard;
+function veKhienChieu(S, P, t, A, SG) {
+  if (chieuShieldBoard !== S) { chieuShieldBoard = S; CHIEU_SHIELDS.clear(); }
+  const c = P.cast;
+  if (c && (c.skill === 'den_ho_menh' || c.skill === 'che_chan') && c.t >= c.ti && chieuApplied(c, 'shield')) {
+    const id = chieuApplied(c, 'shield').statuses[0].id;
+    if (CHIEU_SHIELDS.get(c.tg.uid)?.cast !== c) CHIEU_SHIELDS.set(c.tg.uid, { cast: c, id });
+  }
+  for (const [uid, entry] of CHIEU_SHIELDS) {
+    const { cast, id } = entry, vt = skView(cast.tg), vu = skView(cast.u);
+    if (!vt || !fogShow(vt.u) || vt.u.hp <= 0) { CHIEU_SHIELDS.delete(uid); continue; }
+    const live = vt.u.statuses?.some(s => s.id === id);
+    const battle = P.battle;
+    const age = entry.hit?.battle === battle && battle ? battle.t - entry.hit.at : 1;
+    const hit = clamp(1 - age / .37, 0, 1);
+    if (!live && !hit) entry.out ??= t;
+    const fade = entry.out == null ? 1 : clamp(1 - (t - entry.out) / .32, 0, 1);
+    if (!fade) { CHIEU_SHIELDS.delete(uid); continue; }
+    if (cast.skill === 'che_chan') {
+      if (!vu || !fogShow(vu.u) || vu.u.hp <= 0) continue;
+      const p = chieuShieldPos(S, vu, vt);
+      chieuShape(12, p[0], p[1], p[2], 1.05, 1.48, [.58, .33, .12], fade);
+      chieuLine(SG, p, [vt.x, vt.y + .48, vt.z], .055, CHIEU_GOLD, fade * .85);
+    } else {
+      const a = t * 2.6, r = .76 + hit * Math.sin(age * 28) * .22, x = vt.x + Math.cos(a) * r, z = vt.z + Math.sin(a) * r;
+      const y = vt.y + 1.72 + .18 * Math.sin(a);
+      if (entry.out == null) {
+        chieuLantern(A, x, y, z, .47, 1, t);
+        const build = cast === c ? clamp(.74 + (c.t - c.ti) * 3, .74, 1) : 1;
+        chieuPetals(SG, vt, t, .8, hit, build);
+        if (hit > 0) {
+          const a0 = a + .65, dx = Math.cos(a0) * .75, dz = Math.sin(a0) * .75;
+          const p = [vt.x + dx, vt.y + .55, vt.z + dz];
+          const q = [vt.x + dx * .72, vt.y + 1.04, vt.z + dz * 1.18];
+          const r = [vt.x + dx * 1.17, vt.y + 1.48, vt.z + dz * .82];
+          const core = [1.8, 1.38, .89];
+          chieuLine(SG, p, q, .039, core, hit);
+          chieuLine(SG, q, r, .035, core, hit);
+        }
+      } else FX.alpha.push(x, y + 1 - fade, z, .5, .64, 0, 0, .72, .66, .61, fade * .65, 0, 9, 1 - fade, 0);
+    }
+  }
+}
+
+function chieuShieldImpact(S, P, strike, vt) {
+  const entry = chieuShieldBoard === S ? CHIEU_SHIELDS.get(strike.to) : null;
+  if (!entry || !strike.absorbed) return false;
+  const battle = P.battle;
+  const i = battle.res.strikes.indexOf(strike);
+  entry.hit = { battle, at: Play.beats(battle.res).strikes[i].ti };
+  if (entry.cast.skill !== 'che_chan') return false;
+  const v = skView(entry.cast.u);
+  if (!v || v.u.hp <= 0 || !fogShow(v.u)) return false;
+  const [x, y, z] = chieuShieldPos(S, v, vt);
+  fxSparks(x, y, z, chieuCount(10, 4), 3.4, 2.3, 1.6, .65, { size: .055, life: .48 });
+  AU.play('clash', clamp((x - CAM.x) / 14, -1, 1), .62);
+  return true;
 }

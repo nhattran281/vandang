@@ -1,8 +1,8 @@
-// T13-10b · Chụp kiểm VFX từ index.html với #manual=1, seed 42, khung 844×390.
+// T13-10b · Chụp kiểm VFX từ index.html với #manual=1, seed 42, khung dọc 390×844.
 // Cần Node, Playwright và Chrome/Chromium. Toàn bộ ảnh PNG, bảng JPEG và report.json vào /tmp/shot_chieu.
-//   CHROME=/usr/bin/chromium timeout 600 node tools/shot_chieu.js
+//   CHROME=/usr/bin/chromium timeout 300 node tools/shot_chieu.js
 //   CHROME=/usr/bin/chromium timeout 90 node tools/shot_chieu.js --chieu="Đèn Dẫn" --out=/tmp/shot-moi --so=/tmp/shot-cu
-// --chieu nhận tên Việt (có/không dấu) hoặc ID. --so đọc ảnh PNG từ một lần chạy trước.
+// --chieu nhận tên Việt (có/không dấu) hoặc ID, phân cách bằng dấu phẩy. --so đọc ảnh PNG từ một lần chạy trước.
 // Chụp lại cùng một chiêu vào thư mục khác để giữ cả bản trước và sau.
 
 const { existsSync } = require('node:fs');
@@ -11,7 +11,7 @@ const path = require('node:path');
 const { parseArgs } = require('node:util');
 const { chromium } = require('playwright');
 
-const WIDTH = 844, HEIGHT = 390;
+const WIDTH = 390, HEIGHT = 844;
 const INDEX = path.join(__dirname, '..', 'index.html');
 const TEXT = require('../data/i18n/vi.json');
 const START = 'http://127.0.0.1:17753';
@@ -358,8 +358,9 @@ async function main() {
   } });
   const dir = path.resolve(values.out), before = values.so && path.resolve(values.so);
   if (before && !(await fs.stat(before)).isDirectory()) throw new Error('--so cần thư mục ảnh cũ');
-  const selected = values.chieu === undefined ? SCENES : SCENES.filter(scene =>
-    [scene.id, scene.name].some(name => normalize(name) === normalize(values.chieu)));
+  const requested = values.chieu?.split(',').map(normalize);
+  const selected = !requested ? SCENES : SCENES.filter(scene =>
+    [scene.id, scene.name].some(name => requested.includes(normalize(name))));
   if (!selected.length) throw new Error('Chiêu không có trong danh sách: ' + SCENES.map(s => s.name).join(', '));
   await fs.mkdir(dir, { recursive: true });
   if (before && await fs.realpath(dir) === await fs.realpath(before)) {
@@ -388,7 +389,7 @@ async function main() {
     report.viewport = [WIDTH, HEIGHT];
     await fs.writeFile(path.join(dir, 'report.json'), JSON.stringify(report, null, 2) + '\n');
     console.log(`${report.captured.length}/${selected.length} cảnh · ${report.seconds}s · ${dir}`);
-    if (report.errors.length || !report.captured.length) process.exitCode = 1;
+    if (report.errors.length || report.captured.length !== selected.length) process.exitCode = 1;
   } finally {
     await browser.close();
   }

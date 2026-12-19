@@ -153,4 +153,48 @@ t('tầng logic không biết tới phần vẽ kỹ năng: 34–39 không nhắ
   assert.ok(!/P\.rng|Core\.rng|Core\.useSkill|Core\.fight/.test(fx), 'không gọi RNG / logic');
 });
 
+t('T13-10a: cả bảy chiêu có hình riêng, xác định theo nhịp, chế độ nhẹ không tăng số nét', () => {
+  const fixture = vm.runInContext(src('src/57-skillfx.js') + `
+  ({
+    draw(id, lite) {
+      R.lite = lite;
+      const calls = [];
+      const batch = key => ({ push: (...args) => calls.push([key, ...args]) });
+      FX.alpha = batch('alpha');
+      const A = batch('add'), SG = batch('line');
+      const u = { x: 0, y: 0, side: 'ta' }, d = { x: 1, y: 0, side: 'dich' };
+      const v = { u, x: 0, y: 0, z: 0, look: { scale: 1 } };
+      const target = { u: d, x: 2, y: 0, z: 0, look: { scale: 1 } };
+      const S = { units: [u, d] }, w = { x: 2, z: 0 };
+      UNITS.views = [v, target];
+      if (CHIEU_CAST[id]) {
+        const action = { ti: .3, effects: [{ type: 'light', applied: true }, { type: 'buff', applied: true }] };
+        const c = { t: .42, dur: .8, imp: 1, fade: .8, k: .6, pushFx: { moved: false, bump: 2 } };
+        CHIEU_CAST[id](S, action, c, .42, A, SG, v, target, w, 0);
+      } else {
+        const action = { t: .42, res: { strikes: [{ hit: true }] },
+          effects: [{ type: 'status', id: 'choang', applied: true }, { type: 'wall', x: 2, y: 0, applied: true }] };
+        veChieuSatThuong(S, { battle: action }, .42, { skill: id, d }, A, SG);
+      }
+      return calls;
+    },
+  })`, vm.createContext({
+    R: { lite: false }, FX: {}, UNITS: {}, TS: 2, PI: Math.PI, TAU: 2 * Math.PI,
+    clamp: (x, min, max) => Math.max(min, Math.min(max, x)),
+    lerp: (a, b, t) => a + (b - a) * t, denFlick: () => 1,
+    tileWorld: (s, x, y) => ({ x: x * 2, z: y * 2 }), standY: () => 0, fogShow: () => true,
+    Play: { beats: () => ({ strikes: [{ t0: 0, ti: .3, stop: 0 }] }) },
+  }));
+  const ids = ['tru_ta', 'da_lo', 'den_dan', 'tran_hoa', 'den_ho_menh', 'che_chan', 'yem_ho'];
+  const signatures = new Set();
+  for (const id of ids) {
+    const full = fixture.draw(id, false), lite = fixture.draw(id, true);
+    assert.ok(full.length > 0 && lite.length > 0 && lite.length <= full.length, id);
+    assert.ok(full.every(row => row.slice(1).every(Number.isFinite)), id + ': tọa độ hữu hạn');
+    eq(full, fixture.draw(id, false), id + ': tất định');
+    signatures.add(JSON.stringify(full));
+  }
+  assert.strictEqual(signatures.size, ids.length);
+});
+
 console.log(n + ' bài kiểm thử đạt');

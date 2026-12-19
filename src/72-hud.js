@@ -445,7 +445,7 @@ const HUD = {
     if (ps) {   // khung chân dung: nền tối + viền màu phe; ảnh hiện khi đã nạp xong
       const px = x + pad, py = y + pad, img = this.talkPic(line.who), col = ((DATA.chapters && DATA.chapters.epilogue) || []).includes(line.who) ? '#8fc4ff' : '#d8b878';   // viền: xanh = người trong đội, vàng đồng = người khác
       c.fillStyle = '#21171a'; c.fillRect(px, py, ps, ps);
-      if (img && img.complete && img.naturalWidth) c.drawImage(img, px, py, ps, ps);
+      if (img && img.complete && img.naturalWidth) { const n = img.naturalWidth, q = n * .62; c.drawImage(img, (n - q) / 2, n * .04, q, q, px, py, ps, ps); }   // cắt nửa trên (đầu + vai): ảnh gốc là cả người
       c.strokeStyle = col; c.lineWidth = Math.max(1, 1.5 * d); c.strokeRect(px + .5, py + .5, ps - 1, ps - 1);
     }
     let yy = y + pad, tx = x + pad + gx;

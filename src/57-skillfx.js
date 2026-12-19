@@ -398,7 +398,18 @@ function veChieuSatThuong(S, P, t, b, A, SG) {
 
 function veTruTa(S, action, b, v, t, A, SG, drop, age, impact) {
   const x = v.x, y = v.y, z = v.z;
-  const fall = clamp((drop - .58) / .42, 0, 1);
+  // Ấn hiện trước, vòng nét khép lại, rồi giữ một nhịp trước khi đóng xuống.
+  const trace = clamp(drop / .38, 0, 1);
+  const fall = clamp((drop - .68) / .32, 0, 1);
+  if (!impact && trace > 0) {
+    const n = chieuCount(16, 8), r = .77 - .18 * fall;
+    const h = y + 2.65 - fall * fall * 1.2;
+    for (let i = 0; i < Math.ceil(trace * n); i++) {
+      const a = i * TAU / n + drop, b = a + TAU / n * .79;
+      chieuLine(SG, [x + Math.cos(a) * r, h, z + Math.sin(a) * r],
+        [x + Math.cos(b) * r, h, z + Math.sin(b) * r], .036, CHIEU_GOLD, .8);
+    }
+  }
   if (!impact || age < .34) {
     const h = 2.9 - fall * fall * 1.5, show = impact ? 1 - age / .34 : Math.min(1, .35 + drop * 3);
     chieuShape(9, x, y + h, z, 1.08, 1.08, [.82, .082, .045], show, drop * .12);
@@ -425,18 +436,20 @@ function veTruTa(S, action, b, v, t, A, SG, drop, age, impact) {
 function veDaLo(S, action, b, v, t, A, SG, drop, age, impact) {
   const { x, y, z } = v, color = [.65, .54, .43];
   if (!impact) {
-    const r = .65 + drop * .95;
+    const r = .56 + drop * drop * 1.2;
     FX.alpha.push(x, y + .07, z, r, r, 0, 0, .11, .08, .075, .83, 0, 13, 0, 1);
-    chieuShape(10, x, y + .26 + (1 - drop * drop) * 4.4, z, 1.44, 1.2, color, 1, drop * 2.4);
+    const fall = clamp((drop - .18) / .82, 0, 1);
+    chieuShape(10, x, y + .26 + (1 - fall * fall * fall) * 4.4, z, 1.52, 1.36, color, 1, fall * 1.45);
     return;
   }
   if (age >= 1) return;
   const wall = chieuApplied(action, 'wall'), dest = wall ? tileWorld(S, wall.x, wall.y) : v;
   const wallY = wall ? standY(S, wall.x, wall.y) : y;
+  chieuRing(A, x, y + .07, z, 3.4, [.75, .54, .34], (1 - age) * .8, age);
   for (let i = 0; i < chieuCount(9, 4); i++) {
     const a = i * 2.39, r = age * (1.2 + i * .07), px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
-    FX.alpha.push(px, y + .25 + age * .44, pz, .65 + age, .45 + age * .5, a, 0, .59, .49, .38, (1 - age) * .72, 0, i, age, 0);
-    const q = clamp(age * 1.55 - i * .035, 0, 1), scatter = .25 * Math.cos(a);
+    FX.alpha.push(px, y + .17 + age * .28, pz, .65 + age, .45 + age * .5, a, 0, .59, .49, .38, (1 - age) * .72, 0, i, age, 0);
+    const q = clamp(age * 1.9 - i * .047, 0, 1), scatter = .32 * Math.cos(a);
     chieuShape(10, lerp(x, dest.x + scatter, q), lerp(y, wallY + (wall ? i % 3 * .32 : 0), q) + .2 + Math.sin(q * PI) * .75,
       lerp(z, dest.z + scatter, q), .45, .34, color, 1 - age * age, a + q * 5);
   }
@@ -481,14 +494,14 @@ function veTranHoa(S, action, c, t, A, SG, vu, vt, w, y0) {
   }
 }
 
-function chieuPetals(SG, v, t, opacity, crack) {
+function chieuPetals(SG, v, t, opacity, crack, build = 1) {
   const n = chieuCount(32, 16), r = .94 * skOf(v);
   function point(a) {
     const wave = .5 + .5 * Math.cos(a * 5);
-    return [v.x + Math.cos(a) * r, v.y + .38 + wave * r * 1.4, v.z + Math.sin(a) * r];
+    return [v.x + Math.cos(a) * r, v.y + .22 + wave * r * 1.55 * build, v.z + Math.sin(a) * r];
   }
   for (let i = 0; i < n; i++) {
-    if (crack > 0 && i % 5 === 0) continue;
+    if (i >= Math.ceil(n * build) || (crack > 0 && i % 5 === 0)) continue;
     const a = i / n * TAU + t * .42;
     chieuLine(SG, point(a), point(a + TAU / n), .035, [1.3, .66, .89], opacity);
   }
@@ -498,7 +511,7 @@ function veDenHoMenh(S, action, c, t, A, SG, vu, vt) {
   if (!vu || !vt || (c.imp && chieuApplied(action, 'shield'))) return;
   const q = clamp(c.t / action.ti, 0, 1);
   chieuLantern(A, lerp(vu.x, vt.x, q), lerp(vu.y, vt.y, q) + 1.8 + Math.sin(q * PI) * .45, lerp(vu.z, vt.z, q), .46, c.fade, t);
-  chieuPetals(SG, vt, t, q * .6, 0);
+  chieuPetals(SG, vt, t, q * .78, 0, q);
 }
 
 function chieuFacing(S, v, ally) {
@@ -572,7 +585,17 @@ function veKhienChieu(S, P, t, A, SG) {
       const y = vt.y + 1.72 + .18 * Math.sin(a);
       if (entry.out == null) {
         chieuLantern(A, x, y, z, .47, 1, t);
-        chieuPetals(SG, vt, t, .73, hit);
+        const build = cast === c ? clamp(.74 + (c.t - c.ti) * 3, .74, 1) : 1;
+        chieuPetals(SG, vt, t, .8, hit, build);
+        if (hit > 0) {
+          const a0 = a + .65, dx = Math.cos(a0) * .75, dz = Math.sin(a0) * .75;
+          const p = [vt.x + dx, vt.y + .55, vt.z + dz];
+          const q = [vt.x + dx * .72, vt.y + 1.04, vt.z + dz * 1.18];
+          const r = [vt.x + dx * 1.17, vt.y + 1.48, vt.z + dz * .82];
+          const core = [1.8, 1.38, .89];
+          chieuLine(SG, p, q, .039, core, hit);
+          chieuLine(SG, q, r, .035, core, hit);
+        }
       } else FX.alpha.push(x, y + 1 - fade, z, .5, .64, 0, 0, .72, .66, .61, fade * .65, 0, 9, 1 - fade, 0);
     }
   }

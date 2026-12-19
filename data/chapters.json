@@ -521,6 +521,7 @@
       },
       "bridges": [[9, 6], [9, 10]],
       "join": [],
+      "view": { "ink": true },
       "rules": { "noSkills": false, "noStatus": false, "fog": "nhe", "deadZone": false },
       "intro": [
         { "who": null },

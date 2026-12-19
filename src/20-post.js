@@ -177,6 +177,7 @@ uniform vec4 uGrade;
 uniform vec3 uBloom;
 uniform vec3 uLift; uniform vec2 uDither; uniform vec2 uRes; uniform float uFlash; uniform sampler2D tLut; uniform float uLutK;
 uniform sampler2D tScene; uniform sampler2D tDepthS; uniform vec2 uPxO; uniform vec4 uOl; uniform vec3 uUP[24]; uniform vec3 uUC[24];
+uniform vec4 uInk;
 ${GLSL_BAYER}
 // Unit mask lives in scene alpha: unit materials write 0, everything else stays 1 (see 55-units, patchUnitMask).
 float olM(vec2 o){ return 1.0 - step(0.3, texture2D(tScene, vUv + o).a); }
@@ -186,6 +187,33 @@ vec3 lutAt(vec3 c){
   float b = c.b * 15.0, s0 = floor(b), s1 = min(s0 + 1.0, 15.0), y = (c.g * 15.0 + 0.5) / 16.0;
   vec3 a = texture2D(tLut, vec2((s0 * 16.0 + c.r * 15.0 + 0.5) / 256.0, y)).rgb, d = texture2D(tLut, vec2((s1 * 16.0 + c.r * 15.0 + 0.5) / 256.0, y)).rgb;
   return mix(a, d, b - s0);
+}
+// Thử nét mực (thử nghiệm, chỉ Ch.8 — chapters.json view.ink; #ink=0 tắt, #ink=1 bật ở cảnh khác): tô giấy theo độ sáng + viền mực hai độ dày.
+// Viền dày = bước nhảy chiều sâu (bóng dáng vật, quân, mép bàn cờ) đo cách 2 px; viền mảnh = mép độ sáng trong ảnh (Sobel 1 px). Không file ảnh nào.
+// uInk: x = bật, y = giữ màu gốc (0–1), z = độ đậm viền, w = ngưỡng mép sáng.
+float inkD(vec2 o){ return texture2D(tDepthS, vUv + o).x; }
+float inkL(vec2 o){ return dot(texture2D(tColor, vUv + o).rgb, vec3(0.2126, 0.7152, 0.0722)); }
+vec3 inkPaper(vec3 c){
+  vec2 ox = vec2(uPxO.x, 0.0), oy = vec2(0.0, uPxO.y);
+  float d0 = inkD(vec2(0.0));
+  vec3 paper = vec3(0.925, 0.885, 0.80), ink = vec3(0.12, 0.10, 0.09);
+  if (d0 > 0.9999) return paper * (0.97 + 0.03 * hash12(floor(vUv / uPxO * 0.5)));   // ngoài bàn cờ: giấy
+  // viền dày: chiều sâu nhảy ở khoảng 2 px
+  float dd = max(max(abs(inkD(2.0 * ox) - d0), abs(inkD(-2.0 * ox) - d0)), max(abs(inkD(2.0 * oy) - d0), abs(inkD(-2.0 * oy) - d0)));
+  float thick = smoothstep(0.25 / 219.0, 0.9 / 219.0, dd);
+  // viền mảnh: Sobel độ sáng 1 px
+  float tl = inkL(-ox + oy), tc = inkL(oy), tr = inkL(ox + oy), ml = inkL(-ox), mr = inkL(ox), bl = inkL(-ox - oy), bc = inkL(-oy), br = inkL(ox - oy);
+  float gx = (tr + 2.0 * mr + br) - (tl + 2.0 * ml + bl), gy = (tl + 2.0 * tc + tr) - (bl + 2.0 * bc + br);
+  float thin = smoothstep(uInk.w, uInk.w * 2.5, sqrt(gx * gx + gy * gy)) * 0.55;
+  // giấy: độ sáng → mực loang 5 nấc, tối nhất vẫn là xám mực chứ không đen
+  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  float t = clamp(0.22 + 1.35 * l, 0.0, 1.0);
+  float band = floor(t * 5.0) / 5.0; t = mix(band, t, 0.35);
+  vec3 wash = mix(ink, paper, t);
+  vec3 tint = c / max(l, 0.05) * wash;   // giữ sắc màu (đèn vàng, nước xanh) trên nền giấy
+  vec3 o = mix(wash, clamp(tint, 0.0, 1.0), uInk.y);
+  o *= 0.96 + 0.04 * hash12(floor(vUv / uPxO * 0.5));   // vân giấy nhẹ
+  return mix(o, ink, max(thick, thin) * uInk.z);
 }
 vec3 filmic(vec3 x){ x = max(x, 0.0); return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
 void main(){
@@ -229,6 +257,7 @@ void main(){
   c += uLift * (1.0 - smoothstep(0.0, 0.3, l)) * mix(0.55, 1.0, vig);
   c = pow(c, vec3(1.0 / 2.2));
   c = mix(c, lutAt(c), uLutK);
+  if (uInk.x > 0.5) c = inkPaper(c);
   c *= uGrade.w;
   float b = bayer8(gl_FragCoord.xy + uDither);
   c = floor(c * uBloom.z + b) / uBloom.z;
@@ -239,6 +268,7 @@ void main(){
     uLift: { value: new THREE.Vector3(0.010, 0.016, 0.030) }, uDither: { value: R.ditherOfs }, uRes: { value: new THREE.Vector2() }, uFlash: { value: 0 }, tLut: { value: null }, uLutK: { value: 0 },
     tScene: { value: null }, tDepthS: { value: null }, uPxO: { value: new THREE.Vector2() }, uOl: { value: new THREE.Vector4(0, 0.35 / 219, 0.3 / 219, 0.5) },
     uUP: { value: Array.from({ length: 24 }, () => new THREE.Vector3(0, 0, 1)) }, uUC: { value: Array.from({ length: 24 }, () => new THREE.Vector3()) },
+    uInk: { value: new THREE.Vector4(0, 0.45, 0.85, 0.18) },
   });
 
   M.up = fsMat(`
@@ -371,6 +401,7 @@ function renderFrame() {
   // T13-25 (GA-01): viền nét quanh quân / quái; tắt ở đồ họa nhẹ và khi ?novien (55-units: outlineUnits)
   u.tScene.value = T.scene.texture; u.tDepthS.value = T.scene.depthTexture; u.uPxO.value.copy(px);
   u.uOl.value.x = R.lite || HASH.novien || typeof outlineUnits !== 'function' ? 0 : outlineUnits(u.uUP.value, u.uUC.value);
+  u.uInk.value.x = HASH.ink === '0' ? 0 : HASH.ink === '1' ? 1 : (typeof chView === 'function' && G.map && !G.title && chView(G.map).ink ? 1 : 0);   // thử nét mực (chỉ Ch.8)
   fsPass(M.comp, T.final);
   u = M.up.uniforms; u.tColor.value = T.final.texture; u.uTex.value.set(R.iw, R.ih); u.uOut.value.set(R.canvas.width, R.canvas.height); u.uSeed.value = (SH.uTime.value * 60 % 1000) * 7.13;
   fsPass(M.up, null);

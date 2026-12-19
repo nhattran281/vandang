@@ -46,7 +46,7 @@ const Save = (() => {
   //   quân ngã, mức nước, địa hình, đèn lồng, rương; quân địch / NPC hiệp trước rời bàn cờ, quân của hiệp mới vào; không đổi đồ / cửa hàng.
   //   S.round = chỉ số hiệp (lưu tạm giữ). Thắng hiệp cuối = thắng chương (finishChapter; thưởng = reward của chương + mọi hiệp).
   //   Câu hội thoại riêng của hiệp: ch.<id>.<id hiệp>.<intro|outro>.<i>; intro / outro ở cấp chương: ch.<id>.<intro|outro>.<i>.
-  const ROUND_KEYS = ['id', '_doc', 'units', 'roster', 'reinforce', 'recruit', 'towers', 'win', 'lose', 'reward', 'intro', 'outro'];
+  const ROUND_KEYS = ['id', '_doc', 'units', 'roster', 'reinforce', 'recruit', 'towers', 'win', 'lose', 'reward', 'intro', 'outro', 'grant'];
   function roundOf(ch, i) {
     if (!ch || !ch.rounds) return ch;
     const r = ch.rounds[i]; if (!r) return null;
@@ -89,6 +89,11 @@ const Save = (() => {
           for (const k in r || {}) if (!ROUND_KEYS.includes(k)) errs.push(`${p}: rounds[${j}].${k} không ghi đè theo hiệp được (dùng chung cả chương)`);
           if (j > 0 && r && r.units && r.units.some(row => /A/.test(row))) errs.push(`${p}: rounds[${j}] không đặt quân ta (quân ta mang từ hiệp trước)`);
           if (r && !r.win) errs.push(`${p}: rounds[${j}] thiếu win`);
+          if (data.skills && data.units) for (const [tpl, g] of Object.entries((r && r.grant) || {})) {   // cấp thêm khi sang hiệp (CT-C2-D3): { mẫu: { skills: [id kỹ năng của mẫu], res: { tài nguyên: số } } }
+            const K = data.skills.skills || {};
+            if (!data.units.templates[tpl] || !g || !Array.isArray(g.skills) || g.skills.some(id => !K[id] || K[id].owner !== tpl)
+              || Object.entries(g.res || {}).some(([k, n]) => !(data.skills.resources || {})[k] || !(Number.isInteger(n) && n > 0))) errs.push(`${p}: rounds[${j}].grant.${tpl} sai (kỹ năng phải của đúng mẫu, tài nguyên là số nguyên > 0)`);
+          }
         });
         for (const k of ['units', 'roster', 'win', 'lose', 'towers', 'reinforce', 'recruit', 'outro']) if (ch[k] !== undefined) errs.push(`${p}: chương nhiều hiệp ghi ${k} trong từng hiệp`);
       }
@@ -228,6 +233,13 @@ const Save = (() => {
       N.units.push(u);
     }
     for (const k of ['reinforce', 'recruit']) { if (T[k]) N[k] = T[k]; else delete N[k]; }
+    for (const [tpl, g] of Object.entries(ch.grant || {})) for (const u of N.units) {   // cấp kỹ năng + tài nguyên cho quân ta còn sống (CT-C2-D3: Phát nỏ thần trận cuối Ch.8)
+      if (u.tpl !== tpl || u.hp <= 0) continue;
+      u.granted = [...new Set([...(u.granted || []), ...(g.skills || [])])];
+      u.skills = [...new Set([...(u.skills || []), ...(g.skills || [])])];
+      u.resMax = u.resMax || {}; u.res = u.res || {};
+      for (const [k, n] of Object.entries(g.res || {})) { u.resMax[k] = n; u.res[k] = n; }
+    }
     N.round = i; N.goal = Core.normalizeGoal(ch.win, ch.lose); N.win = 'goal';
     delete N.towers; delete N.towerCut; if (ch.towers && Core.initTowers) Core.initTowers(N, m);
     delete N.bridgeWarn;

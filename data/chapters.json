@@ -576,12 +576,14 @@
             { "who": "dang" },
             { "who": "vo_minh" },
             { "who": null },
+            { "who": null },
             { "who": "linh" }
           ]
         },
         {
           "id": "r2",
           "_doc": "Hiệp 2 (tuần 10 mục 3b): Ngư tinh (boss cuối, Yêu Thủy, đi nước, triều cường mỗi 3 lượt, Sóng dữ tầm 1–3) trồi lên giữa lạch (9,8) — nước lên thì bơi sát đồi, đánh tới tháp; Thuồng luồng (boss phụ, bơi lạch, sập cầu) ở lạch Bắc (9,4); 2 Ma da (biển Bắc, lạch Nam). Thắng = Linh thắp tháp cuối (5,9) trên đỉnh đồi: 4 lượt liên tiếp, cứ 3 đèn lồng của dân bớt 1 lượt (tối thiểu 1); tháp sáng xua sương cả map. Hạ Ngư tinh KHÔNG thắng (chỉ hết triều cường). Số tạm, chỉnh tuần 11.",
+          "grant": { "hung_no": { "skills": ["ban_no_than"], "res": { "lay_no": 1 } } },
           "units": [
             "............",
             "............",
@@ -617,6 +619,8 @@
             { "who": "dang" },
             { "who": "linh" },
             { "who": "linh" },
+            { "who": "dang" },
+            { "who": "hung_no" },
             { "who": "dang" },
             { "who": null },
             { "who": "ngu_tinh" },

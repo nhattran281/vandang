@@ -146,7 +146,7 @@ Object.assign(HUD, {
     c.font = `400 ${13 * d}px system-ui, sans-serif`; c.fillStyle = 'rgba(200,190,170,.85)';
     this.fitText(c, [other, T('nghi.lore.kind.' + card.kind)].filter(Boolean).join(' · '), x, y, w); y += 19 * d;
     const origin = bookOrigin(C, id);
-    if (origin) { c.font = `italic 400 ${14 * d}px Georgia, serif`; c.fillStyle = '#ff7a62'; for (const l of this.wrap(c, origin, w)) { c.fillText(l, x, y); y += 19 * d; } }
+    if (origin) { c.font = `italic 400 ${14 * d}px 'Times New Roman', 'Palatino Linotype', Georgia, serif`; c.fillStyle = '#ff7a62'; for (const l of this.wrap(c, origin, w)) { c.fillText(l, x, y); y += 19 * d; } }
     y += 6 * d;
     // 3) Nút thẻ trước / quay lại / sau
     const bh = 48 * d, gap = 8 * d, by = H - sb - pad - bh, bw = (w - gap * 2) / 3;

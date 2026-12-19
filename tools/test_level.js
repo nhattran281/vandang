@@ -23,7 +23,7 @@ const fightOf = (S, a, d, seed = 1) => Core.fight(a, d, { distance: Math.abs(a.x
 t('classes.json + units.json hợp lệ (class, base, growth, lv, roster lv)', () => eq(Core.validateClasses(DATA), []));
 t('chuyển sang bảng class: chỉ số mọi mẫu giữ nguyên như tuần 4', () => {
   const OLD = {   // units.json tuần 4 (commit d04ccc3), cấp ghi trong mẫu
-    dang: [20, 6, 3, 7, 8, 5, 5, 3, 8, 5], linh: [14, 1, 4, 3, 6, 7, 2, 5, 4, 5], tran: [28, 5, 0, 9, 5, 4, 9, 4, 12, 4],   // T11-3a: Trấn Sức 10 → 6, Thủ 11 → 9 (cân bằng Ch.1); T13-4: Sức 6 → 5, Tốc 7 → 5
+    dang: [20, 6, 3, 7, 8, 5, 5, 3, 8, 5], linh: [14, 1, 4, 3, 6, 7, 2, 5, 4, 5], tran: [28, 6, 0, 9, 7, 4, 9, 4, 12, 4],   // T11-3a: Trấn Sức 10 → 6, Thủ 11 → 9 (cân bằng Ch.1); T13-4 chỉ giảm EXP, chỉ số giữ nguyên
     vien_kiem: [17, 5, 0, 4, 5, 1, 4, 0, 7, 5], vien_giao: [19, 6, 0, 3, 3, 1, 6, 0, 9, 4], vien_tac: [15, 3, 0, 6, 9, 4, 2, 0, 5, 6],
     vien_y: [14, 0, 4, 3, 4, 3, 1, 5, 5, 5], dan_lang: [12, 1, 0, 1, 3, 3, 1, 0, 5, 4],
   };
@@ -197,10 +197,10 @@ t('Play: trận không lên cấp thì không mở bảng; battleView báo +EXP 
   let seen = null; while (P.battle) { const bv = Play.battleView(P); if (bv.exp) seen = bv.exp; Play.update(P, .1); }
   assert.ok(seen && seen[0].gained > 0); assert.ok(!P.levelUp);
 });
-// ---------- T13-4: kiềm Trấn (Tốc −2, Sức −1, expRate 0,5) ----------
-t('T13-4: Trấn gốc Tốc −2, Sức −1; expRate 0,5 chỉ ở Trấn, mẫu khác mặc định 1', () => {
+// ---------- T13-4: kiềm Trấn bằng EXP (expRate 0,5); chủ dự án chọn giữ nguyên chỉ số (19/12) ----------
+t('T13-4: expRate 0,5 chỉ ở Trấn, mẫu khác mặc định 1; chỉ số Trấn giữ nguyên', () => {
   const tr = Core.makeUnit('tran', DATA, 'ta', 0, 0, 1), d = Core.makeUnit('dang', DATA, 'ta', 0, 0, 2);
-  eq([tr.stats.str, tr.stats.spd], [5, 5]);
+  eq([tr.stats.str, tr.stats.spd], [6, 7]);
   eq([Core.expRate(tr, DATA), Core.expRate(d, DATA)], [0.5, 1]);
   eq(Object.keys(DATA.units.templates).filter(id => DATA.units.templates[id].expRate != null), ['tran']);
 });

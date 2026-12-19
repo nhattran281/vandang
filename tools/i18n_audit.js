@@ -11,6 +11,8 @@ function placeholders(text) {
   return [...String(text).matchAll(/\{(\w+)\}/g)].map(match => match[1]).sort();
 }
 
+const SHORT = 10;
+
 function audit(vi, en) {
   const viKeys = translationKeys(vi);
   const enKeys = translationKeys(en);
@@ -23,9 +25,10 @@ function audit(vi, en) {
       const a = placeholders(vi[key]), b = placeholders(en[key]);
       return a.join(',') === b.join(',') ? [] : [{ key, vi: a, en: b }];
     }),
+    // T13-22b: bỏ qua nhãn ngắn (vi ≤ SHORT ký tự, vd "Hủy"/"Cancel"): tiếng Anh tự nhiên dài hơn nhưng không tràn giao diện.
     longEnglish: shared.flatMap(key => {
       const a = lengths(vi[key]), b = lengths(en[key]);
-      return a && b * 5 > a * 8 ? [{ key, vi: a, en: b }] : [];
+      return a > SHORT && b * 5 > a * 8 ? [{ key, vi: a, en: b }] : [];
     })
   };
 }

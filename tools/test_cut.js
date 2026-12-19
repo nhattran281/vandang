@@ -65,4 +65,47 @@ t('T13-1: HUD.labelSlot không đẩy nhãn lên đè thanh mục tiêu / gợi 
   assert.ok(a - 17 / 2 >= 150, 'nhãn dưới mép thanh: ' + a); assert.ok(b - 17 / 2 >= 150 && Math.abs(b - a) >= 17, 'nhãn thứ hai không chồng: ' + b);
   assert.strictEqual(H.labelSlot(400, 300, 50, 17), 300, 'nhãn thấp hơn thanh giữ nguyên');
 });
+t('CC-4 (D1): câu khép rước đèn có 3 bản theo số đèn (0 / 1–4 / 5+), đủ vi + en ≤ 140 ký tự; validate bắt thiếu bản', () => {
+  const def = DATA.cutscenes.ruoc_den, line = def.byLanterns.line;
+  assert.deepStrictEqual(def.byLanterns.at, [1, 5]);
+  assert.ok(def.steps.some(s => s.line === line), 'có bước nói câu khép');
+  const k = n => Save.cutLineKey(def, 'ruoc_den', line, n);
+  assert.strictEqual(k(0), 'cut.ruoc_den.3_0'); assert.strictEqual(k(1), 'cut.ruoc_den.3_1'); assert.strictEqual(k(4), 'cut.ruoc_den.3_1');
+  assert.strictEqual(k(5), 'cut.ruoc_den.3'); assert.strictEqual(k(12), 'cut.ruoc_den.3');
+  assert.strictEqual(Save.cutLineKey(def, 'ruoc_den', 0, 0), 'cut.ruoc_den.0', 'câu khác không đổi');
+  assert.strictEqual(Save.cutLineKey(DATA.cutscenes.nghi_ch4 || {}, 'nghi_ch4', 1, 0), 'cut.nghi_ch4.1', 'cảnh không có byLanterns giữ khóa gốc');
+  const keys = ['cut.ruoc_den.3_0', 'cut.ruoc_den.3_1', 'cut.ruoc_den.3'];
+  for (const L of ['vi', 'en']) { const v = keys.map(q => DATA.i18n[L][q]); assert.strictEqual(new Set(v).size, 3, L + ': 3 câu khác nhau'); for (const x of v) assert.ok(x && x.length <= 140, L); }
+  const D = JSON.parse(JSON.stringify({ cutscenes: { ruoc_den: def }, i18n: DATA.i18n })); D.units = DATA.units; delete D.i18n.en['cut.ruoc_den.3_1'];
+  assert.ok(Save.validateCutscenes(D).join().includes('cut.ruoc_den.3_1'));
+});
+t('CC-4 (D2): 9 thẻ "sau đêm ấy…" theo chapters.epilogue; chỉ người có trong đội; người đã ngã → câu tưởng niệm', () => {
+  const ep = DATA.chapters.epilogue;
+  assert.strictEqual(ep.length, 9); assert.strictEqual(new Set(ep).size, 9);
+  const joined = Save.chapters(DATA).flatMap(c => c.join || []);
+  for (const tpl of ep) { assert.ok(joined.includes(tpl), tpl + ' có gia nhập'); for (const L of ['vi', 'en']) { const v = DATA.i18n[L]['end.card.' + tpl]; assert.ok(v && v.length <= 140, L + ' end.card.' + tpl); } }
+  for (const tpl of joined) assert.ok(ep.includes(tpl), 'thiếu thẻ cho ' + tpl);
+  for (const L of ['vi', 'en']) { const m = DATA.i18n[L]['end.mem']; assert.ok(m.includes('{name}') && m.replace(/\{name\}/g, 'Lam Thủy').length <= 140, L + ' end.mem'); }
+  const C = Save.newCampaign(DATA, { mode: 'classic', seed: 1 });
+  C.party = [{ tpl: 'meo' }, { tpl: 'dang' }, { tpl: 'tran', status: 'dead' }, { tpl: 'linh' }];
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(Save.endCards(C, DATA))), [{ tpl: 'dang', dead: false }, { tpl: 'linh', dead: false }, { tpl: 'tran', dead: true }, { tpl: 'meo', dead: false }]);
+  assert.strictEqual(Save.endCards({ party: [] }, DATA).length, 0);
+  I18N.setLang('vi'); assert.ok(I18N.t('end.mem', { name: 'Trấn' }).startsWith('Trấn ')); I18N.setLang('vi');
+});
+t('CC-4: màn Hết chiến dịch vẽ một thẻ, ◀ ▶ khi có hơn 1 thẻ, bỏ thẻ khi không đủ chỗ; 58-cut gắn thẻ + câu khép theo đèn; 90-main đổi thẻ vòng tròn', () => {
+  const m = src('72-hud.js').match(/  endCard\(c, E, x, top, w, bottom, d, pad\) \{[\s\S]*?\n  \},/)[0].replace(/^  endCard/, 'function endCard').replace(/\},$/, '}');
+  const H = vm.runInNewContext(m + '\n({ endCard, btns: [], panels: [], texts: [], wrap(c, s, w) { const o = []; for (let i = 0; i < s.length; i += 40) o.push(s.slice(i, i + 40)); return o; }, panel(c, x, y, w, h) { this.panels.push([y, h]); }, fitText(c, s) { this.texts.push(s); }, button(c, l, a) { this.btns.push({ act: a }); } })',
+    { Txt: { unit: t => t.toUpperCase() }, T: (k, o) => k + (o ? JSON.stringify(o) : ''), Math });
+  const c = {}, E = { cards: [{ tpl: 'dang', dead: false }, { tpl: 'tran', dead: true }], card: 1 };
+  H.endCard(c, E, 0, 100, 1000, 2400, 3, 30);
+  assert.strictEqual(H.panels.length, 1); assert.strictEqual(H.btns.map(b => b.act).join(), 'ket_truoc,ket_sau');
+  assert.ok(H.texts.some(s => s.startsWith('end.mem')), 'người đã ngã dùng câu tưởng niệm'); assert.ok(H.panels[0][0] + H.panels[0][1] <= 2400);
+  H.btns.length = 0; H.panels.length = 0; H.endCard(c, E, 0, 100, 1000, 150, 3, 30);
+  assert.strictEqual(H.panels.length + H.btns.length, 0, 'không đủ chỗ thì bỏ');
+  H.endCard(c, { cards: [{ tpl: 'dang', dead: false }], card: 0 }, 0, 100, 1000, 2400, 3, 30);
+  assert.strictEqual(H.btns.length, 0, '1 thẻ: không có ◀ ▶'); assert.ok(H.texts.includes('end.card.dang'));
+  const cut = src('58-cut.js'), main = src('90-main.js');
+  assert.ok(/Save\.endCards\(G\.campaign, DATA\)/.test(cut) && /Save\.cutLineKey\(cs\.def/.test(cut));
+  assert.ok(/act === 'ket_truoc' \|\| act === 'ket_sau'/.test(main) && /% n/.test(main));
+});
 console.log(n + ' bài kiểm thử đạt');

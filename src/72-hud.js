@@ -798,7 +798,28 @@ const HUD = {
     rows.forEach((l, i) => this.fitText(c, l, W / 2, y + pad + 40 * d + i * lh, w - pad * 2));
     c.font = `italic 400 ${fs * .9}px system-ui, sans-serif`; c.fillStyle = 'rgba(230,220,200,.8)'; this.fitText(c, T('end.thanks'), W / 2, y + pad * 2 + 40 * d + rows.length * lh, w - pad * 2);
     c.textAlign = 'left';
+    const by = H - sb - pad - 50 * d - pad;   // mép trên hàng nút
+    if (E.cards && E.cards.length) this.endCard(c, E, x, y + h + pad, w, by - pad, d, pad);   // CC-4 (D2): thẻ "sau đêm ấy…"
     this.row(c, [[T('btn.mainMenu'), 'manchinh']], H - sb - pad, sl, sr, W, pad, d);
+  },
+  // Thẻ kết từng người (CC-4, D2): một thẻ mỗi lần, ◀ ▶ đổi thẻ. Người đã ngã → câu tưởng niệm (end.mem). Không đủ chỗ thì bỏ (màn quá thấp).
+  endCard(c, E, x, top, w, bottom, d, pad) {
+    const n = E.cards.length, k = Math.max(0, Math.min(n - 1, E.card | 0)), q = E.cards[k], fs = 15 * d, lh = fs * 1.45, bw = 48 * d;
+    const name = Txt.unit(q.tpl), text = q.dead ? T('end.mem', { name }) : T('end.card.' + q.tpl);
+    c.font = `400 ${fs}px system-ui, sans-serif`; const rows = this.wrap(c, text, w - pad * 2);
+    const h = pad * 2 + 22 * d + rows.length * lh + 8 * d + bw;
+    if (top + h > bottom) return;
+    const y = top; this.panel(c, x, y, w, h);
+    c.textBaseline = 'top'; c.textAlign = 'left';
+    c.font = `600 ${13 * d}px system-ui, sans-serif`; c.fillStyle = q.dead ? 'rgba(200,190,175,.85)' : '#ffd27a';
+    this.fitText(c, T('end.cards', { k: k + 1, n }) + ' · ' + name, x + pad, y + pad, w - pad * 2);
+    c.font = q.dead ? `italic 400 ${fs}px system-ui, sans-serif` : `400 ${fs}px system-ui, sans-serif`; c.fillStyle = '#f2e6cc';
+    rows.forEach((l, i) => this.fitText(c, l, x + pad, y + pad + 22 * d + i * lh, w - pad * 2));
+    const yb = y + h - pad - bw;
+    if (n > 1) {
+      this.button(c, '◀', 'ket_truoc', x + pad, yb, bw, bw, false); this.btns.at(-1).label = T('end.cardPrev');
+      this.button(c, '▶', 'ket_sau', x + w - pad - bw, yb, bw, bw, false); this.btns.at(-1).label = T('end.cardNext');
+    }
   },
   row(c, acts, bottom, sl, sr, W, pad, d) {
     const n = acts.length, bh = 50 * d, bw = Math.min(140 * d, (W - sl - sr - pad * (n + 1)) / n), y = bottom - pad - bh;

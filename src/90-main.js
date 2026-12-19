@@ -343,7 +343,12 @@ function hudAction(act) {
   if (act === 'ngonngu') { setLang(nextLang()); G.last = act; return true; }   // màn chính / bảng Cài đặt / phím L
   if (G.settings) { if (act === 'dong_caidat') { G.settings = false; ok = true; } G.last = act; return ok; }
   if (G.cs) { if (act === 'bo_cs' || (act === 'bo_cut' && G.cs.moment)) ok = cutSkip(); G.last = act; return ok; }   // cutscene: chỉ Bỏ qua (tuần 10 mục 3b-2)
-  if (G.ending) { if (act === 'manchinh') { relaunch(false); ok = true; } G.last = act; return ok; }   // màn Hết chiến dịch
+  if (G.ending) {   // màn Hết chiến dịch (+ CC-4: ◀ ▶ đổi thẻ "sau đêm ấy…")
+    const E = G.ending, n = (E.cards || []).length;
+    if (act === 'manchinh') { relaunch(false); ok = true; }
+    else if ((act === 'ket_truoc' || act === 'ket_sau') && n > 1) { E.card = ((E.card | 0) + (act === 'ket_sau' ? 1 : n - 1)) % n; ok = true; }
+    G.last = act; return ok;
+  }
   if (G.title) {   // màn chính: chỉ các nút của nó
     if (act === 'tieptuc' && G.title.hasSave) { G.title = null; if (!restEnter() && !G.title_resumed && G.chapter) G.intro = { ch: G.chapter, i: 0 }; ok = true; }
     else if (act === 'moi_casual' || act === 'moi_classic') ok = newGame(act === 'moi_casual' ? 'casual' : 'classic');

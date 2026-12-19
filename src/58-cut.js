@@ -69,13 +69,14 @@ function cutEnd() {
   if (cs && cs.onEnd) { cs.onEnd(); return; }
   G.csDone = true;
   G.ending = G.campaign ? Save.campaignStats(G.campaign) : { lanterns: 0, turns: 0, chapters: 0, alive: 0, total: 0, lost: [], money: 0 };
+  G.ending.cards = G.campaign ? Save.endCards(G.campaign, DATA) : []; G.ending.card = 0;   // CC-4 (D2): thẻ "sau đêm ấy…"
 }
 // Câu đang hiện: bước có line gần nhất đã tới, còn hiện tới câu sau hoặc tối đa 4 giây.
 function cutLine() {
   const cs = G.cs; if (!cs) return null;
   let cur = null; for (const s of cs.def.steps) { if (s.t > cs.t) break; if (s.line != null) cur = cs.mute && cs.mute.has(s.who) ? null : s; }
   if (!cur || cs.t - cur.t > 4) return null;
-  return { who: cur.who, text: T('cut.' + cs.id + '.' + cur.line) };
+  return { who: cur.who, text: T(Save.cutLineKey(cs.def, cs.id, cur.line, G.campaign ? Save.lanterns(G.campaign) : 0)) };   // CC-4 (D1): câu khép theo số đèn
 }
 // Camera (gọi cuối updateCamera): đặt thẳng vị trí / zoom theo Timeline.
 function cutCamera() { const st = G.cs.st; CAM.man = false; CAM.x = CAM.sx = CAM.fx = st.cx; CAM.z = CAM.sz = CAM.fz = st.cz; CAM.zoom = st.zoom; }

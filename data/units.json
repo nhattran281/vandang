@@ -62,6 +62,7 @@
       "tags": ["Nguoi"],
       "moveType": "bo",
       "lv": 8,
+      "expRate": 0.5,
       "weapons": ["kiem_thep"],
       "ranks": { "kiem": "A" },
       "skillTree": [{ "id": "che_chan", "lv": 9 }],

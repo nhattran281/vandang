@@ -316,6 +316,17 @@ const Save = (() => {
     return { lanterns: lanterns(C), turns: rec.reduce((a, r) => a + (r.turns | 0), 0), chapters: rec.length, alive: party.filter(p => !dead(p)).length, total: party.length,
       lost: party.filter(dead).map(p => p.tpl), money: C.money | 0 };
   }
+  // CC-4 (D1): câu khép cảnh kết theo số đèn lồng của dân. def.byLanterns = { line, at: [a, b] } → < a: '<line>_0', a..b−1: '<line>_1', ≥ b: '<line>' (câu gốc).
+  function cutLineKey(def, id, line, n) {
+    const B = def && def.byLanterns, base = 'cut.' + id + '.' + line;
+    if (!B || B.line !== line) return base;
+    return n < B.at[0] ? base + '_0' : n < B.at[1] ? base + '_1' : base;
+  }
+  // CC-4 (D2): thẻ "sau đêm ấy…" cho mỗi người trong đội, theo thứ tự chapters.epilogue; người đã ngã (Classic / Vùng Chết) có câu tưởng niệm.
+  function endCards(C, data) {
+    const order = (data.chapters && data.chapters.epilogue) || [], party = (C && C.party) || [];
+    return order.filter(t => party.some(p => p.tpl === t)).map(t => ({ tpl: t, dead: party.some(p => p.tpl === t && dead(p)) }));
+  }
   // Kiểm tra data/cutscenes.json (GDD 9.3): bước theo thứ tự t trong [0, dur], cam [cột, hàng, zoom], act đúng cú pháp, who là mẫu đơn vị,
   // câu có ở mọi ngôn ngữ (≤ 140 ký tự), pose / procession trong map 12×16. Trả về mảng lỗi.
   const CUT_ACTS = /^(procession|sparks|flare|rise|(walk|face):\d+,\d+)$/;
@@ -327,6 +338,11 @@ const Save = (() => {
       if (!(c.dur > 0)) errs.push(p + ': thiếu dur');
       for (const w in c.pose || {}) { if (!U[w]) errs.push(`${p}.pose: mẫu lạ ${w}`); if (!inMap(c.pose[w])) errs.push(`${p}.pose.${w} ngoài map`); }
       if (c.procession) for (const k of ['from', 'via']) for (const a of c.procession[k] || []) if (!inMap(a)) errs.push(`${p}.procession.${k} ngoài map`);
+      if (c.byLanterns) { const B = c.byLanterns;   // CC-4: 3 bản câu khép theo số đèn
+        if (!(Array.isArray(B.at) && B.at.length === 2 && B.at[0] > 0 && B.at[1] > B.at[0])) errs.push(p + '.byLanterns.at: [a, b], 0 < a < b');
+        if (!(c.steps || []).some(s => s.line === B.line)) errs.push(p + '.byLanterns.line: không có bước nào nói câu ' + B.line);
+        for (const L in I) for (const k of ['_0', '_1']) { const v = I[L]['cut.' + id + '.' + B.line + k]; if (typeof v !== 'string' || !v) errs.push(`${p}.byLanterns: thiếu câu ${L} cut.${id}.${B.line}${k}`); else if (v.length > 140) errs.push(`${p}.byLanterns: câu ${L} cut.${id}.${B.line}${k} dài quá 140 ký tự`); }
+      }
       let t0 = -1;
       (c.steps || []).forEach((s, i) => {
         const q = `${p}.steps[${i}]`;
@@ -726,5 +742,5 @@ const Save = (() => {
     };
   }
 
-  return { prepareWeapon, prepareMember, chooseDangPath, REST_KINDS, validateRests, restById, restAfter, restOf, restParty, leaveRest, talkList, talkMax, hearTalk, loreList, readLore, collectRelics, restScene, skipTo, campaignStats, validateCutscenes, roundOf, roundCount, outroOf, nextRound, shopList, buy, sell, give, stash, sellPrice, promotable, promote, VERSION, KEYS, MODES, RULES, HINT_KEYS, validateCampaign, validateChapters: validateCampaign, chapterMap, chapters, newCampaign, chapterOf, chapterSeed, lanterns, memberOf, applyMember, startChapter, finishChapter, packBattle, unpackBattle, parse, begin, envChapter, envSuspend, memory, local, store };
+  return { prepareWeapon, prepareMember, chooseDangPath, REST_KINDS, validateRests, restById, restAfter, restOf, restParty, leaveRest, talkList, talkMax, hearTalk, loreList, readLore, collectRelics, restScene, skipTo, campaignStats, cutLineKey, endCards, validateCutscenes, roundOf, roundCount, outroOf, nextRound, shopList, buy, sell, give, stash, sellPrice, promotable, promote, VERSION, KEYS, MODES, RULES, HINT_KEYS, validateCampaign, validateChapters: validateCampaign, chapterMap, chapters, newCampaign, chapterOf, chapterSeed, lanterns, memberOf, applyMember, startChapter, finishChapter, packBattle, unpackBattle, parse, begin, envChapter, envSuspend, memory, local, store };
 })();

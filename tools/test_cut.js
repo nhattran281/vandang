@@ -120,18 +120,19 @@ t('CC-7: hộp thoại có chân dung người nói (ảnh dựng từ mô hình
       Object.assign({ DATA, Image, Math }, pp === undefined ? {} : { prepPortrait: pp }));
     return { H, c, ops };
   };
+  const noArt = Object.keys(DATA.units.templates).find(k => !DATA.portraits.img[k]);   // một mẫu chưa có ảnh vẽ (dân, lính…)
   const d = 3, pad = 30, W = 390 * d, text = 'Lẫy của nhà tôi. Viện giữ ba đời, về tay tôi được một đêm.';
   let { H, c, ops } = mk(tpl => 'data:' + tpl);
   const ps = H.talkPicSize('hung_no', 460 * d, d); assert.ok(ps >= 48 * d, 'ô chân dung ≥ 48 px');
   const y = H.talk(c, { who: 'hung_no', text }, 2000, W, d, 0, 0, pad);
-  assert.ok(ops.some(o => o[0] === 'img' && o[3] === ps && o[4] === ps && o[5]), 'vẽ ảnh chân dung vuông, cắt nửa trên');
+  assert.ok(ops.some(o => o[0] === 'img' && o[3] === ps && o[4] === ps && o[5] === undefined), 'Hùng Nỏ: ảnh vẽ vuông, vẽ nguyên ô');
   const tx = ops.filter(o => o[0] === 'text').map(o => o[2]); assert.ok(tx.every(x => x >= H.box[0] + pad + ps), 'chữ nằm bên phải chân dung');
   assert.ok(H.box[3] >= pad * 2 + ps && Math.abs(H.box[3] - H.talkH(c, { who: 'hung_no', text }, W, d, 0, 0, pad)) < 1e-6 && y === 2000 - H.box[3], 'talkH khớp talk');
   ops.length = 0; H.talk(c, { who: null, text }, 2000, W, d, 0, 0, pad);
   assert.ok(!ops.some(o => o[0] === 'img' || o[0] === 'frame'), 'lời kể: không chân dung');
   ops.length = 0; H.talk(c, { who: 'khong_co_mau', text }, 2000, W, d, 0, 0, pad); assert.ok(!ops.some(o => o[0] === 'img'), 'mẫu lạ: không chân dung');
-  ({ H, c, ops } = mk(undefined)); H.talk(c, { who: 'meo', text }, 2000, W, d, 0, 0, pad); assert.ok(!ops.some(o => o[0] === 'img' || o[0] === 'frame'), 'không có prepPortrait, chưa có ảnh vẽ: như cũ');
-  ({ H, c, ops } = mk(() => { throw new Error('no webgl'); })); H.talk(c, { who: 'meo', text }, 2000, W, d, 0, 0, pad);
+  ({ H, c, ops } = mk(undefined)); H.talk(c, { who: noArt, text }, 2000, W, d, 0, 0, pad); assert.ok(!ops.some(o => o[0] === 'img' || o[0] === 'frame'), 'không có prepPortrait, chưa có ảnh vẽ: như cũ');
+  ({ H, c, ops } = mk(() => { throw new Error('no webgl'); })); H.talk(c, { who: noArt, text }, 2000, W, d, 0, 0, pad);
   assert.ok(!ops.some(o => o[0] === 'img') && ops.some(o => o[0] === 'frame'), 'dựng ảnh lỗi: chỉ khung, không vỡ');
   ({ H, c, ops } = mk(tpl => 'x')); assert.strictEqual(H.talkPicSize('dang', 200 * d, d), 0, 'hộp hẹp: bỏ chân dung');
   // ảnh Codex vẽ (data/portraits.json) được ưu tiên, vẽ nguyên ô (không cắt); nhân vật chưa có ảnh vẫn dùng ảnh 3D
@@ -139,8 +140,8 @@ t('CC-7: hộp thoại có chân dung người nói (ảnh dựng từ mô hình
   let calls = []; ({ H, c, ops } = mk(tpl => { calls.push(tpl); return 'data:' + tpl; }));
   H.talk(c, { who: 'dang', text }, 2000, W, d, 0, 0, pad);
   assert.ok(ops.some(o => o[0] === 'img' && o[5] === undefined) && !calls.includes('dang'), 'Đăng: ảnh vẽ, không cắt, không dựng 3D');
-  ops.length = 0; H.talk(c, { who: 'meo', text }, 2000, W, d, 0, 0, pad);
-  assert.ok(calls.includes('meo') && ops.some(o => o[0] === 'img' && o[5] === true), 'Mèo: chưa có ảnh vẽ → ảnh 3D cắt nửa trên');
+  ops.length = 0; H.talk(c, { who: noArt, text }, 2000, W, d, 0, 0, pad);
+  assert.ok(calls.includes(noArt) && ops.some(o => o[0] === 'img' && o[5] === true), noArt + ': chưa có ảnh vẽ → ảnh 3D cắt nửa trên');
   ({ H, c, ops } = mk(undefined)); H.talk(c, { who: 'linh', text }, 2000, W, d, 0, 0, pad); assert.ok(ops.some(o => o[0] === 'img'), 'không có WebGL vẫn có ảnh vẽ');
 });
 t('CC-7: data/portraits.json — mỗi ảnh là WebP nhúng của một mẫu có thật, vuông, nhẹ (≤ 12 KB mỗi ảnh, tổng ≤ 120 KB)', () => {
@@ -151,5 +152,6 @@ t('CC-7: data/portraits.json — mỗi ảnh là WebP nhúng của một mẫu c
     assert.strictEqual(b.slice(0, 4).toString(), 'RIFF'); assert.strictEqual(b.slice(8, 12).toString(), 'WEBP');
   }
   assert.ok(tot <= 120 * 1024, 'tổng ' + tot);
+  for (const k of [...DATA.chapters.epilogue, 'vo_minh']) assert.ok(P[k], 'thiếu chân dung vẽ cho ' + k);   // 9 người trong đội + Vô Minh (PR #116)
 });
 console.log(n + ' bài kiểm thử đạt');

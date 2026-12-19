@@ -29,7 +29,7 @@ Object.assign(Core, (() => {
       available.add(node.id);
     }
     const learned = [...available].filter(id => !u.skills.includes(id));
-    u.skills = [...available];
+    u.skills = [...available, ...(u.granted || []).filter(id => !available.has(id))];   // kỹ năng hiệp cấp riêng (Save.nextRound grant) không mất khi lên cấp
     const resources = data.units.templates[u.tpl].skillResources || {};
     for (const id of available) {
       const resource = data.skills.skills[id].resource;

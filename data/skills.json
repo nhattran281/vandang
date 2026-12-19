@@ -7,7 +7,8 @@
     "nhip_dan": {},
     "linh_luc": {},
     "niem_luc": {},
-    "the_luc": {}
+    "the_luc": {},
+    "lay_no": {}
   },
   "_targets": "target: enemy = đơn vị phe địch còn sống · ally = đơn vị không thù địch còn sống (gồm chính mình nếu range min = 0) · tile = ô bất kỳ trong map.",
   "effects": {
@@ -82,6 +83,12 @@
       "owner": "hung_no", "resource": "the_luc", "cost": 1,
       "target": "ally", "range": [1, 2],
       "effects": [ { "type": "buff", "stat": "str", "amount": 2, "turns": 1 } ]
+    },
+    "ban_no_than": {
+      "_doc": "Phát nỏ thần (CT-C2-D3): chỉ có ở trận cuối Ch.8, chương cấp khi sang hiệp 2 (chapters.json → rounds[1].grant), 1 lẫy = đúng 1 lần.",
+      "owner": "hung_no", "resource": "lay_no", "cost": 1,
+      "target": "enemy", "range": [2, 4],
+      "effects": [ { "type": "damage", "dmgType": "no", "mt": 16, "hit": 100, "crit": 0 } ]
     },
     "nghi_binh": {
       "owner": "meo", "resource": "the_luc", "cost": 1,

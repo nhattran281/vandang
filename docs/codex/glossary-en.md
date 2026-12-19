@@ -16,6 +16,9 @@ Bảng ghi cách gọi trong game. Tên đã chốt đối chiếu GDD mục 12.
 | Lam Thủy | Marina | `unit.lam_thuy.name` |
 | Sơn Nhạn | Petra | `unit.son_nhan.name` |
 | Vô Minh | Nox | `unit.vo_minh.name` |
+| Kẻ Nói Phét (danh hiệu Cuội) | the Yarn-Spinner | `unit.cuoi.title` |
+| Đăng Sư Viện (danh hiệu Vô Minh) | the Lantern Master | `unit.vo_minh.title` |
+| Lẫy nỏ thần (Sổ tay) | Divine Trigger | `lore.lay_no.title` |
 
 ## Quái và đối thủ
 
@@ -114,8 +117,8 @@ Bảng ghi cách gọi trong game. Tên đã chốt đối chiếu GDD mục 12.
 | Map thử thắp tháp | Tower Test Map | `map.thu_thap` |
 | Đầm Hồ tinh | Fox Spirit Marsh | `map.dam_ho` |
 | Đêm bên ruộng lúa | A night by the rice fields | `nghi.nghi_ch1.title` |
-| Chợ ven sông | The riverside market | `nghi.nghi_ch2.title` |
-| Lửa trại bãi mía | Campfire in the cane field | `nghi.nghi_ch3.title` |
+| Chợ ven sông | Riverside market | `nghi.nghi_ch2.title` |
+| Lửa trại bãi mía | Cane field campfire | `nghi.nghi_ch3.title` |
 | Chùa làng của Sư Không | Brother Nil's village pagoda | `nghi.nghi_ch4.title` |
 | Đêm sau tháp đầu tiên | The night after the first tower | `nghi.nghi_ch5.title` |
 | Đống lửa thiếu một người | A fire with one seat empty | `nghi.nghi_ch6.title` |

@@ -145,7 +145,7 @@ t('I18N: tham số, thiếu khóa thì lấy tiếng Việt rồi tới khóa; c
 t('tên tiếng Anh theo bảng GDD 12.1 (tên thuần, không phải tên Việt bỏ dấu)', () => {
   I18N.setLang('en'); eq([T('game.title'), T('game.short')], ['Mist & Lantern Chronicle', 'Mist & Lantern']);   // chốt tạm 29/11
   eq(['dang', 'linh', 'tran', 'cuoi', 'hung_no'].map(id => Txt.unit(id)), ['Lucian', 'Ember', 'Garrick', 'Jack', 'Tell']);
-  eq([Txt.title('dang'), Txt.title('linh'), Txt.title('cuoi')], ['the Lamp Warden', 'the Living Lamp', 'the Teller of Tall Tales']);
+  eq([Txt.title('dang'), Txt.title('linh'), Txt.title('cuoi')], ['the Lamp Warden', 'the Living Lamp', 'the Yarn-Spinner']);
   eq(['ma_da', 'ma_tranh', 'hum_tinh', 'ma_de'].map(id => Txt.unit(id)), ['Riverwraith', 'Tiger Thrall', 'Tiger Spirit', 'Mara']);
   // không có tên Việt bỏ dấu trong chữ tiếng Anh
   const viet = /\b(Dang|Linh|Tran|Cuoi|Hung No|Meo|Su Khong|Lam Thuy|Son Nhan|Vo Minh|Dang Vien|Ma da|Hum tinh)\b/;

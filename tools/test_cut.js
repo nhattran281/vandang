@@ -7,7 +7,7 @@ setTimeout(() => { console.error('test_cut: quá 120 s, dừng'); process.exit(2
 const ROOT = path.dirname(__dirname), src = f => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8');
 const { Core, Save, I18N } = vm.runInNewContext(['05-i18n.js', '34-core.js', '35-moc.js', '35-status.js', '35-suong.js', '35-thap.js', '35-trieu.js', '36-combat.js', '36-play.js', '37-skills.js', '37-items.js', '38-ai.js', '39-level.js', '39-save.js'].map(src).join('\n') + '\n({ Core, Save, I18N })', {});
 const rd = p => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
-const DATA = { terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), status: rd('data/status.json'), ai: rd('data/ai.json'), items: rd('data/items.json'), chapters: rd('data/chapters.json'), cutscenes: rd('data/cutscenes.json'), maps: {}, i18n: { vi: rd('data/i18n/vi.json'), en: rd('data/i18n/en.json') } };
+const DATA = { portraits: rd('data/portraits.json'), terrain: rd('data/terrain.json'), units: rd('data/units.json'), classes: rd('data/classes.json'), weapons: rd('data/weapons.json'), skills: rd('data/skills.json'), status: rd('data/status.json'), ai: rd('data/ai.json'), items: rd('data/items.json'), chapters: rd('data/chapters.json'), cutscenes: rd('data/cutscenes.json'), maps: {}, i18n: { vi: rd('data/i18n/vi.json'), en: rd('data/i18n/en.json') } };
 for (const f of fs.readdirSync(path.join(ROOT, 'data/maps'))) if (f.endsWith('.json')) { const m = rd('data/maps/' + f); DATA.maps[m.id] = m; }
 I18N.load(DATA.i18n); I18N.setLang('vi');
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
@@ -110,11 +110,11 @@ t('CC-4: màn Hết chiến dịch vẽ một thẻ, ◀ ▶ khi có hơn 1 th�
 });
 t('CC-7: hộp thoại có chân dung người nói (ảnh dựng từ mô hình 3D), lời kể / mẫu lạ / không dựng được ảnh thì như cũ', () => {
   const body = src('72-hud.js'), grab = re => body.match(re)[0].replace(/\},$/, '}');
-  const code = ['talkPicSize\\(who, w, d\\) \\{[^\\n]*\\},', 'talkPic\\(who\\) \\{[\\s\\S]*?\\n  \\},', 'talkH\\(c, line, W, d, sl, sr, pad\\) \\{[\\s\\S]*?\\n  \\},', 'talk\\(c, line, bottom, W, d, sl, sr, pad\\) \\{[\\s\\S]*?\\n  \\},']
+  const code = ['talkPicSize\\(who, w, d\\) \\{[\\s\\S]*?\\n  \\},', 'talkPic\\(who\\) \\{[\\s\\S]*?\\n  \\},', 'talkH\\(c, line, W, d, sl, sr, pad\\) \\{[\\s\\S]*?\\n  \\},', 'talk\\(c, line, bottom, W, d, sl, sr, pad\\) \\{[\\s\\S]*?\\n  \\},']
     .map(r => grab(new RegExp('  ' + r)).replace(/^  /, '')).join(',\n');
   const mk = pp => {
     const ops = [];
-    const c = { font: '', fillStyle: '', strokeStyle: '', lineWidth: 1, fillRect: (x, y, w, h) => ops.push(['rect', x, y, w, h]), strokeRect: (x, y, w, h) => ops.push(['frame', x, y, w, h]), drawImage: (i, sx, sy, sw, sh, x, y, w, h) => ops.push(['img', x, y, w, h, sw === sh && sw < 128]), fillText: (s, x, y) => ops.push(['text', s, x, y]) };
+    const c = { font: '', fillStyle: '', strokeStyle: '', lineWidth: 1, fillRect: (x, y, w, h) => ops.push(['rect', x, y, w, h]), strokeRect: (x, y, w, h) => ops.push(['frame', x, y, w, h]), drawImage: (i, ...a) => ops.push(a.length === 8 ? ['img', a[4], a[5], a[6], a[7], a[2] === a[3] && a[2] < 128] : ['img', a[0], a[1], a[2], a[3]]), fillText: (s, x, y) => ops.push(['text', s, x, y]) };
     class Image { set src(v) { this.complete = true; this.naturalWidth = 128; } }
     const H = vm.runInNewContext('({' + code + ', speaker(w) { return w ? w.toUpperCase() : null; }, wrap(c, s, w) { const o = []; for (let i = 0; i < s.length; i += Math.max(1, Math.floor(w / 9))) o.push(s.slice(i, i + Math.floor(w / 9))); return o; }, panel(c, x, y, w, h) { this.box = [x, y, w, h]; } })',
       Object.assign({ DATA, Image, Math }, pp === undefined ? {} : { prepPortrait: pp }));
@@ -130,9 +130,26 @@ t('CC-7: hộp thoại có chân dung người nói (ảnh dựng từ mô hình
   ops.length = 0; H.talk(c, { who: null, text }, 2000, W, d, 0, 0, pad);
   assert.ok(!ops.some(o => o[0] === 'img' || o[0] === 'frame'), 'lời kể: không chân dung');
   ops.length = 0; H.talk(c, { who: 'khong_co_mau', text }, 2000, W, d, 0, 0, pad); assert.ok(!ops.some(o => o[0] === 'img'), 'mẫu lạ: không chân dung');
-  ({ H, c, ops } = mk(undefined)); H.talk(c, { who: 'dang', text }, 2000, W, d, 0, 0, pad); assert.ok(!ops.some(o => o[0] === 'img' || o[0] === 'frame'), 'không có prepPortrait: như cũ');
-  ({ H, c, ops } = mk(() => { throw new Error('no webgl'); })); H.talk(c, { who: 'dang', text }, 2000, W, d, 0, 0, pad);
+  ({ H, c, ops } = mk(undefined)); H.talk(c, { who: 'meo', text }, 2000, W, d, 0, 0, pad); assert.ok(!ops.some(o => o[0] === 'img' || o[0] === 'frame'), 'không có prepPortrait, chưa có ảnh vẽ: như cũ');
+  ({ H, c, ops } = mk(() => { throw new Error('no webgl'); })); H.talk(c, { who: 'meo', text }, 2000, W, d, 0, 0, pad);
   assert.ok(!ops.some(o => o[0] === 'img') && ops.some(o => o[0] === 'frame'), 'dựng ảnh lỗi: chỉ khung, không vỡ');
   ({ H, c, ops } = mk(tpl => 'x')); assert.strictEqual(H.talkPicSize('dang', 200 * d, d), 0, 'hộp hẹp: bỏ chân dung');
+  // ảnh Codex vẽ (data/portraits.json) được ưu tiên, vẽ nguyên ô (không cắt); nhân vật chưa có ảnh vẫn dùng ảnh 3D
+  assert.ok(DATA.portraits && DATA.portraits.img.dang && DATA.portraits.img.linh, 'có ảnh Đăng, Linh');
+  let calls = []; ({ H, c, ops } = mk(tpl => { calls.push(tpl); return 'data:' + tpl; }));
+  H.talk(c, { who: 'dang', text }, 2000, W, d, 0, 0, pad);
+  assert.ok(ops.some(o => o[0] === 'img' && o[5] === undefined) && !calls.includes('dang'), 'Đăng: ảnh vẽ, không cắt, không dựng 3D');
+  ops.length = 0; H.talk(c, { who: 'meo', text }, 2000, W, d, 0, 0, pad);
+  assert.ok(calls.includes('meo') && ops.some(o => o[0] === 'img' && o[5] === true), 'Mèo: chưa có ảnh vẽ → ảnh 3D cắt nửa trên');
+  ({ H, c, ops } = mk(undefined)); H.talk(c, { who: 'linh', text }, 2000, W, d, 0, 0, pad); assert.ok(ops.some(o => o[0] === 'img'), 'không có WebGL vẫn có ảnh vẽ');
+});
+t('CC-7: data/portraits.json — mỗi ảnh là WebP nhúng của một mẫu có thật, vuông, nhẹ (≤ 12 KB mỗi ảnh, tổng ≤ 120 KB)', () => {
+  const P = rd('data/portraits.json').img; let tot = 0;
+  for (const k in P) {
+    assert.ok(DATA.units.templates[k], 'mẫu lạ ' + k); assert.ok(/^data:image\/webp;base64,/.test(P[k]), k);
+    const b = Buffer.from(P[k].split(',')[1], 'base64'); tot += b.length; assert.ok(b.length <= 12 * 1024, k + ' nặng ' + b.length);
+    assert.strictEqual(b.slice(0, 4).toString(), 'RIFF'); assert.strictEqual(b.slice(8, 12).toString(), 'WEBP');
+  }
+  assert.ok(tot <= 120 * 1024, 'tổng ' + tot);
 });
 console.log(n + ' bài kiểm thử đạt');

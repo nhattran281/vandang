@@ -423,12 +423,20 @@ const HUD = {
   lanternList(S) { const n = {}; for (const l of S.lanterns || []) n[l.fx] = (n[l.fx] | 0) + 1; return Object.keys(S.lanternCfg.fx).filter(k => n[k]).map(k => n[k] + ' ' + T('lantern.fx.' + k)).join(' · '); },
   speaker(who) { return who ? Txt.unit(who) : null; },
   // Hộp hội thoại ở đáy: tên người nói (hoặc lời kể in nghiêng) + câu. Trả về mép trên.
-  // CC-7 (UX-14, phần chân dung): chân dung vuông của người nói bên trái hộp thoại, dùng ảnh tĩnh dựng từ mô hình 3D (prepPortrait, 79-chuan-bi) —
-  // không thêm file ảnh. Lời kể (who null), mẫu lạ, hộp quá hẹp hoặc chưa dựng được ảnh (không WebGL) → hộp thoại như cũ, chỉ có tên.
-  talkPicSize(who, w, d) { return who && DATA.units.templates[who] && typeof prepPortrait === 'function' && w >= 240 * d ? Math.round(64 * d) : 0; },
+  // CC-7 (UX-14, phần chân dung): chân dung vuông của người nói bên trái hộp thoại. Ưu tiên ảnh Codex vẽ (data/portraits.json, đã cắt mặt;
+  // anh mở Q10 cho riêng ảnh chân dung này, 19/12); nhân vật chưa có ảnh dùng ảnh tĩnh dựng từ mô hình 3D (prepPortrait, 79-chuan-bi) cắt nửa trên.
+  // Lời kể (who null), mẫu lạ, hộp quá hẹp hoặc không có ảnh nào dựng được → hộp thoại như cũ, chỉ có tên.
+  talkPicSize(who, w, d) {
+    const has = who && DATA.units.templates[who] && ((DATA.portraits && DATA.portraits.img && DATA.portraits.img[who]) || typeof prepPortrait === 'function');
+    return has && w >= 240 * d ? Math.round(64 * d) : 0;
+  },
   talkPic(who) {
     const M = this._talkPics || (this._talkPics = new Map());
-    if (!M.has(who)) { let img = null; try { const src = prepPortrait(who); if (src) { img = new Image(); img.src = src; } } catch (e) { img = null; } M.set(who, img); }
+    if (!M.has(who)) {
+      let pic = null; const art = DATA.portraits && DATA.portraits.img && DATA.portraits.img[who];
+      try { const src = art || (typeof prepPortrait === 'function' ? prepPortrait(who) : null); if (src) { const img = new Image(); img.src = src; pic = { img, crop: !art }; } } catch (e) { pic = null; }
+      M.set(who, pic);
+    }
     return M.get(who);
   },
   // Chiều cao hộp thoại của talk() (không vẽ) — để bảng khác chừa chỗ.
@@ -443,9 +451,12 @@ const HUD = {
     const L = this.wrap(c, line.text, w - pad * 2 - gx), lh = fs * 1.4, h = Math.max(pad * 2 + (who ? fs * 1.5 : 0) + L.length * lh, ps ? pad * 2 + ps : 0), y = bottom - h;
     this.panel(c, x, y, w, h);
     if (ps) {   // khung chân dung: nền tối + viền màu phe; ảnh hiện khi đã nạp xong
-      const px = x + pad, py = y + pad, img = this.talkPic(line.who), col = ((DATA.chapters && DATA.chapters.epilogue) || []).includes(line.who) ? '#8fc4ff' : '#d8b878';   // viền: xanh = người trong đội, vàng đồng = người khác
+      const px = x + pad, py = y + pad, pic = this.talkPic(line.who), img = pic && pic.img, col = ((DATA.chapters && DATA.chapters.epilogue) || []).includes(line.who) ? '#8fc4ff' : '#d8b878';   // viền: xanh = người trong đội, vàng đồng = người khác
       c.fillStyle = '#21171a'; c.fillRect(px, py, ps, ps);
-      if (img && img.complete && img.naturalWidth) { const n = img.naturalWidth, q = n * .62; c.drawImage(img, (n - q) / 2, n * .04, q, q, px, py, ps, ps); }   // cắt nửa trên (đầu + vai): ảnh gốc là cả người
+      if (img && img.complete && img.naturalWidth) {
+        if (pic.crop) { const n = img.naturalWidth, q = n * .62; c.drawImage(img, (n - q) / 2, n * .04, q, q, px, py, ps, ps); }   // ảnh 3D: cắt nửa trên (đầu + vai)
+        else c.drawImage(img, px, py, ps, ps);   // ảnh vẽ: đã cắt mặt sẵn
+      }
       c.strokeStyle = col; c.lineWidth = Math.max(1, 1.5 * d); c.strokeRect(px + .5, py + .5, ps - 1, ps - 1);
     }
     let yy = y + pad, tx = x + pad + gx;

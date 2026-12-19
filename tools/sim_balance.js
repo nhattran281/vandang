@@ -11,7 +11,7 @@ const count = (table, key, n = 1) => { table[key] = (table[key] || 0) + n; };
 function summarize(chapter, seeds, team, lanterns) {
   const game = loadGame();
   const totals = { thắng: 0, thua: 0, hòa: 0 }, losses = {}, units = {}, skills = {}, rounds = [];
-  const turns = [], waiting = [], events = {};
+  const turns = [], waiting = [], events = {}, levels = {};   // levels: tổng cấp cuối trận theo mẫu quân phe ta (T13-4)
   const douser = { wins: 0, winsHit2: 0, hits: 0 };   // T13-5: quân dap_lua (Ngư tinh) bị đánh trúng trong các trận thắng
   for (let seed = 1; seed <= seeds; seed++) {
     const match = simulate(game, chapter, seed, team, lanterns);
@@ -26,6 +26,7 @@ function summarize(chapter, seeds, team, lanterns) {
       const h = dl.reduce((a, [, u]) => a + u.hits, 0);
       douser.wins++; douser.hits += h; if (h >= 2) douser.winsHit2++;
     }
+    for (const [tpl, lv] of Object.entries(match.levels || {})) { const r = levels[tpl] ||= { n: 0, sum: 0 }; r.n++; r.sum += lv; }
     for (const [skill, n] of Object.entries(match.skills)) count(skills, skill, n);
     for (const [key, u] of Object.entries(match.units)) {
       const type = key.split('/').slice(0, 2).join('/');
@@ -52,6 +53,7 @@ function summarize(chapter, seeds, team, lanterns) {
   return { chapter, team, lanterns, seeds, totals, winPct: round(100 * totals.thắng / seeds), losses,
     turns: { mean: round(turns.reduce((sum, n) => sum + n, 0) / seeds), min: turns.reduce((a,b) => Math.min(a,b)), max: turns.reduce((a,b) => Math.max(a,b)) },
     units, skills, rounds, waiting, events,
+    levels: Object.fromEntries(Object.entries(levels).map(([tpl, r]) => [tpl, round(r.sum / r.n)])),
     douser: douser.wins ? { wins: douser.wins, hit2Pct: round(100 * douser.winsHit2 / douser.wins), meanHits: round(douser.hits / douser.wins) } : null };
 }
 
@@ -75,6 +77,7 @@ function writeTable() {
   }
   for (const r of reports) {
     lines.push('', `## ${r.chapter} · ${r.team} · ${r.lanterns} đèn`, '', 'Kỹ năng: ' + list(r.skills), '');
+    if (r.levels) lines.push('Cấp TB cuối trận: ' + (Object.entries(r.levels).map(([k, v]) => k + ' ' + v).join(', ') || '—'), '');
     r.rounds.forEach((v,i) => lines.push(`- Hiệp ${i+1}: tới ${v.reached}, thắng/thua/hòa ${v.wins}/${v.losses}/${v.draws}, TB ${v.meanTurns} lượt.`));
     if (r.douser) lines.push(`- Ngư tinh (dap_lua): trận thắng bị đánh trúng ≥ 2 lần ${r.douser.hit2Pct}%, TB ${r.douser.meanHits} đòn trúng · dập lửa ${r.events?.douse || 0} · lặn lùi ${r.events?.retreat || 0}.`);
     lines.push('', '| Phe / mẫu quân | Số quân | Ngã % | ST gây TB | ST nhận TB |', '|---|---:|---:|---:|---:|');

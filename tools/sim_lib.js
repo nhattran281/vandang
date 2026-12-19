@@ -214,6 +214,7 @@ function simulate(game, chapter, seed, team, lanterns) {
   if (!outcome) rounds.push({ result: 'hòa', turns: maxTurns - firstTurn + 1 });
   return { result: outcome ? (outcome.win ? 'thắng' : 'thua') : 'hòa', turns: Math.min(S.turn, maxTurns),
     cause: outcome && !outcome.win ? S.units.find(u => u.uid === outcome.uid)?.tpl || outcome.type : null, units, rounds, skills,
-    events, lanterns: Save.lanterns(campaign), waits: rounds[0].result === 'hòa' ? waits : [] };
+    events, lanterns: Save.lanterns(campaign), waits: rounds[0].result === 'hòa' ? waits : [],
+    levels: Object.fromEntries(S.units.filter(u => u.side === 'ta').map(u => [u.tpl, u.lv])) };   // cấp cuối trận của phe ta (T13-4)
 }
 module.exports = { phaseQueue, plannedMoves, act, loadGame, buildCampaign, simulate };

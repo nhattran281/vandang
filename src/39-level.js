@@ -48,6 +48,10 @@ Object.assign(Core, (() => {
   const hitExp = (u, foe) => Math.max(1, Math.floor((31 + elv(foe) - elv(u)) / 3));
   // Hạ gục: EXP đánh trúng + (cấp địch − cấp ta)×3 + 20 (+40 nếu boss), kẹp 1–100.
   const killExp = (u, foe) => clamp(hitExp(u, foe) + (elv(foe) - elv(u)) * 3 + 20 + (foe.boss ? 40 : 0), 1, 100);
+  // Hệ số EXP theo mẫu quân (T13-4): units.json → templates[tpl].expRate, mặc định 1. Chỉ áp cho EXP kiếm trong trận
+  // (awardCombat / awardSkill), không áp cho gainExp trực tiếp. Làm tròn xuống, tối thiểu 1 khi có EXP.
+  const expRate = (u, data) => { const r = ((data.units || {}).templates || {})[u.tpl]; return r && r.expRate != null ? r.expRate : 1; };
+  const earnedExp = (u, amount, data) => amount > 0 ? Math.max(1, Math.floor(amount * expRate(u, data))) : amount;
 
   // Quay growth cho một lần lên cấp: mỗi chỉ số +floor(g/100) chắc chắn, phần dư quay 1 số 0–99 (chỉ quay khi phần dư > 0).
   function rollGains(u, rng) {
@@ -113,7 +117,7 @@ Object.assign(Core, (() => {
       // Điểm vũ khí trước EXP (thứ tự cố định; EXP mới quay RNG).
       const real = hits.find(s => s.wid && s.wid !== 'skill');
       if (real) gainWexp(u, real.wtype, wexpOf(real.wid, data), data, out);
-      gainExp(u, killed ? killExp(u, foe) : hitExp(u, foe), data, rng, out);
+      gainExp(u, earnedExp(u, killed ? killExp(u, foe) : hitExp(u, foe), data), data, rng, out);
     }
     return out;
   }
@@ -130,7 +134,7 @@ Object.assign(Core, (() => {
     out = out || empty();
     if (!r || !r.ok) return out;
     if (r.combat) { const tg = S.units.find(o => o.uid === r.target); return tg ? awardCombat(u, tg, r.combat, data, rng, out) : out; }
-    return gainExp(u, supportExp(r.skill, data), data, rng, out);
+    return gainExp(u, earnedExp(u, supportExp(r.skill, data), data), data, rng, out);
   }
 
   // ----- Thăng class (GDD 5.3, tuần 8 mục 5; dữ liệu classes.json → promotion) -----
@@ -184,5 +188,5 @@ Object.assign(Core, (() => {
 
   const rngOf = ctx => (ctx && ctx.rng) || Core.rng(((ctx && ctx.seed != null ? ctx.seed : 1) ^ 0x5bd1e995) >>> 0);
 
-  return { skillTree, syncSkillTree, promoData, promoPath, promote, validatePromotion, effLevel: elv, hitExp, killExp, rollGains, gainExp, gainWexp, awardCombat, awardSkill, supportExp, growthAny: any, growthRng: rngOf, emptyGrowth: empty };
+  return { skillTree, syncSkillTree, promoData, promoPath, promote, validatePromotion, effLevel: elv, hitExp, killExp, expRate, earnedExp, rollGains, gainExp, gainWexp, awardCombat, awardSkill, supportExp, growthAny: any, growthRng: rngOf, emptyGrowth: empty };
 })());
